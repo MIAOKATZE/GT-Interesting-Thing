@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bring the welcome chest from your first login, or a bed if you already opened it. Set a spawn point and light your first shelter.",
+      "desc:8": "Check your inventory on first login for a §3Starter Gift§r—hold it and §6right-click§r to unpack your starter supplies.\n\nLight up a shelter and §6sleep in the bed§r to lock in your spawn point. §oAlready opened yours? Putting a bed in your inventory counts too.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lThe Cat Ops Deck",
+      "name:8": "Open Gift & Set Home",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

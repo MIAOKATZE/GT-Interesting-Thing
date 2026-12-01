@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Charge the electric core at LV before wearing it. It stores 32 million EU and uses 128 EU/t in flight. Food can take over when power runs out if you have at least six food points.",
+      "desc:8": "Ready to stop munching steak midair? Upgrade to the §3Electric Float Core§r: charge it at LV up to §232M EU§r, equip it as a bauble, and §6double-tap Jump§r for §5128 EU/t§r.\n\nBelow 128 EU it falls back to food—and cuts out if food drops below §56 points§r too. Charge up and keep a snack as backup on long trips.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lThirty-Two Million EU Wings",
+      "name:8": "Electric Float Core",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

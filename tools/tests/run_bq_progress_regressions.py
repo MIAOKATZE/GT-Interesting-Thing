@@ -18,7 +18,7 @@ def main():
     parser.add_argument('--classpath-file', type=Path, required=True)
     parser.add_argument('--java-home', type=Path, required=True)
     parser.add_argument('--work-dir', type=Path, required=True)
-    parser.add_argument('--core-source-root', type=Path, default=Path(__file__).resolve().parents[3] / 'MIAOKATZE-Core')
+    parser.add_argument('--core-source-root', type=Path, help='Use this Core recovery source instead of the pinned Core jar')
     args = parser.parse_args()
     root, work = args.source_root.resolve(), args.work_dir.resolve()
     cp = args.classpath_file.read_text().strip()
@@ -28,10 +28,20 @@ def main():
     for directory in (fixtures, classes, resources):
         directory.mkdir(parents=True, exist_ok=True)
     seams = {
-        'BetterQuesting.java': 'package betterquesting.core;public class BetterQuesting{public static final org.apache.logging.log4j.Logger logger=org.apache.logging.log4j.LogManager.getLogger("BQ-native-progress");}',
+        'BetterQuesting.java': 'package betterquesting.core;public class BetterQuesting{public static final String FORMAT="3.1.0";public static final org.apache.logging.log4j.Logger logger=org.apache.logging.log4j.LogManager.getLogger("BQ-native-progress");}',
         'GTInterestingThing.java': 'package com.miaokatze.gtit.main;public class GTInterestingThing{public static final org.apache.logging.log4j.Logger LOG=org.apache.logging.log4j.LogManager.getLogger("GTIT-BQ-progress-regression");}',
         'Tags.java': 'package com.miaokatze.gtit;public class Tags{public static final String VERSION="test-same";}',
-        'Loader.java': 'package cpw.mods.fml.common;public class Loader{public static boolean isModLoaded(String name){return true;}public static Loader instance(){return new Loader();}public ModContainer activeModContainer(){return null;}}',
+        'Loader.java': '''package cpw.mods.fml.common;
+public class Loader {
+    public static boolean reportBqVersion;
+    public static boolean isModLoaded(String name) { return true; }
+    public static Loader instance() { return new Loader(); }
+    public ModContainer activeModContainer() {
+        if (!reportBqVersion) return null;
+        return (ModContainer) java.lang.reflect.Proxy.newProxyInstance(ModContainer.class.getClassLoader(),
+            new Class<?>[] { ModContainer.class }, (proxy, method, args) -> "3.8.94-GTNH");
+    }
+}''',
         'BQ_Settings.java': 'package betterquesting.api.storage;public class BQ_Settings{public static java.io.File curWorldDir;}',
         'OreDictionary.java': 'package net.minecraftforge.oredict;public class OreDictionary{public static java.util.ArrayList<net.minecraft.item.ItemStack> getOres(String name){return new java.util.ArrayList<>();}}',
     }
@@ -44,7 +54,8 @@ def main():
     if (source_dir / 'BqStampFile.java').is_file():
         sources.append(source_dir / 'BqStampFile.java')
     sources.append(Path(__file__).with_name('BqProgressRecoveryRegression.java'))
-    sources.append(args.core_source_root / 'src/main/java/com/miaokatze/miaokatzecore/api/bq/QuestProgressRecovery.java')
+    if args.core_source_root:
+        sources.append(args.core_source_root / 'src/main/java/com/miaokatze/miaokatzecore/api/bq/QuestProgressRecovery.java')
     (work / 'source-sha256.txt').write_text('\n'.join(hashlib.sha256(p.read_bytes()).hexdigest() + ' ' + str(p) for p in sources) + '\n')
     (work / 'classpath-sha256.txt').write_text('\n'.join(hashlib.sha256(Path(p).read_bytes()).hexdigest() + ' ' + p for p in cp.split(os.pathsep) if Path(p).is_file()) + '\n')
     java = args.java_home / 'bin'

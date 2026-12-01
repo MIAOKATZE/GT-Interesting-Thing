@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Have five coins ready for the default normal draw. The shimmering pool uses its own currency. Ten draws still cost ten fees; teammates share pity within a pool. No purchase is required.",
+      "desc:8": "Got spare coins and feeling lucky? Open §6抽奖 (Lottery)§r and choose the pool matching your currency:\n§6§l1. Regular pool§r: §55 Neko Coins§r per draw.\n§6§l2. Shimmering pool§r: §51 Shimmering Neko Coin§r per draw.\n\nTrack §6距保底§r at the bottom—your GTNHLib team shares pity progress per pool, and pulling the guaranteed rarity or better resets it. Pick the same pool next time to keep building.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lThe Roulette and Its Pity",
+      "name:8": "Pick Pool & Pity",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

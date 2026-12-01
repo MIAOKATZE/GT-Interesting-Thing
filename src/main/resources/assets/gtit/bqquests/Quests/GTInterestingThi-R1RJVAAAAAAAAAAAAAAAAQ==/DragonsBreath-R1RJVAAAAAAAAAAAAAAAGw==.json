@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Dragon Breath refreshes fire resistance, night vision, regeneration and resistance while equipped.",
+      "desc:8": "Heading into lava caves or the Nether? §3Dragon's Breath§r grants §2Fire Resistance, Night Vision, Regeneration I, and Resistance I§r, refreshing to 30 seconds every 5 seconds.\n\nEffects count down normally once unequipped, so step somewhere safe before swapping rings.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lDragon's Breath",
+      "name:8": "Dragon's Breath: Mine Fearlessly",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

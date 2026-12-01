@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Collect eight coins from loot or fishing and keep them. The rod gives you another chance at both ordinary and shimmering coins.",
+      "desc:8": "Every shop upgrade and travel gadget starts with your first handful of §2Neko Coins§r: §6loot chests§r in mineshafts and dungeons for small stacks, or fish, harvest ripe crops by hand, and fight hostile mobs for chances at §2regular or shimmering coins§r.\n\n§oIf your inventory is full, glance at the ground so no dropped coins get left behind.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lThe Player's Toolbox",
+      "name:8": "Gather Your First Neko Coins",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

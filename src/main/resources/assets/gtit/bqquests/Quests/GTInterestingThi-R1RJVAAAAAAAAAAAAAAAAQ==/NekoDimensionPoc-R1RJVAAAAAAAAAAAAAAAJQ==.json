@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Turn your infinite unit into a pocket with 135 base slots. Configure and enable its transfer channels before closing the interface. Pick an upgrade that suits your loadout.",
+      "desc:8": "§4§lCrafting with a loaded unit permanently erases everything inside!§r\n\nTurn your §3Neko Infinity Storage Unit§r into wearable storage: empty every item, fluid, and essentia first, then craft the empty unit with §52 ender pearls, 1 eye of ender, and 5 leather§r for the §3Neko Dimension Pocket§r.\n\nEquip it and press default §6§lB§r for §2135 item slots§r plus fluid and essentia storage (B prioritizes the worn pocket; held ones also open via right-click or B). While wearing it, §6Alt + right-click§r a GT machine empty-handed to draw fluid.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Neko Dimension Pocket",
+      "name:8": "Wear a Dimension Pocket",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

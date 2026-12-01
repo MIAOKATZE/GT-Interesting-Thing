@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The portable terminal opens its bound Neko vending machine remotely. Inventory and trades stay at the machine. Right-click an accessible machine to bind, then use the terminal in air. Cross-dimensional access still needs the target chunk loaded. Craft an unbound terminal from a screen cover and a shimmering coin; binding another machine replaces the old target. The inventory check accepts both bound and unbound terminals without consuming them.",
+      "desc:8": "Need supplies while building a remote outpost? Shapeless-craft a Computer Monitor Cover with §51 Shimmering Neko Coin§r for the §3Neko Trading Machine Portable Terminal§r.\n\n§6Right-click§r any vending machine you can use to bind it, then right-click the air to shop from anywhere—even across dimensions while its chunk stays loaded. §6Right-click§r another shop anytime to rebind.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Portable Vending Terminal",
+      "name:8": "Carry Your Neko Shop Anywhere",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -11,10 +11,12 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.event.world.WorldEvent;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -25,10 +27,14 @@ import betterquesting.api.utils.NBTConverter;
 import betterquesting.handlers.SaveLoadHandler;
 import betterquesting.questing.QuestDatabase;
 import betterquesting.questing.QuestInstance;
+import betterquesting.questing.QuestLine;
 import betterquesting.questing.QuestLineDatabase;
+import betterquesting.questing.QuestLineEntry;
 import betterquesting.questing.tasks.TaskRegistry;
 import bq_standard.tasks.TaskCheckbox;
 import bq_standard.tasks.factory.FactoryTaskCheckbox;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /** Native BQ completion/claim/task recovery through the complete production inject entry point. */
 public final class BqProgressRecoveryRegression {
@@ -38,6 +44,7 @@ public final class BqProgressRecoveryRegression {
     private static final String MIAO_ROOT = ROOT + "miao/";
     private static final UUID MIAO_QUEST = new UUID(5569054221778550784L, 1);
     private static final UUID QUEST = new UUID(HIGH, 1);
+    private static final String CURRENT_STAMP = "{\"version\":\"test-same\",\"definitionRevision\":1}";
     private static final UUID UNLISTED = new UUID(HIGH, 99);
     private static final UUID FOREIGN = new UUID(12, 34);
     private static final UUID PLAYER = new UUID(123, 456);
@@ -53,6 +60,9 @@ public final class BqProgressRecoveryRegression {
             TaskRegistry.INSTANCE.register(bq_standard.tasks.factory.FactoryTaskRetrieval.INSTANCE);
             TaskRegistry.INSTANCE.register(bq_standard.tasks.factory.FactoryTaskCrafting.INSTANCE);
             BqCompat.detect();
+            check("commit verifier runs after native BQ save priority",
+                BqQuestInjector.CommitVerifier.class.getMethod("saved", WorldEvent.Save.class)
+                    .getAnnotation(SubscribeEvent.class).priority() == EventPriority.LOWEST);
             writeResources();
             recreate(false);
             recreate(true);
@@ -78,6 +88,7 @@ public final class BqProgressRecoveryRegression {
             missingStampRetained();
             malformedStampRetained();
             failedStampNonfatal();
+            sameVersionDefinitionCommit();
             mixedUnknown();
             fresh();
             migration(true);
@@ -156,6 +167,7 @@ public final class BqProgressRecoveryRegression {
         check(name + " inject preserves exact live progress and identity",
             current() == live && before.equals(live.writeProgressToNBT(new NBTTagCompound(), null)));
         check(name + " progress files unchanged", diskEquals(disk));
+        if (refresh) saveDefinitionsAndVerify();
         check(name + " final stamp current", stampCurrent());
     }
 
@@ -293,10 +305,11 @@ public final class BqProgressRecoveryRegression {
         check(name + " second pack recovers its own progress", completeAndClaimed((QuestInstance) QuestDatabase.INSTANCE.get(secondId)));
         check(name + " second pass cannot overwrite first pack's latest memory", QuestDatabase.INSTANCE.get(firstId) == first
             && latest.equals(first.writeProgressToNBT(new NBTTagCompound(), null)));
-        JsonObject stamp = readStamp();
-        check(name + " both keys and unknown metadata survive", stamp.get("gtit").getAsString().equals("test-same")
-            && stamp.get("miao").getAsString().equals("test-same") && stamp.getAsJsonObject("metadata").get("keep").getAsInt() == 7);
         check(name + " all saved progress bytes unchanged", diskEquals(disk));
+        saveDefinitionsAndVerify();
+        JsonObject stamp = readStamp();
+        check(name + " both keys and unknown metadata survive", stampCurrent()
+            && stamp.get("miao").getAsString().equals("test-same") && stamp.getAsJsonObject("metadata").get("keep").getAsInt() == 7);
         writeResources();
     }
 
@@ -338,9 +351,11 @@ public final class BqProgressRecoveryRegression {
         Map<Path, byte[]> disk = snapshotProgressDisk();
         BqQuestInjector.inject(ROOT);
         check(name + " refresh keeps exact retained completion/claim/task state", latest.equals(current().writeProgressToNBT(new NBTTagCompound(), null)));
-        if (stamp == null) check(name + " completes missing stamp without rewriting progress", stampCurrent() && diskEquals(disk));
+        check(name + " injection leaves saved progress unchanged", diskEquals(disk));
+        saveDefinitionsAndVerify();
+        if (stamp == null) check(name + " completes missing stamp after native database save", stampCurrent());
         else check(name + " preserves malformed stamp bytes and leaves progress unchanged", stamp.equals(new String(
-            Files.readAllBytes(BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json")), StandardCharsets.UTF_8)) && diskEquals(disk));
+            Files.readAllBytes(BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json")), StandardCharsets.UTF_8)));
     }
 
     private static void failedStampNonfatal() throws Exception {
@@ -348,10 +363,67 @@ public final class BqProgressRecoveryRegression {
         Path stamp = BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json");
         Files.delete(stamp);
         write(stamp.resolve("keep.txt"), "preserve existing destination");
-        Map<Path, byte[]> disk = snapshotDisk();
         BqQuestInjector.inject(ROOT);
         check("failed stamp publication does not prevent quest injection", current() != null);
+        nativeSaveDefinitions();
+        Map<Path, byte[]> disk = snapshotDisk();
+        BqQuestInjector.verifyCommit();
         check("failed stamp publication preserves destination and leaves no temp", diskEquals(disk));
+    }
+
+    private static void sameVersionDefinitionCommit() throws Exception {
+        for (boolean claim : new boolean[] { false, true }) {
+            String name = "same-version-definition-commit-claimed-" + claim;
+            reset(name);
+            writeWorld("gtit-injected.json",
+                "{\"gtit\":\"test-same\",\"miao\":\"test-same\",\"metadata\":{\"keep\":7}}");
+            QuestInstance live = seed(QUEST, claim);
+            live.setProperty(NativeProps.NAME, "old task");
+            QuestLine line = new QuestLine();
+            line.setProperty(NativeProps.NAME, "old line");
+            line.setProperty(NativeProps.DESC, "old intro");
+            line.put(QUEST, new QuestLineEntry(77, 23, 24, 24));
+            QuestLineDatabase.INSTANCE.put(QUEST, line);
+            nativeSaveDefinitions();
+
+            BqQuestInjector.inject(ROOT);
+            check(name + " legacy same-release string refreshes task, chapter copy and coordinates",
+                current() == live && "progress fixture".equals(live.getProperty(NativeProps.NAME))
+                    && "fixture chapter".equals(line.getProperty(NativeProps.NAME))
+                    && "fixture intro".equals(line.getProperty(NativeProps.DESC))
+                    && line.get(QUEST).getPosX() != 77);
+            check(name + " preserves completion and exact claim bit",
+                current().isComplete(PLAYER) && claimed(current()) == claim && checkbox(current()).isComplete(PLAYER));
+            BqQuestInjector.verifyCommit();
+            check(name + " stale native database cannot advance old stamp", !stampCurrent());
+            var desiredEntry = line.get(QUEST);
+            line.put(QUEST, new QuestLineEntry(79, 23, 24, 24));
+            nativeSaveDefinitions();
+            line.put(QUEST, desiredEntry);
+            BqQuestInjector.verifyCommit();
+            check(name + " correct native text with stale coordinates cannot advance old stamp", !stampCurrent());
+            QuestDatabase.INSTANCE.remove(QUEST);
+            QuestLineDatabase.INSTANCE.remove(QUEST);
+            saveDefinitionsAndVerify();
+            check(name + " late reload cannot commit a database missing the expected pack", !stampCurrent());
+            QuestDatabase.INSTANCE.put(QUEST, live);
+            QuestLineDatabase.INSTANCE.put(QUEST, line);
+            saveDefinitionsAndVerify();
+            check(name + " verified native database advances GTIT while retaining sibling keys", stampCurrent()
+                && "test-same".equals(readStamp().get("miao").getAsString())
+                && readStamp().getAsJsonObject("metadata").get("keep").getAsInt() == 7);
+
+            String database = new String(Files.readAllBytes(
+                BQ_Settings.curWorldDir.toPath().resolve("QuestDatabase.json")), StandardCharsets.UTF_8);
+            NBTTagCompound saved = NBTConverter.JSONtoNBT_Object(
+                new com.google.gson.JsonParser().parse(database).getAsJsonObject(), new NBTTagCompound(), true);
+            QuestDatabase.INSTANCE.readFromNBT(saved.getTagList("questDatabase", 10), false);
+            QuestLineDatabase.INSTANCE.readFromNBT(saved.getTagList("questLines", 10), false);
+            QuestLineDatabase.INSTANCE.get(QUEST).setProperty(NativeProps.DESC, "local editor intro");
+            BqQuestInjector.inject(ROOT);
+            check(name + " same revision after native reload keeps local chapter edits",
+                "local editor intro".equals(QuestLineDatabase.INSTANCE.get(QUEST).getProperty(NativeProps.DESC)));
+        }
     }
 
     private static JsonObject readStamp() throws Exception {
@@ -365,6 +437,8 @@ public final class BqProgressRecoveryRegression {
         Files.delete(BQ_Settings.curWorldDir.toPath()); // Actual missing BQ parent on a fresh world.
         BqQuestInjector.inject(ROOT);
         check("fresh no-progress world creates quest without completion", current() != null && !current().isComplete(PLAYER));
+        check("fresh no-progress world has no premature stamp", !stampCurrent());
+        saveDefinitionsAndVerify();
         check("fresh no-progress world publishes current stamp", stampCurrent());
     }
 
@@ -486,6 +560,27 @@ public final class BqProgressRecoveryRegression {
         return handler;
     }
 
+    private static void nativeSaveDefinitions() throws Exception {
+        SaveLoadHandler handler = SaveLoadHandler.INSTANCE;
+        Field field = SaveLoadHandler.class.getDeclaredField("fileDatabase");
+        field.setAccessible(true);
+        field.set(handler, new File(BQ_Settings.curWorldDir, "QuestDatabase.json"));
+        Method save = SaveLoadHandler.class.getDeclaredMethod("saveConfig");
+        save.setAccessible(true);
+        Field version = cpw.mods.fml.common.Loader.class.getField("reportBqVersion");
+        version.setBoolean(null, true);
+        try {
+            ((Future<?>) save.invoke(handler)).get();
+        } finally {
+            version.setBoolean(null, false);
+        }
+    }
+
+    private static void saveDefinitionsAndVerify() throws Exception {
+        nativeSaveDefinitions();
+        BqQuestInjector.verifyCommit();
+    }
+
     /** Same native snapshot/reload/restore operations used by QuestCommandDefaults. */
     private static void nativeDefaultReload(boolean retainOwned) {
         NBTTagList definitions = QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
@@ -507,7 +602,7 @@ public final class BqProgressRecoveryRegression {
         Path worlds = work.resolve("worlds");
         Files.createDirectories(worlds);
         BQ_Settings.curWorldDir = Files.createTempDirectory(worlds, name + "-").toFile();
-        writeWorld("gtit-injected.json", "{\"gtit\":\"test-same\",\"miao\":\"test-same\"}");
+        writeWorld("gtit-injected.json", "{\"gtit\":" + CURRENT_STAMP + ",\"miao\":\"test-same\"}");
     }
 
     private static QuestInstance seed(UUID id, boolean claim) {
@@ -564,8 +659,7 @@ public final class BqProgressRecoveryRegression {
 
     private static boolean stampCurrent() throws Exception {
         if (!Files.isRegularFile(BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json"))) return false;
-        String text = new String(Files.readAllBytes(BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json")), StandardCharsets.UTF_8);
-        return new com.google.gson.JsonParser().parse(text).getAsJsonObject().get("gtit").getAsString().equals("test-same");
+        return new com.google.gson.JsonParser().parse(CURRENT_STAMP).equals(readStamp().get("gtit"));
     }
 
     private static Map<Path, byte[]> snapshotProgressDisk() throws Exception {
@@ -602,7 +696,12 @@ public final class BqProgressRecoveryRegression {
         NBTConverter.UuidValueType.QUEST.writeId(questId, quest);
         write(resources.resolve(prefix + "quest.json"), NBTConverter.NBTtoJSON_Compound(quest, new JsonObject(), true).toString());
         write(resources.resolve(prefix + "entry.json"), "{\"questIDHigh:4\":" + high + ",\"questIDLow:4\":" + low + "}");
-        write(resources.resolve(prefix + "line.json"), "{\"questLineIDHigh:4\":" + high + ",\"questLineIDLow:4\":1}");
+        QuestLine chapter = new QuestLine();
+        chapter.setProperty(NativeProps.NAME, "fixture chapter");
+        chapter.setProperty(NativeProps.DESC, "fixture intro");
+        NBTTagCompound chapterTag = chapter.writeToNBT(new NBTTagCompound());
+        NBTConverter.UuidValueType.QUEST_LINE.writeId(new UUID(high, 1), chapterTag);
+        write(resources.resolve(prefix + "line.json"), NBTConverter.NBTtoJSON_Compound(chapterTag, new JsonObject(), true).toString());
         JsonObject entry = new JsonObject();
         entry.addProperty("questFile", prefix + "quest.json");
         entry.addProperty("entryFile", prefix + "entry.json");

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Claim sign-in rewards in their tab. Monthly streaks and lifetime totals are separate; a missed day does not erase lifetime progress.",
+      "desc:8": "Make it your first stop each login: open §6签到 → 每月签到§r (Sign-in → Monthly Sign-in) and click §6签到§r below the calendar.\n\nKeep the streak going for §2consecutive sign-in bonuses§r—and even if you miss a day, every claim still counts toward your cumulative total.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lDaily Sign-In",
+      "name:8": "Claim Your Daily Sign-In",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

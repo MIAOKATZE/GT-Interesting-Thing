@@ -28,6 +28,7 @@ public class MiaoGtnhHost {
      */
     public static void onServerStarted() {
         if (BqCompat.isBqLoaded()) {
+            BqQuestInjector.registerCommitVerifier();
             BqQuestInjector.inject(GTIT_PACK_ROOT);
             // 空包哨兵：借注入器剪枝清空老世界残留的 MIAO 任务与任务线
             BqQuestInjector.inject(MIAO_PACK_ROOT);

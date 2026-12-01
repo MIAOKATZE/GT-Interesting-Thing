@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ironheart raises maximum health by ten hearts while worn.",
+      "desc:8": "Heading into a rough fight? Wear §3Ironheart§r for §2+10 hearts of max health§r per ring—and two rings stack.\n\nLet the extra hearts finish regenerating before engaging; removing the ring lowers the cap again.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§c§lIronheart",
+      "name:8": "Ironheart: Pack Ten Extra Hearts",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Enter the month and day in the sign-in tab and add anniversaries if you wish. Greetings arrive by mail; you need not wait for your birthday to finish this entry.",
+      "desc:8": "Now that you know the mailbox, open §6签到 → 纪念日§r (Sign-in → Anniversaries) and set your birthday as §5MM-DD§r (you can save up to §55 more anniversaries§r too).\n\nLog in on your birthday and check 邮件 (Mail) for the bundled greeting with a §2cake§r attached.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lBirthdays, Festivals, Cake",
+      "name:8": "Register Your Birthday for Cake",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

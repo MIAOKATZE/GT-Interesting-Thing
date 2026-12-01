@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "At default prices, ten normal draws cost fifty coins. Show the budget without spending it. Teammates share pity within the same pool.",
+      "desc:8": "Ready to pull ten at once? A ten-pull on the bundled regular pool costs §550 Neko Coins§r.\n\n§6Empty the output slots§r before clicking 十连 (Ten-pull) so all prizes have room—if it warns there isn't space, collect old drops first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lSaving for a Ten-Pull",
+      "name:8": "Clear Output Before a Ten-Pull",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

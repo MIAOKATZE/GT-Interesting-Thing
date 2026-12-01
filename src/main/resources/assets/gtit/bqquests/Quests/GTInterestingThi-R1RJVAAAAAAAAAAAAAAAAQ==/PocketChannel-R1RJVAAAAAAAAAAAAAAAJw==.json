@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 37
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 0,
+      "desc:8": "Finish the pocket setup by linking it to your home ME grid for remote refills and drop-offs:\n§6§l1. Bind the cell§r: Put a §3Neko Infinity Storage Unit§r in the pocket's bind slot, click §6Bind§r, then move it into a powered, chunk-loaded ME Drive or ME Chest with a spare channel.\n§6§l2. Set targets§r: Left-click drag items from NEI into empty pocket slots (or filled buckets/cells into fluid columns). Stock the bound cell first—the pocket pulls refills from it and returns surplus stock.\n§6§l3. Run channels§r: Click §6Start§r on the regular row for 1 transfer (§58 Neko Coins§r, 10 s cooldown), or on the shimmering row for 30 batches (§52 Shimmering Coins§r, normally 1/s, slower when idle).\n\n§4§lOnce installed, the upgrade module cannot be removed.§r\nBuy the §3Channel Persistence Upgrade Module§r on the shop's GTIT tab for §564 Shimmering Neko Coins§r, fit it in the bottom upgrade slot, and turn on Channel Persistence for §2coin-free transfers§r—even with the pocket closed while carried.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtit:neko_pocket_upgrade_channel_persist"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Link Pocket to ME",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 39,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

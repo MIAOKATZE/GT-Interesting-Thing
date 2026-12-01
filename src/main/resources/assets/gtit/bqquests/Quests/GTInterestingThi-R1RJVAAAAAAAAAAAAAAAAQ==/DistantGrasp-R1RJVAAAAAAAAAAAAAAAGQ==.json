@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Distant Grasp adds two blocks to interaction and attack reach per equipped ring.",
+      "desc:8": "Machine buried behind a wall of pipes? Slip on §3Distant Grasp§r for §2+2 blocks§r of interaction reach—wear two for §2+4 blocks§r and tweak hatches without breaking your plumbing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lDistant Grasp",
+      "name:8": "Distant Grasp: Reach Past Pipes",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

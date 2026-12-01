@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Check whether a locked offer needs a quest or is on personal cooldown. Finish the named quest or wait out that offer's timer.",
+      "desc:8": "Spot a locked trade at the shop? §6Hover over it§r to read the requirement: for a quest gate, open §3Neko Trades§r in NEI and click §6Quest§r to jump straight to the matching quest here or in GTNH.\n\nIf an offer is simply on cooldown, wait for its timer to finish.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lQuests That Unlock Trades",
+      "name:8": "See How Locked Offers Unlock",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

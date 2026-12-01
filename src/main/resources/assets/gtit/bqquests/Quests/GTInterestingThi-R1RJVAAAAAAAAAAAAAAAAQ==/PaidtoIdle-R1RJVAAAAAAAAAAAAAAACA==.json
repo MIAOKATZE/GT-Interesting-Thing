@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Online time is separate from sign-in. The default daily milestones are 30 minutes, two hours and five hours. Return to the page to claim them before the daily reset.",
+      "desc:8": "Building machines pays off twice: open §6签到 → 每日在线§r (Sign-in → Daily Online) at the shop to claim bundled milestones at §530 minutes§r (§25 coins§r), §52 hours§r (§220 coins§r), and §55 hours§r (§250 coins§r).\n\nClaim each tier as soon as it unlocks—§odon't forget before the daily reset.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§8§lPaid to Idle",
+      "name:8": "Collect Daily Playtime Coins",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

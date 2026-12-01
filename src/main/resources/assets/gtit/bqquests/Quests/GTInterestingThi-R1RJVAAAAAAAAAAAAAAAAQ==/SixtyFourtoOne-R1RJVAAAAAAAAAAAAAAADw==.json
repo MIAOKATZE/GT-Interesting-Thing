@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The default exchange is 64 coins for one shimmering coin, but only 56 on the way back. The offers have separate cooldowns. Show one shimmering coin; do not spend it just for the quest.",
+      "desc:8": "Ready for high-tier modules, the shimmering pool, or infinity storage? Open §6闪烁猫猫币§r (Shimmering Neko Coin) at the shop, select the forward offer, and click §6交易一次 (Trade once)§r.\n\nThe bundled rate is §564 regular coins§r for §21 Shimmering Neko Coin§r with no cooldown—just hold back enough regular coins for everyday shopping.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lSixty-Four to One",
+      "name:8": "Trade Up to Shimmering Coins",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

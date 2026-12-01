@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Gluttony restores food, then saturation. Below five food points it can refill both, with a minute between emergency refills.",
+      "desc:8": "Equip §3Gluttony§r to gain §21 food point§r per second—or §21 saturation§r once full—plus an emergency full refill below 5 food (at least 1 minute cooldown per ring).\n\nWhen flying on a §3Float Core§r, still §6land early§r near §56 food§r: the core cuts out before the ring's emergency refill triggers.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lGluttony",
+      "name:8": "Gluttony: Stay Fed Automatically",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

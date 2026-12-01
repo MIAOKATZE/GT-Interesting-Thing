@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Build a five-wide, four-high TV two blocks deep. The controller sits at the bottom centre of the front; fill the other 39 spaces with Neko casings, optionally replacing one with the dedicated ME hatch.\n\nCraft the portable terminal from a screen cover and a shimmering coin. Bind it to an accessible machine, then use it in air while the target chunk is loaded.",
+      "desc:8": "Settled in? Raise a §3Neko Vending Machine§r—your all-in-one hub for trades, sign-in, draws, and mail:\n§6§l1. Controller§r: Shapeless-craft an original Vending Machine with §51 Neko Coin§r.\n§6§l2. Shell§r: Build a solid §55 wide × 4 high × 2 deep§r shell with the controller at the bottom center of the front and Neko Vending Machine Casings for the other 39 blocks.\n§6§l3. ME ready§r: Later, swap one casing for the dedicated uplink hatch to connect your ME storage.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lBuild the Cat Machine",
+      "name:8": "Build Your Neko Vending Machine",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

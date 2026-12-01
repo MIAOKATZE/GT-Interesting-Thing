@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Skywalk raises step height to 1.1 blocks, enough to walk straight up a full block.",
+      "desc:8": "Tired of hammering Space on every hill and factory floor? Equip §3Skywalk§r in a ring slot for §21.1-block step height§r and glide straight up one-block ledges.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§9§lSkywalk",
+      "name:8": "Skywalk: Walk Straight Up Steps",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

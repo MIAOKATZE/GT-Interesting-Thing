@@ -33,7 +33,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Craft Windrider from one of each functional ring and two coins. Wear it for flight without the float core's hunger cost.",
+      "desc:8": "All seven rings collected! Combine one of each with §52 Neko Coins§r per NEI to forge §3Windrider§r—equip it in a §6ring slot§r and §6double-tap Jump§r to fly §2without spending EU or food§r.\n\nLand before swapping gear and remove old Float Cores (they still drain EU or food if left equipped); §cremoving your last flight bauble midair drops you fast.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -44,7 +44,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lWindrider, the Final Ring",
+      "name:8": "§3§lUnite Seven Rings: Windrider§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Open /gtnhteam to join or create a team. Team membership switches the active wallet without moving personal funds. Solo players need not form a team for this note.",
+      "desc:8": "Pooling coins with friends? Run §6/gtnhteam gui§r to open the GTNH team screen—leaders and officers send invites there, and teammates accept in the same menu.\n\nJoining another team from a solo team merges your balance into the §2shared wallet§r, so agree on big purchases first; leaving later §cleaves those coins with the team§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§b§lTeaming Up",
+      "name:8": "Share a Team Wallet",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

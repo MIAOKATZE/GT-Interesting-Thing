@@ -145,6 +145,10 @@
         {
           "entryFile": "assets/gtit/bqquests/QuestLines/GTInterestingThi-R1RJVAAAAAAAAAAAAAAAAQ==/PortableVendingT-R1RJVAAAAAAAAAAAAAAAJg==.json",
           "questFile": "assets/gtit/bqquests/Quests/GTInterestingThi-R1RJVAAAAAAAAAAAAAAAAQ==/PortableVendingT-R1RJVAAAAAAAAAAAAAAAJg==.json"
+        },
+        {
+          "entryFile": "assets/gtit/bqquests/QuestLines/GTInterestingThi-R1RJVAAAAAAAAAAAAAAAAQ==/PocketChannel-R1RJVAAAAAAAAAAAAAAAJw==.json",
+          "questFile": "assets/gtit/bqquests/Quests/GTInterestingThi-R1RJVAAAAAAAAAAAAAAAAQ==/PocketChannel-R1RJVAAAAAAAAAAAAAAAJw==.json"
         }
       ],
       "idHigh": 5139813699862659072,

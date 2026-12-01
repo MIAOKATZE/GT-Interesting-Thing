@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Wear the core in a general accessory slot. Flight drains saturation first and needs at least six food points. Pack steak before a long trip.",
+      "desc:8": "Tired of pillaring up to reach multiblocks? Equip a §3Float Core§r in any Baubles slot and §6double-tap Jump§r to fly.\n\nFlight drains saturation and hunger, and cuts out below §56 food points (3 drumsticks)§r. Pack food and land before hunger catches up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lTake Flight on Steak",
+      "name:8": "Fly with Float Core",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

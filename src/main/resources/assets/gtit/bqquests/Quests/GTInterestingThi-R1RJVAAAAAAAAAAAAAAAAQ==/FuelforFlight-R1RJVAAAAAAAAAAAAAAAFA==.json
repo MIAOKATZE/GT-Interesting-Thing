@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The float core draws on saturation before hunger. Hand in sixteen steaks for eight hearty meals; you keep the core.",
+      "desc:8": "Since early flight burns through hunger, cook a generous stack of steak before taking off. Heads up: clicking §6Detect/Submit§r here §ctakes §516 cooked beef§r from your inventory, so cook extra to keep for the flight.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lFuel for Flight",
+      "name:8": "Stock Up on Flight Rations",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

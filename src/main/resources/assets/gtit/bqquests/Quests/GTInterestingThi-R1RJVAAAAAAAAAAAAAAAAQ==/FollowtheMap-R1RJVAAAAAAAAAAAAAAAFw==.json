@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Open the map for vein or underground-fluid markers. If nothing appears, check VisualProspecting, its map integration and the selected scan mode.",
+      "desc:8": "Once chat confirms a scan succeeded, §6open JourneyMap§r to see all newly revealed §2ore vein or fluid markers§r.\n\nNothing you need nearby? Walk farther out and pulse again—or §6Shift + right-click§r the core to switch resource type.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lFollow the Map",
+      "name:8": "Follow Map Markers",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

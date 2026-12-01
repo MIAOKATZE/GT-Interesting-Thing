@@ -12,9 +12,11 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.miaokatze.miaokatzecore.api.io.AtomicFilePublisher;
 
 /** Filesystem-only stamp persistence, independent of the optional BetterQuesting runtime. */
@@ -27,6 +29,10 @@ final class BqStampFile {
         update(file, stampKey, version, BqStampFile::readExisting);
     }
 
+    static void update(File file, String stampKey, JsonElement version) throws IOException {
+        update(file, stampKey, version, BqStampFile::readExisting);
+    }
+
     @FunctionalInterface
     interface StampReader {
 
@@ -35,10 +41,14 @@ final class BqStampFile {
 
     /** Bounded read seam proves that read failure cannot publish or discard sibling pack metadata. */
     static void update(File file, String stampKey, String version, StampReader reader) throws IOException {
+        update(file, stampKey, new JsonPrimitive(version), reader);
+    }
+
+    private static void update(File file, String stampKey, JsonElement version, StampReader reader) throws IOException {
         JsonObject stamp = reader.read(
             file.toPath()
                 .toAbsolutePath());
-        stamp.addProperty(stampKey, version);
+        stamp.add(stampKey, version);
         write(file, stamp);
     }
 

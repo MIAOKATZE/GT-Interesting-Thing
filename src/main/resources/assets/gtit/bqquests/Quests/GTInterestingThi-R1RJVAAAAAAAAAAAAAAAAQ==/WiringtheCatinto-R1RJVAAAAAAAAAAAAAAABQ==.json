@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Fit one dedicated Neko ME hatch in a casing position and connect it to a powered grid. Convert the old vending hatch in a crafting grid first.",
+      "desc:8": "Once your AE network is running, stop hauling stacks by hand: craft the original Vending Machine ME hatch by itself to turn it into an §3ME Neko Vending Uplink Hatch§r.\n\nReplace one casing per machine and attach a powered ME cable with a §5spare channel§r to pay straight from storage. To push purchases back into ME, toggle §6自动输入 ME · 关§r on in 贸易 (Trades) and confirm—if returns stall, check channels, power, and storage space.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lWiring the Cat into ME",
+      "name:8": "Connect Your Shop to ME",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

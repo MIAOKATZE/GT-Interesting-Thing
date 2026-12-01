@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Keep a bed and a stack of torches from the chest for your first night. You do not need a second unopened gift.",
+      "desc:8": "Inventory tight when you opened the box? Anything that didn't fit stays safely inside—§6free a few slots and right-click again§r to take the rest.\n\nAlong with bread, torches, a bed, and storage, the box hands out §2two random utility rings§r—equip them in your §6ring slots§r to activate their effects.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§2§lUnboxing the Cat's Welcome Kit",
+      "name:8": "Unpack All Gift Items",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

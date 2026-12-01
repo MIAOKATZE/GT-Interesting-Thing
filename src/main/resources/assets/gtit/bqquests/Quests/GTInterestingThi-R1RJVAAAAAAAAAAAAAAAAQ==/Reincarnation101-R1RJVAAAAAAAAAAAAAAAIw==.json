@@ -8,8 +8,8 @@
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
-      "countAsQuest:1": 1,
-      "desc:8": "Reincarnation starts a new world and is limited to private single-player games. Deposit what you want to carry over before confirming. Showing the crystal is enough here.",
+      "countAsQuest:1": 0,
+      "desc:8": "§4§lSecond confirmation permanently deletes this world save!§r\nOnly the bare item carries into a new run—§ccontainer contents, enchantments, and custom names are lost.§r\n\nWhen you're truly ready to start a fresh playthrough with keepsakes, follow three careful steps:\n§6§l1. Open UI§r: In single-player with LAN closed, §6§lright-click§r a §3Reincarnation Crystal§r.\n§6§l2. Unlock & store§r: Spend §516 machine hulls§r of matching tier per column; empty all containers and store at least one item (one per slot).\n§6§l3. Confirm twice§r: Click Confirm Reincarnation once to show the warning on the button, then click again to spend §51 crystal§r, ascend, die, and delete the world.\n\n§oRecipe: §54 Shimmering Neko Coins§r§o + §54 Neko Coins§r§o + §51 diamond§r§o.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§b§lReincarnation 101",
+      "name:8": "§4§lRebirth Deletes This World Save§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

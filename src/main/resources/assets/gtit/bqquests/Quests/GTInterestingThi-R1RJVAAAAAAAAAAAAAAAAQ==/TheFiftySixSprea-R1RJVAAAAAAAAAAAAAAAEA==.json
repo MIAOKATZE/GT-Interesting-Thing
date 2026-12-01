@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The default reverse offer pays 56 coins, eight fewer than the forward price. Each offer tracks its own cooldown; trading back does not reset either timer.",
+      "desc:8": "Short on regular coins in a pinch? On the same §6闪烁猫猫币§r page, pick the reverse offer and click §6交易一次 (Trade once)§r to swap §51 shimmering coin§r for §256 regular coins§r (no cooldown).\n\nA round trip loses §c8 coins§r, so hold onto your shimmering coins if you plan to spend them soon.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lThe Fifty-Six Spread",
+      "name:8": "Change Shimmering Back to Coins",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

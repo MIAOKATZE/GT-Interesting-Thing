@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "One drive bay holds this multichannel unit. Each supported channel has its own contents. An old infinite item cell and fluid cell can be crafted together into the new unit.",
+      "desc:8": "§4§lCrafting with items or fluids inside destroys all stored contents!§r\n\nBefore upgrading, put your old ME Infinity Cell and ME Infinity Fluid Cell into an §3ME IO Port§r set to §6Transfer data to network§r. Confirm both are completely empty, then shapeless-craft them together.\n\nThe new §3Neko Infinity Storage Unit§r takes just one ME Drive slot for §2both items and fluids§r—plus essentia once an essentia channel is installed.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§d§lNeko Infinity Storage Unit",
+      "name:8": "Empty Both Old Cells",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

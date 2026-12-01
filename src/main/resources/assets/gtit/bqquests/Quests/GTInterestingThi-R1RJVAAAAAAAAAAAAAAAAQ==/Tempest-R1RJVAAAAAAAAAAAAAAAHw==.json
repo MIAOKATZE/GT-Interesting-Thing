@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Tempest grants Speed II and Jump Boost II. Try a short jump before sprinting through a mine.",
+      "desc:8": "Need extra zip across ravines? Wear §3Tempest§r in a ring slot for §2Speed II and Jump Boost II§r.\n\n§oTest a small hop in tight tunnels first so you don't overshoot your ledge.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§b§lTempest",
+      "name:8": "Tempest: Sprint & Leap Gaps",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
