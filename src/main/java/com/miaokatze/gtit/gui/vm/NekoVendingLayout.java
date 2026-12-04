@@ -51,18 +51,20 @@ public final class NekoVendingLayout {
         int rightX = w - rightWidth - 8, leftX = 8;
         int leftWidth = rightX - gap - leftX, bodyY = 78;
         // Four real inventory rows occupy 76 px, plus title/insets. Leave a clear footer gutter.
-        int bottomY = h - 123;
+        int bottomY = h - 120;
+        int footerHeight = 18;
+        int inventoryHeight = h - footerHeight - bottomY - gap - 3;
         header = new Rect(0, 0, w, 32);
         tools = new Rect(leftX, 36, leftWidth, 40);
         mainRail = new Rect(182, 4, 228, 24);
         categories = new Rect(leftX, bodyY, category, bottomY - bodyY);
         business = new Rect(leftX + category + gap, bodyY, leftWidth - category - gap, bottomY - bodyY);
         // Put the familiar inventory next to the central divider, not under the far-left navigation.
-        inventory = new Rect(Math.min(rightX - gap - 174, w / 2 - 87), bottomY + gap, 174, 96);
-        detail = new Rect(leftX, bottomY + gap, inventory.x - gap - leftX, 96);
+        inventory = new Rect(Math.min(rightX - gap - 174, w / 2 - 87), bottomY + gap, 174, inventoryHeight);
+        detail = new Rect(leftX, bottomY + gap, inventory.x - gap - leftX, inventoryHeight);
         int actionSpace = rightX - gap - inventory.right() - gap;
         detailActions = actionSpace >= 96
-            ? new Rect(inventory.right() + gap, inventory.y, Math.min(120, actionSpace), 96)
+            ? new Rect(inventory.right() + gap, inventory.y, Math.min(120, actionSpace), inventoryHeight)
             : new Rect(detail.x + 6, detail.bottom() - 27, 96, 20);
         rightPane = new Rect(rightX, 36, rightWidth, h - 58);
         input = new Rect(rightX + 6, 42, rightWidth - 12, 64);
@@ -72,7 +74,7 @@ public final class NekoVendingLayout {
         tradeEditor = new Rect(rightX + 4, 40, rightWidth - 8, 180);
         catalog = new Rect(rightX + 6, 266, rightWidth - 12, h - 294);
         tradeCatalog = new Rect(rightX + 6, 226, rightWidth - 12, h - 254);
-        footer = new Rect(0, h - 18, w, 18);
+        footer = new Rect(0, h - footerHeight, w, footerHeight);
         return changed;
     }
 }
