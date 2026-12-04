@@ -49,6 +49,10 @@ public final class ProbeContext {
         return report.runId;
     }
 
+    public void recordOwnedServerWorld(String path) {
+        report.environment.put("ownedServerWorld", path);
+    }
+
     public int x(int dx) {
         if (Math.abs((long) dx) > 256) throw new IllegalArgumentException("Fixture outside lab canvas");
         return originX + dx;

@@ -116,10 +116,10 @@ public final class TestLabFrameworkTest {
             report.finish();
             SimpleAssert.eq("FAIL", report.status, "Cleanup failure remains visible");
         });
-        tests.put("all 20 native cases retain lanes defaults and real actor requirements", () -> {
+        tests.put("all 22 native cases retain lanes defaults and real actor requirements", () -> {
             TestLabRuntime.registerScenarios();
             java.util.List<com.miaokatze.miaokatzecore.api.testlab.LabCase> catalog = new TestLabModule().cases();
-            SimpleAssert.eq(20, catalog.size(), "Complete catalog");
+            SimpleAssert.eq(22, catalog.size(), "Complete catalog");
             SimpleAssert.eq(
                 8L,
                 catalog.stream()
@@ -146,6 +146,17 @@ public final class TestLabFrameworkTest {
                             c -> id.equals(c.id()) && "server".equals(c.lane())
                                 && !c.defaultSuite()
                                 && !c.requiresRealActor()),
+                    id);
+            }
+            for (String id : new String[] { "native-infinity-exact-prepare", "native-infinity-exact-verify" }) {
+                SimpleAssert.that(
+                    catalog.stream()
+                        .anyMatch(
+                            c -> id.equals(c.id()) && "server".equals(c.lane())
+                                && !c.defaultSuite()
+                                && !c.requiresRealActor()
+                                && c.tags()
+                                    .contains("cross-jvm")),
                     id);
             }
             SimpleAssert.that(!new TestLabModule().ownsWorld(null), "Never claim unrelated/null world");

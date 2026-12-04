@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.infinitycell;
 
+import static com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants.EXACT_STORED_AMOUNT;
+
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -38,6 +40,7 @@ public class DataStorage {
     private IItemList typed;
     // AE precise identity (equals/hashCode) is independent of quantity.
     private Map<IAEStack<?>, Object> snapshotKeys;
+    private Map<IAEStack<?>, InfinityExactAmount> overflowAmounts;
     private final Map<Object, NBTTagCompound> unresolved = new LinkedHashMap<>();
 
     public DataStorage(UUID uuid, StorageChannel channel) {
@@ -136,6 +139,20 @@ public class DataStorage {
         return InfinityCellTransfer.hasStock(stored) && stored.isSameType(request) ? stored.copy() : null;
     }
 
+    InfinityExactAmount overflowAmount(IAEStack<?> stack) {
+        return stack.getStackSize() == Long.MAX_VALUE && overflowAmounts != null ? overflowAmounts.get(stack) : null;
+    }
+
+    void setExactAmount(IAEStack<?> stack, InfinityExactAmount amount) {
+        if (amount.exceedsLong()) {
+            if (overflowAmounts == null) overflowAmounts = new HashMap<>();
+            overflowAmounts.put(stack, amount);
+        } else if (overflowAmounts != null) {
+            overflowAmounts.remove(stack);
+        }
+        stack.setStackSize(amount.visible());
+    }
+
     private IItemList<?> initializedContents() {
         if (isItemChannel()) return this.items;
         if (isFluidChannel()) return this.fluids;
@@ -161,11 +178,11 @@ public class DataStorage {
     }
 
     public void readFromNBT(NBTTagList data) {
-        load(data, true, new LinkedHashMap<>());
+        load(data, true, true, new LinkedHashMap<>());
     }
 
     /** Returns whether the disk representation needs a commit independently of any player operation. */
-    boolean load(NBTTagList data, boolean legacy, Map<Object, NBTTagCompound> committed) {
+    boolean load(NBTTagList data, boolean legacy, boolean allowExact, Map<Object, NBTTagCompound> committed) {
         if (data == null || data.tagCount() == 0) return false;
         final IItemList list = getListFor();
         boolean rewrite = legacy;
@@ -173,17 +190,28 @@ public class DataStorage {
             final NBTTagCompound raw = data.getCompoundTagAt(x);
             final IAEStack stack = decode(raw, legacy);
             final IAEStack<?> existing = stack == null ? null : list.findPrecise(stack);
-            if (stack == null || !canMerge(existing, stack)) {
+            final boolean hasExactField = raw.hasKey(EXACT_STORED_AMOUNT);
+            final InfinityExactAmount exact = hasExactField && allowExact ? decodeExact(raw, stack) : null;
+            if (stack == null || !canMerge(existing, stack) || hasExactField && (exact == null || existing != null)) {
                 final Object key = new Object();
                 final NBTTagCompound original = (NBTTagCompound) raw.copy();
-                unresolved
-                    .put(key, legacy && isItemChannel() ? InfinityItemIdentity.preserveLegacy(original) : original);
+                final NBTTagCompound preserved = legacy && isItemChannel()
+                    ? InfinityItemIdentity.preserveLegacy(original)
+                    : original;
+                if (hasExactField && preserved != original) {
+                    preserved.setTag(
+                        EXACT_STORED_AMOUNT,
+                        original.getTag(EXACT_STORED_AMOUNT)
+                            .copy());
+                }
+                unresolved.put(key, preserved);
                 committed.put(key, original);
                 continue;
             }
             list.add(stack);
             final IAEStack<?> stored = list.findPrecise(stack);
             if (stored == null) throw new IllegalStateException("AE list did not retain an infinity cell entry");
+            if (exact != null) setExactAmount(stored, exact);
             final Object key = existing == null ? snapshotKey(stored) : new Object();
             committed.put(key, (NBTTagCompound) raw.copy());
             if (!rewrite) rewrite = existing != null || !raw.equals(snapshot(stored));
@@ -193,6 +221,18 @@ public class DataStorage {
                 .warn("Retained {} unresolved infinity cell entries in {}/{}", unresolved.size(), uuid, getTypeId());
         }
         return rewrite;
+    }
+
+    private static InfinityExactAmount decodeExact(NBTTagCompound raw, IAEStack<?> projection) {
+        if (projection == null || projection.getStackSize() != Long.MAX_VALUE || !raw.hasKey(EXACT_STORED_AMOUNT, 8)) {
+            return null;
+        }
+        try {
+            final InfinityExactAmount exact = InfinityExactAmount.parse(raw.getString(EXACT_STORED_AMOUNT));
+            return exact.exceedsLong() ? exact : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
     }
 
     private IAEStack<?> decode(NBTTagCompound raw, boolean legacy) {
@@ -230,7 +270,7 @@ public class DataStorage {
 
     Map<Object, NBTTagCompound> snapshotAll() {
         snapshotKeys = null;
-        final Map<Object, NBTTagCompound> result = new LinkedHashMap<>(unresolved);
+        final Map<Object, NBTTagCompound> result = new LinkedHashMap<>();
         final IItemList<?> contents = initializedContents();
         if (contents != null) {
             for (final IAEStack<?> stack : contents) {
@@ -238,13 +278,23 @@ public class DataStorage {
                 if (tag != null) result.put(snapshotKey(stack), tag);
             }
         }
+        // Decode the active record before any retained older duplicate of the same identity.
+        result.putAll(unresolved);
         return result;
     }
 
     NBTTagCompound snapshot(IAEStack<?> stack) {
         if (!hasState(stack)) return null;
         final NBTTagCompound nativeTag = (NBTTagCompound) encode(stack).copy();
-        return isItemChannel() ? InfinityItemIdentity.write((IAEItemStack) stack, nativeTag) : nativeTag;
+        final NBTTagCompound entry = isItemChannel() ? InfinityItemIdentity.write((IAEItemStack) stack, nativeTag)
+            : nativeTag;
+        return writeExact(stack, entry);
+    }
+
+    private NBTTagCompound writeExact(IAEStack<?> stack, NBTTagCompound entry) {
+        final InfinityExactAmount exact = overflowAmount(stack);
+        if (exact != null) entry.setString(EXACT_STORED_AMOUNT, exact.toDecimalString());
+        return entry;
     }
 
     private static boolean hasState(IAEStack<?> stack) {
@@ -259,17 +309,16 @@ public class DataStorage {
 
     NBTTagList writeContents() {
         final NBTTagList out = new NBTTagList();
-        unresolved.values()
-            .forEach(tag -> out.appendTag(tag.copy()));
         final IItemList<?> contents = initializedContents();
-        if (contents == null) {
-            return out;
-        }
-        for (final IAEStack<?> ais : contents) {
-            if (hasState(ais)) {
-                out.appendTag(encode(ais));
+        if (contents != null) {
+            for (final IAEStack<?> stack : contents) {
+                if (hasState(stack)) {
+                    out.appendTag(writeExact(stack, encode(stack)));
+                }
             }
         }
+        unresolved.values()
+            .forEach(tag -> out.appendTag(tag.copy()));
         return out;
     }
 }

@@ -39,7 +39,7 @@ public final class TestLabModule implements LabModule {
             if (ui) tags.addAll(Arrays.asList("dedicated-test-client", "empty-inventory", "client-ui-opt-in"));
             if (id.equals("client-ui-vending")) tags.add("singleplayer");
             if (host) tags.addAll(Arrays.asList("integrated-host", "cross-jvm", "retains-real-reward"));
-            if (id.startsWith("native-persistence-")) tags.add("cross-jvm");
+            if (id.startsWith("native-persistence-") || id.startsWith("native-infinity-exact-")) tags.add("cross-jvm");
             if (id.equals("native-remote-vending-team")) tags.add("empty-server-native-sessions");
             result.add(
                 new LabCase(

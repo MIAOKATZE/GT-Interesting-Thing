@@ -333,7 +333,14 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
         }
         final long capacity = newType ? Math.max(0L, this.getRemainingItemCount() - this.getBytesPerType() * 8L)
             : this.getRemainingItemCount();
-        return InfinityCellTransfer.inject(this.getCellItems(), input, mode, capacity, this::saveChanges);
+        return InfinityCellTransfer.inject(
+            this.getCellItems(),
+            input,
+            mode,
+            capacity,
+            this.storage,
+            this.cellType instanceof ItemNekoInfinityStorageUnit,
+            this::saveChanges);
     }
 
     @Override
@@ -341,7 +348,7 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
         if (request == null || request.getStackSize() <= 0) {
             return null;
         }
-        return InfinityCellTransfer.extract(getCellItems(), request, mode, this::saveChanges);
+        return InfinityCellTransfer.extract(getCellItems(), request, mode, this.storage, this::saveChanges);
     }
 
     private void saveChanges(IAEItemStack changed) {
@@ -366,7 +373,7 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
     @Override
     public IItemList<IAEItemStack> getAvailableItems(IItemList<IAEItemStack> out) {
         for (final IAEItemStack i : this.getCellItems()) {
-            if (InfinityCellTransfer.hasStock(i)) out.add(i);
+            if (InfinityCellTransfer.hasStock(i)) out.add(NetworkStockMerge.contribution(out, i));
         }
         return out;
     }

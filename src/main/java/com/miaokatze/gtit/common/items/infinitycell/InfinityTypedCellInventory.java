@@ -101,7 +101,14 @@ public class InfinityTypedCellInventory<T extends IAEStack<T>> implements IMEInv
         if (input == null || input.getStackSize() <= 0) {
             return input;
         }
-        return InfinityCellTransfer.inject(getContents(), input, mode, Long.MAX_VALUE, this::saveChanges);
+        return InfinityCellTransfer.inject(
+            getContents(),
+            input,
+            mode,
+            Long.MAX_VALUE,
+            this.storage,
+            this.cellItem.getItem() instanceof ItemNekoInfinityStorageUnit,
+            this::saveChanges);
     }
 
     @Override
@@ -109,7 +116,7 @@ public class InfinityTypedCellInventory<T extends IAEStack<T>> implements IMEInv
         if (request == null || request.getStackSize() <= 0) {
             return null;
         }
-        return InfinityCellTransfer.extract(getContents(), request, mode, this::saveChanges);
+        return InfinityCellTransfer.extract(getContents(), request, mode, this.storage, this::saveChanges);
     }
 
     @Override
@@ -128,7 +135,7 @@ public class InfinityTypedCellInventory<T extends IAEStack<T>> implements IMEInv
     @Override
     public IItemList<T> getAvailableItems(IItemList<T> out) {
         for (final T stack : getContents()) {
-            if (InfinityCellTransfer.hasStock(stack)) out.add(stack);
+            if (InfinityCellTransfer.hasStock(stack)) out.add(NetworkStockMerge.contribution(out, stack));
         }
         return out;
     }

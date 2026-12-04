@@ -394,15 +394,16 @@ A long-range ore and fluid prospecting tool that integrates with JourneyMap via 
 
 <p align="center"><img src="README/Infinity%20Cell.png" width="128" alt="[OLD] ME 无限存储元件 / [OLD] ME Infinity Cell"><br><em>[OLD] 移植版两枚 / the two AE2Things-derived legacy cells (still usable, deprecated)</em></p>
 
-GTIT 自有的**多通道**无限容量存储元件：同一枚元件在同一个驱动器槽位里同时向物品、流体以及整合包已注册的第三方通道（源质等）贡献无限容量，各通道内容独立分桶存放。数据外部化存储在全局 WorldSavedData 中，避免 NBT 膨胀。从 AE2Things 移植来的物品版与流体版已降级为 `[OLD]`，仍可正常使用。
+把猫猫无限存储单元装进 ME 驱动器，一个槽位就能同时存物品、流体和整合包支持的源质等资源。照常用 ME 终端存取即可。
 
-An AE2 storage cell of GTIT's own design: **one cell serves every registered channel** — items, fluids and, when the pack registers one, essentia — all from a single drive slot, each kept in its own bucket. Data is externalized to a global WorldSavedData, avoiding NBT bloat. The AE2Things-derived item and fluid cells are now `[OLD]` but still work.
+Install the Neko Infinity Storage Unit in an ME Drive to store items, fluids and any extra channels your pack supports, such as essentia, in one slot. Use your ME terminal as usual to deposit or take resources.
 
-- **Channels / 通道**: 物品 + 流体 + 运行时已注册的第三方通道（源质等）/ items, fluids and any registered third-party type (e.g. essentia)
-- **Capacity / 容量**: 每通道 Integer.MAX\_VALUE 种类型、每类型 1 字节，实际无限
-- **Idle drain / 空闲功耗**: 1 AE/tick（多通道只计一次）
-- **Upgrade slots / 升级卡槽**: 2（物品通道支持分区、模糊、分类卡）
-- **Migration / 迁移**: 两枚 `[OLD]` 旧元件（物品版 + 流体版）可在工作台**无序合成**为 1 枚新单元（不比较 NBT），迁移前请先用 ME-IO 端口转空存量；旧元件每 10 分钟向归属玩家播报所在容器坐标以提示迁移
+1. **容量 / Capacity**。单种物品在 ME 终端上最多显示约 9.22E。到这个数以后，单元仍可继续存取。
+   The ME terminal shows up to about 9.22E of a single item. You can still deposit and withdraw at that reading.
+2. **空闲功耗 / Idle drain**。1 AE/tick（多通道只计一次）/ 1 AE per tick for the whole cell.
+3. **升级卡槽 / Upgrade slots**。2 个（物品通道支持分区、模糊、分类卡）/ Two slots. The item channel supports partitioning, fuzzy and ore dictionary cards.
+4. **迁移 / Migration**。先通过 ME-IO 端口转空物品版和流体版两枚 `[OLD]` 元件，再放进工作台无序合成 1 枚新单元。旧元件每 10 分钟向归属玩家播报所在容器坐标。
+   Empty both `[OLD]` cells at an ME IO Port, then combine the item and fluid cells in a shapeless crafting recipe. Every 10 minutes, old cells tell their owners where to find them.
 
 ### Neko Dimensional Pocket / 猫猫次元口袋
 
@@ -713,7 +714,9 @@ This arrangement applies from **v2.1.11**. The two licenses cover different mate
 
 ## Acknowledgments / 致谢
 
-- **[AE2Things](https://github.com/asdflj/AE2Things)** — The Infinity Cell implementation is adapted from AE2Things' storage cell code (GTNH 2.8.4 version), rewritten for the GTNH 2.9.0 AE2 API.
-  无限存储元件的最初实现移植自 AE2Things 的存储元件代码（GTNH 2.8.4 版本），为 GTNH 2.9.0 AE2 API 重写；v1.8.22 起已被 GTIT 自有的多通道「猫猫无限存储单元」取代，移植版两枚降级为 `[OLD]` 保留。
-- **[VendingMachine](https://github.com/GTNewHorizons/VendingMachine)** — The Neko Vending Machine originated on top of the VendingMachine framework, with custom currency, GUI, and trade logic, before being rebuilt as the independent V2 multiblock on GT5U.
-  猫猫售货机最初基于 VendingMachine 框架构建（自定义货币、界面与交易逻辑），后重构为基于 GT5U 的独立 V2 多方块机器。
+1. **[AE2Things](https://github.com/asdflj/AE2Things)** — The Infinity Cell implementation is adapted from AE2Things' storage cell code (GTNH 2.8.4 version), rewritten for the GTNH 2.9.0 AE2 API.
+   无限存储元件的最初实现移植自 AE2Things 的存储元件代码（GTNH 2.8.4 版本），为 GTNH 2.9.0 AE2 API 重写；v1.8.22 起已被 GTIT 自有的多通道「猫猫无限存储单元」取代，移植版两枚降级为 `[OLD]` 保留。
+2. **[GTNH ECO](https://github.com/Yang120231/GTNH-ECO-1.7.10)** inspired the Neko Infinity Storage Unit's exact counting for very large amounts.
+   猫猫无限存储单元的超大数量精确计数机制参考了 GTNH ECO。
+3. **[VendingMachine](https://github.com/GTNewHorizons/VendingMachine)** — The Neko Vending Machine originated on top of the VendingMachine framework, with custom currency, GUI, and trade logic, before being rebuilt as the independent V2 multiblock on GT5U.
+   猫猫售货机最初基于 VendingMachine 框架构建（自定义货币、界面与交易逻辑），后重构为基于 GT5U 的独立 V2 多方块机器。

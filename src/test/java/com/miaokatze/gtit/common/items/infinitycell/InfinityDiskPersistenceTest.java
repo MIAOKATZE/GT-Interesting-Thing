@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -38,6 +39,7 @@ import appeng.api.storage.data.IItemList;
 import appeng.me.storage.MEInventoryHandler;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
+import appeng.util.item.AEItemStackType;
 
 /** Native AE and Minecraft NBT, with a fresh disk directory for every run. */
 public final class InfinityDiskPersistenceTest {
@@ -52,10 +54,12 @@ public final class InfinityDiskPersistenceTest {
         cpw.mods.fml.server.FMLServerHandler.instance();
         Thread.currentThread()
             .setName("Server thread");
+        NetworkStockMergeTest.run();
         final Path directory = Files.createTempDirectory(Paths.get("."), "snapshot-");
         final String copiedSave = System.getenv("GTIT_LEGACY_WORLD_FIXTURE");
         if (copiedSave != null) verifyExistingSaveCopy(directory, Paths.get(copiedSave));
         verifyIncrementalCommit(directory);
+        verifyExactCommit(Files.createDirectory(directory.resolve("exact-count")));
         verifyBackgroundCommit(Files.createDirectory(directory.resolve("background")));
         verifyNamedIdentity(Files.createDirectory(directory.resolve("identity")));
         verifySealedRetry(Files.createDirectory(directory.resolve("sealed")));
@@ -66,6 +70,165 @@ public final class InfinityDiskPersistenceTest {
             benchmarkSize == null ? 4096 : Integer.parseInt(benchmarkSize));
         System.out.println(
             "InfinityDiskPersistenceTest: automatic migration, dirty UUIDs, interrupted commit and retry passed");
+    }
+
+    private static void verifyExactCommit(Path root) throws Exception {
+        final Path legacy = root.resolve("GTIT_InfinityCellStorage.dat");
+        writeLegacyFixture(legacy);
+        StorageManager manager = StorageManager.open(legacy);
+        final Path directory = root.resolve(StorageManager.storageName());
+        final Path manifest = directory.resolve("manifest.dat");
+        final ItemStack cell = itemCarrier(A, new ItemNekoInfinityStorageUnit());
+        var inventory = new InfinityItemStorageCellInventory(cell, null, null);
+        final IAEItemStack request = iron(1);
+        SimpleAssert.eq(
+            null,
+            inventory.injectItems(iron(1).setStackSize(Long.MAX_VALUE - 64), Actionable.MODULATE, null),
+            "the legacy count and native request reach the largest long exactly");
+        manager.saveDisks();
+        SimpleAssert.eq(
+            2,
+            InfinityDiskFiles.read(manifest)
+                .getInteger("format"),
+            "a full long keeps manifest format 2");
+        final NBTTagCompound earlier = revisions(manifest);
+        final IAEItemStack extra = iron(7);
+        final IItemList<IAEItemStack> prefilled = AEItemStackType.ITEM_STACK_TYPE.createList();
+        prefilled.add(extra);
+        inventory.getAvailableItems(prefilled);
+        SimpleAssert.eq(
+            Long.MAX_VALUE,
+            prefilled.findPrecise(extra)
+                .getStackSize(),
+            "prefilled enumeration saturates");
+        SimpleAssert.eq(null, inventory.injectItems(extra, Actionable.SIMULATE, null), "simulation accepts excess");
+        SimpleAssert.that(!manager.isDirty(), "simulation does not dirty the persisted projection");
+        SimpleAssert.eq(null, inventory.injectItems(extra, Actionable.MODULATE, null), "retain stock beyond long");
+        SimpleAssert.eq(
+            Long.MAX_VALUE,
+            inventory.getAvailableItem(request, 1)
+                .getStackSize(),
+            "single-key cap");
+        SimpleAssert.eq(7L, extra.getStackSize(), "the input remains owned by the caller");
+
+        final Path held = root.resolve("previous-manifest.dat");
+        Files.move(manifest, held);
+        Files.createDirectory(manifest);
+        try {
+            manager.saveDisks();
+            throw new AssertionError("exact counts must not publish with an unavailable manifest");
+        } catch (IOException expected) {
+            SimpleAssert.that(manager.isDirty(), "the exact count batch remains pending for retry");
+        } finally {
+            Files.delete(manifest);
+            Files.move(held, manifest);
+        }
+        SimpleAssert.eq(
+            2,
+            InfinityDiskFiles.read(manifest)
+                .getInteger("format"),
+            "failed commit keeps old format");
+        SimpleAssert.eq(earlier, revisions(manifest), "failed commit keeps the old revisions");
+        manager.saveDisks();
+        SimpleAssert.eq(
+            3,
+            InfinityDiskFiles.read(manifest)
+                .getInteger("format"),
+            "exact payload upgrades the manifest");
+        NBTTagCompound item = committedItem(directory);
+        SimpleAssert.eq("9223372036854775814", item.getString(InfinityCellConstants.EXACT_STORED_AMOUNT), "exact NBT");
+        SimpleAssert.eq(
+            Long.MAX_VALUE,
+            InfinityItemIdentity.read(item, false)
+                .getStackSize(),
+            "native NBT projection");
+        SimpleAssert.eq(revision(earlier, B), revision(revisions(manifest), B), "the other disk keeps its revision");
+        final NBTTagCompound invalid = (NBTTagCompound) item.copy();
+        invalid.setString(InfinityCellConstants.EXACT_STORED_AMOUNT, "-9");
+        final NBTTagList entries = new NBTTagList();
+        entries.appendTag(invalid);
+        final DataStorage isolated = new DataStorage(A, StorageChannel.ITEMS);
+        isolated.load(entries, false, true, new LinkedHashMap<>());
+        SimpleAssert
+            .eq(null, isolated.findAvailable(request), "invalid exact amounts never expose the projected count");
+        SimpleAssert.that(
+            isolated.snapshotAll()
+                .containsValue(invalid),
+            "invalid exact payload remains recoverable");
+        verifyExactRewriteWithDuplicate(item, request);
+
+        manager = StorageManager.open(legacy);
+        inventory = new InfinityItemStorageCellInventory(cell, null, null);
+        SimpleAssert.eq(
+            6L,
+            inventory.extractItems(iron(6), Actionable.MODULATE, null)
+                .getStackSize(),
+            "first debit");
+        SimpleAssert.eq(
+            Long.MAX_VALUE,
+            inventory.getAvailableItem(request, 2)
+                .getStackSize(),
+            "still above long");
+        SimpleAssert.eq(
+            2L,
+            inventory.extractItems(iron(2), Actionable.MODULATE, null)
+                .getStackSize(),
+            "second debit");
+        SimpleAssert.eq(
+            Long.MAX_VALUE - 1,
+            inventory.getAvailableItem(request, 3)
+                .getStackSize(),
+            "downgrade to long");
+        manager.saveDisks();
+        item = committedItem(directory);
+        SimpleAssert.that(!item.hasKey(InfinityCellConstants.EXACT_STORED_AMOUNT), "smaller count removes exact field");
+        SimpleAssert.eq(
+            3,
+            InfinityDiskFiles.read(manifest)
+                .getInteger("format"),
+            "upgraded worlds retain the format");
+        System.out
+            .println("InfinityDiskPersistenceTest: exact amount, atomic format upgrade, restart and downgrade passed");
+    }
+
+    private static void verifyExactRewriteWithDuplicate(NBTTagCompound exactEntry, IAEItemStack sample) {
+        final NBTTagCompound oldActive = (NBTTagCompound) exactEntry.copy();
+        oldActive.removeTag(InfinityCellConstants.EXACT_STORED_AMOUNT);
+        final NBTTagCompound nativeDuplicate = new NBTTagCompound();
+        sample.writeToNBT(nativeDuplicate);
+        final NBTTagCompound duplicate = InfinityItemIdentity.write(sample, nativeDuplicate);
+        final NBTTagList legacy = new NBTTagList();
+        legacy.appendTag(oldActive);
+        legacy.appendTag(duplicate);
+        final DataStorage storage = new DataStorage(A, StorageChannel.ITEMS);
+        storage.load(legacy, false, false, new LinkedHashMap<>());
+        SimpleAssert.that(storage.hasUnresolvedEntries(), "overflowing old duplicate was retained");
+        InfinityCellTransfer
+            .inject(storage.getItems(), sample, Actionable.MODULATE, Long.MAX_VALUE, storage, true, changed -> {});
+        final NBTTagList rewritten = new NBTTagList();
+        storage.snapshotAll()
+            .values()
+            .forEach(rewritten::appendTag);
+        final DataStorage reopened = new DataStorage(A, StorageChannel.ITEMS);
+        reopened.load(rewritten, false, true, new LinkedHashMap<>());
+        final IAEItemStack active = reopened.getItems()
+            .findPrecise(sample);
+        SimpleAssert.eq(
+            "9223372036854775808",
+            reopened.overflowAmount(active)
+                .toDecimalString(),
+            "active exact record");
+        SimpleAssert.that(
+            reopened.snapshotAll()
+                .containsValue(duplicate),
+            "retained duplicate remains recoverable");
+    }
+
+    private static NBTTagCompound committedItem(Path directory) throws IOException {
+        return new InfinityDiskFiles(directory).load()
+            .get(A)
+            .getTagList("item", 10)
+            .getCompoundTagAt(0);
     }
 
     private static void verifyBackgroundCommit(Path root) throws Exception {
@@ -206,7 +369,7 @@ public final class InfinityDiskPersistenceTest {
         items.appendTag(malformed);
         final NBTTagCompound disk = new NBTTagCompound();
         disk.setTag("item", items);
-        new InfinityDiskFiles(dir).save(Collections.singletonMap(A, disk));
+        new InfinityDiskFiles(dir).save(Collections.singletonMap(A, disk), false);
 
         final StorageManager manager = StorageManager.open(old);
         final DataStorage live = manager.getStorage(A.toString(), StorageChannel.ITEMS);
@@ -271,7 +434,7 @@ public final class InfinityDiskPersistenceTest {
         }
         final NBTTagCompound seed = new NBTTagCompound();
         seed.setTag("item", entries);
-        new InfinityDiskFiles(directory).save(Collections.singletonMap(A, seed));
+        new InfinityDiskFiles(directory).save(Collections.singletonMap(A, seed), false);
         final Path manifest = directory.resolve("manifest.dat");
         final NBTTagCompound legacyManifest = InfinityDiskFiles.read(manifest);
         legacyManifest.setInteger("format", 1);
@@ -500,7 +663,11 @@ public final class InfinityDiskPersistenceTest {
     }
 
     private static ItemStack itemCarrier(UUID uuid) {
-        final ItemStack cell = new ItemStack(new ItemInfinityStorageCell());
+        return itemCarrier(uuid, new ItemInfinityStorageCell());
+    }
+
+    private static ItemStack itemCarrier(UUID uuid, ItemInfinityStorageCell item) {
+        final ItemStack cell = new ItemStack(item);
         final NBTTagCompound tag = new NBTTagCompound();
         tag.setString("diskuuid", uuid.toString());
         cell.setTagCompound(tag);

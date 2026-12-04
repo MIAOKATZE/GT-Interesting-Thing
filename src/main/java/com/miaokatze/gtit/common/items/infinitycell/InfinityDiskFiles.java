@@ -30,7 +30,9 @@ import com.miaokatze.gtit.util.AtomicNbtFile;
 final class InfinityDiskFiles {
 
     private static final Logger LOG = LogManager.getLogger("gtit");
-    private static final int FORMAT = 2;
+    private static final int LEGACY_FORMAT = 1;
+    private static final int LONG_FORMAT = 2;
+    private static final int EXACT_FORMAT = 3;
     private static final long NBT_BUDGET = 256L * 1024 * 1024;
     private static final String FORMAT_KEY = "format";
     private static final String DISKS = "disks";
@@ -40,7 +42,7 @@ final class InfinityDiskFiles {
     private final Path manifest;
     private final Set<Path> garbage = new HashSet<>();
     private Map<UUID, UUID> published = new LinkedHashMap<>();
-    private int format = FORMAT;
+    private int format = LONG_FORMAT;
 
     InfinityDiskFiles(Path directory) {
         this.directory = directory;
@@ -51,7 +53,9 @@ final class InfinityDiskFiles {
         if (Files.notExists(manifest)) return null;
         final NBTTagCompound document = read(manifest);
         format = document.getInteger(FORMAT_KEY);
-        if (!document.hasKey(FORMAT_KEY, 3) || (format != 1 && format != FORMAT) || !document.hasKey(DISKS, 10)) {
+        if (!document.hasKey(FORMAT_KEY, 3) || format < LEGACY_FORMAT
+            || format > EXACT_FORMAT
+            || !document.hasKey(DISKS, 10)) {
             throw new IOException("Unknown or invalid infinity cell manifest: " + manifest);
         }
         final Map<UUID, UUID> revisions = new LinkedHashMap<>();
@@ -73,7 +77,11 @@ final class InfinityDiskFiles {
     }
 
     boolean isLegacyFormat() {
-        return format == 1;
+        return format == LEGACY_FORMAT;
+    }
+
+    boolean allowsExactAmounts() {
+        return format == EXACT_FORMAT;
     }
 
     void rejectMissingManifest() throws IOException {
@@ -105,8 +113,8 @@ final class InfinityDiskFiles {
         removeGarbage();
     }
 
-    void save(Map<UUID, NBTTagCompound> changed) throws IOException {
-        publish(stage(changed));
+    void save(Map<UUID, NBTTagCompound> changed, boolean writesExact) throws IOException {
+        publish(stage(changed), writesExact);
     }
 
     Map<UUID, UUID> stage(Map<UUID, NBTTagCompound> changed) throws IOException {
@@ -130,15 +138,16 @@ final class InfinityDiskFiles {
         return next;
     }
 
-    void publish(Map<UUID, UUID> next) throws IOException {
+    private void publish(Map<UUID, UUID> next, boolean writesExact) throws IOException {
         final NBTTagCompound entries = new NBTTagCompound();
         next.forEach((disk, revision) -> entries.setString(disk.toString(), revision.toString()));
         final NBTTagCompound document = new NBTTagCompound();
-        document.setInteger(FORMAT_KEY, FORMAT);
+        final int nextFormat = writesExact || allowsExactAmounts() ? EXACT_FORMAT : LONG_FORMAT;
+        document.setInteger(FORMAT_KEY, nextFormat);
         document.setTag(DISKS, entries);
         AtomicNbtFile.writeCompressedAndSync(document, manifest.toFile(), InfinityDiskFiles::read);
         published = next;
-        format = FORMAT;
+        format = nextFormat;
         removeGarbage();
     }
 
