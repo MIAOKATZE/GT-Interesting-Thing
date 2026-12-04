@@ -147,7 +147,7 @@ public final class VendingSceneWidgets {
             this.view = view;
             this.bridge = bridge;
             background(NekoVendingTheme.PANEL);
-            addTooltipLine("左键选择物品；Shift+左键取回同类全部；右键拖动旋转展示");
+            addTooltipLine(vendingText("camera_help"));
         }
 
         void reset() {
@@ -328,7 +328,7 @@ public final class VendingSceneWidgets {
         GroupList(VendingSceneView view) {
             this.view = view;
             background(NekoVendingTheme.PANEL);
-            addTooltipLine("按物品与 NBT 合并；滚轮浏览，点击联动展示中全部同类");
+            addTooltipLine(vendingText("pickup_summary_hint"));
         }
 
         @Override

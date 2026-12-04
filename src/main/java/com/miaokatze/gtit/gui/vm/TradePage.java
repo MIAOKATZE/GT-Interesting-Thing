@@ -676,7 +676,7 @@ public final class TradePage {
                 .size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
             tabButton.overlay((context, x, y, width, height, theme) -> {
                 if (icon != null) GuiDraw.drawItem(icon, x + 4, y + 4, 16, 16, (int) context.getCurrentDrawingZ());
-                String label = name.length() > 6 ? name.substring(0, 6) + "…" : name;
+                String label = NekoTradeItemDisplayWidget.fit(name, width - 26, .8f);
                 GuiDraw.drawText(
                     label,
                     x + 24,
@@ -691,10 +691,11 @@ public final class TradePage {
                 t.addLine(name);
                 if (page != null && !page.getSourcePresetId()
                     .isEmpty()) {
-                    t.addLine("来源: " + page.getSourcePresetName());
-                    t.addLine("页面: " + page.getSource() + " / " + page.getId());
+                    t.addLine(IKey.lang("gtit.vending.ui.page_source", page.getSourcePresetName()));
+                    t.addLine(IKey.lang("gtit.vending.ui.page_id", page.getSource(), page.getId()));
                 }
-                if (gui.isEditModeActive() && page != null && page.canCreateTrade()) t.addLine("Shift+点击 编辑标签页");
+                if (gui.isEditModeActive() && page != null && page.canCreateTrade())
+                    t.addLine(IKey.lang("gtit.vending.ui.edit_tab_hint"));
             })
                 .tooltipAutoUpdate(true);
             column.child(tabButton);
@@ -734,13 +735,15 @@ public final class TradePage {
             IKey.str(EnumChatFormatting.GREEN + "+"));
         newPageButton.tab(NekoGuiTextures.TAB_LEFT, -1);
         newPageButton.size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
-        styleNativeSubTab(newPageButton, IKey.str("+"), () -> "新建页面");
+        styleNativeSubTab(newPageButton, IKey.str("+"), () -> NekoVendingTheme.text("new_tab"));
         newPageButton.externalMode(() -> false);
         newPageButton.onSelected(gui.pageEditor::beginNew);
         newPageButton.tooltipBuilder(t -> {
             NekoVendingTheme.tooltip(t);
-            t.addLine(IKey.str("新建标签页"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "创建空白标签页（保存时自动分配 ID ≥ 4）"));
+            t.addLine(IKey.lang("gtit.vending.ui.new_tab"));
+            t.addLine(
+                IKey.lang("gtit.vending.ui.new_tab_hint")
+                    .style(IKey.GRAY));
         });
         newPageButton.setEnabledIf(w -> gui.isEditModeActive() && tradeScope == SCOPE_CUSTOM);
         column.child(newPageButton);
@@ -776,11 +779,12 @@ public final class TradePage {
             })
             .tooltipBuilder(t -> {
                 NekoVendingTheme.tooltip(t);
-                t.addLine(IKey.str(step < 0 ? "上一页" : "下一页"));
+                t.addLine(IKey.lang(step < 0 ? "gtit.gui.teams.previous" : "gtit.gui.teams.next"));
                 t.addLine(IKey.dynamic(() -> {
-                    if (step < 0 && tabPage <= 0) return EnumChatFormatting.GRAY + "已是第一页";
-                    if (step > 0 && tabPage >= maxTabPage) return EnumChatFormatting.GRAY + "已是最后一页";
-                    return EnumChatFormatting.GRAY + "第 " + (tabPage + 1) + " / " + (maxTabPage + 1) + " 页";
+                    if (step < 0 && tabPage <= 0) return EnumChatFormatting.GRAY + NekoVendingTheme.text("first_page");
+                    if (step > 0 && tabPage >= maxTabPage)
+                        return EnumChatFormatting.GRAY + NekoVendingTheme.text("last_page");
+                    return EnumChatFormatting.GRAY + NekoVendingTheme.text("page_number", tabPage + 1, maxTabPage + 1);
                 }));
             });
         button.tooltipAutoUpdate(true);
@@ -833,16 +837,8 @@ public final class TradePage {
         button.size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)
             .overlay((context, x, y, width, height, theme) -> {
                 icon.draw(context, x + 4, y + 4, 16, 16, theme);
-                String text = label.get();
-                if (text == null) text = "";
-                if (text.length() > 6) text = text.substring(0, 6) + "…";
-                GuiDraw.drawText(
-                    text,
-                    x + 24,
-                    y + 8,
-                    .8f,
-                    button.isActive() ? NekoVendingTheme.LIGHT : NekoVendingTheme.INK,
-                    false);
+                String text = NekoTradeItemDisplayWidget.fit(label.get(), width - 26, .8f);
+                GuiDraw.drawText(text, x + 24, y + 8, .8f, NekoVendingTheme.INK, false);
             });
     }
 
@@ -901,7 +897,9 @@ public final class TradePage {
                     if (pool != null) {
                         t.addLine(IKey.str(pool.name));
                         if (gui.isEditModeActive()) {
-                            t.addLine(IKey.str(EnumChatFormatting.YELLOW + "Shift+点击 编辑卡池"));
+                            t.addLine(
+                                IKey.lang("gtit.vending.ui.edit_pool_hint")
+                                    .style(IKey.YELLOW));
                         }
                     }
                 });
@@ -915,14 +913,16 @@ public final class TradePage {
                 MAX_POOL_TABS,
                 lotteryPageController,
                 IKey.str(EnumChatFormatting.GREEN + "+"));
-            styleNativeSubTab(newPoolButton, IKey.str("+"), () -> "新建卡池");
+            styleNativeSubTab(newPoolButton, IKey.str("+"), () -> NekoVendingTheme.text("new_pool"));
             // 外部模式：永不选中；点击直接打开新建池编辑面板
             newPoolButton.externalMode(() -> false);
             newPoolButton.onSelected(gui.lotteryPoolEditor::beginNew);
             newPoolButton.tooltipBuilder(t -> {
                 NekoVendingTheme.tooltip(t);
-                t.addLine(IKey.str("新建卡池"));
-                t.addLine(IKey.str(EnumChatFormatting.GRAY + "默认 10 个空奖品槽，可选 4～10 槽"));
+                t.addLine(IKey.lang("gtit.vending.ui.new_pool"));
+                t.addLine(
+                    IKey.lang("gtit.vending.ui.new_pool_hint")
+                        .style(IKey.GRAY));
             });
             newPoolButton.setEnabledIf(w -> gui.isEditModeActive());
             subTabColumn.child(newPoolButton);
@@ -936,25 +936,28 @@ public final class TradePage {
             if (mainTab == MAIN_TAB_SIGNIN) {
                 // 签到「活跃」4 页（与 G2③ 页面顺序一致）：每月签到/连续签到/每日在线/纪念日
                 controller = signInPageController;
-                subTabs = new Object[][] { { 0, NekoGuiTextures.SIGNIN_CELL_SIGNED, "每月签到" },
-                    { 1, NekoGuiTextures.SIGNIN_CHEST_30, "连续签到" }, { 2, NekoGuiTextures.SIGNIN_CELL_REWARD, "每日在线" },
-                    { 3, NekoGuiTextures.FAVOURITE_SPRITE, "纪念日" }, };
+                subTabs = new Object[][] { { 0, NekoGuiTextures.SIGNIN_CELL_SIGNED, "monthly_signin" },
+                    { 1, NekoGuiTextures.SIGNIN_CHEST_30, "signin_streak" },
+                    { 2, NekoGuiTextures.SIGNIN_CELL_REWARD, "daily_playtime" },
+                    { 3, NekoGuiTextures.FAVOURITE_SPRITE, "anniversary" }, };
             } else {
                 // 邮件 5 页（与 G2② 页面顺序一致）：全部/系统/玩家/管理员 + 写邮件入口
                 controller = mailPageController;
-                subTabs = new Object[][] { { 0, NekoGuiTextures.MAIL_ICON_READ, "全部" },
-                    { 1, NekoGuiTextures.MAIL_ICON_UNREAD, "系统" }, { 2, NekoGuiTextures.WALLET_PERSONAL, "玩家" },
-                    { 3, NekoGuiTextures.MAIN_TAB_EDIT, "管理员" }, { 4, NekoGuiTextures.MAIL_WRITE, "写邮件" }, };
+                subTabs = new Object[][] { { 0, NekoGuiTextures.MAIL_ICON_READ, "all_mail" },
+                    { 1, NekoGuiTextures.MAIL_ICON_UNREAD, "system_mail" },
+                    { 2, NekoGuiTextures.WALLET_PERSONAL, "player_mail" },
+                    { 3, NekoGuiTextures.MAIN_TAB_EDIT, "admin_mail" },
+                    { 4, NekoGuiTextures.MAIL_WRITE, "compose_mail" }, };
             }
             for (Object[] tabDef : subTabs) {
                 final int index = (Integer) tabDef[0];
                 final com.cleanroommc.modularui.drawable.UITexture icon = (com.cleanroommc.modularui.drawable.UITexture) tabDef[1];
-                final String name = (String) tabDef[2];
+                final IKey name = IKey.lang("gtit.vending.ui." + tabDef[2]);
                 NekoSubTabButton subTabButton = new NekoSubTabButton(index, controller, icon);
-                styleNativeSubTab(subTabButton, icon, () -> name);
+                styleNativeSubTab(subTabButton, icon, name::get);
                 subTabButton.tooltipBuilder(t -> {
                     NekoVendingTheme.tooltip(t);
-                    t.addLine(IKey.str(name));
+                    t.addLine(name);
                 });
                 // v1.7.6 G2②：邮件页切换 sub-tab（全部/系统/玩家/管理员）时重置列表页码——
                 // 各类型过滤后总页数不同，不重置则翻页行可能短暂显示「当前页 > 总页数」。
@@ -969,13 +972,18 @@ public final class TradePage {
             // 外部模式：永不选中（入口按钮不切换 sub-page，点击直接弹出祝福预设编辑面板）
             if (mainTab == MAIN_TAB_MAIL) {
                 NekoSubTabButton blessingButton = new NekoSubTabButton(5, controller, NekoGuiTextures.MAIL_PAPER);
-                styleNativeSubTab(blessingButton, NekoGuiTextures.MAIL_PAPER, () -> "祝福预设");
+                styleNativeSubTab(
+                    blessingButton,
+                    NekoGuiTextures.MAIL_PAPER,
+                    () -> NekoVendingTheme.text("greeting_presets"));
                 blessingButton.externalMode(() -> false);
                 blessingButton.onSelected(() -> gui.blessingEditor.beginEdit("birthday"));
                 blessingButton.tooltipBuilder(t -> {
                     NekoVendingTheme.tooltip(t);
-                    t.addLine(IKey.str("祝福预设"));
-                    t.addLine(IKey.str(EnumChatFormatting.GRAY + "查看/编辑自动祝福邮件模板"));
+                    t.addLine(IKey.lang("gtit.vending.ui.greeting_presets"));
+                    t.addLine(
+                        IKey.lang("gtit.vending.ui.greeting_presets_hint")
+                            .style(IKey.GRAY));
                 });
                 blessingButton.tooltipAutoUpdate(true);
                 blessingButton.setEnabledIf(w -> gui.isEditModeActive());
@@ -1060,9 +1068,9 @@ public final class TradePage {
                 NekoVendingTheme.tooltip(t);
                 NekoMusicEventHandler handler = NekoMusicEventHandler.getInstance();
                 boolean isEnabled = handler != null && !handler.isMutedByUser();
-                t.addLine(IKey.str(isEnabled ? "BGM: 开启" : "BGM: 关闭"));
-                t.addLine(IKey.str("音量: " + NekoVolumeControlGui.getVolumeAsString() + "%"));
-                t.addLine(IKey.str("Shift+点击 打开音量控制"));
+                t.addLine(IKey.lang(isEnabled ? "gtit.vending.ui.music_on" : "gtit.vending.ui.music_off"));
+                t.addLine(IKey.lang("gtit.vending.ui.volume_percent", NekoVolumeControlGui.getVolumeAsString()));
+                t.addLine(IKey.lang("gtit.vending.ui.volume_hint"));
             });
         gui.volumeButton.tooltipAutoUpdate(true);
 
@@ -1082,10 +1090,11 @@ public final class TradePage {
             .tooltipBuilder(t -> {
                 NekoVendingTheme.tooltip(t);
                 t.addLine(
-                    IKey.str(
-                        "当前: " + gui.getDisplayType()
+                    IKey.lang(
+                        "gtit.vending.ui.current_value",
+                        gui.getDisplayType()
                             .getLocalizedName()));
-                t.addLine(IKey.str("点击切换显示模式"));
+                t.addLine(IKey.lang("gtit.vending.ui.display_hint"));
             });
         displayModeButton.tooltipAutoUpdate(true);
 
@@ -1103,7 +1112,7 @@ public final class TradePage {
             })
             .tooltipBuilder(t -> {
                 NekoVendingTheme.tooltip(t);
-                t.addLine(IKey.str(gui.showCoins ? "隐藏猫猫币" : "显示猫猫币"));
+                t.addLine(IKey.lang(gui.showCoins ? "gtit.vending.ui.hide_wallet" : "gtit.vending.ui.show_wallet"));
             });
         showCoinsButton.tooltipAutoUpdate(true);
 
@@ -1123,10 +1132,11 @@ public final class TradePage {
             .tooltipBuilder(t -> {
                 NekoVendingTheme.tooltip(t);
                 t.addLine(
-                    IKey.str(
-                        "当前: " + gui.getSortMode()
+                    IKey.lang(
+                        "gtit.vending.ui.current_value",
+                        gui.getSortMode()
                             .getLocalizedName()));
-                t.addLine(IKey.str("点击切换排序模式"));
+                t.addLine(IKey.lang("gtit.vending.ui.sort_hint"));
             });
         sortModeButton.tooltipAutoUpdate(true);
 
@@ -1239,7 +1249,7 @@ public final class TradePage {
                 .child(IKey.dynamic(() -> {
                     NekoWalletMode mode = gui.getWalletMode();
                     if (mode == NekoWalletMode.TEAM) {
-                        return "团队钱包";
+                        return NekoVendingTheme.text("team_wallet");
                     }
                     return "";
                 })
@@ -1263,7 +1273,7 @@ public final class TradePage {
                                 true))
                         .overlay(IKey.dynamic(() -> {
                             boolean mode = gui.meOutputModeSync != null && gui.meOutputModeSync.getValue();
-                            return mode ? "自动输入 ME · 开" : "自动输入 ME · 关";
+                            return NekoVendingTheme.text(mode ? "me_output_on" : "me_output_off");
                         })
                             .color(
                                 () -> gui.meOutputModeSync != null && gui.meOutputModeSync.getValue()
@@ -1271,17 +1281,21 @@ public final class TradePage {
                                     : NekoVendingTheme.INK))
                         .tooltipBuilder(t -> {
                             NekoVendingTheme.tooltip(t);
-                            t.addLine(IKey.str("切换产出路径：本地出货槽 ↔ ME 网络"));
+                            t.addLine(IKey.lang("gtit.vending.ui.me_output_hint"));
                             if (gui.hasUplinkSync != null && gui.hasUplinkSync.getValue()) {
-                                t.addLine(IKey.str(EnumChatFormatting.GRAY + "点击弹出确认对话框"));
+                                t.addLine(
+                                    IKey.lang("gtit.vending.ui.confirm_hint")
+                                        .style(IKey.GRAY));
                             }
                         })
                         .tooltipAutoUpdate(true)
                         .onMouseTapped(mouse -> {
                             if (gui.meModeConfirmDialog != null && gui.meModeConfirmPanel != null) {
                                 boolean currentMode = gui.meOutputModeSync != null && gui.meOutputModeSync.getValue();
-                                String message = currentMode ? "确认关闭 ME 自动输入模式？新产出将走本地出货槽"
-                                    : "确认开启 ME 自动输入模式？新产出将通过 Uplink 发送到 ME 网络";
+                                String message = NekoVendingTheme
+                                    .text(currentMode ? "disable_me_output" : "enable_me_output");
+                                gui.meModeConfirmDialog
+                                    .setButtonText(NekoVendingTheme.text("confirm"), NekoVendingTheme.text("cancel"));
                                 gui.meModeConfirmDialog.setParams(message, () -> {
                                     if (gui.meOutputModeSync != null) {
                                         gui.meOutputModeSync.setValue(!currentMode);
@@ -1331,7 +1345,7 @@ public final class TradePage {
         // 如果没有页面，添加占位页面防止崩溃
         if (tradeCategories.isEmpty()) {
             paged.addPage(
-                IKey.str("无可用交易")
+                IKey.lang("gtit.vending.ui.no_offers")
                     .asWidget());
         }
 
@@ -1458,8 +1472,10 @@ public final class TradePage {
             });
         newTradeButton.tooltipBuilder(t -> {
             NekoVendingTheme.tooltip(t);
-            t.addLine(IKey.str("新建交易条目"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "在本标签页尾部追加一条空白交易"));
+            t.addLine(IKey.lang("gtit.vending.ui.new_offer"));
+            t.addLine(
+                IKey.lang("gtit.vending.ui.new_offer_hint")
+                    .style(IKey.GRAY));
         });
         newTradeRow.child(newTradeButton);
         newTradeRow.setEnabledIf(

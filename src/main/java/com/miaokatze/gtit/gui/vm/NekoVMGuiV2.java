@@ -624,7 +624,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                     text -> { if (embeddedNei != null) embeddedNei.setSearch(text); }))
             .autoUpdateOnChange(true)
             .setMaxLength(256)
-            .hintText("搜索物品 / @模组")
+            .hintText(uiText("catalog_search"))
             .setTextColor(NekoVendingTheme.INK)
             .background(NekoVendingTheme.INPUT)
             .left(0)
@@ -634,9 +634,9 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .setEnabledIf(w -> embeddedNei != null && embeddedNei.isActive())
             .tooltipBuilder(
                 t -> NekoVendingTheme.tooltip(t)
-                    .addLine("NEI 原生搜索；右键清空；支持 Ctrl+A/C/V、中文输入")
-                    .addLine("其他搜索前缀遵循当前 NEI 设置")
-                    .addLine("左键选取或按住拖到编辑槽；右键选取 1 个；Esc 取消选取"));
+                    .addLine(IKey.lang("gtit.vending.ui.catalog_search_hint"))
+                    .addLine(IKey.lang("gtit.vending.ui.catalog_prefix_hint"))
+                    .addLine(IKey.lang("gtit.vending.ui.catalog_pick_hint")));
         catalog.child(catalogSearchInput);
         catalog.child(
             new TextFieldWidget().name("nekoCatalogQuantity")
@@ -651,13 +651,13 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 .setEnabledIf(w -> embeddedNei != null && embeddedNei.isActive())
                 .tooltipBuilder(
                     t -> NekoVendingTheme.tooltip(t)
-                        .addLine("选取数量：1～2147483647（离开输入框后生效）")
-                        .addLine("交易槽使用此数量；抽奖幻影槽保留原堆叠上限和同物品增减规则")
-                        .addLine("选取后可连续配置多个槽；点击空白或按 Esc 取消")));
+                        .addLine(IKey.lang("gtit.vending.ui.catalog_qty_hint", Integer.MAX_VALUE))
+                        .addLine(IKey.lang("gtit.vending.ui.catalog_qty_limits"))
+                        .addLine(IKey.lang("gtit.vending.ui.catalog_pick_repeat"))));
         panel.child(place(catalog, this::activeCatalog));
         panel.child(
             place(
-                IKey.str("NEI 未安装\n目录不可用；仍可从背包光标编辑上方物品槽")
+                IKey.lang("gtit.vending.ui.catalog_unavailable")
                     .color(NekoVendingTheme.MUTED)
                     .asWidget()
                     .background(NekoVendingTheme.PANEL)

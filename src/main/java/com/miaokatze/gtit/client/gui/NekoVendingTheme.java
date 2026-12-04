@@ -6,11 +6,14 @@ package com.miaokatze.gtit.client.gui;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
+import net.minecraft.util.StatCollector;
+
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
+import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 
 import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
 import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
@@ -42,6 +45,25 @@ public final class NekoVendingTheme {
     public static final IDrawable SHIMMER_WALLET = WALLET;
 
     private NekoVendingTheme() {}
+
+    public static String text(String key, Object... arguments) {
+        String langKey = "gtit.vending.ui." + key;
+        return arguments.length == 0 ? StatCollector.translateToLocal(langKey)
+            : StatCollector.translateToLocalFormatted(langKey, arguments);
+    }
+
+    /**
+     * These player-facing names follow the item language, including in a detached preview without item registration.
+     */
+    public static String coinName(String currencyId, String fallback) {
+        if (NekoCurrencyRegistrar.NEKO_ID.equals(currencyId)) {
+            return StatCollector.translateToLocal("item.neko_coin.name");
+        }
+        if (NekoCurrencyRegistrar.SHIMMERING_NEKO_ID.equals(currencyId)) {
+            return StatCollector.translateToLocal("item.shimmering_neko_coin.name");
+        }
+        return fallback;
+    }
 
     /** Small stepped corners and a restrained pixel bevel, rather than stretching noisy paper textures. */
     public static IDrawable surface(int fill, int border) {

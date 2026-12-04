@@ -902,6 +902,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
             } else {
                 page.child(
                     new UtilityControls.Field().value(value)
+                        .name("trade-preset-draft-" + key)
                         .setMaxLength(max)
                         .autoUpdateOnChange(true)
                         .background(NekoVendingTheme.INPUT)

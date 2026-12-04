@@ -50,7 +50,7 @@ public enum NekoSortMode {
      */
     public String getLocalizedName() {
         return IKey.lang("gtit.gui.display_sort_" + this.mode)
-            .toString();
+            .get();
     }
 
     /**

@@ -50,7 +50,7 @@ public enum NekoDisplayType {
      */
     public String getLocalizedName() {
         return IKey.lang("gtit.gui.display_mode_" + this.type)
-            .toString();
+            .get();
     }
 
     /**

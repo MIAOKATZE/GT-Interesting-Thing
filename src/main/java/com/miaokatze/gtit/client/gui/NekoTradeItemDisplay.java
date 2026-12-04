@@ -7,11 +7,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeDefinition;
@@ -280,10 +282,15 @@ public class NekoTradeItemDisplay {
             return true;
         }
 
-        for (String id : getCurrencyCosts().keySet())
-            if (com.miaokatze.gtit.currency.NekoCurrencyRegistrar.getDisplayName(id)
-                .toLowerCase(java.util.Locale.ROOT)
-                .contains(searchText)) return true;
+        for (String id : getCurrencyCosts().keySet()) {
+            String original = NekoCurrencyRegistrar.getDisplayName(id);
+            if (NekoVendingTheme.coinName(id, original)
+                .toLowerCase(Locale.ROOT)
+                .contains(searchText)
+                || original.toLowerCase(Locale.ROOT)
+                    .contains(searchText))
+                return true;
+        }
         for (NekoBigItemStack slot : outputs) if (choiceMatchesSearch(slot, searchText)) return true;
         for (NekoBigItemStack slot : inputs) if (choiceMatchesSearch(slot, searchText)) return true;
 

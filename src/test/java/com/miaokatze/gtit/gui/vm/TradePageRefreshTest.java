@@ -8,6 +8,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplay;
+import com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget;
+import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.trade.NekoPageConfig;
 import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
@@ -199,20 +201,27 @@ public final class TradePageRefreshTest {
             timed.getCooldownRemaining() == 12 && timed.getOneTimeStatusKey()
                 .isEmpty(),
             "Positive cooldown seconds retain the original display path");
-        check(
-            "已售罄".equals(com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget.nativeStatus(onceDisplay)),
-            "The approved sold-out label is driven by explicit redemption, not missing currency");
         timed.setBqLocked(true);
-        check(
-            "LOCKED".equals(com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget.nativeStatus(timed)),
-            "BQ lock takes precedence over a live cooldown");
+        verifyStatusPrecedence("en_US", "Sold out", "Locked", onceDisplay, timed);
+        verifyStatusPrecedence("zh_CN", "已售罄", "未解锁", onceDisplay, timed);
         timed.setBqLocked(false);
         check(
-            "12s".equals(com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget.nativeStatus(timed)),
+            "12s".equals(NekoTradeItemDisplayWidget.nativeStatus(timed)),
             "Native row samples the current cooldown value");
         check(
-            "2.1G".equals(com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget.compactQuantity(Integer.MAX_VALUE)),
+            "2.1G".equals(NekoTradeItemDisplayWidget.compactQuantity(Integer.MAX_VALUE)),
             "Large display counts stay bounded without changing their real quantity");
         System.out.println("TradePageRefreshTest: explicit three-source and existing display checks passed");
+    }
+
+    private static void verifyStatusPrecedence(String locale, String soldOut, String locked,
+        NekoTradeItemDisplay redeemed, NekoTradeItemDisplay coolingDown) throws Exception {
+        MinecraftTestBootstrap.loadGtitLanguage(locale);
+        check(
+            soldOut.equals(NekoTradeItemDisplayWidget.nativeStatus(redeemed)),
+            locale + " sold-out label takes precedence over a stale ready flag");
+        check(
+            locked.equals(NekoTradeItemDisplayWidget.nativeStatus(coolingDown)),
+            locale + " BQ lock takes precedence over a live cooldown");
     }
 }

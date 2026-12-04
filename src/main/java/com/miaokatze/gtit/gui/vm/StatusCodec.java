@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketBuffer;
+import net.minecraft.util.StatCollector;
 
 import com.cleanroommc.modularui.network.NetworkUtils;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
@@ -377,18 +378,16 @@ public final class StatusCodec {
      */
     public static String getCategoryName(NekoTradeCategory category) {
         if (category == null) {
-            return "未知";
+            category = NekoTradeCategory.UNKNOWN;
         }
-        if (category.isFavourites()) {
-            return "收藏";
-        }
-        if (category.isUnknown()) {
-            return "未知";
+        if (category.isFavourites() || category.isUnknown()) {
+            return StatCollector.translateToLocal(category.getUnlocalizedName());
         }
 
         // 动态标签页：使用 NekoPageRegistry 中的配置名称
-        String pageName = NekoPageRegistry.getPageName(category.getTabId());
-        if (pageName != null && !pageName.isEmpty() && !"未知".equals(pageName)) {
+        var page = NekoPageRegistry.getPage(category.getTabId());
+        String pageName = page == null ? null : page.getName();
+        if (pageName != null && !pageName.isEmpty()) {
             return pageName;
         }
         return category.getKey();

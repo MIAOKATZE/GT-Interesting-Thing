@@ -421,16 +421,12 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
             // Keep wallet payment icons above the veil so neither ordinary nor shiny cost becomes invisible.
             NekoGuiTextures.OVERLAY_COOLDOWN.draw(context, 2, rowY - 1, width - 4, 23, theme.getTheme());
             drawRequirements(6, rowY, geometry.inputWidth, context);
-            String headline = display.isOneTimeRedeemed() ? "已售罄"
-                : display.isBqLocked() ? "LOCKED" : formatCooldown(display.getCooldownRemaining());
             int headlineWidth = Math.max(1, width - geometry.outputX - 4);
-            float headlineScale = Math.min(
-                1.4f,
-                headlineWidth / (float) Math.max(1, Minecraft.getMinecraft().fontRenderer.getStringWidth(headline)));
-            int headlineX = geometry.outputX + (headlineWidth
-                - (int) (Minecraft.getMinecraft().fontRenderer.getStringWidth(headline) * headlineScale)) / 2;
+            int textWidth = Minecraft.getMinecraft().fontRenderer.getStringWidth(status);
+            float headlineScale = Math.min(1.4f, headlineWidth / (float) Math.max(1, textWidth));
+            int headlineX = geometry.outputX + (headlineWidth - (int) (textWidth * headlineScale)) / 2;
             GuiDraw.drawRect(geometry.outputX - 1, rowY + 2, headlineWidth + 2, 17, 0xd927382b);
-            GuiDraw.drawText(headline, headlineX, rowY + 5, headlineScale, ink, true);
+            GuiDraw.drawText(status, headlineX, rowY + 5, headlineScale, ink, true);
         }
         if (display.isFavourite())
             NekoGuiTextures.FAVOURITE_SPRITE.draw(context, width - 10, statusY + 1, 7, 7, theme.getTheme());
@@ -444,12 +440,12 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
 
     public static String nativeStatus(NekoTradeItemDisplay display) {
         if (display == null) return "";
-        return display.isOneTimeRedeemed() ? "已售罄"
-            : display.isBqLocked() ? "LOCKED"
-                : display.getCooldownRemaining() > 0 ? formatCooldown(display.getCooldownRemaining())
-                    : display.isTradeable() ? "可交易"
-                        : display.getTradeFailure()
-                            .isEmpty() ? "条件未满足" : display.getTradeFailure();
+        if (display.isOneTimeRedeemed()) return NekoVendingTheme.text("trade_sold_out");
+        if (display.isBqLocked()) return NekoVendingTheme.text("trade_locked");
+        if (display.getCooldownRemaining() > 0) return formatCooldown(display.getCooldownRemaining());
+        if (display.isTradeable()) return NekoVendingTheme.text("trade_ready");
+        String failure = display.getTradeFailure();
+        return failure.isEmpty() ? NekoVendingTheme.text("trade_unavailable") : failure;
     }
 
     /** Display abbreviation only; complete exact long quantities remain in the detail and tooltip. */
@@ -495,7 +491,13 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
                 context);
         }
         drawOverflow(strip, x, y);
-        if (total == 0) GuiDraw.drawText(fit("无需求", available, .7f), x, y + 5, .7f, NekoVendingTheme.MUTED, false);
+        if (total == 0) GuiDraw.drawText(
+            fit(NekoVendingTheme.text("trade_free"), available, .7f),
+            x,
+            y + 5,
+            .7f,
+            NekoVendingTheme.MUTED,
+            false);
     }
 
     private void drawToken(ItemStack stack, long amount, int x, int y, ModularGuiContext context) {
@@ -569,7 +571,7 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
                 COLOR_LOCKED,
                 TILE_ITEM_WIDTH);
         } else if (display.isBqLocked()) {
-            drawCenteredText("LOCKED", 9, 1.0f, COLOR_LOCKED, TILE_ITEM_WIDTH);
+            drawCenteredText(NekoVendingTheme.text("trade_locked"), 9, 1.0f, COLOR_LOCKED, TILE_ITEM_WIDTH);
         }
 
         // --- 冷却秒数文字（青色，冷却中且非锁定时）---
@@ -652,7 +654,7 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
                 COLOR_LOCKED,
                 LIST_ITEM_WIDTH);
         } else if (display.isBqLocked()) {
-            drawCenteredText("LOCKED", 4, 0.9f, COLOR_LOCKED, LIST_ITEM_WIDTH);
+            drawCenteredText(NekoVendingTheme.text("trade_locked"), 4, 0.9f, COLOR_LOCKED, LIST_ITEM_WIDTH);
         }
 
         // --- 冷却秒数文字（青色，冷却中且非锁定时）---

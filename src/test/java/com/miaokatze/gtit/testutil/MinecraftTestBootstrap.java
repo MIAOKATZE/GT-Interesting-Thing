@@ -3,10 +3,22 @@
 
 package com.miaokatze.gtit.testutil;
 
+import java.io.IOException;
+import java.util.Objects;
+
+import net.minecraft.util.StringTranslate;
+
 /** 实际 Forge/原版注册表初始化；子加载器与既有贸易回归相同，避免用桩件替代 NBT/物品。 */
 public final class MinecraftTestBootstrap {
 
     private MinecraftTestBootstrap() {}
+
+    public static void loadGtitLanguage(String locale) throws IOException {
+        String path = "/assets/gtit/lang/" + locale + ".lang";
+        try (var language = Objects.requireNonNull(MinecraftTestBootstrap.class.getResourceAsStream(path), path)) {
+            StringTranslate.inject(language);
+        }
+    }
 
     public static boolean enter(Class<?> suite, String[] args) throws Exception {
         return enter(suite, args, new String[0]);

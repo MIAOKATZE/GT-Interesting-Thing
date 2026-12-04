@@ -103,29 +103,41 @@ public final class NekoTradePresentationTest {
                     !label.startsWith("-") && label.length() <= 5,
                     "long compact amount fits a coin token: " + amount);
             }
-            mixed.setBqLocked(true);
-            check(
-                NekoTradeItemDisplayWidget.nativeStatus(mixed)
-                    .startsWith("LOCKED"),
-                "BQ lock is explicit");
-            mixed.setBqLocked(false);
-            mixed.setCooldownRemaining(28800);
-            check(
-                NekoTradeItemDisplayWidget.nativeStatus(mixed)
-                    .contains("8h 0m"),
-                "cooldown remains seconds, not ticks");
-            mixed.setCooldownRemaining(0);
-            mixed.setTradeable(false);
-            check(
-                NekoTradeItemDisplayWidget.nativeStatus(mixed)
-                    .equals("条件未满足"),
-                "missing requirement is explicit");
-            System.out
-                .println("NekoTradePresentationTest: ordinary/shiny/mixed costs, snapshot identity and status passed");
+            verifyTradeLabels(
+                mixed,
+                "en_US",
+                "Locked",
+                "Requirements not met",
+                "Ready to trade",
+                "Sold out",
+                "shimmering neko coin");
+            verifyTradeLabels(mixed, "zh_CN", "未解锁", "条件未满足", "可交易", "已售罄", "闪烁猫猫币");
+            System.out.println("NekoTradePresentationTest: costs, snapshot identity and en_US/zh_CN status passed");
         } finally {
             NekoCurrencyRegistrar.nekoCoinItem = oldOrdinary;
             NekoCurrencyRegistrar.shimmeringNekoCoinItem = oldShiny;
         }
+    }
+
+    private static void verifyTradeLabels(NekoTradeItemDisplay trade, String locale, String locked, String missing,
+        String ready, String soldOut, String coinQuery) throws Exception {
+        MinecraftTestBootstrap.loadGtitLanguage(locale);
+        check(trade.satisfiesSearch(coinQuery), locale + " localized wallet requirement is searchable");
+        check(trade.satisfiesSearch("猫猫币"), locale + " existing wallet search still matches");
+        trade.setOneTimeOnly(false);
+        trade.setTradeable(true);
+        trade.setBqLocked(true);
+        check(locked.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " BQ lock takes precedence");
+        trade.setBqLocked(false);
+        trade.setCooldownRemaining(28800);
+        check("8h 0m".equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " cooldown uses seconds");
+        trade.setCooldownRemaining(0);
+        check(ready.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " ready status");
+        trade.setTradeable(false);
+        check(missing.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " missing requirement status");
+        trade.setOneTimeOnly(true);
+        trade.setOneTimeRedeemed(true);
+        check(soldOut.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " one-time redemption status");
     }
 
     private static void check(boolean value, String message) {

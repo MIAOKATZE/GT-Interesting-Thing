@@ -142,7 +142,7 @@ public final class NekoVendingTooltip {
                 width,
                 NekoCurrencyRegistrar.getItemStack(currency.getKey(), 1),
                 currency.getValue(),
-                NekoCurrencyRegistrar.getDisplayName(currency.getKey()) + " · " + tr("wallet"),
+                NekoVendingTheme.coinName(currency.getKey(), currency.getKey()) + " · " + tr("wallet"),
                 0xffaa8138);
         }
         if (trade.hasInputs()) {

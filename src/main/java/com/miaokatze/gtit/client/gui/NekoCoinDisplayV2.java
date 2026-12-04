@@ -5,15 +5,17 @@ package com.miaokatze.gtit.client.gui;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
 
 import org.lwjgl.input.Keyboard;
 
 import com.cleanroommc.modularui.api.GuiAxis;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
+import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetThemeEntry;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
@@ -71,6 +73,7 @@ public class NekoCoinDisplayV2 extends Flow {
      */
     public NekoCoinDisplayV2(PanelSyncManager syncManager, String currencyId, String displayName) {
         super(GuiAxis.X);
+        Supplier<String> coinName = () -> NekoVendingTheme.coinName(currencyId, displayName);
 
         // 查找余额同步值（服务端通过 "nekoCoinAmount_" + currencyId 注册 IntSyncValue）
         this.coinSyncValue = (IntSyncValue) syncManager
@@ -85,7 +88,7 @@ public class NekoCoinDisplayV2 extends Flow {
             .top(2)
             .tooltipBuilder(
                 t -> NekoVendingTheme.tooltip(t)
-                    .addLine(displayName + " · " + coinSyncValue.getValue()))
+                    .addLine(coinName.get() + " · " + coinSyncValue.getValue()))
             .tooltipAutoUpdate(true)
             .background(new IDrawable[0]); // 无背景（隐藏物品槽默认背景）
 
@@ -137,18 +140,20 @@ public class NekoCoinDisplayV2 extends Flow {
             builder.clearText();
             NekoVendingTheme.tooltip((com.cleanroommc.modularui.screen.RichTooltip) builder);
             // 第一行：余额 + 货币名称
-            builder.addLine(this.coinSyncValue.getValue() + " " + displayName);
+            builder.addLine(this.coinSyncValue.getValue() + " " + coinName.get());
             // ME 网络余额行（阶段 6）：仅当 meAmountSupplier 已注入且余额 > 0 时显示
             if (meAmountSupplier != null) {
                 int meAmt = meAmountSupplier.getAsInt();
                 if (meAmt > 0) {
-                    builder.addLine(IKey.str(EnumChatFormatting.LIGHT_PURPLE + "ME 网络: " + meAmt));
+                    builder.addLine(
+                        IKey.lang("gtit.vending.ui.wallet_me_balance", meAmt)
+                            .style(IKey.LIGHT_PURPLE));
                 }
             }
             builder.emptyLine();
             // 提示行：灰色斜体（复刻 VM 的 eject_hint 样式）
             builder.addLine(
-                IKey.str("Shift 点击弹出全部 / Ctrl 点击弹出一组")
+                IKey.lang("gtit.vending.ui.wallet_withdraw_hint")
                     .style(IKey.GRAY, IKey.ITALIC));
             builder.setAutoUpdate(true);
         });
@@ -170,10 +175,14 @@ public class NekoCoinDisplayV2 extends Flow {
             .tooltipDynamic(builder -> {
                 builder.clearText();
                 NekoVendingTheme.tooltip((com.cleanroommc.modularui.screen.RichTooltip) builder);
-                builder.addLine(IKey.str(EnumChatFormatting.LIGHT_PURPLE + "从 ME 网络导入" + displayName));
+                builder.addLine(
+                    IKey.lang("gtit.vending.ui.wallet_import", coinName.get())
+                        .style(IKey.LIGHT_PURPLE));
                 if (meImportAmountSupplier != null) {
                     int meAmt = meImportAmountSupplier.getAsInt();
-                    builder.addLine(IKey.str(EnumChatFormatting.GRAY + "ME 余额: " + meAmt));
+                    builder.addLine(
+                        IKey.lang("gtit.vending.ui.wallet_me_balance", meAmt)
+                            .style(IKey.GRAY));
                 }
                 builder.setAutoUpdate(true);
             });
@@ -182,14 +191,15 @@ public class NekoCoinDisplayV2 extends Flow {
 
         // ==================== 组装 ====================
         // 布局：图标(22px) + 余额数字 + 弹出按钮(12px) + ME导入按钮(12px)
-        this.child(
-            IKey.str(displayName)
-                .color(NekoVendingTheme.MUTED)
-                .asWidget()
-                .scale(.6f)
-                .left(26)
-                .top(3)
-                .width(48))
+        this.child(new IDrawable.DrawableWidget((context, x, y, width, height, theme) -> {
+            String label = coinName.get();
+            var font = Minecraft.getMinecraft().fontRenderer;
+            float scale = Math.min(1, width / (float) Math.max(1, font.getStringWidth(label)));
+            int top = y + (height - Math.round(font.FONT_HEIGHT * scale)) / 2;
+            GuiDraw.drawText(label, x, top, scale, NekoVendingTheme.INK, false);
+        }).left(26)
+            .top(1)
+            .size(79, 10))
             .child(iconWidget)
             .child(this.coinAmount)
             .child(
