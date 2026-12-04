@@ -57,11 +57,11 @@ public final class InfinityCellTransferTest {
             });
 
         Stack inject(Stack input, Actionable mode, long capacity) {
-            return InfinityCellTransfer.inject(list, input, mode, capacity, changed -> saves++);
+            return InfinityCellTransfer.inject(list, input, mode, capacity, null, false, changed -> saves++);
         }
 
         Stack extract(long amount, Actionable mode) {
-            return InfinityCellTransfer.extract(list, stack(amount), mode, changed -> saves++);
+            return InfinityCellTransfer.extract(list, stack(amount), mode, null, changed -> saves++);
         }
     }
 
@@ -70,6 +70,7 @@ public final class InfinityCellTransferTest {
     }
 
     public static void main(String[] args) {
+        InfinityExactAmountTest.run();
         Cell cell = new Cell();
         Stack offered = stack(Long.MAX_VALUE);
         Stack simulated = cell.inject(offered, Actionable.SIMULATE, Long.MAX_VALUE - 8);

@@ -27,5 +27,7 @@ public final class NativeProbeScenarios {
         TestLabRuntime.register(new NativePersistenceScenario(false));
         TestLabRuntime.register(new IOPortDrainScenario(false));
         TestLabRuntime.register(new IOPortDrainScenario(true));
+        TestLabRuntime.register(new ExactInfinityStockScenario(true));
+        TestLabRuntime.register(new ExactInfinityStockScenario(false));
     }
 }

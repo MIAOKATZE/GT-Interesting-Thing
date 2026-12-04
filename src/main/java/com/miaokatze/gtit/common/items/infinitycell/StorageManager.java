@@ -163,7 +163,7 @@ public class StorageManager extends WorldSavedData {
         final StorageManager manager = new StorageManager(DATA_NAME, files);
         final Map<UUID, NBTTagCompound> committed = files.load();
         if (committed != null) {
-            manager.loadDisks(committed, files.isLegacyFormat(), true);
+            manager.loadDisks(committed, files.isLegacyFormat(), files.allowsExactAmounts(), true);
             if (files.isLegacyFormat()) manager.upgradeFormat();
             files.removeAbandonedRevisions();
             retireLegacyFile(legacyFile);
@@ -171,7 +171,7 @@ public class StorageManager extends WorldSavedData {
             final NBTTagCompound root = InfinityDiskFiles.read(legacyFile);
             if (!root.hasKey("data", 10)) throw new IOException("Missing infinity cell payload in " + legacyFile);
             final Map<UUID, NBTTagCompound> legacy = InfinityLegacyData.read(root.getCompoundTag("data"));
-            manager.loadDisks(legacy, true, true);
+            manager.loadDisks(legacy, true, false, true);
             manager.upgradeFormat();
             files.removeAbandonedRevisions();
             retireLegacyFile(legacyFile);
@@ -183,7 +183,7 @@ public class StorageManager extends WorldSavedData {
     }
 
     private void upgradeFormat() throws IOException {
-        if (dirtyDisks.isEmpty()) diskFiles.save(Collections.emptyMap());
+        if (dirtyDisks.isEmpty()) diskFiles.save(Collections.emptyMap(), false);
         else saveDisks();
     }
 
@@ -401,7 +401,7 @@ public class StorageManager extends WorldSavedData {
         final UUID diskId = uid;
         final String typeId = type.getId();
         if (Platform.isServer()) {
-            final Disk disk = disks.computeIfAbsent(diskId, ignored -> new Disk());
+            final Disk disk = disks.computeIfAbsent(diskId, ignored -> new Disk(true));
             final DataStorage storage = disk.getOrCreate(diskId, type);
             if (disk.resolvedChannel) {
                 postChanges(storage);
@@ -460,7 +460,7 @@ public class StorageManager extends WorldSavedData {
     public void readFromNBT(NBTTagCompound data) {
         try {
             final Set<UUID> previous = new LinkedHashSet<>(disks.keySet());
-            loadDisks(InfinityLegacyData.read(data), true, false);
+            loadDisks(InfinityLegacyData.read(data), true, true, false);
             if (diskFiles != null) {
                 previous.addAll(disks.keySet());
                 previous.forEach(
@@ -473,12 +473,13 @@ public class StorageManager extends WorldSavedData {
         }
     }
 
-    private void loadDisks(Map<UUID, NBTTagCompound> data, boolean legacy, boolean seedSnapshots) throws IOException {
+    private void loadDisks(Map<UUID, NBTTagCompound> data, boolean legacy, boolean allowExact, boolean seedSnapshots)
+        throws IOException {
         final Map<UUID, Disk> loaded = new LinkedHashMap<>();
         for (final Map.Entry<UUID, NBTTagCompound> record : data.entrySet()) {
             final UUID uuid = record.getKey();
             final NBTTagCompound contents = record.getValue();
-            final Disk disk = new Disk();
+            final Disk disk = new Disk(allowExact);
             boolean rewrite = legacy;
             final Map<String, Map<Object, NBTTagCompound>> baseline = new LinkedHashMap<>();
             for (final String typeId : contents.func_150296_c()) {
@@ -491,7 +492,7 @@ public class StorageManager extends WorldSavedData {
                 } else {
                     final Map<Object, NBTTagCompound> entries = new LinkedHashMap<>();
                     final DataStorage storage = new DataStorage(uuid, type);
-                    rewrite |= storage.load(list, legacy, entries);
+                    rewrite |= storage.load(list, legacy, allowExact, entries);
                     disk.channels.put(typeId, storage);
                     if (!entries.isEmpty()) baseline.put(typeId, entries);
                 }
@@ -587,13 +588,18 @@ public class StorageManager extends WorldSavedData {
 
         final Map<String, DataStorage> channels = new ConcurrentHashMap<>();
         final Map<String, NBTTagList> unresolved = new LinkedHashMap<>();
+        final boolean allowExact;
         boolean resolvedChannel;
+
+        Disk(boolean allowExact) {
+            this.allowExact = allowExact;
+        }
 
         DataStorage getOrCreate(UUID uuid, IAEStackType<?> type) {
             return channels.computeIfAbsent(type.getId(), id -> {
                 final NBTTagList raw = unresolved.get(id);
                 final DataStorage storage = new DataStorage(uuid, type);
-                storage.load(raw, false, new LinkedHashMap<>());
+                storage.load(raw, false, allowExact, new LinkedHashMap<>());
                 if (raw != null) {
                     unresolved.remove(id);
                     resolvedChannel = true;

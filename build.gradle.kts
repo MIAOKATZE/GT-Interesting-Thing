@@ -180,7 +180,7 @@ tasks.named("check") { dependsOn("runPocketFluidClickTest") }
 
 tasks.register<JavaExec>("runInfinityCellTransferTest") {
     group = "verification"
-    description = "Checks exact long-count conservation across infinite-cell channels."
+    description = "Checks exact-amount arithmetic and native-request conservation across infinite-cell channels."
     mainClass = "com.miaokatze.gtit.common.items.infinitycell.InfinityCellTransferTest"
     classpath = storeTestRuntimeClasspath
     classpath += configurations.detachedConfiguration(dependencies.create("it.unimi.dsi:fastutil:8.5.18"))
@@ -262,7 +262,7 @@ tasks.named("check") { dependsOn("runInfinityCellClientQueryTest") }
 
 tasks.register<JavaExec>("runInfinityDiskPersistenceTest") {
     group = "verification"
-    description = "Checks automatic legacy migration, incremental commits and interrupted saves."
+    description = "Checks legacy migration, exact-count commits, interrupted saves and AE storage merges."
     mainClass = "com.miaokatze.gtit.common.items.infinitycell.InfinityDiskPersistenceTest"
     classpath = storeTestRuntimeClasspath + sourceSets.getByName("main").compileClasspath + neiTestRuntimeClasspath
     javaLauncher.set(javaToolchains.launcherFor {

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.infinitycell;
 
+import static com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants.EXACT_STORED_AMOUNT;
+
 import java.io.IOException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -40,20 +42,26 @@ final class InfinityDiskSnapshots {
     void save(Map<UUID, Update> updates) throws IOException {
         final Map<UUID, Map<String, Map<Object, NBTTagCompound>>> next = new LinkedHashMap<>();
         final Map<UUID, NBTTagCompound> records = new LinkedHashMap<>();
-        updates.forEach((uuid, update) -> {
+        boolean writesExact = false;
+        for (final Map.Entry<UUID, Update> change : updates.entrySet()) {
+            final UUID uuid = change.getKey();
+            final Update update = change.getValue();
             final Map<String, Map<Object, NBTTagCompound>> disk = update.replace ? update.channels
                 : merge(committed.getOrDefault(uuid, Collections.emptyMap()), update.channels);
             next.put(uuid, disk);
             final NBTTagCompound record = new NBTTagCompound();
-            disk.forEach((type, entries) -> {
+            for (final Map.Entry<String, Map<Object, NBTTagCompound>> channel : disk.entrySet()) {
                 final NBTTagList list = new NBTTagList();
-                entries.values()
-                    .forEach(list::appendTag);
-                record.setTag(type, list);
-            });
+                for (final NBTTagCompound entry : channel.getValue()
+                    .values()) {
+                    list.appendTag(entry);
+                    writesExact |= entry.hasKey(EXACT_STORED_AMOUNT);
+                }
+                record.setTag(channel.getKey(), list);
+            }
             records.put(uuid, record);
-        });
-        files.save(records);
+        }
+        files.save(records, writesExact);
         // A failed publication must leave the base used for the next attempt unchanged.
         next.forEach((uuid, disk) -> {
             if (disk.isEmpty()) committed.remove(uuid);

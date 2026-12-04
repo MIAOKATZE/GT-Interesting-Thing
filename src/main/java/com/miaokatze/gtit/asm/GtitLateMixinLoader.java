@@ -72,7 +72,7 @@ public class GtitLateMixinLoader implements ILateMixinLoader {
     /**
      * 仅在 AE2 存在时施加的 mixin 列表（相对 json 的 {@code package} 的点号子包名）。
      * <p>
-     * 驱动器、ME 箱与 IO 端口三枚。前两枚解决「登记侧」——让一个元件的<b>每个</b>已注册 {@code IAEStackType}
+     * 驱动器、ME 箱与 IO 端口的 Mixin。其中前两枚解决「登记侧」——让一个元件的<b>每个</b>已注册 {@code IAEStackType}
      * 都各自持有一份独立 handler 进入网格；第三枚 {@code ae2.MixinTileIOPort} 解决「搬运侧」——
      * {@code TileIOPort#getInv}（:488-502）原本用单值 {@code cachedInventory} 只缓存第一个命中的通道，
      * 现按该元件命中的全部通道做每 tick 轮转。
@@ -83,10 +83,16 @@ public class GtitLateMixinLoader implements ILateMixinLoader {
      * 全部由这同一个 {@code inv} 派生；而 {@code transferContents} 的 {@code src}/{@code destination}
      * 是 :418/:420 传入的形参，:528 的 SIMULATE 与 :538 的 MODULATE 读的就是这对形参，中途不再查任何缓存。
      * 故「一次 {@code getInv} 返回一个自洽 handler」即足以杜绝跨通道错投，无需重写 tick 循环。
-     * 任何解析异常都不取消原生实现，直接退回原生单通道行为。
+     * 另有三枚 Mixin 在各自的原生库存快照归并入口将正库存封顶于 long 上限。
      */
-    private static final List<String> AE2_MIXINS = Collections
-        .unmodifiableList(Arrays.asList("ae2.MixinTileDrive", "ae2.MixinTileChest", "ae2.MixinTileIOPort"));
+    private static final List<String> AE2_MIXINS = Collections.unmodifiableList(
+        Arrays.asList(
+            "ae2.MixinTileDrive",
+            "ae2.MixinTileChest",
+            "ae2.MixinTileIOPort",
+            "ae2.MixinNetworkInventoryHandler",
+            "ae2.MixinNetworkItemList",
+            "ae2.MixinNetworkMonitor"));
 
     @Override
     public String getMixinConfig() {

@@ -19,4 +19,5 @@ public class InfinityCellConstants {
     public static final String ITEM_COUNT_TAG = "ic";
     public static final String FLUID_TYPE_TAG = "ft";
     public static final String FLUID_COUNT_TAG = "fc";
+    static final String EXACT_STORED_AMOUNT = "gtitExactStoredAmount";
 }

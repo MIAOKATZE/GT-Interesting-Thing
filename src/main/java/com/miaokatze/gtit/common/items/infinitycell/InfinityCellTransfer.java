@@ -9,7 +9,7 @@ import appeng.api.config.Actionable;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IItemList;
 
-/** Shared signed-long boundary for all infinite-cell channels; excess remains with the caller. */
+/** Applies native-sized AE requests to the backing inventory and returns unaccepted input. */
 final class InfinityCellTransfer {
 
     private InfinityCellTransfer() {}
@@ -19,14 +19,23 @@ final class InfinityCellTransfer {
     }
 
     static <T extends IAEStack<T>> T inject(IItemList<T> contents, T input, Actionable mode, long capacity,
-        Consumer<T> save) {
+        DataStorage storage, boolean exactCounts, Consumer<T> save) {
         if (input == null || input.getStackSize() <= 0) {
             return input;
         }
         final T stored = contents.findPrecise(input);
         final long current = stored == null ? 0L : Math.max(0L, stored.getStackSize());
-        final long accepted = Math
-            .min(input.getStackSize(), Math.min(Math.max(0L, capacity), Long.MAX_VALUE - current));
+        long accepted = Math.min(input.getStackSize(), Math.max(0L, capacity));
+        InfinityExactAmount exact = null;
+        if (accepted > Long.MAX_VALUE - current) {
+            if (exactCounts) {
+                final InfinityExactAmount previous = storage.overflowAmount(stored);
+                exact = previous == null ? InfinityExactAmount.of(current) : previous;
+                accepted = Math.min(accepted, exact.remainingPersistableCapacity());
+            } else {
+                accepted = Long.MAX_VALUE - current;
+            }
+        }
         if (accepted <= 0) {
             return input;
         }
@@ -42,14 +51,19 @@ final class InfinityCellTransfer {
                 contents.add(added);
                 save.accept(contents.findPrecise(added));
             } else {
-                stored.setStackSize(current + accepted);
+                if (exact == null) {
+                    stored.setStackSize(current + accepted);
+                } else {
+                    storage.setExactAmount(stored, exact.add(accepted));
+                }
                 save.accept(stored);
             }
         }
         return remainder;
     }
 
-    static <T extends IAEStack<T>> T extract(IItemList<T> contents, T request, Actionable mode, Consumer<T> save) {
+    static <T extends IAEStack<T>> T extract(IItemList<T> contents, T request, Actionable mode, DataStorage storage,
+        Consumer<T> save) {
         if (request == null || request.getStackSize() <= 0) {
             return null;
         }
@@ -61,7 +75,12 @@ final class InfinityCellTransfer {
         final T result = stored.copy();
         result.setStackSize(removed);
         if (mode == Actionable.MODULATE) {
-            stored.setStackSize(stored.getStackSize() - removed);
+            final InfinityExactAmount exact = storage == null ? null : storage.overflowAmount(stored);
+            if (exact == null) {
+                stored.setStackSize(stored.getStackSize() - removed);
+            } else {
+                storage.setExactAmount(stored, exact.subtract(removed));
+            }
             save.accept(stored);
         }
         return result;

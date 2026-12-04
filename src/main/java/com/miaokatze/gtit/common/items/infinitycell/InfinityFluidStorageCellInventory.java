@@ -74,7 +74,8 @@ public class InfinityFluidStorageCellInventory implements ITFluidCellInventory, 
             && !this.canHoldNewFluid()) {
             return input;
         }
-        return InfinityCellTransfer.inject(this.getCellFluids(), input, mode, Long.MAX_VALUE, this::saveChanges);
+        return InfinityCellTransfer
+            .inject(this.getCellFluids(), input, mode, Long.MAX_VALUE, this.storage, false, this::saveChanges);
     }
 
     @Override
@@ -82,7 +83,7 @@ public class InfinityFluidStorageCellInventory implements ITFluidCellInventory, 
         if (request == null || request.getStackSize() <= 0) {
             return null;
         }
-        return InfinityCellTransfer.extract(getCellFluids(), request, mode, this::saveChanges);
+        return InfinityCellTransfer.extract(getCellFluids(), request, mode, this.storage, this::saveChanges);
     }
 
     private void saveChanges(IAEFluidStack changed) {
@@ -107,7 +108,7 @@ public class InfinityFluidStorageCellInventory implements ITFluidCellInventory, 
     @Override
     public IItemList<IAEFluidStack> getAvailableItems(IItemList<IAEFluidStack> out) {
         for (final IAEFluidStack i : this.getCellFluids()) {
-            if (InfinityCellTransfer.hasStock(i)) out.add(i);
+            if (InfinityCellTransfer.hasStock(i)) out.add(NetworkStockMerge.contribution(out, i));
         }
         return out;
     }
