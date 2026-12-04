@@ -102,7 +102,7 @@ public final class IoColumnPanel {
 
         ParentWidget<?> input = gui.place(new ParentWidget<>(), () -> local(gui.vendingLayout().input));
         input.child(
-            IKey.str("IN · 实体输入")
+            IKey.lang("gtit.vending.ui.inputs")
                 .color(NekoVendingTheme.MUTED)
                 .asWidget()
                 .pos(0, 4));
@@ -127,27 +127,29 @@ public final class IoColumnPanel {
             input.child(itemSlot);
         }
         input.child(
-            NekoVendingTheme.button(
-                () -> "弹出输入",
-                () -> gui.coinOps.getEjectItemsSync()
-                    .setValue(true))
+            NekoVendingTheme
+                .button(
+                    () -> net.minecraft.util.StatCollector.translateToLocal("gtit.vending.ui.eject_input"),
+                    () -> gui.coinOps.getEjectItemsSync()
+                        .setValue(true))
                 .right(72)
                 .top(0)
                 .size(68, 19)
-                .addTooltipLine("把输入物品送往出货流程；不清空输出库存"));
+                .addTooltipLine(net.minecraft.util.StatCollector.translateToLocal("gtit.vending.ui.eject_input_hint")));
         input.child(
-            NekoVendingTheme.button(
-                () -> "弹出两币",
-                () -> gui.coinOps.getEjectAllCoinsSync()
-                    .setValue(true))
+            NekoVendingTheme
+                .button(
+                    () -> net.minecraft.util.StatCollector.translateToLocal("gtit.vending.ui.eject_coins"),
+                    () -> gui.coinOps.getEjectAllCoinsSync()
+                        .setValue(true))
                 .right(0)
                 .top(0)
                 .size(68, 19)
-                .addTooltipLine("弹出当前钱包的所有猫猫币"));
+                .addTooltipLine(net.minecraft.util.StatCollector.translateToLocal("gtit.vending.ui.eject_coins_hint")));
         input.setEnabledIf(w -> !gui.isEditModeActive());
         root.child(input);
         root.child(
-            IKey.str("MiaoVision · 出货展示")
+            IKey.lang("gtit.vending.ui.pickup")
                 .color(NekoVendingTheme.INK)
                 .asWidget()
                 .pos(8, 73)
@@ -157,7 +159,7 @@ public final class IoColumnPanel {
         root.child(sceneMount);
         root.child(outputStatsMount);
         root.child(
-            IKey.str("选择左侧交易，编辑当前真实页面")
+            IKey.lang("gtit.vending.ui.edit_hint")
                 .color(NekoVendingTheme.MUTED)
                 .asWidget()
                 .pos(9, 8)

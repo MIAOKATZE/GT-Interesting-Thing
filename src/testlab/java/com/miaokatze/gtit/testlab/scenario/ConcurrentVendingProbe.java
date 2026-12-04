@@ -30,6 +30,8 @@ import com.miaokatze.gtit.common.items.terminal.NekoVendingTarget;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.gui.vm.StatusCodec.TradeKey;
+import com.miaokatze.gtit.gui.vm.StatusCodec.TradeStatus;
 import com.miaokatze.gtit.testlab.ProbeContext;
 import com.miaokatze.gtit.testlab.ProbeTask;
 import com.miaokatze.gtit.trade.NekoWalletManager;
@@ -268,8 +270,7 @@ final class ConcurrentVendingProbe {
             } catch (IllegalAccessException failure) {
                 throw new IllegalStateException("Cannot prepare owned formed fixture", failure);
             }
-            String ready = group.getId() + ":0:true";
-            boolean aReady = status(first).contains(ready), bReady = status(second).contains(ready);
+            boolean aReady = tradeable(first), bReady = tradeable(second);
             initiallyReady = PlayerLookup.isCurrentSession(a) && PlayerLookup.isCurrentSession(
                 b) && first.container.canInteractWith(a) && second.container.canInteractWith(b) && aReady && bReady;
             context.check(
@@ -332,7 +333,7 @@ final class ConcurrentVendingProbe {
                 && history(b) == 0;
             context.check(
                 "concurrent-peer-status-same-tick",
-                firstCompleted && status(second).contains(group.getId() + ":0:false"),
+                firstCompleted && !tradeable(second),
                 "B's cached readiness changes after A, BEFORE B's own callback can dirty the revision; " + facts());
         }
 
@@ -423,10 +424,20 @@ final class ConcurrentVendingProbe {
             }
         }
 
-        private String status(View view) {
-            StringSyncValue value = view.value("nekoV2TradeableStatus");
-            value.updateCacheFromSource(false);
-            return value.getStringValue();
+        private boolean tradeable(View view) {
+            var handler = view.main.findSyncHandlerNullable("nekoV2TradeStatusRows", 0);
+            if (handler == null) throw new IllegalStateException("Missing the production trade-row sync handler");
+            handler.detectAndSendChanges(true);
+            try {
+                Object codec = NativeFixtures.field(handler, "this$0");
+                var published = (java.util.Map<?, ?>) NativeFixtures.field(codec, "publishedRows");
+                var status = (TradeStatus) published.get(new TradeKey(group.getId(), 0));
+                if (status == null)
+                    throw new IllegalStateException("The production sync handler did not publish the fixture row");
+                return status.tradeable();
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("Cannot inspect the published trade state", failure);
+            }
         }
 
         private String result(View view) {

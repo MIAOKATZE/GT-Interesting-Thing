@@ -52,6 +52,9 @@ public final class TerminalMailPage {
     public static final int PAGE_WIDTH = TerminalGui.CONTENT_WIDTH;
     /** 页高 */
     public static final int PAGE_HEIGHT = TerminalGui.CONTENT_HEIGHT;
+    private static final int TARGET_W = 108;
+    private static final int FORM_X = TARGET_W + 16;
+    private static final int FORM_W = PAGE_WIDTH - FORM_X - 4;
 
     // ==================== 布局常量（页内局部坐标） ====================
 
@@ -70,41 +73,41 @@ public final class TerminalMailPage {
     /** 表单标签列宽 */
     private static final int LABEL_W = 34;
     /** 表单输入框 X */
-    private static final int FIELD_X = 38;
+    private static final int FIELD_X = 54;
     /** 表单输入框宽 */
-    private static final int FIELD_W = PAGE_WIDTH - FIELD_X - 6;
+    private static final int FIELD_W = FORM_W - FIELD_X - 6;
     /** 输入框高 */
     private static final int FIELD_H = 12;
 
     /** 标签行 Y */
-    private static final int TITLE_Y = 81;
+    private static final int TITLE_Y = 24;
     /** 正文行 Y */
-    private static final int BODY_Y = 95;
+    private static final int BODY_Y = 41;
     /** 奖励ID 行 Y */
-    private static final int REWARD_ID_Y = 109;
+    private static final int REWARD_ID_Y = 58;
     /** 附件说明行 Y */
-    private static final int HINT_Y = 124;
+    private static final int HINT_Y = 75;
 
     /** 按钮行 1 Y（发送邮件 / 查询模板） */
-    private static final int BTN_ROW1_Y = 134;
+    private static final int BTN_ROW1_Y = 92;
     /** 按钮行 2 Y（设置首登模板 / 清除首登模板） */
-    private static final int BTN_ROW2_Y = 152;
+    private static final int BTN_ROW2_Y = 112;
     /** 按钮行 3 Y（发布一次性奖励，整行） */
-    private static final int BTN_ROW3_Y = 170;
+    private static final int BTN_ROW3_Y = 132;
     /** 常规按钮宽/高 */
-    private static final int BTN_W = (PAGE_WIDTH - 18) / 2;
+    private static final int BTN_W = (FORM_W - 18) / 2;
     private static final int BTN_H = 16;
     /** 整行按钮宽 */
-    private static final int BTN_FULL_W = PAGE_WIDTH - 12;
+    private static final int BTN_FULL_W = FORM_W - 12;
 
     /** 模板信息区标题行 Y */
-    private static final int TEMPLATE_HEADER_Y = 188;
+    private static final int TEMPLATE_HEADER_Y = 91;
     /** 模板信息-标题行 Y */
-    private static final int TEMPLATE_TITLE_Y = 198;
+    private static final int TEMPLATE_TITLE_Y = 111;
     /** 模板信息-正文行 Y */
-    private static final int TEMPLATE_BODY_Y = 207;
+    private static final int TEMPLATE_BODY_Y = 126;
     /** 模板信息-附件行 Y */
-    private static final int TEMPLATE_ATTACH_Y = 216;
+    private static final int TEMPLATE_ATTACH_Y = 142;
 
     /** 动作发送冷却（毫秒，客户端防抖，防连点重复发包；MailGui 同款 1.5s） */
     private static final long ACTION_COOLDOWN_MS = 1500L;
@@ -173,13 +176,18 @@ public final class TerminalMailPage {
      */
     public static IWidget createPage(PagedWidget.Controller controller) {
         ParentWidget<?> page = new ParentWidget<>().size(PAGE_WIDTH, PAGE_HEIGHT);
+        page.child(UtilityUiStyle.section(0, 0, TARGET_W + 8, PAGE_HEIGHT));
+        page.child(UtilityUiStyle.section(FORM_X - 4, 0, FORM_W + 8, PAGE_HEIGHT));
         page.child(
-            new TextWidget<>(IKey.str("邮件管理")).pos(0, 0)
-                .size(PAGE_WIDTH, 12)
-                .textAlign(Alignment.Center)
-                .color(UtilityUiStyle.TEXT)
-                .shadow(false));
-
+            IKey.lang("gtit.terminal.ui.recipients")
+                .asWidget()
+                .pos(6, 5)
+                .size(TARGET_W, 12));
+        page.child(
+            IKey.lang("gtit.terminal.ui.mail")
+                .asWidget()
+                .pos(FORM_X + 4, 5)
+                .size(FORM_W, 12));
         page.child(createTargetSection()); // 目标玩家选择区
         page.child(createFormSection()); // 标题/正文/奖励ID 输入 + 附件说明
         page.child(createButtonSection()); // 五个动作按钮
@@ -192,8 +200,8 @@ public final class TerminalMailPage {
 
     /** 目标行 + 在线玩家列表（4 行热区）+ 翻页行 */
     private static IWidget createTargetSection() {
-        ParentWidget<?> section = new ParentWidget<>().pos(0, 14)
-            .size(PAGE_WIDTH, PLAYER_PAGER_Y + PAGER_BTN_H);
+        ParentWidget<?> section = new ParentWidget<>().pos(4, 19)
+            .size(TARGET_W, PLAYER_PAGER_Y + PAGER_BTN_H);
 
         // 目标标签 + 选中玩家显示
         section.child(
@@ -205,15 +213,15 @@ public final class TerminalMailPage {
             new TextWidget<>(
                 IKey.dynamic(
                     () -> selectedPlayer.isEmpty() ? EnumChatFormatting.DARK_GRAY + HINT_NO_SELECTION
-                        : EnumChatFormatting.DARK_GREEN + selectedPlayer)).pos(FIELD_X, 1)
-                            .size(FIELD_W, 9)
+                        : EnumChatFormatting.DARK_GREEN + selectedPlayer)).pos(34, 1)
+                            .size(TARGET_W - 36, 9)
                             .scale(0.8f)
                             .shadow(false));
 
         // 空列表提示（仅快照为空时显示）
         section.child(
             new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + HINT_NO_PLAYERS)).pos(0, 26)
-                .size(PAGE_WIDTH, 9)
+                .size(TARGET_W, 9)
                 .textAlign(Alignment.Center)
                 .scale(0.8f)
                 .shadow(false)
@@ -225,13 +233,12 @@ public final class TerminalMailPage {
             int y = PLAYERS_Y + index * PLAYER_ROW_H;
             section.child(
                 new TerminalButton().pos(0, y)
-                    .size(PAGE_WIDTH, PLAYER_ROW_H - 1)
+                    .size(TARGET_W, PLAYER_ROW_H - 1)
                     .selected(() -> selectedPlayer.equals(playerAt(index)))
                     .overlay(IKey.dynamic(() -> {
                         String name = playerAt(index);
                         if (name == null) return "";
-                        return name.equals(selectedPlayer) ? EnumChatFormatting.GREEN + name
-                            : EnumChatFormatting.WHITE + name;
+                        return name.equals(selectedPlayer) ? EnumChatFormatting.GREEN + name : name;
                     }))
                     .onMouseTapped(mouse -> {
                         String name = playerAt(index);
@@ -245,7 +252,7 @@ public final class TerminalMailPage {
         }
 
         // 翻页行：上一页 / 页码 / 下一页
-        int pagerX = (PAGE_WIDTH - (PAGER_BTN_W * 2 + 22)) / 2;
+        int pagerX = (TARGET_W - (PAGER_BTN_W * 2 + 22)) / 2;
         section.child(
             new TerminalButton().pos(pagerX, PLAYER_PAGER_Y)
                 .size(PAGER_BTN_W, PAGER_BTN_H)
@@ -288,8 +295,8 @@ public final class TerminalMailPage {
 
     /** 标题/正文/奖励ID 三行输入框（草稿绑定）+ 附件说明行 */
     private static IWidget createFormSection() {
-        ParentWidget<?> section = new ParentWidget<>().pos(0, 0)
-            .size(PAGE_WIDTH, PAGE_HEIGHT);
+        ParentWidget<?> section = new ParentWidget<>().pos(FORM_X, 0)
+            .size(FORM_W, PAGE_HEIGHT);
 
         // 标题
         section.child(
@@ -301,8 +308,7 @@ public final class TerminalMailPage {
             .value(new StringValue.Dynamic(() -> draftTitle, val -> draftTitle = val))
             .setMaxLength(TerminalActionPacket.MAX_TEXT1_LENGTH);
         titleField.pos(FIELD_X, TITLE_Y)
-            .size(FIELD_W, FIELD_H)
-            .background(UtilityUiStyle.INPUT);
+            .size(FIELD_W, FIELD_H);
         titleField.tooltipBuilder(t -> {
             t.addLine(IKey.str("邮件标题（必填）"));
             t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + TerminalActionPacket.MAX_TEXT1_LENGTH + " 字符"));
@@ -320,8 +326,7 @@ public final class TerminalMailPage {
             .value(new StringValue.Dynamic(() -> draftBody, val -> draftBody = val))
             .setMaxLength(TerminalActionPacket.MAX_TEXT2_LENGTH);
         bodyField.pos(FIELD_X, BODY_Y)
-            .size(FIELD_W, FIELD_H)
-            .background(UtilityUiStyle.INPUT);
+            .size(FIELD_W, FIELD_H);
         bodyField.tooltipBuilder(t -> {
             t.addLine(IKey.str("邮件正文（单行输入，可留空）"));
             t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + TerminalActionPacket.MAX_TEXT2_LENGTH + " 字符"));
@@ -339,8 +344,7 @@ public final class TerminalMailPage {
             .value(new StringValue.Dynamic(() -> draftRewardId, val -> draftRewardId = val))
             .setMaxLength(TerminalActionPacket.MAX_TEXT3_LENGTH);
         rewardIdField.pos(FIELD_X, REWARD_ID_Y)
-            .size(FIELD_W, FIELD_H)
-            .background(UtilityUiStyle.INPUT);
+            .size(FIELD_W, FIELD_H);
         rewardIdField.tooltipBuilder(t -> {
             t.addLine(IKey.str("全服一次性奖励的防重 ID（发布时必填）"));
             t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + TerminalActionPacket.MAX_TEXT3_LENGTH + " 字符"));
@@ -351,7 +355,7 @@ public final class TerminalMailPage {
         // 附件说明（附件在服务端读取管理员手持物品，客户端不传物品数据）
         section.child(
             new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + HINT_ATTACHMENT)).pos(2, HINT_Y)
-                .size(PAGE_WIDTH - 4, 8)
+                .size(FORM_W - 4, 8)
                 .scale(0.65f)
                 .shadow(false));
 
@@ -362,8 +366,8 @@ public final class TerminalMailPage {
 
     /** 五个动作按钮：发送 / 查询 / 设置首登 / 清除首登（确认）/ 发布一次性（确认） */
     private static IWidget createButtonSection() {
-        ParentWidget<?> section = new ParentWidget<>().pos(0, 0)
-            .size(PAGE_WIDTH, PAGE_HEIGHT);
+        ParentWidget<?> section = new ParentWidget<>().pos(FORM_X, 0)
+            .size(FORM_W, PAGE_HEIGHT);
 
         // 发送邮件（目标 = 选中玩家；未选中不发包）
         section.child(
@@ -389,7 +393,7 @@ public final class TerminalMailPage {
 
         // 查询模板（服务端推送首登模板到信息区）
         section.child(
-            new TerminalButton().pos(PAGE_WIDTH - BTN_W - 6, BTN_ROW1_Y)
+            new TerminalButton().pos(FORM_W - BTN_W - 6, BTN_ROW1_Y)
                 .size(BTN_W, BTN_H)
                 .available(TerminalMailPage::actionReady)
                 .overlay(IKey.str(BTN_QUERY))
@@ -421,7 +425,7 @@ public final class TerminalMailPage {
                         "")));
 
         // 清除首登模板（二次确认；未确认不发包）
-        ButtonWidget<?> clearBtn = new TerminalButton().pos(PAGE_WIDTH - BTN_W - 6, BTN_ROW2_Y)
+        ButtonWidget<?> clearBtn = new TerminalButton().pos(FORM_W - BTN_W - 6, BTN_ROW2_Y)
             .size(BTN_W, BTN_H)
             .available(TerminalMailPage::actionReady)
             .overlay(IKey.str(BTN_FIRST_CLEAR));
@@ -477,12 +481,12 @@ public final class TerminalMailPage {
 
     /** 首登模板信息区：标题/正文首行/是否带附件（IKey.dynamic 绑定客户端缓存） */
     private static IWidget createTemplateSection() {
-        ParentWidget<?> section = new ParentWidget<>().pos(0, 0)
-            .size(PAGE_WIDTH, PAGE_HEIGHT);
+        ParentWidget<?> section = new ParentWidget<>().pos(4, 0)
+            .size(TARGET_W, PAGE_HEIGHT);
 
         section.child(
             new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + TEMPLATE_HEADER)).pos(0, TEMPLATE_HEADER_Y)
-                .size(PAGE_WIDTH, 9)
+                .size(TARGET_W, 9)
                 .textAlign(Alignment.Center)
                 .scale(0.75f)
                 .shadow(false));
@@ -491,17 +495,14 @@ public final class TerminalMailPage {
                 IKey.dynamic(
                     () -> EnumChatFormatting.DARK_GRAY + "标题: "
                         + (TerminalClientData.getMailTemplateTitle()
-                            .isEmpty()
-                                ? EnumChatFormatting.DARK_GRAY + TEMPLATE_EMPTY
-                                : TerminalGui
-                                    .fitLine(TerminalClientData.getMailTemplateTitle(), PAGE_WIDTH - 38, 0.8f))))
-                                        .pos(4, TEMPLATE_TITLE_Y)
-                                        .size(PAGE_WIDTH - 8, 9)
-                                        .scale(0.8f)
-                                        .tooltipBuilder(
-                                            t -> t.addLine(IKey.str(TerminalClientData.getMailTemplateTitle())))
-                                        .tooltipAutoUpdate(true)
-                                        .shadow(false));
+                            .isEmpty() ? EnumChatFormatting.DARK_GRAY + TEMPLATE_EMPTY
+                                : TerminalGui.fitLine(TerminalClientData.getMailTemplateTitle(), TARGET_W - 38, 0.8f))))
+                                    .pos(4, TEMPLATE_TITLE_Y)
+                                    .size(TARGET_W - 8, 9)
+                                    .scale(0.8f)
+                                    .tooltipBuilder(t -> t.addLine(IKey.str(TerminalClientData.getMailTemplateTitle())))
+                                    .tooltipAutoUpdate(true)
+                                    .shadow(false));
         section.child(
             new TextWidget<>(
                 IKey.dynamic(
@@ -511,9 +512,9 @@ public final class TerminalMailPage {
                                 ? EnumChatFormatting.DARK_GRAY + TEMPLATE_BODY_EMPTY
                                 : TerminalGui.fitLine(
                                     firstBodyLine(TerminalClientData.getMailTemplateBody()),
-                                    PAGE_WIDTH - 38,
+                                    TARGET_W - 38,
                                     0.8f)))).pos(4, TEMPLATE_BODY_Y)
-                                        .size(PAGE_WIDTH - 8, 9)
+                                        .size(TARGET_W - 8, 9)
                                         .scale(0.8f)
                                         .tooltipBuilder(
                                             t -> t.addLine(IKey.str(TerminalClientData.getMailTemplateBody())))
@@ -525,7 +526,7 @@ public final class TerminalMailPage {
                     () -> EnumChatFormatting.DARK_GRAY + "附件: "
                         + (TerminalClientData.isMailTemplateHasAttachment() ? EnumChatFormatting.DARK_GREEN + "有"
                             : EnumChatFormatting.RED + "无"))).pos(4, TEMPLATE_ATTACH_Y)
-                                .size(PAGE_WIDTH - 8, 9)
+                                .size(TARGET_W - 8, 9)
                                 .scale(0.8f)
                                 .shadow(false));
 

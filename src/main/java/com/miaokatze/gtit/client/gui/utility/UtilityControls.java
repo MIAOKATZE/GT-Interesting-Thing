@@ -18,204 +18,76 @@ import com.cleanroommc.modularui.widgets.PageButton;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.ToggleButton;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
-import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 
-/** Scoped C2 widget entries: no global theme registration or machine theme changes. */
+import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
+
+/** Native controls keep their original focus, click and sync paths under the shared skin. */
 public final class UtilityControls {
 
-    private static final WidgetThemeEntry<WidgetTheme> BUTTON_THEME = new WidgetThemeEntry<>(
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final IDrawable ACTIVE_TAB = GtitUiSkin.surface(Surface.TAB_ACTIVE);
+    private static final IDrawable INACTIVE_TAB = GtitUiSkin.surface(Surface.TAB_INACTIVE);
+
+    private static final WidgetThemeEntry<WidgetTheme> BUTTON = new WidgetThemeEntry<>(
         IThemeApi.BUTTON,
-        WidgetTheme.whiteTextShadow(18, 18, UtilityUiStyle.BUTTON),
-        WidgetTheme.whiteTextShadow(18, 18, UtilityUiStyle.BUTTON_HOVER));
-    private static final WidgetThemeEntry<SelectableTheme> SELECTABLE_THEME = new WidgetThemeEntry<>(
+        buttonTheme(UtilityUiStyle.TEXT));
+    private static final WidgetThemeEntry<WidgetTheme> ACCENT_BUTTON = new WidgetThemeEntry<>(
+        IThemeApi.BUTTON,
+        buttonTheme(
+            GtitUiSkin.SKIN.skin()
+                .palette()
+                .textOnPrimary()));
+    private static final WidgetThemeEntry<SelectableTheme> TAB = new WidgetThemeEntry<>(
         IThemeApi.TOGGLE_BUTTON,
-        SelectableTheme.whiteTextShadow(18, 18, UtilityUiStyle.BUTTON, UtilityUiStyle.BUTTON_PRESSED),
-        SelectableTheme.whiteTextShadow(18, 18, UtilityUiStyle.BUTTON_HOVER, UtilityUiStyle.BUTTON_SELECTED_HOVER));
-    private static final WidgetThemeEntry<TextFieldTheme> FIELD_THEME = new WidgetThemeEntry<>(
+        selectable(INACTIVE_TAB, ACTIVE_TAB));
+    private static final WidgetThemeEntry<SelectableTheme> TOGGLE = new WidgetThemeEntry<>(
+        IThemeApi.TOGGLE_BUTTON,
+        selectable(UtilityUiStyle.BUTTON, UtilityUiStyle.BUTTON_PRESSED));
+    private static final WidgetThemeEntry<TextFieldTheme> FIELD = new WidgetThemeEntry<>(
         IThemeApi.TEXT_FIELD,
         new TextFieldTheme(
             56,
             18,
             UtilityUiStyle.INPUT,
-            0xFFFFFFFF,
+            WHITE,
             UtilityUiStyle.TEXT,
             false,
-            0xFFFFFFFF,
-            0x806D8FAD,
+            WHITE,
+            GtitUiSkin.SKIN.skin()
+                .palette()
+                .rowSelected(),
             UtilityUiStyle.MUTED));
 
-    private static final WidgetThemeEntry<WidgetTheme> MANAGER_BUTTON_THEME = new WidgetThemeEntry<>(
-        IThemeApi.BUTTON,
-        new WidgetTheme(
-            18,
-            18,
-            UtilityUiStyle.MANAGER_BUTTON,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF),
-        new WidgetTheme(
-            18,
-            18,
-            UtilityUiStyle.MANAGER_BUTTON_HOVER,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF));
-    private static final WidgetThemeEntry<SelectableTheme> MANAGER_SELECTABLE_THEME = new WidgetThemeEntry<>(
-        IThemeApi.TOGGLE_BUTTON,
-        new SelectableTheme(
-            18,
-            18,
-            UtilityUiStyle.MANAGER_BUTTON,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_PRESSED,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF),
-        new SelectableTheme(
-            18,
-            18,
-            UtilityUiStyle.MANAGER_BUTTON_HOVER,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_SELECTED_HOVER,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF));
-    private static final WidgetThemeEntry<WidgetTheme> MANAGER_PRIMARY_THEME = new WidgetThemeEntry<>(
-        IThemeApi.BUTTON,
-        new WidgetTheme(
-            18,
-            18,
-            UtilityUiStyle.MANAGER_BUTTON_PRESSED,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF),
-        new WidgetTheme(
-            18,
-            18,
-            UtilityUiStyle.MANAGER_BUTTON_SELECTED_HOVER,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_BUTTON_TEXT,
-            true,
-            0xFFFFFFFF));
-    private static final WidgetThemeEntry<TextFieldTheme> MANAGER_FIELD_THEME = new WidgetThemeEntry<>(
-        IThemeApi.TEXT_FIELD,
-        new TextFieldTheme(
-            56,
-            18,
-            UtilityUiStyle.MANAGER_INPUT,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_TEXT,
-            false,
-            0xFFFFFFFF,
-            0x808C643B,
-            UtilityUiStyle.MANAGER_MUTED));
-    private static final WidgetThemeEntry<WidgetTheme> MANAGER_ROW_THEME = new WidgetThemeEntry<>(
-        IThemeApi.BUTTON,
-        new WidgetTheme(18, 18, UtilityUiStyle.MANAGER_ROW, 0xFFFFFFFF, UtilityUiStyle.MANAGER_TEXT, false, 0xFFFFFFFF),
-        new WidgetTheme(
-            18,
-            18,
-            UtilityUiStyle.MANAGER_ROW_HOVER,
-            0xFFFFFFFF,
-            UtilityUiStyle.MANAGER_TEXT,
-            false,
-            0xFFFFFFFF));
-
-    private static final WidgetThemeEntry<WidgetTheme> KRAFT_BUTTON_THEME = new WidgetThemeEntry<>(
-        IThemeApi.BUTTON,
-        new WidgetTheme(18, 18, NekoVendingTheme.BUTTON, 0xffffffff, NekoVendingTheme.INK, false, 0xffffffff),
-        new WidgetTheme(18, 18, NekoVendingTheme.HOVER, 0xffffffff, NekoVendingTheme.INK, false, 0xffffffff));
-    private static final WidgetThemeEntry<WidgetTheme> KRAFT_PRIMARY_THEME = new WidgetThemeEntry<>(
-        IThemeApi.BUTTON,
-        new WidgetTheme(18, 18, NekoVendingTheme.PRESSED, 0xffffffff, NekoVendingTheme.LIGHT, false, 0xffffffff),
-        new WidgetTheme(
-            18,
-            18,
-            NekoVendingTheme.SELECTED_HOVER,
-            0xffffffff,
-            NekoVendingTheme.LIGHT,
-            false,
-            0xffffffff));
-    private static final WidgetThemeEntry<SelectableTheme> KRAFT_SELECTABLE_THEME = new WidgetThemeEntry<>(
-        IThemeApi.TOGGLE_BUTTON,
-        new SelectableTheme(
-            18,
-            18,
-            NekoVendingTheme.BUTTON,
-            0xffffffff,
-            NekoVendingTheme.INK,
-            false,
-            0xffffffff,
-            NekoVendingTheme.PRESSED,
-            0xffffffff,
-            NekoVendingTheme.LIGHT,
-            false,
-            0xffffffff),
-        new SelectableTheme(
-            18,
-            18,
-            NekoVendingTheme.HOVER,
-            0xffffffff,
-            NekoVendingTheme.INK,
-            false,
-            0xffffffff,
-            NekoVendingTheme.SELECTED_HOVER,
-            0xffffffff,
-            NekoVendingTheme.LIGHT,
-            false,
-            0xffffffff));
-    private static final WidgetThemeEntry<TextFieldTheme> KRAFT_FIELD_THEME = new WidgetThemeEntry<>(
-        IThemeApi.TEXT_FIELD,
-        new TextFieldTheme(
-            56,
-            18,
-            NekoVendingTheme.INPUT,
-            0xffffffff,
-            NekoVendingTheme.INK,
-            false,
-            0xffffffff,
-            0x808d9b6a,
-            NekoVendingTheme.MUTED));
-
     private UtilityControls() {}
+
+    private static WidgetTheme buttonTheme(int textColor) {
+        return new WidgetTheme(18, 18, UtilityUiStyle.BUTTON, WHITE, textColor, false, WHITE);
+    }
+
+    private static SelectableTheme selectable(IDrawable normal, IDrawable active) {
+        return new SelectableTheme(
+            18,
+            18,
+            normal,
+            WHITE,
+            UtilityUiStyle.TEXT,
+            false,
+            WHITE,
+            active,
+            WHITE,
+            UtilityUiStyle.TEXT,
+            false,
+            WHITE);
+    }
 
     public static class Button<W extends Button<W>> extends ButtonWidget<W> {
 
         private BooleanSupplier available = () -> true;
         private BooleanSupplier selected = () -> false;
-        private boolean pressed;
-        private boolean manager;
-        private boolean kraft;
-        private boolean managerRow;
-
-        public W kraft() {
-            kraft = true;
-            return getThis();
-        }
-
-        public W manager() {
-            manager = true;
-            managerRow = false;
-            return getThis();
-        }
-
-        /** A light cloth list row with a thin border, rather than a dark action button. */
-        public W managerRow() {
-            manager = true;
-            managerRow = true;
-            return getThis();
-        }
+        private KeyTone tone = KeyTone.STANDARD;
+        private IDrawable face = skinFace();
 
         public W available(BooleanSupplier available) {
             this.available = available;
@@ -227,59 +99,31 @@ public final class UtilityControls {
             return getThis();
         }
 
-        /** Decorative labels use light gold on action buttons and dark text on cloth rows. */
-        public boolean usesPrimaryText() {
-            return !kraft && manager && !managerRow;
+        public W tone(KeyTone tone) {
+            this.tone = tone;
+            this.face = skinFace();
+            return getThis();
         }
 
-        public boolean usesTextShadow() {
-            return !kraft && !managerRow;
+        private IDrawable skinFace() {
+            return V8ControlSurfaces
+                .buttonFace(GtitUiSkin.SKIN, this, () -> available.getAsBoolean(), () -> selected.getAsBoolean(), tone);
         }
 
         @Override
         public WidgetThemeEntry<?> getWidgetThemeInternal(ITheme theme) {
-            if (kraft) return pressed || selected.getAsBoolean() ? KRAFT_PRIMARY_THEME : KRAFT_BUTTON_THEME;
-            if (managerRow) return MANAGER_ROW_THEME;
-            return manager ? (pressed || selected.getAsBoolean() ? MANAGER_PRIMARY_THEME : MANAGER_BUTTON_THEME)
-                : BUTTON_THEME;
+            return tone != KeyTone.STANDARD && available.getAsBoolean() && !selected.getAsBoolean() ? ACCENT_BUTTON
+                : BUTTON;
         }
 
         @Override
         public IDrawable getThemeBackground(WidgetThemeEntry<?> entry, WidgetTheme theme) {
-            if (kraft) return !available.getAsBoolean() ? NekoVendingTheme.DISABLED
-                : pressed || selected.getAsBoolean()
-                    ? (isHovering() ? NekoVendingTheme.SELECTED_HOVER : NekoVendingTheme.PRESSED)
-                    : isHovering() ? NekoVendingTheme.HOVER : NekoVendingTheme.BUTTON;
-            if (managerRow) {
-                if (!available.getAsBoolean()) return UtilityUiStyle.MANAGER_ROW_DISABLED;
-                if (pressed || selected.getAsBoolean()) return isHovering() ? UtilityUiStyle.MANAGER_ROW_SELECTED_HOVER
-                    : UtilityUiStyle.MANAGER_ROW_SELECTED;
-                return isHovering() ? UtilityUiStyle.MANAGER_ROW_HOVER : UtilityUiStyle.MANAGER_ROW;
-            }
-            if (manager) {
-                if (!available.getAsBoolean()) return UtilityUiStyle.MANAGER_BUTTON_DISABLED;
-                if (pressed || selected.getAsBoolean())
-                    return isHovering() ? UtilityUiStyle.MANAGER_BUTTON_SELECTED_HOVER
-                        : UtilityUiStyle.MANAGER_BUTTON_PRESSED;
-                return isHovering() ? UtilityUiStyle.MANAGER_BUTTON_HOVER : UtilityUiStyle.MANAGER_BUTTON;
-            }
-            if (!available.getAsBoolean()) return UtilityUiStyle.BUTTON_DISABLED;
-            if (pressed || selected.getAsBoolean())
-                return isHovering() ? UtilityUiStyle.BUTTON_SELECTED_HOVER : UtilityUiStyle.BUTTON_PRESSED;
-            return isHovering() ? UtilityUiStyle.BUTTON_HOVER : UtilityUiStyle.BUTTON;
+            return face;
         }
 
         @Override
         public Result onMousePressed(int button) {
-            if (!available.getAsBoolean()) return Result.STOP;
-            pressed = button == 0;
-            return super.onMousePressed(button);
-        }
-
-        @Override
-        public boolean onMouseRelease(int button) {
-            pressed = false;
-            return super.onMouseRelease(button);
+            return available.getAsBoolean() ? super.onMousePressed(button) : Result.STOP;
         }
 
         @Override
@@ -293,83 +137,42 @@ public final class UtilityControls {
 
     public static final class Page extends PageButton {
 
-        private boolean manager;
-        private boolean kraft;
-
-        public Page kraft() {
-            kraft = true;
-            return this;
-        }
-
-        public Page manager() {
-            manager = true;
-            return this;
-        }
-
         public Page(int index, PagedWidget.Controller controller) {
             super(index, controller);
         }
 
         @Override
         public WidgetThemeEntry<?> getWidgetThemeInternal(ITheme theme) {
-            return kraft ? KRAFT_SELECTABLE_THEME : manager ? MANAGER_SELECTABLE_THEME : SELECTABLE_THEME;
+            return TAB;
         }
 
         @Override
         public IDrawable getThemeBackground(WidgetThemeEntry<?> entry, WidgetTheme theme) {
-            if (kraft) return isActive() ? (isHovering() ? NekoVendingTheme.SELECTED_HOVER : NekoVendingTheme.PRESSED)
-                : (isHovering() ? NekoVendingTheme.HOVER : NekoVendingTheme.BUTTON);
-            if (manager) return isActive()
-                ? (isHovering() ? UtilityUiStyle.MANAGER_BUTTON_SELECTED_HOVER : UtilityUiStyle.MANAGER_BUTTON_PRESSED)
-                : (isHovering() ? UtilityUiStyle.MANAGER_BUTTON_HOVER : UtilityUiStyle.MANAGER_BUTTON);
-            return isActive() ? (isHovering() ? UtilityUiStyle.BUTTON_SELECTED_HOVER : UtilityUiStyle.BUTTON_PRESSED)
-                : (isHovering() ? UtilityUiStyle.BUTTON_HOVER : UtilityUiStyle.BUTTON);
+            return isActive() ? ACTIVE_TAB : INACTIVE_TAB;
         }
     }
 
     public static final class Toggle extends ToggleButton {
 
-        private boolean manager;
-        private boolean kraft;
-
-        public Toggle kraft() {
-            kraft = true;
-            return this;
-        }
-
-        public Toggle manager() {
-            manager = true;
-            return this;
-        }
-
         @Override
         public WidgetThemeEntry<?> getWidgetThemeInternal(ITheme theme) {
-            return kraft ? KRAFT_SELECTABLE_THEME : manager ? MANAGER_SELECTABLE_THEME : SELECTABLE_THEME;
+            return TOGGLE;
         }
     }
 
     public static final class Field extends TextFieldWidget {
 
-        private boolean manager;
-        private boolean kraft;
-
-        public Field kraft() {
-            kraft = true;
-            return this;
-        }
-
-        public Field manager() {
-            manager = true;
-            return this;
+        public Field() {
+            V8ControlSurfaces.skinInput(GtitUiSkin.SKIN, this);
         }
 
         @Override
         public WidgetThemeEntry<?> getWidgetThemeInternal(ITheme theme) {
-            return kraft ? KRAFT_FIELD_THEME : manager ? MANAGER_FIELD_THEME : FIELD_THEME;
+            return FIELD;
         }
     }
 
-    /** Pure carrier art over a selection button; the button owns all hover/click behavior. */
+    /** The selection control underneath owns input and tooltips. */
     public static final class DecorativeItem extends ItemDisplayWidget {
 
         @Override

@@ -9,6 +9,7 @@ import java.util.List;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
+import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable;
@@ -22,12 +23,20 @@ import com.cleanroommc.modularui.widgets.SlotGroupWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.slot.ItemSlot;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
+import com.miaokatze.gtit.client.gui.NekoGuiTextures;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
+import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
+import com.miaokatze.gtit.client.gui.utility.WalletReadout;
 import com.miaokatze.gtit.common.items.pocket.PocketConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgradeType;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgrades;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.NekoClientBalances;
+import com.miaokatze.miaoui.widget.MiaoSlots;
+
+import codegt.mui2.v7.modules.LongFluidReadout;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 
 /**
  * 底部带 = <b>横向三段</b>（R78① 定形状、★R81④ 定宽度）：
@@ -983,32 +992,28 @@ public final class NekoPocketBottomBand {
         final boolean neko = currency == 0;
         final String currencyId = neko ? NekoCurrencyRegistrar.NEKO_ID : NekoCurrencyRegistrar.SHIMMERING_NEKO_ID;
         final String name = neko ? "pocket_balance_neko" : "pocket_balance_shimmering";
-        final ItemStack iconStack = currencyIcon(currencyId);
+        final ItemStack iconStack = NekoCurrencyRegistrar.getItemStack(currencyId, 1);
+        ItemDisplayWidget icon = new ItemDisplayWidget().item(iconStack)
+            .displayAmount(false)
+            .disableThemeBackground(true)
+            .pos(COIN_ICON_INSET, COIN_ICON_Y)
+            .size(COIN_ICON_SIZE, COIN_ICON_SIZE)
+            .name(name + "_icon");
+        if (iconStack == null) {
+            icon.overlay(
+                (neko ? NekoGuiTextures.LOTTERY_COIN_NEKO : NekoGuiTextures.LOTTERY_COIN_SHIMMER).asIcon()
+                    .size(12));
+        }
         final IKey balanceKey = IKey.lang(
             neko ? "gtit.pocket.balance.neko" : "gtit.pocket.balance.shimmering",
             () -> new Object[] { NekoClientBalances.getBalance(currencyId) });
         final ParentWidget<?> bar = new ParentWidget<>().pos(COIN_BAR_X, coinRowY(row))
             .size(COIN_BAR_WIDTH, COIN_BAR_HEIGHT)
             .name(name)
-            .background(PocketGuiTextures.COIN_BAR)
-            // 图标（形态源 NekoCoinDisplayV2.java:107-116，尺寸按 18 高的条收小；★两枚币同贴图，
-            // 靠物品自己的附魔光带区分 ⇒ 沿用 ItemDisplayWidget，不引客户端贴图表）
+            .background(GtitUiSkin.surface(Surface.INSET))
+            .child(icon)
             .child(
-                new ItemDisplayWidget().item(iconStack)
-                    .displayAmount(false)
-                    .disableThemeBackground(true)
-                    .pos(COIN_ICON_INSET, COIN_ICON_Y)
-                    .size(COIN_ICON_SIZE, COIN_ICON_SIZE)
-                    .name(name + "_icon"))
-            // 数量（形态源 NekoCoinDisplayV2.java:118-125 + :336-344 的可读串；★x 与 R83 逐字同值 = 19）
-            .child(
-                (IWidget) new TextWidget(IKey.dynamic(() -> readableAmount(NekoClientBalances.getBalance(currencyId))))
-                    .textAlign(Alignment.CenterLeft)
-                    // ★★R92-⑥：币值是<b>数据读数</b> ⇒ 白字 + 阴影（与源质格存量同一口径），缩放走统一档
-                    .scale(PocketGhostRequest.RESIDENT_TEXT_SCALE)
-                    .color(PocketGhostRequest.readoutTextColor())
-                    .shadow(Boolean.TRUE)
-                    .pos(COIN_AMOUNT_X, 0)
+                new WalletReadout(() -> NekoClientBalances.getBalance(currencyId)).pos(COIN_AMOUNT_X, 0)
                     .size(COIN_AMOUNT_WIDTH, COIN_BAR_HEIGHT));
         // ★余额的常驻可见面：撤掉那枚"只读明细"图标后，这条 tooltip 就是它唯一的落点（R36 不删信息）。
         bar.tooltip(tooltip -> tooltip.addLine(balanceKey));
@@ -1036,8 +1041,8 @@ public final class NekoPocketBottomBand {
         return new ButtonWidget<>().pos(CHANNEL_BUTTON_X, coinRowY(0))
             .size(CHANNEL_BUTTON_WIDTH, COIN_ROWS * COIN_BAR_HEIGHT)
             .name("pocket_button_persist_toggle")
-            .background(PocketGuiTextures.BUTTON)
-            .hoverBackground(PocketGuiTextures.BUTTON_PRESSED)
+            .background(UtilityUiStyle.BUTTON)
+            .hoverBackground(UtilityUiStyle.BUTTON_HOVER)
             .overlay(
                 IKey.dynamic(
                     () -> StatCollector.translateToLocal("gtit.pocket.channel.persist.toggle")
@@ -1073,17 +1078,17 @@ public final class NekoPocketBottomBand {
             .size(CHANNEL_BUTTON_WIDTH, COIN_BAR_HEIGHT)
             .name(instant ? "pocket_button_instant" : "pocket_button_timed")
             .setEnabledIf(widget -> !ui.upgradeInstalledNow(PocketUpgradeType.CHANNEL_PERSIST))
-            .background(PocketGuiTextures.BUTTON)
-            .hoverBackground(PocketGuiTextures.BUTTON_PRESSED)
+            .background(UtilityUiStyle.BUTTON)
+            .hoverBackground(UtilityUiStyle.BUTTON_HOVER)
             .child(
                 // ★★R92-⑥ 两件事一起收：① 缩放走统一档 + 提示色；② <b>修标签贴左上</b> ——
                 // ButtonWidget 走 SingleChildWidget，它<b>不替子件摆位</b>（SingleChildWidget.java:30-40），
                 // 于是 textAlign(Center) 从来没生效过（截图里"绑定/启动"都顶着左上角）。
                 // ★居中量必须由盒子产生 ⇒ 显式给子件 pos(0,0) + 与按钮同宽同高，★父盒一个字不改。
                 (IWidget) new TextWidget(label).scale(PocketGhostRequest.RESIDENT_TEXT_SCALE)
-                    .color(PocketGhostRequest.hintTextColor())
+                    .color(GtitUiSkin.INK.textPrimary)
                     // ★R101：提示色改白字（色阶单源处改判）⇒ 白字必须配深色阴影才压得住布纹底
-                    .shadow(Boolean.TRUE)
+                    .shadow(Boolean.FALSE)
                     .textAlign(Alignment.Center)
                     .pos(0, 0)
                     .size(CHANNEL_BUTTON_WIDTH, COIN_BAR_HEIGHT))
@@ -1137,11 +1142,12 @@ public final class NekoPocketBottomBand {
         body.textAlign(Alignment.CenterLeft);
         // ★★R93-③：这块是<b>说明文字</b>（不是数据读数）⇒ 走提示色 + 说明文字专用档
         body.scale(PocketGhostRequest.STATUS_TEXT_SCALE);
-        body.color(PocketGhostRequest.hintTextColor());
+        body.color(GtitUiSkin.INK.textPrimary);
         // ★R101：提示色改白字 ⇒ 深色阴影跟着（白字无影压不住布纹底）
-        body.shadow(Boolean.TRUE);
-        body.pos(STATUS_BLOCK_X, STATUS_BLOCK_Y);
-        body.size(STATUS_BLOCK_WIDTH, STATUS_BLOCK_HEIGHT);
+        body.shadow(Boolean.FALSE);
+        int readoutHeight = 14;
+        body.pos(3, readoutHeight + 2);
+        body.size(STATUS_BLOCK_WIDTH - 6, STATUS_BLOCK_HEIGHT - readoutHeight - 3);
         body.name("pocket_status_block");
         // ★★R94-①：左列末行被收回时，它原本挂的三条 tooltip <b>原样搬到这里</b>（撤形状成对，R36）：
         // statusHintText（模式 + 状态 + 主手限制的完整读法）/ capacityReadoutText（每槽容量与总容量）/
@@ -1158,7 +1164,17 @@ public final class NekoPocketBottomBand {
         tips.addLine(IKey.dynamic(ui::capacityReadoutText));
         tips.addLine(IKey.dynamic(ui::notesText));
         body.tooltip(tips);
-        return body;
+        LongFluidReadout tank = LongFluidReadout
+            .of(GtitUiSkin.SKIN, null, ui::inspectedTankAmount, ui::fluidTankCapacityNow, () -> "mB", null);
+        tank.addTooltipLine(IKey.dynamic(ui::inspectedTankLabel));
+        return new ParentWidget<>().pos(STATUS_BLOCK_X, STATUS_BLOCK_Y)
+            .size(STATUS_BLOCK_WIDTH, STATUS_BLOCK_HEIGHT)
+            .background(UtilityUiStyle.INSET)
+            .child(
+                tank.name("pocket_fluid_readout")
+                    .pos(1, 1)
+                    .size(STATUS_BLOCK_WIDTH - 2, readoutHeight))
+            .child(body);
     }
 
     /**
@@ -1209,26 +1225,8 @@ public final class NekoPocketBottomBand {
      * ★兜底与那边逐字同形（木炭 meta 1）：这不是抄来好看的——币种未注册时 {@code getItemStack}
      * 返回 null，图标位留空会让玩家以为"这一行坏了"，占位图标至少说明"这里该有一枚币"。
      */
-    private static ItemStack currencyIcon(String currencyId) {
-        final ItemStack stack = NekoCurrencyRegistrar.getItemStack(currencyId, 1);
-        return stack != null ? stack : new ItemStack(net.minecraft.init.Items.coal, 1, 1);
-    }
-
-    /**
-     * 可读数量串（★形态照 {@code NekoCoinDisplayV2.java:336-344} 的 {@code getReadableString}：
-     * 那是"为什么 179 显示成 179 而不是 179.0 / 1,000 显示成 1K"的现成答案）。
-     * <p>
-     * 那边是 private static ⇒ 本仓不跨包改它（禁改 {@code gui/vm/**} 与 {@code client/gui/**}
-     * 不在本包边界内），故在这里重述同一条算式；改阈值时两处都要改，已在本注释点名同源。
-     */
     static String readableAmount(int amount) {
-        if (amount < 10_000) {
-            return Integer.toString(amount);
-        }
-        if (amount < 1_000_000) {
-            return amount / 1_000 + "K";
-        }
-        return amount / 1_000_000 + "M";
+        return WalletReadout.compact(amount);
     }
 
     // ------------------------------------------------------------------ 中间段：玩家背包 9×4（R78① 回归）
@@ -1255,7 +1253,7 @@ public final class NekoPocketBottomBand {
                 'P',
                 index -> new ItemSlot().syncHandler(PLAYER_SLOT_SYNC_NAME, backpackPlayerSlotAt(index))
                     .name("pocket_backpack_" + index)
-                    .background(PocketGuiTextures.SLOT))
+                    .background(UtilityUiStyle.SLOT))
             .build();
         group.pos(0, 0);
         final ParentWidget<?> root = new ParentWidget<>().pos(BACKPACK_X, Y)
@@ -1289,7 +1287,7 @@ public final class NekoPocketBottomBand {
                     ui.slots()
                         .bind(ui.inventory()));
                 slot.name("bind_" + index);
-                slot.background(PocketGuiTextures.SLOT);
+                MiaoSlots.skinItemSlot(GtitUiSkin.SKIN, slot);
                 slot.tooltip(tooltip -> tooltip.addLine(IKey.lang("gtit.pocket.bind.slot_hint")));
                 return slot;
             })
@@ -1318,15 +1316,15 @@ public final class NekoPocketBottomBand {
                 new ButtonWidget<>().pos(BIND_BUTTON_X, 0)
                     .size(BIND_BUTTON_WIDTH, COIN_BAR_HEIGHT)
                     .name("pocket_bind_button")
-                    .background(PocketGuiTextures.BIND_BUTTON)
+                    .background(UtilityUiStyle.BUTTON)
                     .child(
                         // ★★R92-⑥：同"启动/停止"那条 —— 提示色 + 统一缩放 + <b>显式摆位</b>
                         // （★ButtonWidget 不替子件摆位 ⇒ 只给 textAlign 从来没居中过）
                         (IWidget) new TextWidget(IKey.lang("gtit.pocket.bind.button"))
                             .scale(PocketGhostRequest.RESIDENT_TEXT_SCALE)
-                            .color(PocketGhostRequest.hintTextColor())
+                            .color(GtitUiSkin.INK.textPrimary)
                             // ★R101：提示色改白字 ⇒ 深色阴影跟着（同"启动/停止"标签那条）
-                            .shadow(Boolean.TRUE)
+                            .shadow(Boolean.FALSE)
                             .textAlign(Alignment.Center)
                             .pos(0, 0)
                             .size(BIND_BUTTON_WIDTH, COIN_BAR_HEIGHT))
@@ -1341,8 +1339,8 @@ public final class NekoPocketBottomBand {
                 (IWidget) new TextWidget(summary).textAlign(Alignment.CenterLeft)
                     // ★★R92-⑥：「已绑定元件 n / m」是<b>数据读数</b>
                     .scale(PocketGhostRequest.RESIDENT_TEXT_SCALE)
-                    .color(PocketGhostRequest.readoutTextColor())
-                    .shadow(Boolean.TRUE)
+                    .color(GtitUiSkin.INK.textPrimary)
+                    .shadow(Boolean.FALSE)
                     .pos(BIND_TEXT_X, BIND_SLOT_Y)
                     .size(BIND_TEXT_WIDTH, COIN_BAR_HEIGHT));
         // ★常驻绑定行的<b>数量</b>只由 PERSISTENT_ROWS 决定（装配期断言它 = 2 且纵向恰闭合）：
@@ -1398,7 +1396,9 @@ public final class NekoPocketBottomBand {
         final ItemSlot slot = new UpgradeCellSlot(ui, index);
         slot.slot(modular);
         slot.name("pocket_upgrade_" + index);
-        slot.background(upgradeCellBackground(index));
+        UITexture upgradeArt = upgradeCellBackground(index);
+        slot.background(IDrawable.of(GtitUiSkin.surface(Surface.SLOT), upgradeArt));
+        slot.hoverBackground(IDrawable.of(GtitUiSkin.surface(Surface.SLOT_HOVER), upgradeArt));
         // ★R96 S2：注册形态从 tooltip(...) 换成 tooltipDynamic(...) + autoUpdate —— 本处新增的
         // "已关闭"那一行是<b>运行期状态</b>（玩家在配置面板里切一下就该消失），而一次性通道
         // （ITooltip:64-66「Only called once」）会在装配期把它冻住（同 R83 B2(1) 记过的那条）。
@@ -1487,8 +1487,8 @@ public final class NekoPocketBottomBand {
         row.textAlign(Alignment.CenterLeft);
         // ★★R92-⑥：常驻绑定行是<b>数据读数</b>（元件短码 + 位置）
         row.scale(PocketGhostRequest.RESIDENT_TEXT_SCALE);
-        row.color(PocketGhostRequest.readoutTextColor());
-        row.shadow(Boolean.TRUE);
+        row.color(GtitUiSkin.INK.textPrimary);
+        row.shadow(Boolean.FALSE);
         row.pos(fullWidth ? BIND_CONTENT_X : BIND_TEXT_X, persistentRowY(slot));
         row.size(fullWidth ? BIND_ROW_WIDTH : BIND_TEXT_WIDTH, COIN_BAR_HEIGHT);
         row.name("pocket_bind_row_" + slot);
@@ -1507,7 +1507,7 @@ public final class NekoPocketBottomBand {
         return new ButtonWidget<>().pos(BIND_HELP_X, BIND_HELP_Y)
             .size(NekoPocketPanel.GRID, NekoPocketPanel.GRID)
             .name("pocket_help_button")
-            .background(PocketGuiTextures.BUTTON)
+            .background(UtilityUiStyle.BUTTON)
             .child(
                 (IWidget) new TextWidget(IKey.str("?")).scale(0.8f)
                     .textAlign(Alignment.Center))

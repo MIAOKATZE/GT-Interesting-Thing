@@ -20,6 +20,7 @@ import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.gui.vm.IoColumnPanel;
 import com.miaokatze.gtit.gui.vm.scene.VendingSceneBridge;
 import com.miaokatze.gtit.gui.vm.scene.VendingSceneFrames;
@@ -35,6 +36,8 @@ import com.miaokatze.miaokatzecore.client.miaovision.SceneCamera;
 import com.miaokatze.miaokatzecore.client.miaovision.SceneModelResolver;
 import com.miaokatze.miaokatzecore.client.miaovision.SceneViewport;
 
+import codegt.mui2.v7.modules.NativeCanvasPane;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -44,28 +47,33 @@ public final class VendingSceneWidgets {
 
     public static void attach(VendingSceneBridge bridge, IoColumnPanel io) {
         VendingSceneView view = new VendingSceneView(io.getOutputSlotRefs());
-        NativeScene scene = new NativeScene(view, bridge);
+        NativeScene scene = new NativeScene(view, bridge).name("gtit-vending-pickup-scene");
         io.getSceneMount()
             .child(
-                scene.fullWidth()
+                new NativeCanvasPane(GtitUiSkin.SKIN, "vending_pickup_canvas", scene).fullWidth()
                     .heightRelOffset(1, -25));
         io.getSceneMount()
             .child(
-                NekoVendingTheme.button(() -> "复位", scene::reset)
+                NekoVendingTheme.button(() -> vendingText("camera_reset"), scene::reset)
                     .left(0)
                     .bottom(0)
                     .size(32, 20));
         io.getSceneMount()
             .child(
-                NekoVendingTheme.button(() -> view.paused ? "继续" : "暂停", () -> view.paused = !view.paused)
+                NekoVendingTheme
+                    .button(
+                        () -> view.paused ? vendingText("camera_resume") : vendingText("camera_pause"),
+                        () -> view.paused = !view.paused)
                     .left(34)
                     .bottom(0)
                     .size(32, 20)
-                    .addTooltipLine("只暂停画面；库存、取回与 ME 传输继续由服务器处理"));
+                    .addTooltipLine(vendingText("camera_pause_hint")));
         io.getSceneMount()
             .child(
                 NekoVendingTheme
-                    .button(() -> view.reducedMotion ? "静态" : "动态", () -> view.reducedMotion = !view.reducedMotion)
+                    .button(
+                        () -> view.reducedMotion ? vendingText("camera_static") : vendingText("camera_dynamic"),
+                        () -> view.reducedMotion = !view.reducedMotion)
                     .left(68)
                     .bottom(0)
                     .size(32, 20));
@@ -87,28 +95,27 @@ public final class VendingSceneWidgets {
                     .heightRelOffset(1, -91));
         io.getOutputStatsMount()
             .child(
-                NekoVendingTheme.button(() -> "全取", () -> bridge.take(view.selected(), 0, 0))
+                NekoVendingTheme.button(() -> vendingText("take_all"), () -> bridge.take(view.selected(), 0, 0))
                     .bottom(67)
                     .fullWidth()
                     .height(20));
         io.getOutputStatsMount()
             .child(
-                NekoVendingTheme.button(() -> "半取", () -> bridge.take(view.selected(), 1, 0))
+                NekoVendingTheme.button(() -> vendingText("take_half"), () -> bridge.take(view.selected(), 1, 0))
                     .bottom(45)
                     .fullWidth()
                     .height(20));
         final String[] amount = { "1" };
         io.getOutputStatsMount()
             .child(
-                new TextFieldWidget()
+                V8ControlSurfaces.skinInput(GtitUiSkin.SKIN, new TextFieldWidget())
                     .value(new StringValue.Dynamic(() -> amount[0], v -> { if (v.length() <= 7) amount[0] = v; }))
                     .bottom(23)
                     .fullWidth()
                     .height(20)
-                    .background(NekoVendingTheme.INPUT)
-                    .addTooltipLine("自定义取回数量"));
+                    .addTooltipLine(vendingText("pickup_amount")));
         io.getOutputStatsMount()
-            .child(NekoVendingTheme.button(() -> "取回", () -> {
+            .child(NekoVendingTheme.button(() -> vendingText("take"), () -> {
                 try {
                     int n = Integer.parseInt(amount[0]);
                     if (n > 0 && n <= 1000000) bridge.take(view.selected(), 2, n);
@@ -117,6 +124,10 @@ public final class VendingSceneWidgets {
                 .bottom(1)
                 .fullWidth()
                 .height(20));
+    }
+
+    static String vendingText(String key) {
+        return net.minecraft.util.StatCollector.translateToLocal("gtit.vending.ui." + key);
     }
 
     private static final class NativeScene extends Widget<NativeScene> implements Interactable {
@@ -238,7 +249,7 @@ public final class VendingSceneWidgets {
             if (isHovering()) view.hover(pick(c.getMouseX(), c.getMouseY()));
             if (view.entries()
                 .isEmpty())
-                IKey.str("出货展示 · 等待物品")
+                IKey.str(vendingText("pickup_empty"))
                     .draw(c, 6, getArea().height - 15, 150, 10, theme.getTheme());
         }
 

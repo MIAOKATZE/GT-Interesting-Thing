@@ -15,6 +15,7 @@ import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.factory.GuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
+import com.cleanroommc.modularui.value.ObjectValue;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.GenericSyncValue;
 import com.cleanroommc.modularui.value.sync.InteractionSyncHandler;
@@ -26,11 +27,13 @@ import com.cleanroommc.modularui.widgets.Dialog;
 import com.cleanroommc.modularui.widgets.ItemDisplayWidget;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.SlotGroupWidget;
+import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.miaokatze.gtit.client.gui.NekoSingleLineTextWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.client.gui.NekoWorkbenchStyle;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.client.gui.utility.UtilityControls;
 import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
 import com.miaokatze.gtit.gift.GiftDefinition;
@@ -41,7 +44,10 @@ import com.miaokatze.gtit.gift.GiftService;
 import com.miaokatze.gtit.gift.GiftShellCatalog;
 import com.miaokatze.gtit.gui.vm.edit.NekoGhostSlot;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
+import com.miaokatze.miaoui.core.UiBehaviors;
 
+import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
+import codegt.mui2.v7.modules.StatusFooterDock;
 import io.netty.buffer.Unpooled;
 
 /** Fixed sync skeleton on both sides; all server mutations enter the existing tick queue. */
@@ -131,36 +137,23 @@ final class GiftPanel {
                 .asWidget()
                 .pos(16, 10)
                 .size(240, 18));
-        window.child(
-            window.place(
-                IKey.str("NEKO / GIFTS · 独立礼包与进度")
-                    .color(NekoVendingTheme.MUTED)
-                    .asWidget(),
-                l -> l.rect(l.width - 320, 12, 270, 13)));
-        window.child(
-            window
-                .place(NekoVendingTheme.button(() -> "×", window::closeIfOpen), l -> l.rect(l.width - 38, 7, 24, 22)));
-        window.child(
-            IKey.lang("gtit.gift.ui.subtitle")
-                .color(NekoVendingTheme.MUTED)
-                .asWidget()
-                .pos(16, 52)
-                .size(600, 15)
-                .scale(.9f));
+        window.child(window.place(UtilityUiStyle.closeButton(window), l -> l.rect(l.width - 29, 8, 17, 17)));
         ParentWidget<?> panel = new ParentWidget<>().sizeRel(1f);
         ParentWidget<?> library = NekoWorkbenchStyle.section(0, 0, 238, 300)
             .heightRel(1f);
         ParentWidget<?> detail = NekoWorkbenchStyle.section(246, 0, 250, 300)
-            .widthRelOffset(1f, -492)
+            .widthRelOffset(1f, -246)
             .heightRel(1f);
-        ParentWidget<?> rewardPreview = NekoWorkbenchStyle.section(0, 0, 238, 300)
-            .right(0)
-            .heightRel(1f);
+        ParentWidget<?> rewardPreview = NekoWorkbenchStyle.section(12, 134, 180, 104)
+            .widthRelOffset(1f, -24)
+            .setEnabledIf(
+                w -> !selection.getStringValue()
+                    .isEmpty());
         panel.child(library);
         panel.child(detail);
-        panel.child(rewardPreview);
+        detail.child(rewardPreview);
         library.child(
-            IKey.str("礼包目录 / GIFT LIBRARY")
+            IKey.lang("gtit.gift.ui.library_heading")
                 .color(NekoVendingTheme.GOLD)
                 .asWidget()
                 .pos(10, 9)
@@ -204,18 +197,14 @@ final class GiftPanel {
                     .size(20)
                     .background(NekoVendingTheme.SLOT));
             library.child(
-                new NekoSingleLineTextWidget(IKey.dynamic(name::getStringValue)).color(
-                    () -> id.getStringValue()
-                        .equals(selectedId.getStringValue()) ? NekoVendingTheme.LIGHT : NekoVendingTheme.INK)
+                new NekoSingleLineTextWidget(IKey.dynamic(name::getStringValue)).color(() -> NekoVendingTheme.INK)
                     .shadow(false)
                     .pos(40, y + 5)
                     .size(184, 12)
                     .scale(.9f));
             library.child(
                 new NekoSingleLineTextWidget(IKey.dynamic(() -> translatedStatus(status)))
-                    .color(
-                        () -> id.getStringValue()
-                            .equals(selectedId.getStringValue()) ? NekoVendingTheme.LIGHT : NekoVendingTheme.MUTED)
+                    .color(() -> NekoVendingTheme.MUTED)
                     .shadow(false)
                     .pos(40, y + 21)
                     .size(184, 10)
@@ -302,27 +291,27 @@ final class GiftPanel {
                 .height(16)
                 .scale(.9f));
         detail.child(
-            IKey.lang("gtit.gift.ui.quest")
-                .asWidget()
-                .pos(12, 132)
-                .size(80, 12)
-                .scale(.85f));
-        detail.child(
-            new NekoSingleLineTextWidget(IKey.dynamic(selectedQuest::getStringValue)).pos(12, 151)
-                .widthRelOffset(1f, -24)
-                .height(24)
-                .scale(.85f));
-        detail.child(
+            new NekoSingleLineTextWidget(
+                IKey.dynamic(
+                    () -> selectedQuest.getStringValue()
+                        .isEmpty() ? ""
+                            : IKey.lang("gtit.gift.ui.quest")
+                                .get() + " "
+                                + selectedQuest.getStringValue())).pos(12, 117)
+                                    .widthRelOffset(1f, -24)
+                                    .height(12)
+                                    .scale(.85f));
+        rewardPreview.child(
             IKey.lang("gtit.gift.ui.reward_summary")
                 .asWidget()
-                .pos(12, 185)
-                .widthRelOffset(1f, -24)
-                .height(13)
-                .scale(.85f));
-        detail.child(
-            new NekoSingleLineTextWidget(IKey.dynamic(rewards::getStringValue)).pos(12, 205)
-                .widthRelOffset(1f, -24)
-                .height(25)
+                .pos(8, 23)
+                .widthRelOffset(1f, -16)
+                .height(14)
+                .scale(.8f));
+        rewardPreview.child(
+            new NekoSingleLineTextWidget(IKey.dynamic(rewards::getStringValue)).pos(8, 38)
+                .widthRelOffset(1f, -16)
+                .height(14)
                 .scale(.85f));
         detail.child(button(sm, session, "gift_edit", "gtit.gift.ui.edit", 12, 0, 106, true, () -> {
             if (session.selected() != null) {
@@ -354,7 +343,7 @@ final class GiftPanel {
             .overlay(IKey.lang(defaults::getStringValue))
             .available(admin::getBoolValue));
         rewardPreview.child(
-            IKey.str("奖励预览 / REWARDS")
+            IKey.lang("gtit.gift.ui.rewards_heading")
                 .color(NekoVendingTheme.GOLD)
                 .asWidget()
                 .pos(10, 10)
@@ -372,21 +361,23 @@ final class GiftPanel {
                 net.minecraft.item.ItemStack stack = entry.toItemStack();
                 return (stack == null ? entry.itemId : stack.getDisplayName()) + " × " + entry.amount;
             });
+            int x = 8 + (i % 3) * 151;
+            int y = 55 + (i / 3) * 21;
             rewardPreview.child(
                 new ItemDisplayWidget().item(item)
-                    .pos(12, 38 + i * 28)
-                    .size(20)
-                    .background(NekoVendingTheme.SLOT));
+                    .pos(x, y)
+                    .size(18)
+                    .background(NekoVendingTheme.SLOT)
+                    .setEnabledIf(w -> item.getValue() != null));
             rewardPreview.child(
-                new NekoSingleLineTextWidget(IKey.dynamic(description::getStringValue)).pos(40, 42 + i * 28)
-                    .size(186, 17)
+                new NekoSingleLineTextWidget(IKey.dynamic(description::getStringValue)).pos(x + 21, y + 3)
+                    .size(125, 13)
                     .scale(.8f));
         }
-        rewardPreview.child(
-            new UtilityControls.ActionButton().kraft()
-                .left(12)
-                .bottom(77)
-                .size(214, 23)
+        detail.child(
+            new UtilityControls.ActionButton().left(12)
+                .bottom(80)
+                .size(172, 23)
                 .overlay(IKey.lang("gtit.gift.ui.preview"))
                 .available(
                     () -> !selection.getStringValue()
@@ -396,31 +387,26 @@ final class GiftPanel {
                     preview.openPanel();
                     return true;
                 }));
-        rewardPreview.child(button(sm, session, "gift_claim", "gtit.gift.ui.claim", 12, 0, 214, false, () -> {
+        detail.child(button(sm, session, "gift_claim", "gtit.gift.ui.claim", 0, 0, 172, false, () -> {
             session.message = GiftService.INSTANCE.claim((EntityPlayerMP) session.player, session.selectedId);
             session.invalidate();
-        }).bottom(44)
-            .height(25)
+        }).right(12)
+            .bottom(80)
+            .height(23)
+            .tone(KeyTone.PRIMARY)
             .available(claimable::getBoolValue)
             .addTooltipLine(IKey.lang("gtit.gift.ui.claim_hint")));
-        rewardPreview.child(
-            IKey.str("领取只发放礼包；不会自动开包")
-                .color(NekoVendingTheme.MUTED)
-                .asWidget()
-                .left(12)
-                .bottom(12)
-                .size(214, 23)
-                .scale(.8f));
         window.child(
             new PagedWidget<>().sizeRel(1f)
                 .controller(navigation)
-                .addPage(window.place(panel, l -> l.rect(12, 80, l.width - 24, l.height - 116)))
+                .addPage(window.place(panel, l -> l.rect(12, 47, l.width - 24, l.height - 83)))
                 .addPage(window.place(editor(sm, session, discard, delete), l -> l.editor())));
-        window.child(window.place(NekoWorkbenchStyle.section(0, 0, 1, 1), l -> l.rect(0, l.height - 28, l.width, 28)));
         window.child(
             window.place(
-                new NekoSingleLineTextWidget(IKey.dynamic(() -> messageText(message.getStringValue()))),
-                l -> l.rect(14, l.height - 20, l.width - 28, 14)));
+                new StatusFooterDock(GtitUiSkin.SKIN, "gift-receipt")
+                    .message(() -> messageText(message.getStringValue()))
+                    .addTooltipLine(IKey.dynamic(() -> messageText(message.getStringValue()))),
+                l -> l.rect(7, l.height - 26, l.width - 14, 20)));
         window.catalog(() -> editing.getBoolValue() && admin.getBoolValue());
         NekoWorkbenchStyle.style(window);
         return window;
@@ -474,8 +460,7 @@ final class GiftPanel {
         PagedWidget.Controller pages = new PagedWidget.Controller();
         String[] titles = { "general", "required", "random" };
         for (int i = 0; i < 3; i++) panel.child(
-            new UtilityControls.Page(i, pages).kraft()
-                .leftRelOffset(i / 3f, 12)
+            new UtilityControls.Page(i, pages).leftRelOffset(i / 3f, 12)
                 .top(34)
                 .widthRelOffset(1f / 3f, -16)
                 .height(24)
@@ -511,35 +496,34 @@ final class GiftPanel {
         IPanelHandler handler) {
         ModularPanel dialog = new Dialog<>("gift_discard_confirmation", null).setDisablePanelsBelow(true)
             .setCloseOnOutOfBoundsClick(false)
-            .size(330, 136)
-            .background(NekoVendingTheme.PANEL);
+            .size(304, 88)
+            .background(GtitUiSkin.PANEL);
         dialog.child(
             IKey.lang("gtit.gift.ui.unsaved")
                 .asWidget()
-                .pos(12, 14)
-                .size(304, 14));
+                .pos(10, 10)
+                .size(280, 14));
         dialog.child(
             IKey.lang("gtit.gift.ui.discard_hint")
                 .asWidget()
-                .pos(12, 38)
-                .size(304, 38)
+                .pos(10, 29)
+                .size(282, 27)
                 .scale(0.8f));
         dialog.child(
-            new UtilityControls.ActionButton().kraft()
-                .pos(12, 102)
-                .size(144, 18)
+            new UtilityControls.ActionButton().pos(10, 63)
+                .size(136, 18)
                 .overlay(IKey.lang("gtit.gift.ui.continue_editing"))
                 .onMousePressed(mouse -> {
                     if (mouse != 0) return false;
                     handler.closePanel();
                     return true;
                 }));
-        dialog.child(button(sm, session, "gift_discard", "gtit.gift.ui.discard", 166, 102, 150, false, () -> {
+        dialog.child(button(sm, session, "gift_discard", "gtit.gift.ui.discard", 158, 63, 136, false, () -> {
             boolean closeWindow = session.leavingWindow;
             session.discard();
             handler.closePanel();
             if (closeWindow) session.closeRequested = true;
-        }));
+        }).tone(KeyTone.DESTRUCTIVE));
         NekoWorkbenchStyle.style(dialog);
         return dialog;
     }
@@ -548,27 +532,27 @@ final class GiftPanel {
         IPanelHandler handler) {
         ModularPanel dialog = new Dialog<>("gift_default_confirmation", null).setDisablePanelsBelow(true)
             .setCloseOnOutOfBoundsClick(false)
-            .size(270, 90)
-            .background(NekoVendingTheme.PANEL);
+            .size(230, 55)
+            .background(GtitUiSkin.PANEL);
         dialog.child(
             IKey.lang("gtit.gift.ui.apply_confirm")
                 .asWidget()
-                .pos(12, 16)
-                .size(246, 14));
-        dialog.child(button(sm, session, "gift_default_skip", "gtit.gift.ui.skip", 12, 52, 116, true, () -> {
+                .pos(10, 8)
+                .size(210, 14));
+        dialog.child(button(sm, session, "gift_default_skip", "gtit.gift.ui.skip", 10, 29, 100, true, () -> {
             try {
                 session.resolveDefaultUpdate(false);
             } finally {
                 handler.closePanel();
             }
         }));
-        dialog.child(button(sm, session, "gift_apply_confirmed", "gtit.gift.ui.apply", 142, 52, 116, true, () -> {
+        dialog.child(button(sm, session, "gift_apply_confirmed", "gtit.gift.ui.apply", 120, 29, 100, true, () -> {
             try {
                 session.resolveDefaultUpdate(true);
             } finally {
                 handler.closePanel();
             }
-        }));
+        }).tone(KeyTone.PRIMARY));
         NekoWorkbenchStyle.style(dialog);
         return dialog;
     }
@@ -577,8 +561,8 @@ final class GiftPanel {
         IPanelHandler handler) {
         ModularPanel dialog = new Dialog<>("gift_delete_confirmation", null).setDisablePanelsBelow(true)
             .setCloseOnOutOfBoundsClick(false)
-            .size(286, 150)
-            .background(NekoVendingTheme.PANEL);
+            .size(304, 123)
+            .background(GtitUiSkin.PANEL);
         StringSyncValue target = read(
             sm,
             "gift_delete_target",
@@ -591,29 +575,28 @@ final class GiftPanel {
                 .size(252, 14));
         dialog.child(
             new NekoSingleLineTextWidget(IKey.dynamic(target::getStringValue)).color(NekoVendingTheme.GOLD)
-                .pos(12, 33)
+                .pos(12, 30)
                 .size(262, 24)
                 .scale(0.8f));
         dialog.child(
             IKey.lang("gtit.gift.ui.delete_hint")
                 .color(NekoVendingTheme.MUTED)
                 .asWidget()
-                .pos(12, 62)
-                .size(262, 40)
+                .pos(12, 52)
+                .size(280, 29)
                 .scale(0.8f));
         StringSyncValue message = read(sm, "gift_delete_result", () -> session.message);
         dialog.child(
-            new NekoSingleLineTextWidget(IKey.dynamic(() -> messageText(message.getStringValue()))).pos(12, 102)
+            new NekoSingleLineTextWidget(IKey.dynamic(() -> messageText(message.getStringValue()))).pos(12, 82)
                 .size(262, 12)
                 .scale(0.65f));
-        dialog.child(button(sm, session, "gift_delete", "gtit.gift.ui.delete", 12, 117, 126, true, () -> {
+        dialog.child(button(sm, session, "gift_delete", "gtit.gift.ui.delete", 155, 98, 137, true, () -> {
             session.confirmDelete();
             handler.closePanel();
-        }));
+        }).tone(KeyTone.DESTRUCTIVE));
         dialog.child(
-            new UtilityControls.ActionButton().kraft()
-                .pos(146, 117)
-                .size(126, 18)
+            new UtilityControls.ActionButton().pos(12, 98)
+                .size(137, 18)
                 .overlay(IKey.lang("gtit.gift.ui.cancel"))
                 .onMousePressed(mouse -> {
                     if (mouse != 0) return false;
@@ -621,7 +604,7 @@ final class GiftPanel {
                     return true;
                 }));
         dialog.child(
-            UtilityUiStyle.managerCloseButton(dialog)
+            UtilityUiStyle.closeButton(dialog)
                 .right(6)
                 .top(6));
         NekoWorkbenchStyle.style(dialog);
@@ -631,9 +614,12 @@ final class GiftPanel {
     private static ModularPanel preview(PanelSyncManager sm, GiftEditorSession session) {
         ModularPanel dialog = new Dialog<>("gift_preview", null).setDisablePanelsBelow(true)
             .setCloseOnOutOfBoundsClick(false)
-            .size(350, 306)
-            .background(NekoVendingTheme.PANEL);
-        ParentWidget<?> panel = new ParentWidget<>().size(350, 306);
+            .size(352, 226)
+            .background(GtitUiSkin.PANEL)
+            .disableThemeBackground(true);
+        ParentWidget<?> panel = new ParentWidget<>().size(352, 226);
+        Flow required = rewardColumn(panel, "gtit.gift.ui.required", 7);
+        Flow random = rewardColumn(panel, "gtit.gift.ui.random", 179);
         panel.child(
             IKey.lang("gtit.gift.ui.preview")
                 .asWidget()
@@ -655,33 +641,8 @@ final class GiftPanel {
                 return session.previewPage * 8 + row < gift.rewards.size() ? "gtit.gift.ui.required"
                     : "gtit.gift.ui.random";
             });
-            int y = 36 + i * 28;
-            panel.child(
-                new ItemDisplayWidget().item(item)
-                    .displayAmount(true)
-                    .size(22)
-                    .pos(12, y)
-                    .background(NekoVendingTheme.SLOT)
-                    .tooltipBuilder(t -> {
-                        net.minecraft.item.ItemStack stack = item.getValue();
-                        if (stack != null) {
-                            t.addLine(stack.getDisplayName());
-                            if (stack.hasTagCompound()) t.addLine(
-                                "NBT: " + stack.getTagCompound()
-                                    .toString());
-                        }
-                    })
-                    .tooltipAutoUpdate(true));
-            panel.child(
-                new NekoSingleLineTextWidget(IKey.dynamic(label::getStringValue)).pos(42, y)
-                    .size(294, 12)
-                    .scale(0.8f));
-            panel.child(
-                IKey.lang(category::getStringValue)
-                    .asWidget()
-                    .pos(42, y + 13)
-                    .size(294, 10)
-                    .scale(0.65f));
+            required.child(rewardRow(item, label, category, "gtit.gift.ui.required"));
+            random.child(rewardRow(item, label, category, "gtit.gift.ui.random"));
         }
         panel.child(
             button(
@@ -690,11 +651,11 @@ final class GiftPanel {
                 "gift_preview_prev",
                 "gtit.gift.ui.previous",
                 12,
-                272,
+                204,
                 99,
                 false,
                 () -> session.previewPage = Math.max(0, session.previewPage - 1)));
-        panel.child(button(sm, session, "gift_preview_next", "gtit.gift.ui.next", 239, 272, 99, false, () -> {
+        panel.child(button(sm, session, "gift_preview_next", "gtit.gift.ui.next", 246, 204, 99, false, () -> {
             GiftDefinition gift = session.selected();
             if (gift != null) session.previewPage = Math
                 .min(Math.max(0, (gift.rewards.size() + gift.randomRewards.size() - 1) / 8), session.previewPage + 1);
@@ -705,10 +666,61 @@ final class GiftPanel {
             return (session.previewPage + 1) + " / " + Math.max(1, (count + 7) / 8);
         });
         panel.child(
-            new NekoSingleLineTextWidget(IKey.dynamic(page::getStringValue)).pos(146, 277)
+            new NekoSingleLineTextWidget(IKey.dynamic(page::getStringValue)).pos(146, 208)
                 .size(64, 10)
                 .scale(0.8f));
-        return UtilityUiStyle.managerScrollable(dialog, 350, 306, panel);
+        dialog.child(panel);
+        dialog.child(
+            UtilityUiStyle.closeButton(dialog)
+                .right(7)
+                .top(6));
+        NekoWorkbenchStyle.style(dialog);
+        return UiBehaviors.fitInsideViewport(dialog, 3);
+    }
+
+    private static Flow rewardColumn(ParentWidget<?> panel, String key, int x) {
+        ParentWidget<?> card = UtilityUiStyle.section(x, 27, 166, 170);
+        card.child(
+            IKey.lang(key)
+                .asWidget()
+                .pos(5, 3)
+                .size(156, 11));
+        Flow rows = Flow.column()
+            .pos(4, 15)
+            .size(158, 152)
+            .collapseDisabledChild(true);
+        card.child(rows);
+        panel.child(card);
+        return rows;
+    }
+
+    private static ParentWidget<?> rewardRow(GenericSyncValue<net.minecraft.item.ItemStack, ?> item,
+        StringSyncValue label, StringSyncValue category, String key) {
+        return new ParentWidget<>().size(158, 19)
+            .setEnabledIf(w -> key.equals(category.getStringValue()))
+            .child(
+                new ItemDisplayWidget()
+                    .item(new ObjectValue.Dynamic<>(net.minecraft.item.ItemStack.class, item::getValue, ignored -> {}))
+                    .displayAmount(false)
+                    .size(17)
+                    .pos(0, 1)
+                    .background(NekoVendingTheme.SLOT)
+                    .tooltipBuilder(t -> {
+                        net.minecraft.item.ItemStack stack = item.getValue();
+                        if (stack != null) {
+                            t.addLine(stack.getDisplayName());
+                            if (stack.hasTagCompound()) t.addLine("NBT: " + stack.getTagCompound());
+                        }
+                    })
+                    .tooltipAutoUpdate(true))
+            .child(new NekoSingleLineTextWidget(IKey.dynamic(() -> {
+                net.minecraft.item.ItemStack stack = item.getValue();
+                String fallback = label.getStringValue();
+                int amount = fallback.lastIndexOf(" × ");
+                return stack != null && amount >= 0 ? stack.getDisplayName() + fallback.substring(amount) : fallback;
+            })).pos(21, 4)
+                .size(134, 12)
+                .scale(.85f));
     }
 
     private static com.miaokatze.gtit.config.GiftConfig.ItemEntry previewEntry(GiftEditorSession session, int row) {
@@ -899,8 +911,7 @@ final class GiftPanel {
                 value -> session.amount(slot, value),
                 4);
             root.child(
-                new UtilityControls.Field().kraft()
-                    .left(24)
+                new UtilityControls.Field().left(24)
                     .topRelOffset(row * .19f, 16)
                     .size(49, 18)
                     .value(amount)
@@ -915,8 +926,7 @@ final class GiftPanel {
                 value -> session.nbt(slot, value),
                 16384);
             root.child(
-                new UtilityControls.Field().kraft()
-                    .left(79)
+                new UtilityControls.Field().left(79)
                     .topRelOffset(row * .19f, 16)
                     .widthRelOffset(1f, -104)
                     .height(18)
@@ -1093,7 +1103,7 @@ final class GiftPanel {
                 .pos(0, y + 5)
                 .scale(0.8f)
                 .size(64, 12));
-        UtilityControls.Field input = new UtilityControls.Field().kraft();
+        UtilityControls.Field input = new UtilityControls.Field();
         root.child(
             input.pos(68, y)
                 .widthRelOffset(.5f, -78)
@@ -1130,8 +1140,7 @@ final class GiftPanel {
             }
         });
         sm.syncValue(key, handler);
-        return new UtilityControls.ActionButton().kraft()
-            .pos(x, y)
+        return new UtilityControls.ActionButton().pos(x, y)
             .size(width, 18)
             .overlay(label.isEmpty() ? IKey.str("") : IKey.lang(label))
             .syncHandler(handler);

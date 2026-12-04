@@ -28,6 +28,7 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.viewport.LocatedWidget;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.gui.vm.NekoVendingLayout;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeKey;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeStatus;
@@ -1011,6 +1012,9 @@ public class NekoTradeMainPanel extends ModularPanel {
      */
     @Override
     public void onOpen(ModularScreen screen) {
+        screen.useTheme(
+            GtitUiSkin.SKIN.skin()
+                .themeId());
         super.onOpen(screen);
         // 通知 GUI 控制器恢复之前的设置
         callback.onRestoreSettings();

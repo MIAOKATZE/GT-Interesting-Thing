@@ -48,6 +48,9 @@ public final class TerminalGiftPage {
     public static final int PAGE_WIDTH = TerminalGui.CONTENT_WIDTH;
     /** 页高 */
     public static final int PAGE_HEIGHT = TerminalGui.CONTENT_HEIGHT;
+    private static final int CLAIM_W = 181;
+    private static final int RESET_X = CLAIM_W + 14;
+    private static final int RESET_W = PAGE_WIDTH - RESET_X - 6;
 
     // ---- 布局常量（页面局部坐标，158x226） ----
 
@@ -65,18 +68,18 @@ public final class TerminalGiftPage {
 
     /** 手动输入框 X/Y/宽（标签列右侧） */
     private static final int FIELD_X = 28;
-    private static final int FIELD_Y = 150;
-    private static final int FIELD_W = PAGE_WIDTH - FIELD_X - 6;
+    private static final int FIELD_Y = 32;
+    private static final int FIELD_W = RESET_W - FIELD_X - 6;
 
     /** 在线选择行 Y（左右循环按钮 + 当前选中名） */
-    private static final int ONLINE_ROW_Y = 168;
+    private static final int ONLINE_ROW_Y = 56;
     /** 在线循环按钮边长 */
     private static final int ONLINE_BTN_SIZE = 12;
 
     /** 重置按钮宽/高/Y */
     private static final int RESET_BTN_W = 90;
     private static final int RESET_BTN_H = 16;
-    private static final int RESET_BTN_Y = 194;
+    private static final int RESET_BTN_Y = 138;
 
     /** 手动输入玩家名上限（MC 玩家名 ≤16，与包侧 clamp 一致） */
     private static final int MAX_NAME_LENGTH = TerminalActionPacket.MAX_TARGET_PLAYER_LENGTH;
@@ -127,15 +130,13 @@ public final class TerminalGiftPage {
     public static IWidget createPage(PagedWidget.Controller controller) {
         ParentWidget<?> page = new ParentWidget<>().size(PAGE_WIDTH, PAGE_HEIGHT);
 
-        // 居中页名
+        page.child(UtilityUiStyle.section(0, 0, CLAIM_W + 8, PAGE_HEIGHT));
+        page.child(UtilityUiStyle.section(RESET_X - 4, 0, RESET_W + 10, PAGE_HEIGHT));
         page.child(
-            new TextWidget<>(IKey.str("新手礼包管理")).pos(0, 2)
-                .width(PAGE_WIDTH)
-                .height(12)
-                .textAlign(Alignment.CENTER)
-                .color(UtilityUiStyle.TEXT)
-                .shadow(false));
-
+            IKey.lang("gtit.terminal.ui.claims")
+                .asWidget()
+                .pos(6, 4)
+                .size(CLAIM_W, 12));
         page.child(createListSection());
         page.child(createResetSection());
 
@@ -145,15 +146,16 @@ public final class TerminalGiftPage {
     // ==================== 查询区：刷新按钮 + 总数行 + 列表 ====================
 
     private static IWidget createListSection() {
-        ParentWidget<?> section = new ParentWidget<>().size(PAGE_WIDTH, RESET_BTN_Y);
-        section.child(UtilityUiStyle.section(0, LIST_Y, PAGE_WIDTH, LIST_ROWS * LIST_ROW_H));
+        ParentWidget<?> section = new ParentWidget<>().pos(4, 2)
+            .size(CLAIM_W, PAGE_HEIGHT);
+        section.child(UtilityUiStyle.section(0, LIST_Y, CLAIM_W, LIST_ROWS * LIST_ROW_H));
 
         // 刷新按钮（1.5s 冷却；结果经顶部状态回显区 + 列表数据推送刷新）
         section.child(
             new TerminalButton().pos(2, 16)
                 .size(REFRESH_BTN_W, BTN_H)
                 .available(() -> System.currentTimeMillis() - lastListSendMs >= SEND_COOLDOWN_MS)
-                .overlay(IKey.str(EnumChatFormatting.WHITE + "刷新领取名单"))
+                .overlay(IKey.str("刷新领取名单"))
                 .tooltipBuilder(t -> {
                     t.addLine(IKey.str("查询已领取新手礼包的玩家（在线+离线）"));
                     t.addLine(IKey.str(EnumChatFormatting.GRAY + "名单最多回传 100 行，完整总数见右侧"));
@@ -174,7 +176,7 @@ public final class TerminalGiftPage {
                 IKey.dynamic(
                     () -> EnumChatFormatting.DARK_AQUA + "共 " + TerminalClientData.getGiftTotalCount() + " 人已领取"))
                         .pos(REFRESH_BTN_W + 4, 18)
-                        .width(PAGE_WIDTH - REFRESH_BTN_W - 8)
+                        .width(CLAIM_W - REFRESH_BTN_W - 8)
                         .height(10)
                         .textAlign(Alignment.CENTER)
                         .scale(0.75f)
@@ -183,7 +185,7 @@ public final class TerminalGiftPage {
         // 未查询占位提示（已有数据时隐藏）
         section.child(
             new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + "尚未查询，点击上方按钮刷新名单")).pos(0, LIST_Y + 3 * LIST_ROW_H)
-                .width(PAGE_WIDTH)
+                .width(CLAIM_W)
                 .height(10)
                 .textAlign(Alignment.CENTER)
                 .scale(0.75f)
@@ -193,13 +195,13 @@ public final class TerminalGiftPage {
                         .isEmpty()));
 
         ListWidget<IWidget, ?> list = new ListWidget<>().pos(0, LIST_Y)
-            .size(PAGE_WIDTH, LIST_ROWS * LIST_ROW_H);
+            .size(CLAIM_W, LIST_ROWS * LIST_ROW_H);
         // 有界视口保留十行高度，动态启用回传行后可滚动阅读全部快照。
         for (int i = 0; i < MAX_LIST_ROWS; i++) {
             final int row = i;
             list.child(
-                new TextWidget<>(IKey.dynamic(() -> TerminalGui.fitLine(giftListLine(row), PAGE_WIDTH - 12, 0.75f)))
-                    .width(PAGE_WIDTH - 8)
+                new TextWidget<>(IKey.dynamic(() -> TerminalGui.fitLine(giftListLine(row), CLAIM_W - 12, 0.75f)))
+                    .width(CLAIM_W - 8)
                     .height(LIST_ROW_H)
                     .color(UtilityUiStyle.TEXT)
                     .scale(0.75f)
@@ -216,12 +218,13 @@ public final class TerminalGiftPage {
     // ==================== 重置区：目标选择 + 手动输入 + 二次确认重置 ====================
 
     private static IWidget createResetSection() {
-        ParentWidget<?> section = new ParentWidget<>().size(PAGE_WIDTH, PAGE_HEIGHT);
+        ParentWidget<?> section = new ParentWidget<>().pos(RESET_X, 0)
+            .size(RESET_W, PAGE_HEIGHT);
 
         // 重置区标题
         section.child(
-            new TextWidget<>(IKey.str("—— 重置领取状态 ——")).pos(0, 138)
-                .width(PAGE_WIDTH)
+            new TextWidget<>(IKey.lang("gtit.terminal.ui.reset_claim")).pos(0, 5)
+                .width(RESET_W)
                 .height(10)
                 .textAlign(Alignment.CENTER)
                 .scale(0.75f)
@@ -237,8 +240,7 @@ public final class TerminalGiftPage {
             .value(new StringValue.Dynamic(() -> manualTargetName, val -> manualTargetName = val))
             .setMaxLength(MAX_NAME_LENGTH);
         nameField.pos(FIELD_X, FIELD_Y)
-            .size(FIELD_W, BTN_H)
-            .background(UtilityUiStyle.INPUT);
+            .size(FIELD_W, BTN_H);
         nameField.tooltipBuilder(t -> {
             t.addLine(IKey.str("手动输入目标玩家名（可输离线玩家，优先于在线选择）"));
             t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + MAX_NAME_LENGTH + " 字符"));
@@ -285,14 +287,14 @@ public final class TerminalGiftPage {
         // 输入优先级提示行
         section.child(
             new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + "手动输入优先；留空则重置在线选中目标")).pos(0, ONLINE_ROW_Y + 16)
-                .width(PAGE_WIDTH)
+                .width(RESET_W)
                 .height(8)
                 .textAlign(Alignment.CENTER)
                 .scale(0.7f)
                 .shadow(false));
 
         // 重置按钮：二次确认后才发包（未确认不发包；确认回调内再过冷却闸）
-        ButtonWidget<?> resetBtn = new TerminalButton().pos((PAGE_WIDTH - RESET_BTN_W) / 2, RESET_BTN_Y)
+        ButtonWidget<?> resetBtn = new TerminalButton().pos((RESET_W - RESET_BTN_W) / 2, RESET_BTN_Y)
             .size(RESET_BTN_W, RESET_BTN_H)
             .available(
                 () -> !resolveTargetName().isEmpty()

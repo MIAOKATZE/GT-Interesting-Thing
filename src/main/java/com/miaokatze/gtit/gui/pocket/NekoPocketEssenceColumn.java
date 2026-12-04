@@ -16,10 +16,13 @@ import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ProgressWidget;
 import com.cleanroommc.modularui.widgets.SlotGroupWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
+import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
 import com.miaokatze.gtit.common.items.pocket.PocketConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
 import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
 import com.miaokatze.gtit.crossmod.taum.TaumCompat;
+import com.miaokatze.miaoui.widget.MiaoSlots;
 
 /**
  * 当前源质盘为 20×6 = 120 格，内容高 360px，独立滚动视口高 144px（8 行）。
@@ -190,7 +193,7 @@ public final class NekoPocketEssenceColumn {
                     ui.slots()
                         .distillInput(ui.inventory(), index));
                 slot.name("distill_" + index);
-                slot.background(PocketGuiTextures.SLOT);
+                MiaoSlots.skinItemSlot(GtitUiSkin.SKIN, slot);
                 // R63b 的双用口径必须让玩家读得到（still.in 已从"待蒸馏物品"改成"输入（物品或容器）"）
                 // ★R83 B2：本列不留"只在装配期跑一次"的 tooltip 形态（`ITooltip.tooltip(Consumer)` =
                 // `tooltipStatic`，方法体就一句 accept ⇒ 行集永久固化）。这两行文案本身不随状态变，
@@ -283,7 +286,7 @@ public final class NekoPocketEssenceColumn {
             .pos(column * NekoPocketPanel.GRID, row * NekoPocketPanel.GRID)
             .size(NekoPocketPanel.GRID, NekoPocketPanel.GRID)
             .name("pocket_essence_cell_" + index)
-            .background(PocketGuiTextures.SLOT)
+            .background(UtilityUiStyle.SLOT)
             // ★R83 B2 (5)：取出要有反馈音（旧实现连着把它关了 ⇒ "点了没动静"是 3e 观感的一半）
             .playClickSound(true)
             // ★tag 现读（读的是同步镜像里"这一格当前的归属 tag"）：R78③ 后格位归属会变，
@@ -402,7 +405,14 @@ public final class NekoPocketEssenceColumn {
         return new ProgressWidget().pos(0, ESSENCE_HEIGHT)
             .size(GRID_WIDTH, SEPARATOR_HEIGHT)
             .name("pocket_distill_progress")
-            .texture(PocketGuiTextures.PROGRESS, PocketGuiTextureContract.widthOf(PROGRESS_TOKEN))
+            .texture(
+                GtitUiSkin.SKIN.skin()
+                    .surfaces()
+                    .progressTrack(),
+                GtitUiSkin.SKIN.skin()
+                    .surfaces()
+                    .progressFill(),
+                GRID_WIDTH)
             .direction(ProgressWidget.Direction.RIGHT)
             .value(distillProgressValue(ui))
             .tooltipAutoUpdate(true)

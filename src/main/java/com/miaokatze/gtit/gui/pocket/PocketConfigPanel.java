@@ -13,18 +13,20 @@ import java.util.regex.Pattern;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
+import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.utils.Alignment;
-import com.cleanroommc.modularui.utils.Color;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
+import com.miaokatze.gtit.client.gui.utility.UtilityControls;
+import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
 import com.miaokatze.gtit.common.items.pocket.PocketConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
 import com.miaokatze.gtit.common.items.pocket.PocketMageModes;
@@ -32,6 +34,14 @@ import com.miaokatze.gtit.common.items.pocket.PocketMagnetFilter;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgradeGuards;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgradeSwitches;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgradeType;
+import com.miaokatze.miaoui.core.UiBehaviors;
+import com.miaokatze.miaoui.template.MiaoTemplates;
+import com.miaokatze.miaoui.widget.MiaoControls.MiaoSwitch;
+import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoProgressBar;
+
+import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 
 /**
  * 升级<b>配置面板</b>：主面板之上的次级面板，<b>五型各开各的一面、各排各的版</b>（★R97 S5，显式翻案
@@ -1332,19 +1342,11 @@ public final class PocketConfigPanel {
         if (ui == null || type == null || type.ordinal() >= PocketUpgradeType.values().length) {
             throw new IllegalArgumentException("[pocket] build 需要有效的面板宿主与升级型: ui=" + ui + " type=" + type);
         }
-        final ModularPanel panel = ModularPanel
-            .defaultPanel(panelNameOf(type), panelWidthOf(type), panelHeightOf(type));
-        // ★R99 P1（T3 档）：五面最前的一组直接 child = 与主面板同源的 C2 装饰底（cloth + 木框 9-slice
-        // + 4 包角）。MUI2 按 child 序绘制 ⇒ 底材在最下，控件画在框面上；这也是「MUI2 面板主题默认底
-        // GuiTextures.MC_BACKGROUND（浅灰板）」被盖掉的那一层——R98 判不合格的"裸浅灰底"就是缺它。
-        // ★★R101.1 摊平（appendTo，不再是装饰根子树）：MUI2 多 child 面板两波绘制——先画各顶层 child
-        // 自己的 background、再逐个子树画 draw/overlay 与子树内背景；装饰子树的贴图第二波才铺，
-        // 会把第一波先画的按钮背景盖掉（实机判"按钮没按钮的样式"的根因，R101.1 前按钮底从未显形）。
-        NekoPocketDecoration.appendTo(panel, panelWidthOf(type), panelHeightOf(type));
-        // ★R98 S4 的 child 序：<b>各段先、底部一件后</b>（★回执行撤线后底带只剩关闭钮）。MUI2 按 child 序绘制
-        // ⇒ 旧写法（回执 + 关闭钮抢在内容段之前）会让磁力框（y 26..262）与魔法使框（26..122）画在底带
-        // 控件<b>之上</b>：当前几何不重叠所以看不出来，但取证 02-gui.md §4-6 点的正是这颗雷 —— 任何一次
-        // 往下扩段的排版都会把底部那件盖掉。顺序换过来以后，"贴底的件永远压得住内容段"是结构性的，不靠行号运气。
+        final ModularPanel panel = UiBehaviors.fitInsideViewport(
+            ModularPanel.defaultPanel(panelNameOf(type), panelWidthOf(type), panelHeightOf(type))
+                .background(GtitUiSkin.PANEL)
+                .disableThemeBackground(true),
+            3);
         for (final Section section : sectionsOf(type)) {
             switch (section) {
                 case SWITCH:
@@ -1384,29 +1386,14 @@ public final class PocketConfigPanel {
 
     // ------------------------------------------------------------------ ★R101.2 五面按钮继承主面板按钮样式
 
-    /**
-     * ★R101.2 UI 整改（对 R101 纯色三态的实机翻案）：五面的按钮<b>直接继承主面板通道按钮</b>的既有
-     * 样式——{@code background} = {@link PocketGuiTextures#BUTTON}（88×18，N=4 九宫）、
-     * {@code hoverBackground} = {@link PocketGuiTextures#BUTTON_PRESSED}（主面板"启动次元通道"
-     * 同款同槽位，NekoPocketBottomBand 装配式照抄），{@code overlay} 只挂内容件。尺寸与内容一个字不动。
-     * <p>
-     * 为什么 R101 的纯色三态会"生效却难看"、而 R100 的 BUTTON 贴图底从未显形：两波绘制盖底（根因
-     * 见 {@link NekoPocketDecoration#appendTo} 的 javadoc）——贴图底当时根本没画出来，纯色底画出来
-     * 了但与主面板风格不合，用户 2026-09-29 实机判"太丑，直接继承主面板的按钮"。
-     * <p>
-     * 悬浮/按压语义也与主面板对齐：hover 整层换 BUTTON_PRESSED，不再有第三态压暗层
-     * （主按钮没有，继承就不自己发明）。传 {@code null} = 无文字钮（overlay 槽留空）。
-     * <p>
-     * ★R101.4：{@code content} 是调用方传入的 {@code IKey}，本方法不再代设字号——各钮在装配自己的
-     * content 时逐个挂 {@link #BODY_TEXT_SCALE}（=1.0 原版档，钮上文字不再发虚；像素账
-     * {@code assertButtonLineFits} 按本档量）。
-     */
     private static void applyConfigButtonStyle(ButtonWidget<?> button, IDrawable content) {
-        button.background(PocketGuiTextures.BUTTON);
-        button.hoverBackground(PocketGuiTextures.BUTTON_PRESSED);
-        if (content != null) {
-            button.overlay(content);
-        }
+        button.background(UtilityUiStyle.BUTTON)
+            .hoverBackground(UtilityUiStyle.BUTTON_HOVER)
+            .disableThemeBackground(true)
+            .disableHoverThemeBackground(true);
+        if (content instanceof IKey label) label.color(GtitUiSkin.INK.textPrimary)
+            .shadow(false);
+        button.overlay(content);
     }
 
     /**
@@ -1433,8 +1420,8 @@ public final class PocketConfigPanel {
             .child(
                 (IWidget) new TextWidget(IKey.lang(UPGRADE_NAME_KEYS[type.ordinal()])).textAlign(Alignment.CenterLeft)
                     .scale(TEXT_SCALE)
-                    .color(PocketGhostRequest.titleTextColor())
-                    .shadow(Boolean.TRUE)
+                    .color(GtitUiSkin.INK.textPrimary)
+                    .shadow(Boolean.FALSE)
                     .pos(ROW_HEIGHT + MARGIN, 0)
                     .size(labelWidthOf(type) - ROW_HEIGHT - MARGIN, ROW_HEIGHT));
     }
@@ -1445,22 +1432,28 @@ public final class PocketConfigPanel {
      * {@code NekoPocketBottomBand#persistentBindRow} 的同一条先例（链式拿不到 self 型时不再硬拧）。
      */
     private static IWidget switchButton(NekoPocketPanel ui, PocketUpgradeType type) {
-        final ButtonWidget<?> button = new ButtonWidget<>();
-        button.pos(MARGIN + labelWidthOf(type) + 2, MARGIN)
-            .size(SWITCH_WIDTH, SWITCH_HEIGHT)
-            .name("pocket_config_switch_" + type.ordinal())
-            .tooltipDynamic(tooltip -> tooltip.addLine(IKey.lang("gtit.pocket.config.switch.hint")))
-            .tooltipAutoUpdate(true)
-            .playClickSound(true)
-            // ★只有左键生效（同 R83 B2(5) 的口径：丢掉 button 形参 = 右键也切一次）；
-            // ★★这里一个字节都不写档 —— 客户端私写 off-mask 是门禁 G12 / 门 D 钉死的 FAIL 形状。
-            .onMousePressed(
-                press -> press == 0 && ui.requestUpgradeSwitch(type, ui.upgradeSwitchStateNow(type) == SwitchState.ON));
-        applyConfigButtonStyle(
-            button,
+        ParentWidget<?> row = new ParentWidget<>().pos(panelWidthOf(type) - MARGIN - SWITCH_WIDTH, MARGIN)
+            .size(SWITCH_WIDTH, SWITCH_HEIGHT);
+        row.child(
             IKey.dynamic(() -> StatCollector.translateToLocal(switchLabelKey(ui.upgradeSwitchStateNow(type))))
-                .scale(BODY_TEXT_SCALE));
-        return button;
+                .asWidget()
+                .pos(0, 0)
+                .size(SWITCH_WIDTH - 30, SWITCH_HEIGHT)
+                .alignment(Alignment.CenterRight)
+                .color(GtitUiSkin.INK.textPrimary)
+                .shadow(false));
+        row.child(
+            new MiaoSwitch(
+                GtitUiSkin.SKIN,
+                () -> ui.upgradeSwitchStateNow(type) == SwitchState.ON,
+                enabled -> ui.requestUpgradeSwitch(type, !enabled))
+                    .availableIf(() -> ui.upgradeSwitchStateNow(type) != SwitchState.ABSENT)
+                    .name("pocket_config_switch_" + type.ordinal())
+                    .right(0)
+                    .verticalCenter()
+                    .size(26, 13)
+                    .tooltip(t -> t.addLine(IKey.lang("gtit.pocket.config.switch.hint"))));
+        return row;
     }
 
     /**
@@ -1514,8 +1507,8 @@ public final class PocketConfigPanel {
             }));
             line.textAlign(Alignment.CenterLeft)
                 .scale(BODY_TEXT_SCALE)
-                .color(PocketGhostRequest.readoutTextColor())
-                .shadow(Boolean.TRUE);
+                .color(GtitUiSkin.INK.textPrimary)
+                .shadow(Boolean.FALSE);
             line.tooltipDynamic(tooltip -> {
                 if (selected != 0) tooltip.addLine(
                     IKey.dynamic(
@@ -1528,6 +1521,15 @@ public final class PocketConfigPanel {
                 .size(panelWidthOf(type) - 2 * MARGIN, READOUT_HEIGHT);
             block.child(line);
         }
+        block.child(
+            new MiaoProgressBar(
+                GtitUiSkin.SKIN,
+                null,
+                () -> ui.installedCapacityUpgradeCount() / (double) PocketConstants.CAPACITY_UPGRADE_MAX_COUNT)
+                    .name("pocket_capacity_install_progress")
+                    .right(2)
+                    .top(7)
+                    .size(93, 5));
         return block;
     }
 
@@ -1560,13 +1562,22 @@ public final class PocketConfigPanel {
             }));
             line.textAlign(Alignment.CenterLeft)
                 .scale(BODY_TEXT_SCALE)
-                .color(PocketGhostRequest.readoutTextColor())
-                .shadow(Boolean.TRUE)
+                .color(GtitUiSkin.INK.textPrimary)
+                .shadow(Boolean.FALSE)
                 .pos(0, row * READOUT_HEIGHT)
                 .size(panelWidthOf(type) - 2 * MARGIN, READOUT_HEIGHT);
             line.tooltipDynamic(tooltip -> tooltip.addLine(IKey.lang("gtit.pocket.config.stack.off_rule")));
             readout.child(line);
         }
+        readout.child(
+            new MiaoProgressBar(
+                GtitUiSkin.SKIN,
+                null,
+                () -> ui.installedStackUpgradeCount() / (double) PocketConstants.STACK_UPGRADE_MAX_COUNT)
+                    .name("pocket_stack_install_progress")
+                    .right(2)
+                    .top(7)
+                    .size(93, 5));
         return readout;
     }
 
@@ -1587,8 +1598,8 @@ public final class PocketConfigPanel {
                         .textAlign(Alignment.CenterLeft)
                         // ★R101.4：正文换 1.0 原版档（y 不动——⑤只挪容量/堆叠两面的规则行）
                         .scale(BODY_TEXT_SCALE)
-                        .color(PocketGhostRequest.readoutTextColor())
-                        .shadow(Boolean.TRUE)
+                        .color(GtitUiSkin.INK.textPrimary)
+                        .shadow(Boolean.FALSE)
                         .name("pocket_config_persist_state")
                         .pos(MARGIN, CONTENT_TOP)
                         .size(panelWidthOf(type) - 2 * MARGIN, READOUT_HEIGHT);
@@ -1623,8 +1634,8 @@ public final class PocketConfigPanel {
                             .textAlign(Alignment.CenterLeft)
                             // ★R101.4：正文换 1.0 原版档（en 串实测 171px ≤ 标签盒 206，不用缩词）
                             .scale(BODY_TEXT_SCALE)
-                            .color(PocketGhostRequest.readoutTextColor())
-                            .shadow(Boolean.TRUE)
+                            .color(GtitUiSkin.INK.textPrimary)
+                            .shadow(Boolean.FALSE)
                             .name("pocket_config_freq_label")
                             .pos(MARGIN, FREQ_ROW_Y)
                             .size(FREQ_LABEL_WIDTH, ROW_HEIGHT));
@@ -1641,20 +1652,28 @@ public final class PocketConfigPanel {
             .setMaxLength(3)
             // 打字层只放数字进缓冲（"仅允许正整数"的第一道；域判定在提交层）
             .setPattern(Pattern.compile("[0-9]*"));
-        // ★R101.4 ④：黑底默认底换面板同风格的自绘底（尺寸与位置一字不动）——外 1px 深木边框
-        // {@code rgb(58,43,27)}（与装饰层木框同族的中性深木色，压得住布纹又不过黑）+ 内填
-        // {@code rgb(38,30,22)} 深底（比边框再暗一档的近黑暖底），白字在深底上对比清晰；
-        // 色值内联在本绘制 lambda 里（只活在客户端绘制路径，零依赖测试 JVM 不触达）。
-        field.background((context, x, y, width, height, widgetTheme) -> {
-            GuiDraw.drawRect(x, y, width, height, Color.rgb(58, 43, 27));
-            GuiDraw.drawRect(x + 1, y + 1, width - 2, height - 2, Color.rgb(38, 30, 22));
-        });
-        field.pos(MARGIN + FREQ_LABEL_WIDTH + FREQ_BUTTON_GAP, FREQ_ROW_Y)
-            .size(FREQ_FIELD_WIDTH, ROW_HEIGHT)
+        V8ControlSurfaces.skinInput(GtitUiSkin.SKIN, field);
+        int controlsX = MARGIN + FREQ_LABEL_WIDTH + FREQ_BUTTON_GAP;
+        int nudgeWidth = ROW_HEIGHT;
+        field.pos(controlsX + nudgeWidth + FREQ_BUTTON_GAP, FREQ_ROW_Y)
+            .size(FREQ_FIELD_WIDTH - 2 * (nudgeWidth + FREQ_BUTTON_GAP), ROW_HEIGHT)
             .name("pocket_config_freq_field");
+        panel.child(
+            frequencyNudge(ui, -1).pos(controlsX, FREQ_ROW_Y)
+                .size(nudgeWidth, ROW_HEIGHT));
+        panel.child(
+            frequencyNudge(ui, 1).pos(controlsX + FREQ_FIELD_WIDTH - nudgeWidth, FREQ_ROW_Y)
+                .size(nudgeWidth, ROW_HEIGHT));
         field.tooltipDynamic(tooltip -> tooltip.addLine(IKey.lang(READOUT_FREQ_HINT_KEY)));
         field.tooltipAutoUpdate(true);
         panel.child(field);
+    }
+
+    private static UtilityControls.ActionButton frequencyNudge(NekoPocketPanel ui, int delta) {
+        return new UtilityControls.ActionButton().name(delta < 0 ? "pocket_freq_less" : "pocket_freq_more")
+            .overlay(IKey.str(delta < 0 ? "−" : "+"))
+            .available(() -> parseFreqSecondsInput(Integer.toString(freqSecondsOf(ui) + delta)) > 0)
+            .onMousePressed(button -> button == 0 && ui.requestChannelFreqSeconds(freqSecondsOf(ui) + delta));
     }
 
     /** 载体档上当前的频率秒值（无键 = 默认 5s；旧档位键在场时按档位表映射成秒，读法单源在 PocketConstants）。 */
@@ -1680,7 +1699,17 @@ public final class PocketConfigPanel {
         // ★整块只发码或发键，一个字节都不写本地 NBT。
         panel.child(magnetModeButton(ui));
         panel.child(magnetTargetButton(ui));
-        panel.child(magnetClearButton(ui));
+        IPanelHandler confirm = IPanelHandler.simple(
+            panel,
+            (parent, player) -> MiaoTemplates.createConfirmDialog(
+                GtitUiSkin.SKIN,
+                StatCollector.translateToLocal("gtit.pocket.magnet.clear"),
+                StatCollector.translateToLocal("gtit.pocket.magnet.clear.question"),
+                StatCollector.translateToLocal("gtit.pocket.magnet.clear"),
+                true,
+                ui::requestMagnetClear),
+            true);
+        panel.child(magnetClearButton(ui, confirm));
         panel.child(magnetCountLine(ui));
     }
 
@@ -1712,6 +1741,7 @@ public final class PocketConfigPanel {
         // 的两段式换算随框一起作废）。
         final ParentWidget<?> grid = new ParentWidget<>().pos(magnetGridXOf(type), MAGNET_GRID_Y)
             .size(MAGNET_GRID_WIDTH, MAGNET_GRID_HEIGHT)
+            .background(UtilityUiStyle.INSET)
             .name("pocket_magnet_grid");
         for (int index = 0; index < MAGNET_COLUMNS * MAGNET_ROWS; index++) {
             grid.child(magnetCell(ui, index));
@@ -1734,7 +1764,8 @@ public final class PocketConfigPanel {
             .pos(column * CELL, row * CELL)
             .size(CELL, CELL)
             .name("pocket_magnet_cell_" + index)
-            .background(PocketGuiTextures.SLOT)
+            .background(UtilityUiStyle.SLOT)
+            .hoverBackground(GtitUiSkin.surface(Surface.SLOT_HOVER))
             .playClickSound(true);
         ui.trackMagnetCell(index, cell);
         // ★R101：tooltip = 物品显示名一条（键解不出物品时念原始键，不静默）；空格 = 没有 tooltip。
@@ -1752,7 +1783,7 @@ public final class PocketConfigPanel {
 
     /** ★三态循环按钮（{@code NONE → WHITELIST → BLACKLIST → NONE}，★只有左键，★客户端零写入；横排第 1 枚）。 */
     private static IWidget magnetModeButton(NekoPocketPanel ui) {
-        final ButtonWidget<?> button = new ButtonWidget<>();
+        final UtilityControls.ActionButton button = new UtilityControls.ActionButton().available(ui::magnetEditable);
         button.pos(magnetButtonXOf(0), MAGNET_BUTTON_ROW_Y)
             .size(MAGNET_BUTTON_WIDTH, MAGNET_BUTTON_HEIGHT)
             .name("pocket_magnet_mode_button")
@@ -1764,8 +1795,7 @@ public final class PocketConfigPanel {
             .tooltipAutoUpdate(true)
             .playClickSound(true)
             .onMousePressed(press -> press == 0 && ui.requestMagnetModeCycle());
-        applyConfigButtonStyle(
-            button,
+        button.overlay(
             IKey.dynamic(() -> StatCollector.translateToLocal(modeLabelKey(ui.magnetMode())))
                 .scale(BODY_TEXT_SCALE));
         return button;
@@ -1773,7 +1803,7 @@ public final class PocketConfigPanel {
 
     /** ★吸取目标两档按钮（{@code POCKET → PLAYER}；横排第 2 枚；★目标执法腿的归属逐字写在 {@code Target} 的注释里）。 */
     private static IWidget magnetTargetButton(NekoPocketPanel ui) {
-        final ButtonWidget<?> button = new ButtonWidget<>();
+        final UtilityControls.ActionButton button = new UtilityControls.ActionButton().available(ui::magnetEditable);
         button.pos(magnetButtonXOf(1), MAGNET_BUTTON_ROW_Y)
             .size(MAGNET_BUTTON_WIDTH, MAGNET_BUTTON_HEIGHT)
             .name("pocket_magnet_target_button")
@@ -1781,27 +1811,28 @@ public final class PocketConfigPanel {
             .tooltipAutoUpdate(true)
             .playClickSound(true)
             .onMousePressed(press -> press == 0 && ui.requestMagnetTargetCycle());
-        applyConfigButtonStyle(
-            button,
+        button.overlay(
             IKey.dynamic(() -> StatCollector.translateToLocal(targetLabelKey(ui.magnetTarget())))
                 .scale(BODY_TEXT_SCALE));
         return button;
     }
 
     /** ★清空名单按钮（横排第 3 枚；★只抹条目、不动三态；与"切到无限制"是两件事，见 {@code PocketMagnetFilter} 三态读法）。 */
-    private static IWidget magnetClearButton(NekoPocketPanel ui) {
-        final ButtonWidget<?> button = new ButtonWidget<>();
+    private static IWidget magnetClearButton(NekoPocketPanel ui, IPanelHandler confirm) {
+        final UtilityControls.ActionButton button = new UtilityControls.ActionButton().tone(KeyTone.DESTRUCTIVE)
+            .available(() -> ui.magnetEditable() && ui.magnetEntryCount() > 0);
         button.pos(magnetButtonXOf(2), MAGNET_BUTTON_ROW_Y)
             .size(MAGNET_BUTTON_WIDTH, MAGNET_BUTTON_HEIGHT)
             .name("pocket_magnet_clear_button")
             .tooltipDynamic(tooltip -> tooltip.addLine(IKey.lang("gtit.pocket.magnet.clear.hint")))
             .tooltipAutoUpdate(true)
             .playClickSound(true)
-            .onMousePressed(press -> press == 0 && ui.requestMagnetClear());
-        applyConfigButtonStyle(
-            button,
-            IKey.lang("gtit.pocket.magnet.clear")
-                .scale(BODY_TEXT_SCALE));
+            .onMousePressed(press -> {
+                if (press != 0) return false;
+                confirm.openPanel();
+                return true;
+            });
+        button.overlay(IKey.lang("gtit.pocket.magnet.clear"));
         return button;
     }
 
@@ -1815,8 +1846,8 @@ public final class PocketConfigPanel {
                     PocketConstants.MAGNET_FILTER_SLOTS))).textAlign(Alignment.CenterLeft)
                         // ★R101.4：正文换 1.0 原版档
                         .scale(BODY_TEXT_SCALE)
-                        .color(PocketGhostRequest.readoutTextColor())
-                        .shadow(Boolean.TRUE)
+                        .color(GtitUiSkin.INK.textPrimary)
+                        .shadow(Boolean.FALSE)
                         .name("pocket_magnet_count")
                         .pos(MARGIN, MAGNET_COUNT_Y)
                         .size(MAGNET_COUNT_WIDTH, READOUT_HEIGHT);
@@ -1929,8 +1960,8 @@ public final class PocketConfigPanel {
             panel.child(
                 (IWidget) new TextWidget(IKey.lang(labelKey)).textAlign(Alignment.TopLeft)
                     .scale(BODY_TEXT_SCALE)
-                    .color(PocketGhostRequest.readoutTextColor())
-                    .shadow(Boolean.TRUE)
+                    .color(GtitUiSkin.INK.textPrimary)
+                    .shadow(Boolean.FALSE)
                     .name("pocket_config_mode_label_" + row)
                     .pos(columnX, mageContentY() + modeLabelRowY())
                     .size(MODE_COLUMN_WIDTH, MODE_LABEL_HEIGHT));

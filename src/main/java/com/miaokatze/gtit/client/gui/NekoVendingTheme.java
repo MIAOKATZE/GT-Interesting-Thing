@@ -10,25 +10,36 @@ import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 
-/** Final approved soft-kraft palette, shared by the native vending surfaces (no global theme mutation). */
+import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
+
+/** GTIT's vending appearance over the production MiaoUI skin. */
 public final class NekoVendingTheme {
 
-    public static final int INK = 0xff483f2f, MUTED = 0xff6a5e48, GOLD = 0xffaa8138, CYAN = 0xff00ffff;
+    public static final int INK = GtitUiSkin.INK.textPrimary;
+    public static final int MUTED = GtitUiSkin.INK.textMuted;
+    public static final int GOLD = GtitUiSkin.INK.accent;
+    public static final int CYAN = GtitUiSkin.INK.statusInfo;
     public static final int TOOLTIP_INK = 0xffd1d4b7, TOOLTIP_TITLE = 0xfff1dfb0, TOOLTIP_MUTED = 0xff99ab94;
-    public static final int GREEN = 0xff61704d, DANGER = 0xff994f3c, LIGHT = 0xfffff2d3;
-    public static final IDrawable PAPER = surface(0xffe7dbc0, 0xffc6b796);
-    public static final IDrawable FRAME = surface(0xffe9dec1, 0xffc1b18d);
+    public static final int GREEN = GtitUiSkin.INK.statusOnline;
+    public static final int DANGER = GtitUiSkin.INK.statusError;
+    public static final int LIGHT = GtitUiSkin.SKIN.skin()
+        .palette()
+        .textOnPrimary();
+    public static final IDrawable PAPER = GtitUiSkin.PANEL;
+    public static final IDrawable FRAME = GtitUiSkin.surface(Surface.CARD);
     public static final IDrawable PANEL = FRAME;
-    public static final IDrawable INPUT = inset(0xffeee5ce, 0xffc3b28e);
-    public static final IDrawable SLOT = inset(0xffdcd0b1, 0xffb8a785);
-    public static final IDrawable BUTTON = surface(0xffddd0ae, 0xffbba984);
-    public static final IDrawable HOVER = surface(0xffeee1bf, 0xffb29d75);
-    public static final IDrawable PRESSED = surface(0xff858d67, 0xff7f8661);
-    public static final IDrawable SELECTED_HOVER = surface(0xff949c77, 0xff7f8661);
-    public static final IDrawable DISABLED = surface(0xffd9ceb3, 0xffc7ba9b);
-    public static final IDrawable WALLET = surface(0xffeee0bc, 0xffc9b58a);
-    public static final IDrawable SHIMMER_WALLET = surface(0xffe8dfe6, 0xffc5b4c0);
+    public static final IDrawable INPUT = GtitUiSkin.surface(Surface.INPUT);
+    public static final IDrawable SLOT = GtitUiSkin.surface(Surface.SLOT);
+    public static final IDrawable BUTTON = GtitUiSkin.surface(Surface.BUTTON_NORMAL);
+    public static final IDrawable HOVER = GtitUiSkin.surface(Surface.BUTTON_HOVER);
+    public static final IDrawable PRESSED = GtitUiSkin.surface(Surface.BUTTON_SELECTED);
+    public static final IDrawable SELECTED_HOVER = GtitUiSkin.surface(Surface.BUTTON_SELECTED_HOVER);
+    public static final IDrawable DISABLED = GtitUiSkin.surface(Surface.BUTTON_DISABLED);
+    public static final IDrawable WALLET = GtitUiSkin.surface(Surface.INSET);
+    public static final IDrawable SHIMMER_WALLET = WALLET;
 
     private NekoVendingTheme() {}
 
@@ -44,15 +55,6 @@ public final class NekoVendingTheme {
         };
     }
 
-    private static IDrawable inset(int fill, int border) {
-        return (context, x, y, width, height, theme) -> {
-            GuiDraw.drawRect(x, y, width, height, border);
-            GuiDraw.drawRect(x + 1, y + 1, Math.max(0, width - 2), Math.max(0, height - 2), fill);
-            GuiDraw.drawRect(x + 1, y + 1, Math.max(0, width - 2), 1, 0x305a4526);
-            GuiDraw.drawRect(x + 1, y + height - 1, Math.max(0, width - 2), 1, 0xfff8edd3);
-        };
-    }
-
     public static IDrawable face(BooleanSupplier selected, BooleanSupplier active, boolean hover) {
         return (context, x, y, width, height, theme) -> {
             IDrawable face = !active.getAsBoolean() ? DISABLED
@@ -63,10 +65,7 @@ public final class NekoVendingTheme {
 
     /** Preserve the caller's click/sync handler while replacing vanilla blue button surfaces. */
     public static <B extends ButtonWidget<B>> B textButton(B button) {
-        return button.disableThemeBackground(true)
-            .disableHoverThemeBackground(true)
-            .background(BUTTON)
-            .hoverBackground(HOVER);
+        return GtitUiSkin.actionFace(button, () -> true, null, KeyTone.STANDARD);
     }
 
     public static ButtonWidget<?> button(Supplier<String> text, Runnable action) {
@@ -75,14 +74,10 @@ public final class NekoVendingTheme {
 
     public static ButtonWidget<?> button(Supplier<String> text, Runnable action, BooleanSupplier selected,
         BooleanSupplier active) {
-        return new ButtonWidget<>().height(20)
-            .disableThemeBackground(true)
-            .disableHoverThemeBackground(true)
-            .background(face(selected, active, false))
-            .hoverBackground(face(selected, active, true))
+        return GtitUiSkin.actionFace(new ButtonWidget<>().height(20), active, selected, KeyTone.STANDARD)
             .overlay(
                 IKey.dynamic(text)
-                    .color(() -> !active.getAsBoolean() ? 0xff9a8c72 : selected.getAsBoolean() ? LIGHT : INK)
+                    .color(() -> !active.getAsBoolean() ? GtitUiSkin.INK.textDisabled : INK)
                     .shadow(false))
             .onMousePressed(mouse -> {
                 if (mouse != 0) return false;
@@ -104,12 +99,10 @@ public final class NekoVendingTheme {
     }
 
     public static IDrawable row(BooleanSupplier selected, boolean hover) {
-        IDrawable plain = surface(0xfff0e6cb, 0xffc4b696);
-        IDrawable hovered = surface(0xfff6edd6, 0xffb8ad89);
-        IDrawable selection = surface(0xffe7e3c5, 0xff8e9b73);
-        return (context, x, y, width, height, theme) -> {
-            (selected.getAsBoolean() ? selection : hover ? hovered : plain).draw(context, x, y, width, height, theme);
-            if (selected.getAsBoolean()) GuiDraw.drawRect(x + 1, y + 2, 2, height - 4, 0xff8e9b73);
-        };
+        IDrawable plain = GtitUiSkin.surface(Surface.ITEM_CELL);
+        IDrawable hovered = GtitUiSkin.surface(Surface.ITEM_CELL_HOVER);
+        IDrawable selection = GtitUiSkin.surface(Surface.ITEM_CELL_SELECTED);
+        return (context, x, y, w, h, theme) -> (selected.getAsBoolean() ? selection : hover ? hovered : plain)
+            .draw(context, x, y, w, h, theme);
     }
 }

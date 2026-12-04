@@ -54,6 +54,7 @@ import com.miaokatze.gtit.client.gui.NekoTradeRow;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.client.gui.NekoVolumeControlGui;
 import com.miaokatze.gtit.client.gui.NekoWalletMode;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.lottery.LotteryClientData;
@@ -64,7 +65,11 @@ import com.miaokatze.gtit.trade.NekoPageSource;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
+import com.miaokatze.miaoui.core.UiBehaviors;
 
+import codegt.mui2.v7.modules.EmptyTelemetryState;
+import codegt.mui2.v7.modules.V8ControlSurfaces;
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 import cpw.mods.fml.common.Loader;
 
 /**
@@ -535,12 +540,12 @@ public final class TradePage {
     public IWidget createMainTabColumn() {
         Flow rail = Flow.row()
             .childPadding(4);
-        String[] names = { "贸易", "签到", "抽奖", "邮件" };
+        String[] names = { "trade", "signin", "lottery", "mail" };
         com.cleanroommc.modularui.drawable.UITexture[] icons = { NekoGuiTextures.MAIN_TAB_TRADE,
             NekoGuiTextures.MAIN_TAB_SIGNIN, NekoGuiTextures.MAIN_TAB_LOTTERY, NekoGuiTextures.MAIN_TAB_MAIL };
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            rail.child(NekoVendingTheme.button(() -> names[index], () -> {
+            rail.child(NekoVendingTheme.button(() -> vendingText(names[index]), () -> {
                 mainTabController.setPage(index);
                 mainTabId = index;
                 if (mainTabSync != null) mainTabSync.setValue(index);
@@ -548,13 +553,20 @@ public final class TradePage {
             }, () -> mainTabController.getActivePageIndex() == index, () -> true)
                 .size(54, 24)
                 .overlay((context, x, y, width, height, theme) -> {
-                    icons[index].draw(context, x + 5, y + 4, 16, 16, theme);
-                    GuiDraw.drawText(
-                        names[index],
-                        x + 25,
-                        y + 8,
-                        .85f,
-                        mainTabController.getActivePageIndex() == index ? NekoVendingTheme.LIGHT : NekoVendingTheme.INK,
+                    Surface face = mainTabController.getActivePageIndex() == index ? Surface.TAB_ACTIVE
+                        : Surface.TAB_INACTIVE;
+                    GtitUiSkin.surface(face)
+                        .draw(context, x, y, width, height, theme);
+                    icons[index].draw(context, x + 4, y + 5, 13, 13, theme);
+                    UiBehaviors.drawFittedSingleLine(
+                        vendingText(names[index]),
+                        x + 18,
+                        y,
+                        width - 20,
+                        height,
+                        GtitUiSkin.INK.textPrimary,
+                        false,
+                        Alignment.CenterLeft,
                         false);
                 }));
         }
@@ -587,18 +599,23 @@ public final class TradePage {
     public IWidget createTabColumn() {
         ParentWidget<?> root = new ParentWidget<>().background(NekoVendingTheme.PANEL);
         int[] scopes = { SCOPE_DEFAULT, SCOPE_PRESET, SCOPE_CUSTOM };
-        String[] names = { "默认", "预设", "自定" };
+        String[] names = { "built_in", "presets", "custom" };
         for (int i = 0; i < scopes.length; i++) {
             final int scope = scopes[i];
             final String name = names[i];
             root.child(
                 NekoVendingTheme
-                    .button(() -> name, () -> selectTradeScope(scope), () -> tradeScope == scope, () -> true)
-                    .pos(3 + i * 30, 3)
-                    .size(28, 18));
+                    .button(
+                        () -> vendingText(name),
+                        () -> selectTradeScope(scope),
+                        () -> tradeScope == scope,
+                        () -> true)
+                    .name("vending_scope_" + name)
+                    .pos(i == 2 ? 48 : 3, i == 0 ? 3 : 22)
+                    .size(i == 0 ? 88 : 43, 17));
         }
         tabColumn = Flow.column()
-            .pos(3, 25)
+            .pos(3, 42)
             .width(TAB_BUTTON_WIDTH)
             .coverChildrenHeight()
             .childPadding(TAB_COLUMN_CHILD_PADDING);
@@ -1160,13 +1177,14 @@ public final class TradePage {
     public IWidget createTradeMainColumn(PanelSyncManager syncManager) {
         ParentWidget<?> mainColumn = new ParentWidget<>().sizeRel(1f);
         if (syncManager.isClient()) {
-            searchBar = new NekoSearchBar("搜索物品、名称或交易 ID…");
+            searchBar = new NekoSearchBar(vendingText("search"));
             searchBar.setTextColor(NekoVendingTheme.INK)
                 .hintColor(NekoVendingTheme.MUTED)
                 .pos(0, 0)
                 .widthRel(1f)
                 .height(18)
                 .background(NekoVendingTheme.INPUT);
+            V8ControlSurfaces.skinInput(GtitUiSkin.SKIN, searchBar);
             searchBar.setSearchListener(newText -> searchTextSync.setValue(newText));
             mainColumn.child(searchBar);
             tradeContent = Flow.column()
@@ -1371,15 +1389,13 @@ public final class TradePage {
                 .tooltipBuilder(t -> t.addLine(IKey.lang("gtit.trade.custom.files")))
                 .setEnabledIf(w -> isCustomEmpty() && canManageCustomSync != null && canManageCustomSync.getValue()));
 
-        Flow statusRow = Flow.row()
-            .height(10)
-            .widthRelOffset(1f, -4)
-            .marginLeft(2)
-            .child(
-                IKey.str(EnumChatFormatting.RED + "结构不完整")
-                    .asWidget());
-        statusRow.setEnabledIf(w -> !gui.isMachineActive());
-        tradeList.child(statusRow);
+        tradeList.child(
+            new EmptyTelemetryState(GtitUiSkin.SKIN, "vending_incomplete").title(() -> vendingText("incomplete"))
+                .subtitle(() -> vendingText("incomplete_hint"))
+                .height(88)
+                .widthRelOffset(1f, -4)
+                .marginLeft(2)
+                .setEnabledIf(w -> !gui.isMachineActive()));
 
         // One wrapping native Flow: compact cards gain columns rather than becoming empty wide banners.
         List<NekoTradeItemDisplayWidget> tileWidgets = gui.displayedTradesTiles.get(category);
@@ -1592,4 +1608,9 @@ public final class TradePage {
             }
         }
     }
+
+    private static String vendingText(String key) {
+        return net.minecraft.util.StatCollector.translateToLocal("gtit.vending.ui." + key);
+    }
+
 }

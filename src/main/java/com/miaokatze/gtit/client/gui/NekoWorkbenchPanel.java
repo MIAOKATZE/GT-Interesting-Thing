@@ -21,6 +21,7 @@ import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.client.nei.NekoEmbeddedNeiSession;
 
 import cpw.mods.fml.common.Loader;
@@ -155,6 +156,9 @@ public class NekoWorkbenchPanel extends ModularPanel {
 
     @Override
     public void onOpen(ModularScreen screen) {
+        screen.useTheme(
+            GtitUiSkin.SKIN.skin()
+                .themeId());
         super.onOpen(screen);
         if (catalogAnchor != null && Loader.isModLoaded("NotEnoughItems")) {
             nei = NekoEmbeddedNeiSession

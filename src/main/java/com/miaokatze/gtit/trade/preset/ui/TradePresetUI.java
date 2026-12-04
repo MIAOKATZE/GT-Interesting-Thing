@@ -43,6 +43,7 @@ import com.miaokatze.gtit.client.gui.NekoSingleLineTextWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.client.gui.NekoWorkbenchPanel;
 import com.miaokatze.gtit.client.gui.NekoWorkbenchStyle;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.client.gui.utility.UtilityControls;
 import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
 import com.miaokatze.gtit.gui.vm.edit.NekoGhostSlot;
@@ -53,6 +54,9 @@ import com.miaokatze.gtit.trade.preset.TradePresetManager.Result;
 import com.miaokatze.gtit.trade.preset.TradePresetManager.Snapshot;
 import com.miaokatze.gtit.trade.preset.TradePresetManager.TabSummary;
 
+import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
+import codegt.mui2.v7.modules.StatusFooterDock;
+import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
 import io.netty.buffer.Unpooled;
 
 /** Server snapshot defines identical widget identities on both sides. Drafts never mutate live trades. */
@@ -157,14 +161,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                 .asWidget()
                 .pos(16, 10)
                 .size(250, 18));
-        panel.child(
-            panel.place(
-                IKey.str("NEKO / PROFILE WORKBENCH · 独立预设中心")
-                    .color(NekoVendingTheme.MUTED)
-                    .asWidget(),
-                l -> l.rect(l.width - 330, 12, 280, 13)));
-        panel.child(
-            panel.place(NekoVendingTheme.button(() -> "×", panel::closeIfOpen), l -> l.rect(l.width - 38, 7, 24, 22)));
+        panel.child(panel.place(UtilityUiStyle.closeButton(panel), l -> l.rect(l.width - 28, 8, 17, 17)));
         panel.child(
             session.button("choose", "gtit.preset.choose", () -> session.navigate("", false))
                 .selected(() -> !data.snapshot.editorOpen)
@@ -176,32 +173,23 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                 .pos(158, 46)
                 .size(138, 24));
         panel.child(
-            IKey.dynamic(
-                () -> session.dirty() ? IKey.lang("gtit.preset.unsaved")
-                    .get() : "选择仅预览 · 明确应用后生效")
-                .color(NekoVendingTheme.MUTED)
-                .asWidget()
-                .pos(310, 52)
-                .size(320, 14));
-        panel.child(
             new PagedWidget<>().sizeRel(1f)
                 .addPage(panel.place(session.chooser(), l -> l.rect(12, 80, l.width - 24, l.height - 116)))
                 .addPage(panel.place(session.editor(), l -> l.editor()))
                 .initialPage(data.snapshot.editorOpen ? 1 : 0));
-        panel.child(panel.place(NekoWorkbenchStyle.section(0, 0, 1, 1), l -> l.rect(0, l.height - 28, l.width, 28)));
-        panel.child(
-            panel.place(
-                new NekoSingleLineTextWidget(IKey.dynamic(session::statusLine)).color(session::statusColor),
-                l -> l.rect(14, l.height - 20, l.width - 130, 14)));
-        panel.child(
-            panel.place(
-                new UtilityControls.ActionButton().kraft()
-                    .overlay(IKey.lang("gtit.preset.ui.details"))
-                    .onMousePressed(mouse -> {
-                        if (mouse == 0) session.showDetails();
-                        return true;
-                    }),
-                l -> l.rect(l.width - 104, l.height - 24, 90, 20)));
+        StatusFooterDock receipt = new StatusFooterDock(GtitUiSkin.SKIN, "preset-receipt").tone(session::statusTone)
+            .message(session::statusLine)
+            .actionReserveWidth(102);
+        receipt.child(
+            new UtilityControls.ActionButton().right(4)
+                .top(2)
+                .size(90, 20)
+                .overlay(IKey.lang("gtit.preset.ui.details"))
+                .onMousePressed(mouse -> {
+                    if (mouse == 0) session.showDetails();
+                    return true;
+                }));
+        panel.child(panel.place(receipt, l -> l.rect(7, l.height - 27, l.width - 14, 24)));
         panel.catalog(() -> data.snapshot.editorOpen);
         NekoWorkbenchStyle.style(panel);
         return panel;
@@ -317,12 +305,12 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                 .get();
         }
 
-        int statusColor() {
+        DockTone statusTone() {
             return switch (statusKindValue.getStringValue()) {
-                case "error" -> UtilityUiStyle.MANAGER_ERROR;
-                case "notices" -> UtilityUiStyle.MANAGER_WARNING;
-                case "updated" -> UtilityUiStyle.MANAGER_SUCCESS;
-                default -> NekoVendingTheme.MUTED;
+                case "error" -> DockTone.ERROR;
+                case "notices" -> DockTone.PENDING;
+                case "updated" -> DockTone.SUCCESS;
+                default -> dirty() ? DockTone.DIRTY : DockTone.READY;
             };
         }
 
@@ -364,8 +352,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                                 .padding(2)
                                 .scale(0.9f)));
                 dialog.child(
-                    new UtilityControls.ActionButton().kraft()
-                        .pos(236, 190)
+                    new UtilityControls.ActionButton().pos(236, 190)
                         .size(110, 22)
                         .overlay(
                             IKey.lang("gtit.preset.ui.close")
@@ -418,8 +405,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                         .size(240, 36)
                         .scale(0.8f));
                 dialog.child(
-                    new UtilityControls.ActionButton().kraft()
-                        .pos(12, 91)
+                    new UtilityControls.ActionButton().pos(12, 91)
                         .size(116, 21)
                         .overlay(IKey.lang("gtit.preset.stay"))
                         .onMousePressed(mouse -> {
@@ -429,8 +415,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                             return true;
                         }));
                 dialog.child(
-                    new UtilityControls.ActionButton().kraft()
-                        .pos(136, 91)
+                    new UtilityControls.ActionButton().pos(136, 91)
                         .size(116, 21)
                         .overlay(IKey.lang("gtit.preset.discard"))
                         .onMousePressed(mouse -> {
@@ -453,10 +438,9 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                 dispatch(action);
             });
             sync.syncValue("action_" + key, handler);
-            return new UtilityControls.ActionButton().kraft()
-                .overlay(
-                    IKey.lang(label)
-                        .scale(0.9f))
+            return new UtilityControls.ActionButton().overlay(
+                IKey.lang(label)
+                    .scale(0.9f))
                 .syncHandler(handler)
                 .onMousePressed(mouse -> {
                     if (mouse != 0) return true;
@@ -505,8 +489,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                         .size(240, 30)
                         .scale(0.9f));
                 dialog.child(
-                    new UtilityControls.ActionButton().kraft()
-                        .pos(12, 91)
+                    new UtilityControls.ActionButton().pos(12, 91)
                         .size(116, 22)
                         .overlay(
                             IKey.lang("gtit.trade.update.later")
@@ -518,8 +501,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                             return true;
                         }));
                 dialog.child(
-                    new UtilityControls.ActionButton().kraft()
-                        .selected(() -> true)
+                    new UtilityControls.ActionButton().selected(() -> true)
                         .pos(136, 91)
                         .size(116, 22)
                         .overlay(
@@ -570,11 +552,12 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
             ParentWidget<?> library = NekoWorkbenchStyle.section(0, 0, 280, 300)
                 .heightRel(1f);
             ParentWidget<?> detail = NekoWorkbenchStyle.section(288, 0, 250, 300)
-                .widthRelOffset(1f, -484)
-                .heightRel(1f);
-            ParentWidget<?> impact = NekoWorkbenchStyle.section(0, 0, 188, 300)
-                .right(0)
-                .heightRel(1f);
+                .widthRelOffset(1f, -288)
+                .heightRelOffset(.55f, -4);
+            ParentWidget<?> impact = NekoWorkbenchStyle.section(288, 0, 188, 300)
+                .widthRelOffset(1f, -288)
+                .heightRelOffset(.45f, -4)
+                .topRel(.55f, 4, 0);
             page.child(library);
             page.child(detail);
             page.child(impact);
@@ -604,9 +587,9 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     .marginBottom(5)
                     .background(NekoVendingTheme.row(() -> preset == preview()));
                 row.child(
-                    new UtilityControls.ActionButton().kraft()
-                        .pos(30, 4)
+                    new UtilityControls.ActionButton().pos(30, 4)
                         .size(222, 42)
+                        .name("trade-preset-preview-" + preset.id)
                         .background(com.cleanroommc.modularui.api.drawable.IDrawable.EMPTY)
                         .overlay(IKey.str(""))
                         .onMousePressed(mouse -> {
@@ -616,8 +599,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                 if (fixed) label(row, IKey.str("✓"), 7, 17, 16, 16, 1f)
                     .tooltipBuilder(t -> t.addLine(IKey.lang("gtit.trade.foundation")));
                 else row.child(
-                    new UtilityControls.Toggle().kraft()
-                        .value(checked)
+                    new UtilityControls.Toggle().value(checked)
                         .pos(7, 17)
                         .size(16)
                         .overlay(false, IKey.str(""))
@@ -673,7 +655,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     .color(NekoVendingTheme.MUTED);
             label(
                 detail,
-                IKey.str("定义预览 / SOURCE IDENTITY")
+                IKey.lang("gtit.preset.ui.preview")
                     .style(EnumChatFormatting.BOLD),
                 12,
                 9,
@@ -686,6 +668,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     .heightRelOffset(1f, -49)
                     .child(
                         new TextWidget<>(IKey.dynamic(this::previewText)).alignment(Alignment.TopLeft)
+                            .name("trade-preset-preview-details")
                             .color(NekoVendingTheme.INK)
                             .shadow(false)
                             .widthRelOffset(1f, -8)
@@ -712,8 +695,8 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                 26,
                 .9f).color(UtilityUiStyle.MANAGER_SUCCESS);
             ListWidget<IWidget, ?> changes = new ListWidget<>().pos(10, 65)
-                .width(168)
-                .heightRelOffset(1f, -143);
+                .widthRelOffset(1f, -20)
+                .heightRelOffset(1f, -99);
             for (PresetSummary preset : data.snapshot.presets) changes.child(
                 new NekoSingleLineTextWidget(
                     IKey.dynamic(
@@ -727,8 +710,6 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                                 .scale(.9f)
                                 .setEnabledIf(w -> selected.contains(preset.id) || preset.selected));
             impact.child(changes);
-            label(impact, IKey.lang("gtit.preset.ui.apply_hint"), 10, 0, 168, 26, .85f).bottom(49)
-                .color(NekoVendingTheme.MUTED);
             impact.child(
                 button("reload", "gtit.preset.reload", () -> finish(TradePresetManager.reload(player()), true)).left(10)
                     .bottom(12)
@@ -740,7 +721,8 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     "gtit.preset.apply",
                     () -> finish(
                         TradePresetManager.select(player(), data.snapshot.revision, new ArrayList<>(selected)),
-                        false)).selected(() -> true)
+                        false)).tone(KeyTone.PRIMARY)
+                            .addTooltipLine(IKey.lang("gtit.preset.ui.apply_hint"))
                             .right(10)
                             .bottom(12)
                             .size(84, 25));
@@ -800,8 +782,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     .color(NekoVendingTheme.MUTED);
             } else {
                 page.child(
-                    new UtilityControls.Toggle().kraft()
-                        .value(contentMode)
+                    new UtilityControls.Toggle().value(contentMode)
                         .right(136)
                         .top(26)
                         .size(16)
@@ -829,8 +810,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     .marginBottom(2)
                     .background(NekoVendingTheme.row(() -> tabs.contains(tab.id)));
                 row.child(
-                    new UtilityControls.Toggle().kraft()
-                        .value(value)
+                    new UtilityControls.Toggle().value(value)
                         .pos(4, 3)
                         .size(14)
                         .overlay(false, IKey.str(""))
@@ -921,8 +901,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     });
             } else {
                 page.child(
-                    new UtilityControls.Field().kraft()
-                        .value(value)
+                    new UtilityControls.Field().value(value)
                         .setMaxLength(max)
                         .autoUpdateOnChange(true)
                         .background(NekoVendingTheme.INPUT)

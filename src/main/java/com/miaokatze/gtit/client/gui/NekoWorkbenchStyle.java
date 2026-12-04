@@ -11,8 +11,12 @@ import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.slot.ItemSlot;
+import com.cleanroommc.modularui.widgets.textfield.BaseTextFieldWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
+import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
+import com.miaokatze.miaoui.widget.MiaoSlots;
 
-/** Opt-in kraft styling for standalone managers; pocket and unrelated utility windows are untouched. */
+/** Shared skin for the native catalog and editing workspaces. */
 public final class NekoWorkbenchStyle {
 
     private NekoWorkbenchStyle() {}
@@ -32,11 +36,12 @@ public final class NekoWorkbenchStyle {
                 NekoVendingTheme.tooltip(tooltip.getTooltip());
             if (widget instanceof ListWidget<?, ?>list) {
                 VerticalScrollData scroll = new VerticalScrollData(false, 4);
-                scroll.texture(NekoVendingTheme.BUTTON);
+                scroll.texture(UtilityUiStyle.SCROLLBAR);
                 list.getScrollArea()
                     .setScrollDataY(scroll);
             }
-            if (widget instanceof ItemSlot slot) slot.background(NekoVendingTheme.SLOT);
+            if (widget instanceof ItemSlot slot) MiaoSlots.skinItemSlot(GtitUiSkin.SKIN, slot);
+            if (widget instanceof BaseTextFieldWidget<?>field) GtitUiSkin.skinInput(field);
             return true;
         }, true);
     }

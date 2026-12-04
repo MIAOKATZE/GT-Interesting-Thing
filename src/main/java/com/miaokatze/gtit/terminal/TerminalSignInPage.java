@@ -50,6 +50,9 @@ public final class TerminalSignInPage {
     public static final int PAGE_WIDTH = TerminalGui.CONTENT_WIDTH;
     /** 页高 */
     public static final int PAGE_HEIGHT = TerminalGui.CONTENT_HEIGHT;
+    private static final int ROSTER_W = 112;
+    private static final int FORM_X = ROSTER_W + 14;
+    private static final int FORM_W = PAGE_WIDTH - FORM_X - 6;
 
     // ==================== 布局常量（页内局部坐标，158x226） ====================
 
@@ -63,19 +66,19 @@ public final class TerminalSignInPage {
     private static final int PAGER_BTN_W = 16;
     private static final int PAGER_BTN_H = 11;
     /** 当前目标行 Y（列表含翻页行的总高之下） */
-    private static final int TARGET_Y = LIST_Y + (PLAYER_ROWS + 1) * PLAYER_ROW_H + 3;
+    private static final int TARGET_Y = 24;
     /** 天数输入行 Y */
-    private static final int DAYS_ROW_Y = 110;
+    private static final int DAYS_ROW_Y = 41;
     /** 天数输入框宽 */
     private static final int DAYS_FIELD_W = 40;
     /** 输入框高 */
     private static final int FIELD_H = 14;
     /** 按钮行 Y */
-    private static final int BTN_ROW_Y = 128;
+    private static final int BTN_ROW_Y = 64;
     /** 按钮高 */
     private static final int BTN_H = 16;
     /** 摘要区标题 Y */
-    private static final int SUMMARY_LABEL_Y = 147;
+    private static final int SUMMARY_LABEL_Y = 88;
     /** 摘要行数（与服务端摘要行数一致） */
     private static final int SUMMARY_ROWS = 8;
     /** 摘要行行高 */
@@ -121,14 +124,13 @@ public final class TerminalSignInPage {
     public static IWidget createPage(PagedWidget.Controller controller) {
         ParentWidget<?> page = new ParentWidget<>().size(PAGE_WIDTH, PAGE_HEIGHT);
 
-        // 居中页名
+        page.child(UtilityUiStyle.section(0, 0, ROSTER_W + 8, PAGE_HEIGHT));
+        page.child(UtilityUiStyle.section(FORM_X - 4, 0, FORM_W + 10, PAGE_HEIGHT));
         page.child(
-            new TextWidget<>(IKey.str("签到管理")).pos(0, 0)
-                .size(PAGE_WIDTH, 12)
-                .textAlign(Alignment.CENTER)
-                .color(UtilityUiStyle.TEXT)
-                .shadow(false));
-
+            IKey.lang("gtit.terminal.ui.signin")
+                .asWidget()
+                .pos(FORM_X, 5)
+                .size(FORM_W, 12));
         page.child(createPlayerList()); // 在线玩家列表（逐行热区选中）
         page.child(createTargetLine()); // 当前目标回显行
         page.child(createDaysRow()); // 天数输入 + 设置按钮
@@ -142,8 +144,8 @@ public final class TerminalSignInPage {
 
     /** 列表标题 + 行热区 + 翻页行（行数据动态读打开快照，越界行整体折叠） */
     private static IWidget createPlayerList() {
-        ParentWidget<?> list = new ParentWidget<>().pos(0, 12)
-            .size(PAGE_WIDTH, (PLAYER_ROWS + 1) * PLAYER_ROW_H + 10);
+        ParentWidget<?> list = new ParentWidget<>().pos(4, 5)
+            .size(ROSTER_W, (PLAYER_ROWS + 1) * PLAYER_ROW_H + 10);
 
         list.child(
             new TextWidget<>(
@@ -152,7 +154,7 @@ public final class TerminalSignInPage {
                         + TerminalClientData.getOnlinePlayers()
                             .size()
                         + " 人）:")).pos(2, 0)
-                            .size(PAGE_WIDTH - 4, 9)
+                            .size(ROSTER_W - 4, 9)
                             .scale(0.75f)
                             .shadow(false));
 
@@ -162,7 +164,7 @@ public final class TerminalSignInPage {
 
             // 同一行按钮承载文字与选中态，避免装饰文字和点击区域重叠。
             ButtonWidget<?> rowHitbox = new TerminalButton().pos(2, y)
-                .size(PAGE_WIDTH - 4, PLAYER_ROW_H - 1)
+                .size(ROSTER_W - 4, PLAYER_ROW_H - 1)
                 .selected(() -> selectedPlayer.equals(playerAt(index)))
                 .overlay(IKey.dynamic(() -> {
                     String name = playerAt(index);
@@ -183,7 +185,7 @@ public final class TerminalSignInPage {
 
         // 翻页行：上一页 / 页码 / 下一页（范式同邮件页目标列表）
         int pagerY = 10 + PLAYER_ROWS * PLAYER_ROW_H;
-        int pagerX = (PAGE_WIDTH - (PAGER_BTN_W * 2 + 22)) / 2;
+        int pagerX = (ROSTER_W - (PAGER_BTN_W * 2 + 22)) / 2;
         list.child(
             new TerminalButton().pos(pagerX, pagerY)
                 .size(PAGER_BTN_W, PAGER_BTN_H)
@@ -232,8 +234,8 @@ public final class TerminalSignInPage {
             return EnumChatFormatting.DARK_GREEN + "当前目标："
                 + selectedPlayer
                 + (inSnapshot ? "" : EnumChatFormatting.RED + "（不在当前在线列表）");
-        })).pos(2, TARGET_Y)
-            .size(PAGE_WIDTH - 4, 10)
+        })).pos(FORM_X, TARGET_Y)
+            .size(FORM_W - 4, 10)
             .scale(0.8f)
             .shadow(false);
     }
@@ -242,8 +244,8 @@ public final class TerminalSignInPage {
 
     /** 连续天数输入（4 位数字草稿，重建恢复）+ 设置连续天数按钮 */
     private static IWidget createDaysRow() {
-        ParentWidget<?> row = new ParentWidget<>().pos(0, DAYS_ROW_Y)
-            .size(PAGE_WIDTH, FIELD_H);
+        ParentWidget<?> row = new ParentWidget<>().pos(FORM_X, DAYS_ROW_Y)
+            .size(FORM_W, FIELD_H);
 
         row.child(
             new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + "天数:")).pos(0, 3)
@@ -255,8 +257,7 @@ public final class TerminalSignInPage {
             .value(new StringValue.Dynamic(() -> daysDraft, val -> daysDraft = val))
             .setMaxLength(4);
         daysField.pos(28, 0)
-            .size(DAYS_FIELD_W, FIELD_H)
-            .background(UtilityUiStyle.INPUT);
+            .size(DAYS_FIELD_W, FIELD_H);
         daysField.tooltipBuilder(t -> {
             t.addLine(IKey.str("连续签到天数（0-9999 整数）"));
             t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 4 位数字"));
@@ -268,7 +269,7 @@ public final class TerminalSignInPage {
         ButtonWidget<?> setDaysButton = new TerminalButton().pos(76, 0)
             .size(64, FIELD_H)
             .available(() -> hasTarget() && !isActionCoolingDown())
-            .overlay(IKey.str(EnumChatFormatting.WHITE + "设置连续天数"))
+            .overlay(IKey.str("设置连续天数"))
             .tooltipBuilder(t -> {
                 t.addLine(IKey.str(EnumChatFormatting.GREEN + "将选中玩家的连续签到天数设为输入值"));
                 t.addLine(IKey.str(EnumChatFormatting.GRAY + "先在上方列表选中目标玩家"));
@@ -290,14 +291,14 @@ public final class TerminalSignInPage {
     // ==================== 查询/重置/重载按钮行 ====================
 
     private static IWidget createActionButtonRow() {
-        ParentWidget<?> row = new ParentWidget<>().pos(0, BTN_ROW_Y)
-            .size(PAGE_WIDTH, BTN_H);
+        ParentWidget<?> row = new ParentWidget<>().pos(FORM_X, BTN_ROW_Y)
+            .size(FORM_W, BTN_H);
 
         // 查询摘要（未选目标 / 冷却中禁用）
         ButtonWidget<?> queryButton = new TerminalButton().pos(0, 0)
             .size(48, BTN_H)
             .available(() -> hasTarget() && !isActionCoolingDown())
-            .overlay(IKey.str(EnumChatFormatting.WHITE + "查询摘要"))
+            .overlay(IKey.str("查询摘要"))
             .tooltipBuilder(t -> {
                 t.addLine(IKey.str(EnumChatFormatting.GREEN + "查询选中玩家的签到摘要"));
                 t.addLine(IKey.str(EnumChatFormatting.GRAY + "累计/连续/当月/今日在线等"));
@@ -328,10 +329,10 @@ public final class TerminalSignInPage {
         row.child(resetButton);
 
         // 重载配置（无目标动作，仅冷却禁用）
-        ButtonWidget<?> reloadButton = new TerminalButton().pos(PAGE_WIDTH - 40, 0)
+        ButtonWidget<?> reloadButton = new TerminalButton().pos(FORM_W - 40, 0)
             .size(40, BTN_H)
             .available(() -> !isActionCoolingDown())
-            .overlay(IKey.str(EnumChatFormatting.WHITE + "重载配置"))
+            .overlay(IKey.str("重载配置"))
             .tooltipBuilder(t -> {
                 t.addLine(IKey.str(EnumChatFormatting.GREEN + "热重载签到与每日在线时长配置"));
                 t.addLine(IKey.str(EnumChatFormatting.GRAY + "已打开的玩家界面需重新打开后生效"));
@@ -351,12 +352,12 @@ public final class TerminalSignInPage {
 
     /** 查询结果摘要（IKey.dynamic 绑定 getSignInSummaryLines 逐行显示，推送后自动刷新） */
     private static IWidget createSummaryArea() {
-        ParentWidget<?> area = new ParentWidget<>().pos(0, SUMMARY_LABEL_Y)
-            .size(PAGE_WIDTH, PAGE_HEIGHT - SUMMARY_LABEL_Y);
+        ParentWidget<?> area = new ParentWidget<>().pos(FORM_X, SUMMARY_LABEL_Y)
+            .size(FORM_W, PAGE_HEIGHT - SUMMARY_LABEL_Y);
 
         area.child(
             new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + "签到摘要（点「查询摘要」后显示）:")).pos(2, 0)
-                .size(PAGE_WIDTH - 4, 9)
+                .size(FORM_W - 4, 9)
                 .scale(0.75f)
                 .shadow(false));
 
@@ -368,9 +369,9 @@ public final class TerminalSignInPage {
                 String text = lines.get(index);
                 String color = index == 0 ? EnumChatFormatting.DARK_AQUA.toString()
                     : EnumChatFormatting.DARK_GRAY.toString();
-                return color + TerminalGui.fitLine(text, PAGE_WIDTH - 8, 0.75f);
+                return color + TerminalGui.fitLine(text, FORM_W - 8, 0.75f);
             })).pos(4, 10 + index * SUMMARY_ROW_H)
-                .size(PAGE_WIDTH - 8, SUMMARY_ROW_H)
+                .size(FORM_W - 8, SUMMARY_ROW_H)
                 .scale(0.75f)
                 .tooltipBuilder(t -> {
                     List<String> lines = TerminalClientData.getSignInSummaryLines();

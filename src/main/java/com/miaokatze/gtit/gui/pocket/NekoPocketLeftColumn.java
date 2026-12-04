@@ -10,9 +10,15 @@ import com.cleanroommc.modularui.value.sync.FluidSlotSyncHandler;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.SlotGroupWidget;
 import com.cleanroommc.modularui.widgets.slot.FluidSlot;
+import com.cleanroommc.modularui.widgets.slot.ItemSlot;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.items.pocket.PocketConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
+import com.miaokatze.miaoui.widget.MiaoDraw;
+import com.miaokatze.miaoui.widget.MiaoSlots;
+
+import codegt.mui2.v7.modules.LongFluidReadout;
 
 /**
  * 当前左栏为 5 组×6列 = 30 个流体槽，内容高 432px，视口高 180px，列宽含滚动条为 114px。
@@ -284,19 +290,30 @@ public final class NekoPocketLeftColumn {
      * {@code legend.output}，按它落在本组的哪一行选键）——那两行原本常驻在列里。
      */
     private static IWidget interactionSlot(NekoPocketPanel ui, int index) {
-        return new com.cleanroommc.modularui.widgets.slot.ItemSlot().slot(
+        boolean output = PocketInventory.isLowerInteractionRow(index);
+        ItemSlot slot = new ItemSlot().slot(
             ui.slots()
                 .fluidInteraction(ui.inventory(), index))
             .name("fluid_" + index)
-            .background(PocketGuiTextures.SLOT)
             .tooltip(tooltip -> {
-                tooltip.addLine(
-                    IKey.lang(
-                        PocketInventory.isLowerInteractionRow(index) ? "gtit.pocket.legend.output"
-                            : "gtit.pocket.legend.input"));
+                tooltip.addLine(IKey.lang(output ? "gtit.pocket.legend.output" : "gtit.pocket.legend.input"));
                 tooltip.addLine(IKey.lang("gtit.pocket.legend.in_out_same"));
                 tooltip.addLine(IKey.dynamic(() -> ui.tankHintText(index)));
             });
+        MiaoSlots.skinItemSlot(GtitUiSkin.SKIN, slot);
+        slot.overlay((context, x, y, w, h, theme) -> {
+            if (slot.getSlot()
+                .getHasStack()) return;
+            MiaoDraw.drawTintedIcon(
+                context,
+                output ? "arrow_up" : "arrow_down",
+                x + (w - 12) / 2,
+                y + (h - 12) / 2,
+                12,
+                output ? GtitUiSkin.INK.accent : GtitUiSkin.INK.statusInfo,
+                theme);
+        });
+        return slot;
     }
 
     /**
@@ -336,7 +353,8 @@ public final class NekoPocketLeftColumn {
                 .tankAt(tank);
             final int tankIndex = tank;
             final NekoPocketFluidSlot slot = new NekoPocketFluidSlot().bindBar(ui, tank);
-            slot.background(PocketGuiTextures.SLOT_TALL);
+            LongFluidReadout.skin(GtitUiSkin.SKIN, slot);
+            slot.contentPaddingBottom(8);
             ui.trackFluidSlot(tank, slot);
             field.child(
                 (IWidget) slot.pos(column * CELL, groupTop(group) + CELL)

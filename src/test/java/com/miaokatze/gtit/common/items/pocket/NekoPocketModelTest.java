@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -25,6 +26,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -33,11 +35,13 @@ import net.minecraftforge.fluids.FluidStack;
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.UpOrDown;
 import com.cleanroommc.modularui.api.widget.IWidget;
+import com.cleanroommc.modularui.api.widget.Interactable.Result;
 import com.cleanroommc.modularui.screen.ModularContainer;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.widget.scroll.ScrollArea;
 import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
 import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
@@ -7151,7 +7155,8 @@ public class NekoPocketModelTest {
                 continue;
             }
             final String value = line.substring(key.length() + 1);
-            final String stripped = value.replaceAll("%[0-9$]*[dts]", "");
+            final String stripped = EnumChatFormatting.getTextWithoutFormattingCodes(value)
+                .replaceAll("%[0-9$]*[dts]", "");
             SimpleAssert.that(!stripped.matches(".*[0-9].*"), "★" + key + " 的值内不得出现裸数字（读到 '" + value + "'）");
         }
     }
@@ -14795,25 +14800,24 @@ public class NekoPocketModelTest {
                 1,
                 countCodeLinesIn(conf, "noteKeyOf(ui.magnetMode())"),
                 "★说明键只剩三态钮一处 tooltip 消费（R101 ④ 免逐条描述：格件解释已收，不对称说明留在三态钮）");
-            // ★R101.4 ③：标题行消费暖金强调色（typeLabel 那一处；正文保持白 + 阴影）
+            // 标题使用当前猫猫皮肤的高对比文本色。
             final int typeLabel = methodStart(
                 conf,
                 "private static IWidget typeLabel(NekoPocketPanel ui, PocketUpgradeType type) {");
             SimpleAssert.that(
-                typeLabel >= 0 && regionContainsCode(
-                    conf,
-                    typeLabel,
-                    methodEnd(conf, typeLabel),
-                    "PocketGhostRequest.titleTextColor()"),
-                "★R101.4 标题行（typeLabel）改读 titleTextColor() 暖金强调色（正文仍 readoutTextColor 白 + 阴影）");
-            // ★R101.4 ④：频率输入框自绘底（外 1px 深木边框 + 内填深底），黑底默认退场
+                typeLabel >= 0
+                    && regionContainsCode(conf, typeLabel, methodEnd(conf, typeLabel), "GtitUiSkin.INK.textPrimary"),
+                "插件标题使用猫猫皮肤的主文字色");
             final int freqRow = methodStart(
                 conf,
                 "private static void frequencyRow(NekoPocketPanel ui, ModularPanel panel, PocketUpgradeType type) {");
             SimpleAssert.that(
-                freqRow >= 0 && regionContainsCode(conf, freqRow, methodEnd(conf, freqRow), "Color.rgb(58, 43, 27)")
-                    && regionContainsCode(conf, freqRow, methodEnd(conf, freqRow), "Color.rgb(38, 30, 22)"),
-                "★R101.4 频率输入框背景 = 面板同风格自绘底（1px 深木边框 rgb(58,43,27) + 内填 rgb(38,30,22)）");
+                freqRow >= 0 && regionContainsCode(
+                    conf,
+                    freqRow,
+                    methodEnd(conf, freqRow),
+                    "V8ControlSurfaces.skinInput(GtitUiSkin.SKIN, field)"),
+                "频率输入框使用 Core 的猫猫皮肤表面");
         }
         SimpleAssert.that(
             PocketConfigPanel.langKeys()
@@ -21482,20 +21486,29 @@ public class NekoPocketModelTest {
             "private static IWidget switchButton(NekoPocketPanel ui, PocketUpgradeType type) {");
         SimpleAssert.that(swBtn >= 0, "★定位 switchButton（链上第一个真正会改行为的控件）");
         final int swBtnEnd = methodEnd(conf, swBtn);
-        // ★检法（空白无关）：spotless 会把 `.onMousePressed(` 与它的 lambda 体折成两行（本仓已两处踩），
-        // 逐行字面匹配把这条判据打成假阴 ⇒ 改走 {@link #textMatches}：先把方法体拼回一段文本再匹配。
-        // ★判据一字不减：仍然要求"只有 形参 == 0 这一支才往下走"（★R101 样式重构把形参改名 press ⇒
-        // 模式改走反向引用 \1，形参改名不再误红；摘掉判参判定立刻不命中的语义不变）。
+        SimpleAssert.that(regionContainsCode(conf, swBtn, swBtnEnd, "new MiaoSwitch("), "跳③：装配正式 Core 开关");
         SimpleAssert.that(
-            textMatches(conf.subList(swBtn, swBtnEnd), "onMousePressed\\s*\\(\\s*(\\w+)\\s*->\\s*\\1\\s*==\\s*0"),
-            "跳③：开关件只认左键");
-        SimpleAssert.that(
-            regionContainsCode(
-                conf,
-                swBtn,
-                swBtnEnd,
-                "ui.requestUpgradeSwitch(type, ui.upgradeSwitchStateNow(type) == SwitchState.ON)"),
-            "★跳③：左键的唯一出口是发码（目标值现读载体，不在装配期冻住）");
+            regionContainsCode(conf, swBtn, swBtnEnd, "ui.requestUpgradeSwitch(type, !enabled)"),
+            "跳③：开关将目标启用状态换算为服务端停用位");
+        AtomicReference<Boolean> requested = new AtomicReference<>();
+        var switchControl = new com.miaokatze.miaoui.widget.MiaoControls.MiaoSwitch(
+            GtitUiSkin.SKIN,
+            () -> true,
+            requested::set);
+        SimpleAssert.eq(Result.IGNORE, switchControl.onMousePressed(1), "开关忽略右键");
+        SimpleAssert.eq(null, requested.get(), "右键不提交");
+        SimpleAssert.eq(
+            Result.STOP,
+            switchControl.availableIf(() -> false)
+                .onMousePressed(0),
+            "不可用时拦截左键");
+        SimpleAssert.eq(null, requested.get(), "不可用开关不提交");
+        SimpleAssert.eq(
+            Result.SUCCESS,
+            switchControl.availableIf(() -> true)
+                .onMousePressed(0),
+            "可用时左键提交");
+        SimpleAssert.eq(Boolean.FALSE, requested.get(), "开关根据当前值提交目标状态");
         SimpleAssert
             .eq(0, countRegionCode(conf, swBtn, swBtnEnd, "setOff("), "★★阳性对照就位：这里若长出本地写档（客户端私写 off-mask）⇒ 本行立刻红");
         // ---- 跳③：requestUpgradeSwitch → sendAction ----
@@ -22084,7 +22097,7 @@ public class NekoPocketModelTest {
             "★紧凑三型的读数段各有装配支（不是「只剩开关」的旧形状）");
         SimpleAssert.eq(
             1,
-            countCodeLinesIn(conf, ".defaultPanel(panelNameOf(type), panelWidthOf(type), panelHeightOf(type));"),
+            countCodeLinesIn(conf, ".defaultPanel(panelNameOf(type), panelWidthOf(type), panelHeightOf(type))"),
             "★只有一个面板定义点（不是五套面板类；五块实例出自同一处带型参的调用；★spotless 会把 ModularPanel 与 .defaultPanel 折成两行 ⇒ 锚折行后的那一半）");
         SimpleAssert
             .eq(1, countCodeLinesIn(conf, "public static final String PANEL_NAME"), "★面板名只有一个常量（同一条：五套面板类会在这里长出五个串）");
@@ -23260,8 +23273,8 @@ public class NekoPocketModelTest {
      * 每份 lang 一组：三条连号行各自必须还带着那句话（★按<b>内容</b>认行，不按号认 ⇒ 防"重编号时顺手改语义"；
      * ★R100 片 E 翻新：R39a 的「流体列」措辞移出本清单，"它必须不在场"这半边由翻案钉用例接管）。
      */
-    private static final String[][] R98_ROW_CONTENT = { { "右键", "B 键", "源质", "无限存储单元", "转空" },
-        { "Right-click", "press B", "aspects", "Infinity Storage Unit", "empty it" } };
+    private static final String[][] R98_ROW_CONTENT = { { "右键", "按 B", "源质", "无限存储单元", "转出其库存" },
+        { "Right-click", "press B", "essentia", "infinity storage unit", "Empty the unit" } };
 
     /** 蒸馏双口径合并行的内容判据（zh / en 各一组词）。 */
     private static final String[][] R98_DISTILL_CONTENT = { { "蒸馏", "魔法使", "产出" },

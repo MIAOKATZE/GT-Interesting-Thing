@@ -53,7 +53,9 @@ import com.miaokatze.gtit.client.gui.NekoTradeMainPanel;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.client.gui.NekoVolumeControlGui;
 import com.miaokatze.gtit.client.gui.NekoWalletMode;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.client.nei.NekoEmbeddedNeiSession;
+import com.miaokatze.gtit.common.items.terminal.RemoteVendingSession;
 import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.common.machine.v2.MeTransferEntry;
@@ -81,7 +83,11 @@ import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDefinition;
 import com.miaokatze.gtit.trade.v2.NekoTradeResult;
+import com.miaokatze.miaoui.widget.MiaoSlots;
 
+import codegt.mui2.v7.modules.InspectorPropertyGrid;
+import codegt.mui2.v7.modules.StatusFooterDock;
+import codegt.mui2.v7.modules.StatusFooterDock.DockTone;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
 
 /**
@@ -463,15 +469,15 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 musicController.close();
             });
             // 初始化 ME 模式切换确认弹框（仅客户端）
-            meModeConfirmDialog = kraftUtilityPanel(new NekoConfirmationDialog("nekoV2:me_mode_confirm"));
+            meModeConfirmDialog = skinUtilityPanel(new NekoConfirmationDialog("nekoV2:me_mode_confirm"));
             meModeConfirmPanel = IPanelHandler.simple(panel, (parent, player) -> meModeConfirmDialog, true);
             // 初始化交易条目删除确认弹框（仅客户端），并注入 TradeEditor 供删除按钮二次确认
-            deleteTradeConfirmDialog = kraftUtilityPanel(new NekoConfirmationDialog("nekoV2:delete_trade_confirm"));
+            deleteTradeConfirmDialog = skinUtilityPanel(new NekoConfirmationDialog("nekoV2:delete_trade_confirm"));
             deleteTradeConfirmPanel = IPanelHandler.simple(panel, (parent, player) -> deleteTradeConfirmDialog, true);
             tradeEditor.setDeleteConfirm(deleteTradeConfirmDialog, deleteTradeConfirmPanel);
             tradeEditor.initOreDialog(panel);
             // v1.8.17：默认贸易条目保存警告弹框（编辑默认条目点保存时先警告再确认保存）
-            defaultTradeSaveConfirmDialog = kraftUtilityPanel(
+            defaultTradeSaveConfirmDialog = skinUtilityPanel(
                 new NekoConfirmationDialog("nekoV2:default_trade_save_confirm"));
             defaultTradeSaveConfirmPanel = IPanelHandler
                 .simple(panel, (parent, player) -> defaultTradeSaveConfirmDialog, true);
@@ -485,7 +491,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                     defaultTradeSyncForceMode);
                 dialog.setActionHandler(this::sendDefaultTradeSyncAction);
                 this.defaultTradeSyncDialog = dialog;
-                return kraftUtilityPanel(dialog);
+                return skinUtilityPanel(dialog);
             }, true);
         }
 
@@ -514,7 +520,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         // 三页底部内容暂时被背包行遮挡属已裁决的过渡态（G2 重写三页布局时根除，不发布中间态）。
         ParentWidget<?> bag = new ParentWidget<>().background(NekoVendingTheme.PANEL);
         bag.child(
-            IKey.str("玩家背包")
+            IKey.lang("gtit.vending.ui.inventory")
                 .color(NekoVendingTheme.INK)
                 .asWidget()
                 .pos(5, 3));
@@ -554,12 +560,9 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         // volumeButton 在 createQolButtonColumn 内被赋值（仅客户端），但 syncedPanel 第二参数 true
         // 表示仅在客户端创建面板，回调中的 volumeButton 引用仅在客户端被使用，服务端不触发回调。
         // 注：syncedPanel 走显式命名注册（PanelSyncHandler），不进主 panel widget 树，与上述 BFS 顺序无关。
-        volumePanel = syncManager.syncedPanel(
-            "nekoV2Volume",
-            true,
-            (sm, sh) -> kraftUtilityPanel(new NekoVolumeControlGui().createPanel(sm, volumeButton)));
-        teamStatusPanel = syncManager
-            .syncedPanel("nekoV2Teams", true, (sm, sh) -> kraftUtilityPanel(NekoTeamStatusPanel.create(sm)));
+        volumePanel = syncManager
+            .syncedPanel("nekoV2Volume", true, (sm, sh) -> new NekoVolumeControlGui().createPanel(sm, volumeButton));
+        teamStatusPanel = syncManager.syncedPanel("nekoV2Teams", true, (sm, sh) -> NekoTeamStatusPanel.create(sm));
 
         // v1.7.7 G2① 编辑面板统一改为 NekoTradeMainPanel 内嵌覆盖层，
         // 不再使用独立 syncedPanel 子窗口，避免窗口坐标系错位/被 NEI 或背包行遮挡。
@@ -580,17 +583,17 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         // → LOTTERY_POOL → PAGE → BLESSING（registerPanel 重复注册防御在位）。
         editOverlayController.registerPanel(EditOverlayType.TRADE, tradeEditor::buildEditPanel);
         editOverlayController
-            .registerPanel(EditOverlayType.SIGNIN, () -> kraftEditorPanel(signInEditor.buildEditPanel()));
+            .registerPanel(EditOverlayType.SIGNIN, () -> skinEditorPanel(signInEditor.buildEditPanel()));
         // v1.7.8 任务6：逐日覆盖编辑面板（SIGNIN_DAY 覆盖层）
         editOverlayController
-            .registerPanel(EditOverlayType.SIGNIN_DAY, () -> kraftEditorPanel(signInEditor.buildDayEditPanel()));
+            .registerPanel(EditOverlayType.SIGNIN_DAY, () -> skinEditorPanel(signInEditor.buildDayEditPanel()));
         editOverlayController
-            .registerPanel(EditOverlayType.ONLINE_TIER, () -> kraftEditorPanel(onlineTierEditor.buildEditPanel()));
+            .registerPanel(EditOverlayType.ONLINE_TIER, () -> skinEditorPanel(onlineTierEditor.buildEditPanel()));
         editOverlayController.registerPanel(EditOverlayType.LOTTERY, lotteryEntryEditor::buildEditPanel);
         editOverlayController.registerPanel(EditOverlayType.LOTTERY_POOL, lotteryPoolEditor::buildEditPanel);
-        editOverlayController.registerPanel(EditOverlayType.PAGE, () -> kraftEditorPanel(pageEditor.buildEditPanel()));
+        editOverlayController.registerPanel(EditOverlayType.PAGE, () -> skinEditorPanel(pageEditor.buildEditPanel()));
         editOverlayController
-            .registerPanel(EditOverlayType.BLESSING, () -> kraftEditorPanel(blessingEditor.buildEditPanel()));
+            .registerPanel(EditOverlayType.BLESSING, () -> skinEditorPanel(blessingEditor.buildEditPanel()));
 
         // v1.7.0 主内容区（PagedWidget 切换贸易/签到/抽奖/邮件）
         // v1.7.17 双端镜像构建：mainTabController 等控制器已双端初始化（上方），
@@ -1724,86 +1727,71 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     private ParentWidget<?> createHeader() {
         ParentWidget<?> header = new ParentWidget<>().background(NekoVendingTheme.PANEL);
         header.child(
-            IKey.str("多功能猫猫售货机")
+            IKey.lang(guiData instanceof RemoteVendingSession ? "gtit.vending.ui.remote" : "gtit.vending.ui.title")
                 .color(NekoVendingTheme.INK)
                 .asWidget()
                 .pos(10, 7)
                 .height(12));
         header.child(
-            IKey.dynamic(() -> isEditModeActive() ? "编辑模式" : "")
+            IKey.lang("gtit.vending.ui.editing")
                 .color(NekoVendingTheme.GREEN)
                 .asWidget()
                 .right(14)
                 .top(11)
-                .height(10));
+                .height(10)
+                .setEnabledIf(w -> isEditModeActive()));
         return header;
     }
 
     private ParentWidget<?> createFooter() {
-        return new ParentWidget<>().background(NekoVendingTheme.PANEL)
-            .child(
-                IKey.dynamic(
-                    () -> tradeResultMessage.isEmpty() ? "Shift 点击交易 · Ctrl 收藏 · 真实库存 / 服务端结算" : tradeResultMessage)
-                    .color(NekoVendingTheme.INK)
-                    .asWidget()
-                    .pos(8, 3)
-                    .height(10));
+        return new StatusFooterDock(GtitUiSkin.SKIN, "gtit-vending-receipt")
+            .tone(
+                () -> tradeResultMessage.startsWith(EnumChatFormatting.RED.toString()) ? DockTone.ERROR
+                    : (tradeResultMessage.startsWith(EnumChatFormatting.GREEN.toString()) ? DockTone.SUCCESS
+                        : DockTone.READY))
+            .message(
+                () -> tradeResultMessage.isEmpty() ? uiText("trade_hint")
+                    : EnumChatFormatting.getTextWithoutFormattingCodes(tradeResultMessage));
     }
 
     private ParentWidget<?> createTradeDetail() {
-        class DetailPanel extends ParentWidget<DetailPanel> {
-
-            @Override
-            public void draw(com.cleanroommc.modularui.screen.viewport.ModularGuiContext context,
-                com.cleanroommc.modularui.theme.WidgetThemeEntry<?> theme) {
-                super.draw(context, theme);
-                int available = getArea().width - 12;
-                detailLine(
-                    selectedTrade == null ? "当前交易" : selectedTrade.getDisplayItemName(),
-                    6,
-                    available,
-                    .9f,
-                    NekoVendingTheme.INK);
-                if (selectedTrade == null) {
-                    detailLine("—", 24, available, .8f, NekoVendingTheme.MUTED);
-                    return;
-                }
-                detailLine(
-                    NekoTradeItemDisplayWidget.nativeStatus(selectedTrade),
-                    21,
-                    available,
-                    .8f,
-                    selectedTrade.isTradeable() ? NekoVendingTheme.GREEN : NekoVendingTheme.DANGER);
-                List<String> needs = new ArrayList<>();
-                for (Map.Entry<String, Long> currency : selectedTrade.getCurrencyCosts()
-                    .entrySet())
-                    needs.add(currency.getValue() + " × " + NekoCurrencyRegistrar.getDisplayName(currency.getKey()));
-                for (com.miaokatze.gtit.trade.v2.NekoBigItemStack item : selectedTrade.getInputs())
-                    needs.add(detailChoice(item));
-                List<String> outputs = new ArrayList<>();
-                for (com.miaokatze.gtit.trade.v2.NekoBigItemStack item : selectedTrade.getOutputs())
-                    outputs.add(detailChoice(item));
-                detailLine(
-                    "需求  " + (needs.isEmpty() ? "无" : String.join(" · ", needs)),
-                    36,
-                    available,
-                    .8f,
-                    NekoVendingTheme.INK);
-                detailLine(
-                    "产出  " + (outputs.isEmpty() ? "无" : String.join(" · ", outputs)),
-                    50,
-                    available,
-                    .8f,
-                    NekoVendingTheme.INK);
-
-            }
-        }
-        ParentWidget<?> detail = new DetailPanel().background(NekoVendingTheme.PANEL);
+        InspectorPropertyGrid summary = new InspectorPropertyGrid(GtitUiSkin.SKIN, "gtit-vending-offer-details")
+            .title(() -> selectedTrade == null ? uiText("selected") : selectedTrade.getDisplayItemName())
+            .addRow(() -> uiText("cost"), () -> tradeChoices(selectedTrade, false))
+            .addRow(() -> uiText("receive"), () -> tradeChoices(selectedTrade, true))
+            .addRow(() -> uiText("remaining"), this::tradeLimit)
+            .widthRel(1f)
+            .heightRelOffset(1f, -26);
+        ParentWidget<?> detail = new ParentWidget<>().background(NekoVendingTheme.PANEL)
+            .child(summary);
         detail
             .tooltipBuilder(
                 t -> { if (selectedTrade != null) NekoTradeItemDisplayWidget.describeTrade(t, selectedTrade); })
             .tooltipAutoUpdate(true);
         return detail;
+    }
+
+    private static String tradeChoices(NekoTradeItemDisplay trade, boolean output) {
+        if (trade == null) return "—";
+        List<String> descriptions = new ArrayList<>();
+        if (!output) trade.getCurrencyCosts()
+            .forEach(
+                (currency, value) -> descriptions.add(value + " × " + NekoCurrencyRegistrar.getDisplayName(currency)));
+        for (var item : output ? trade.getOutputs() : trade.getInputs()) descriptions.add(detailChoice(item));
+        return descriptions.isEmpty() ? uiText("none") : String.join(" · ", descriptions);
+    }
+
+    private String tradeLimit() {
+        NekoTradeItemDisplay trade = selectedTrade;
+        if (trade == null) return "—";
+        if (!trade.isTradeable() || trade.isBqLocked() || trade.isOneTimeOnly() || trade.getCooldownRemaining() > 0)
+            return NekoTradeItemDisplayWidget.nativeStatus(trade);
+        int max = trade.getMaxTradesInCooldown();
+        return Math.max(0, max - trade.getUsedTradesInCooldown()) + " / " + max;
+    }
+
+    private static String uiText(String key) {
+        return net.minecraft.util.StatCollector.translateToLocal("gtit.vending.ui." + key);
     }
 
     private ParentWidget<?> createTradeActions() {
@@ -1821,7 +1809,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 .height(12)
                 .scale(.8f)
                 .setEnabledIf(w -> layout.detailActions.height > 20));
-        actions.child(NekoVendingTheme.button(() -> isEditModeActive() ? "编辑所选" : "交易一次", () -> {
+        actions.child(NekoVendingTheme.button(() -> uiText(isEditModeActive() ? "edit_action" : "trade_action"), () -> {
             if (selectedTrade == null) return;
             if (isEditModeActive()) onEditRequested(selectedTrade);
             else onTradeRequested(selectedTrade);
@@ -1845,12 +1833,6 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         return choice.getStackSize() + " × " + name + (alternatives > 0 ? " (+" + alternatives + ")" : "");
     }
 
-    /** Fixed single-line draw: MUI TextWidget wrapping does not clip to a fixed height. */
-    private static void detailLine(String text, int y, int width, float scale, int color) {
-        com.cleanroommc.modularui.drawable.GuiDraw
-            .drawText(NekoTradeItemDisplayWidget.fit(text, width, scale), 6, y, scale, color, false);
-    }
-
     @Override
     public void onTradeSelected(NekoTradeItemDisplay display) {
         selectedTrade = display;
@@ -1870,15 +1852,14 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     }
 
     /** Skin only the five remaining legacy editors; keep their mirrored children and sync registration order. */
-    private static com.miaokatze.gtit.client.gui.NekoDraggableEditPanel kraftEditorPanel(
+    private static com.miaokatze.gtit.client.gui.NekoDraggableEditPanel skinEditorPanel(
         com.miaokatze.gtit.client.gui.NekoDraggableEditPanel panel) {
         panel.background(NekoVendingTheme.PANEL);
         com.cleanroommc.modularui.widget.WidgetTree.foreachChild(panel, widget -> {
             if (widget instanceof com.cleanroommc.modularui.widgets.TextWidget<?>text) text.color(NekoVendingTheme.INK)
                 .shadow(false);
             if (widget instanceof com.cleanroommc.modularui.widgets.textfield.BaseTextFieldWidget<?>field)
-                field.background(NekoVendingTheme.INPUT)
-                    .setTextColor(NekoVendingTheme.INK);
+                GtitUiSkin.skinInput(field);
             if (widget instanceof com.cleanroommc.modularui.widgets.ItemDisplayWidget slot)
                 slot.background(NekoVendingTheme.SLOT);
             if (widget instanceof com.cleanroommc.modularui.widgets.ButtonWidget<?>button) {
@@ -1901,7 +1882,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         return panel;
     }
 
-    private static <P extends ModularPanel> P kraftUtilityPanel(P panel) {
+    private static <P extends ModularPanel> P skinUtilityPanel(P panel) {
         panel.background(NekoVendingTheme.PANEL);
         com.cleanroommc.modularui.widget.WidgetTree.foreachChild(panel, widget -> {
             if (widget instanceof com.cleanroommc.modularui.widgets.TextWidget<?>text) text.color(NekoVendingTheme.INK)
@@ -1922,7 +1903,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     private static void styleVendingTooltips(IWidget content) {
         com.cleanroommc.modularui.widget.WidgetTree.foreachChild(content, widget -> {
             if (widget instanceof com.cleanroommc.modularui.widgets.slot.ItemSlot slot)
-                slot.background(NekoVendingTheme.SLOT);
+                MiaoSlots.skinItemSlot(GtitUiSkin.SKIN, slot);
             if (widget instanceof com.cleanroommc.modularui.widget.Widget<?>nativeWidget) {
                 // MUI draws its theme before an explicit background; suppress blue pixels at stepped kraft corners.
                 if (nativeWidget.getBackground() != null) nativeWidget.disableThemeBackground(true)
@@ -1938,8 +1919,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         com.miaokatze.gtit.client.gui.NekoWorkbenchStyle.style(content);
         com.cleanroommc.modularui.widget.WidgetTree.foreachChild(content, widget -> {
             if (widget instanceof com.cleanroommc.modularui.widgets.textfield.BaseTextFieldWidget<?>field) {
-                field.background(NekoVendingTheme.INPUT)
-                    .setTextColor(NekoVendingTheme.INK);
+                GtitUiSkin.skinInput(field);
             }
             if (widget instanceof com.cleanroommc.modularui.widgets.ButtonWidget<?>button) {
                 com.cleanroommc.modularui.api.drawable.IDrawable background = button.getBackground();

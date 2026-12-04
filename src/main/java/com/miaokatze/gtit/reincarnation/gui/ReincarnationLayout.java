@@ -186,68 +186,24 @@ public final class ReincarnationLayout {
 
     // ==================== 像素几何（Slot 命中区与 client 渲染层共用，禁止两侧各写一份） ====================
 
-    /** 面板宽（15 列 × 20px 列距 + 两侧余量；与旧 MUI2 面板 320×258 一致） */
     public static final int PANEL_WIDTH = 320;
-
-    /** 面板高 */
-    public static final int PANEL_HEIGHT = 258;
-
-    /** 列距（18px 槽 + 2px 间隙） */
+    public static final int PANEL_HEIGHT = 234;
     public static final int SLOT_PITCH = 20;
-
-    /** 槽位边长 */
     public static final int SLOT_SIZE = 18;
-
-    /** 网格左缘（(320 - 15*20 + 2) / 2 = 11，网格总宽 298） */
-    public static final int GRID_X = 11;
-
-    /** 顶部横幅 Y（gui 相对坐标，下同） */
-    public static final int BANNER_Y = 2;
-
-    /** 标题 Y */
-    public static final int TITLE_Y = 13;
-
-    /** 外壳累计槽行 Y */
-    public static final int HULL_Y = 26;
-
-    /** 物品格首行 Y（3 行，行距 {@link #SLOT_PITCH}） */
-    public static final int ITEMS_Y = 53;
-
-    /** 列名标签行 Y */
-    public static final int LABELS_Y = 114;
-
-    /** 动作行 Y（2 解锁按钮；v1.9.0 币格摘除） */
-    public static final int ACTION_Y = 124;
-
-    /** 面板消息行 Y */
-    public static final int MESSAGE_Y = 144;
-
-    /** 确认轮回按钮 Y（宽 {@link #CONFIRM_BUTTON_WIDTH} × 高 16） */
-    public static final int CONFIRM_Y = 154;
-
-    /** 确认按钮宽 */
-    public static final int CONFIRM_BUTTON_WIDTH = 150;
-
-    /** 确认按钮 X（面板内水平居中） */
-    public static final int CONFIRM_X = (PANEL_WIDTH - CONFIRM_BUTTON_WIDTH) / 2;
-
-    /** 解锁按钮宽（两个解锁行按钮同宽） */
-    public static final int UNLOCK_BUTTON_WIDTH = 136;
-
-    /** 闪烁币解锁按钮 X（网格左缘 + 1 槽位 + 2px；v1.9.0 币格摘除后几何值不变） */
-    public static final int UNLOCK_SHIMMER_X = GRID_X + SLOT_SIZE + 2;
-
-    /** 普通币解锁按钮 X（闪烁币按钮右侧 2px） */
-    public static final int UNLOCK_NORMAL_X = GRID_X + SLOT_SIZE + 4 + UNLOCK_BUTTON_WIDTH;
-
-    /** 底部提示行 Y（忽略 NBT / 混淆加密） */
-    public static final int FOOTER_Y = 172;
-
-    /** 玩家背包首行 Y */
-    public static final int INVENTORY_Y = 181;
-
-    /** 玩家背包区左缘（9 × 18 = 162，面板内居中） */
-    public static final int PLAYER_INV_X = (PANEL_WIDTH - 9 * SLOT_SIZE) / 2;
+    public static final int GRID_X = (PANEL_WIDTH - (HULL_SLOT_COUNT - 1) * SLOT_PITCH - SLOT_SIZE) / 2;
+    public static final int LABELS_Y = 23;
+    public static final int HULL_Y = 35;
+    public static final int PROGRESS_Y = HULL_Y + SLOT_SIZE + 2;
+    public static final int ITEMS_Y = 64;
+    public static final int INVENTORY_Y = 136;
+    public static final int PLAYER_INV_X = GRID_X;
+    public static final int ACTION_X = PLAYER_INV_X + 9 * SLOT_SIZE + 5;
+    public static final int ACTION_Y = INVENTORY_Y - 2;
+    public static final int ACTION_PITCH = 20;
+    public static final int UNLOCK_BUTTON_WIDTH = PANEL_WIDTH - ACTION_X - 8;
+    public static final int CONFIRM_Y = 216;
+    public static final int CONFIRM_BUTTON_WIDTH = 110;
+    public static final int CONFIRM_X = PANEL_WIDTH - CONFIRM_BUTTON_WIDTH - 8;
 
     /** 外壳解锁阈值：每列累计消耗 16 个外壳后解锁该列（旧 GUI 契约沿用） */
     public static final int HULL_TARGET = 16;

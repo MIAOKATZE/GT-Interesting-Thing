@@ -28,6 +28,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.slot.SlotGroup;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.items.pocket.ItemNekoDimensionPocket;
 import com.miaokatze.gtit.common.items.pocket.PocketAeChannelOps;
 import com.miaokatze.gtit.common.items.pocket.PocketCellBindings;
@@ -54,6 +55,7 @@ import com.miaokatze.gtit.crossmod.taum.TaumCompat;
 import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
+import com.miaokatze.miaoui.core.UiBehaviors;
 
 /** 口袋的双端视图、固定 widget 树与同步镜像。权威库存、载体身份、关闭与持久化由 PocketRuntimeSession 持有；驱动登记只保留 runtime。 */
 public final class NekoPocketPanel implements PocketSession {
@@ -377,6 +379,7 @@ public final class NekoPocketPanel implements PocketSession {
      * 原位换内容层。R75① 之前这里只有一个 {@code fluidBar} 字段（"流体侧只有一格"的特例），
      * 现在数组下标 = tank 号 = 该流体列的 ghost 槽号（组内列号由 {@code PocketInventory} 单源映射）。
      */
+    private int readoutTank;
     private final NekoPocketFluidSlot[] fluidSlots = new NekoPocketFluidSlot[PocketConstants.GHOST_FLUID_SLOT_LIMIT];
     private final NekoEssenceGhostCell[] essenceCells = new NekoEssenceGhostCell[PocketConstants.GHOST_ESSENCE_SLOT_LIMIT];
     /**
@@ -594,13 +597,20 @@ public final class NekoPocketPanel implements PocketSession {
      * 双端各调一次：服务端在 {@code GuiManager.open}，客户端在 {@code OpenGuiPacket} 处理里。
      */
     public static ModularPanel build(PlayerInventoryGuiData data, PanelSyncManager syncManager, UISettings settings) {
+        settings.useTheme(
+            GtitUiSkin.SKIN.skin()
+                .themeId());
         return new NekoPocketPanel(data, syncManager, settings).assemble();
     }
 
     // ------------------------------------------------------------------ 装配（线性、双端同树）
 
     private ModularPanel assemble() {
-        final ModularPanel panel = ModularPanel.defaultPanel(PANEL_NAME, WIDTH, HEIGHT);
+        final ModularPanel panel = UiBehaviors.fitInsideViewport(
+            ModularPanel.defaultPanel(PANEL_NAME, WIDTH, HEIGHT)
+                .background(GtitUiSkin.PANEL)
+                .disableThemeBackground(true),
+            3);
 
         // 1) 槽组注册：矩阵侧与 Container 侧同名，否则 MUI2 直接 IllegalArgumentException（R41d）。
         // allowShiftTransfer 对<b>本仓五组</b>（★R95 S4 起含升级格）仍为 false：shift 的落点是玩家背包那一组，
@@ -630,10 +640,6 @@ public final class NekoPocketPanel implements PocketSession {
 
         // 2) 同步值（显式键，双端同一顺序注册）
         registerSyncValues();
-
-        // 2b) 装饰层（C2）：★必须是第一个 child（MUI2 按 child 顺序绘制 ⇒ 底材在最下）；
-        // 位置在槽组/同步值之后、三列之前，且双端同一顺序（R32）
-        panel.child(NekoPocketDecoration.build());
 
         // 3) 三列 + 底部带三段（R74② 删掉第四列；R78① 底部带横向拆成"币值｜背包｜绑定"三段；
         // 顺序固定 = 双端同树）
@@ -1462,6 +1468,18 @@ public final class NekoPocketPanel implements PocketSession {
             return 0L;
         }
         return syncManager.isClient() ? clientTankAmounts[tank] : inventory.tankTruthAt(tank);
+    }
+
+    void inspectTank(int tank) {
+        readoutTank = tank;
+    }
+
+    long inspectedTankAmount() {
+        return tankAmountTruth(readoutTank);
+    }
+
+    String inspectedTankLabel() {
+        return tankOwnLabelText(readoutTank);
     }
 
     /** 源质列是否可用（TC 缺席 ⇒ 整栏<b>灰显不隐藏</b>，R31）。 */

@@ -12,7 +12,6 @@ import net.minecraft.util.EnumChatFormatting;
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
@@ -49,6 +48,9 @@ public final class TerminalTradePage {
     public static final int PAGE_WIDTH = TerminalGui.CONTENT_WIDTH;
     /** 页高 */
     public static final int PAGE_HEIGHT = TerminalGui.CONTENT_HEIGHT;
+    private static final int PLAYER_W = 126;
+    private static final int OPS_X = PLAYER_W + 13;
+    private static final int OPS_W = PAGE_WIDTH - OPS_X - 6;
 
     // ==================== 布局常量（页内局部坐标） ====================
 
@@ -59,17 +61,17 @@ public final class TerminalTradePage {
     /** 在线玩家列表 Y */
     private static final int LIST_Y = 63;
     /** 在线玩家列表高（到按钮区上方） */
-    private static final int LIST_H = 97;
+    private static final int LIST_H = 102;
     /** 在线玩家单行高 */
     private static final int LIST_ROW_H = 12;
     /** 动作按钮行 Y（自上而下：重载交易/重载抽奖/重置历史） */
-    private static final int BTN1_Y = 166;
+    private static final int BTN1_Y = 42;
     /** 动作按钮行 2 Y */
-    private static final int BTN2_Y = 186;
+    private static final int BTN2_Y = 66;
     /** 动作按钮行 3 Y */
-    private static final int BTN3_Y = 206;
+    private static final int BTN3_Y = 90;
     /** 动作按钮尺寸 */
-    private static final int BTN_W = PAGE_WIDTH - 8;
+    private static final int BTN_W = OPS_W - 8;
     /** 动作按钮高 */
     private static final int BTN_H = 16;
 
@@ -132,16 +134,19 @@ public final class TerminalTradePage {
     public static IWidget createPage(PagedWidget.Controller controller) {
         ParentWidget<?> page = new ParentWidget<>().size(PAGE_WIDTH, PAGE_HEIGHT);
 
-        // ---- 说明区（页名 + 两行静态说明；动作结果由顶部共享回显区承担） ----
+        page.child(UtilityUiStyle.section(0, 0, PLAYER_W + 8, PAGE_HEIGHT));
+        page.child(UtilityUiStyle.section(OPS_X - 2, 0, OPS_W + 8, PAGE_HEIGHT));
         page.child(
-            new TextWidget<>(IKey.str(TITLE)).pos(0, 0)
-                .width(PAGE_WIDTH)
-                .height(12)
-                .textAlign(Alignment.CENTER)
-                .color(UtilityUiStyle.TEXT)
-                .shadow(false));
-        page.child(smallGrayLine(DESC_1, 13));
-        page.child(smallGrayLine(DESC_2, 23));
+            IKey.lang("gtit.terminal.ui.trade")
+                .asWidget()
+                .pos(OPS_X + 4, 5)
+                .size(OPS_W, 12));
+        page.child(
+            smallGrayLine(DESC_1, 17).pos(OPS_X + 4, 17)
+                .width(OPS_W - 8));
+        page.child(
+            smallGrayLine(DESC_2, 27).pos(OPS_X + 4, 27)
+                .width(OPS_W - 8));
 
         // ---- 目标玩家：手动输入（支持离线玩家名，重置动作用） ----
         page.child(
@@ -151,8 +156,7 @@ public final class TerminalTradePage {
         targetNameField = new UtilityControls.Field().value(
             new StringValue.Dynamic(TerminalTradePage::getTargetPlayerName, TerminalTradePage::setTargetPlayerName));
         targetNameField.pos(FIELD_X, FIELD_Y)
-            .size(PAGE_WIDTH - FIELD_X, 14)
-            .background(UtilityUiStyle.INPUT);
+            .size(PLAYER_W - FIELD_X, 14);
         targetNameField.setMaxLength(TerminalActionPacket.MAX_TARGET_PLAYER_LENGTH);
         targetNameField.hintText("玩家名");
         targetNameField.tooltipBuilder(t -> {
@@ -189,14 +193,14 @@ public final class TerminalTradePage {
      * 在线玩家列表（可滚动；数据源为打开时刻快照，点击选中回填目标输入框）
      */
     private static ListWidget<IWidget, ?> createOnlinePlayerList() {
-        ListWidget<IWidget, ?> playerList = new ListWidget<>().pos(0, LIST_Y)
-            .size(PAGE_WIDTH, LIST_H);
+        ListWidget<IWidget, ?> playerList = new ListWidget<>().pos(4, LIST_Y)
+            .size(PLAYER_W, LIST_H);
         List<String> names = new ArrayList<>(TerminalClientData.getOnlinePlayers());
         Collections.sort(names);
         if (names.isEmpty()) {
             playerList.child(
                 new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + EMPTY_LIST)).pos(0, 0)
-                    .width(PAGE_WIDTH - 6)
+                    .width(PLAYER_W - 6)
                     .height(9)
                     .scale(0.8f)
                     .shadow(false));
@@ -210,7 +214,7 @@ public final class TerminalTradePage {
 
     /** 单个在线玩家行按钮（选中态绿色高亮，动态绑定 volatile 选中字段） */
     private static ButtonWidget<?> createPlayerRow(String name) {
-        ButtonWidget<?> row = new TerminalButton().width(PAGE_WIDTH - 8)
+        ButtonWidget<?> row = new TerminalButton().width(PLAYER_W - 8)
             .height(LIST_ROW_H - 1)
             .selected(() -> name.equals(getTargetPlayerName()));
         row.overlay(IKey.dynamic(() -> name.equals(getTargetPlayerName()) ? EnumChatFormatting.GREEN + name : name));
@@ -226,7 +230,7 @@ public final class TerminalTradePage {
 
     /** 重载交易注册表按钮（无目标动作） */
     private static ButtonWidget<?> createTradeReloadButton() {
-        return new TerminalButton().pos(4, BTN1_Y)
+        return new TerminalButton().pos(OPS_X + 4, BTN1_Y)
             .size(BTN_W, BTN_H)
             .available(TerminalTradePage::actionReady)
             .overlay(IKey.str(BTN_TRADE_RELOAD))
@@ -243,7 +247,7 @@ public final class TerminalTradePage {
 
     /** 重载抽奖配置按钮（无目标动作） */
     private static ButtonWidget<?> createLotteryReloadButton() {
-        return new TerminalButton().pos(4, BTN2_Y)
+        return new TerminalButton().pos(OPS_X + 4, BTN2_Y)
             .size(BTN_W, BTN_H)
             .available(TerminalTradePage::actionReady)
             .overlay(IKey.str(BTN_LOTTERY_RELOAD))
@@ -268,7 +272,7 @@ public final class TerminalTradePage {
      * @param page 页根 Widget（点击时取宿主面板打开确认弹框）
      */
     private static ButtonWidget<?> createTimeResetButton(ParentWidget<?> page) {
-        return new TerminalButton().pos(4, BTN3_Y)
+        return new TerminalButton().pos(OPS_X + 4, BTN3_Y)
             .size(BTN_W, BTN_H)
             .available(
                 () -> !getTargetPlayerName().trim()

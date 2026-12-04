@@ -36,6 +36,7 @@ public final class TeamStatusPage {
     public final String teamName;
     public final int page;
     public final int total;
+    public final int onlineOnPage;
     public final List<Member> members;
 
     public TeamStatusPage(Source source, State state, String teamName, int page, int total, List<Member> members) {
@@ -56,6 +57,9 @@ public final class TeamStatusPage {
         this.page = page;
         this.total = total;
         this.members = Collections.unmodifiableList(new ArrayList<>(members));
+        this.onlineOnPage = (int) this.members.stream()
+            .filter(member -> member.online)
+            .count();
     }
 
     public static TeamStatusPage empty(Source source, State state) {

@@ -5,6 +5,7 @@ package com.miaokatze.gtit.gui.pocket;
 
 import com.cleanroommc.modularui.widget.ScrollWidget;
 import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 
 /** 三个存储区共用的原生滚动容器；保留主题颜色，滚动条使用口袋材质。 */
 public final class PocketScrollWidget extends ScrollWidget<PocketScrollWidget> {
@@ -18,7 +19,10 @@ public final class PocketScrollWidget extends ScrollWidget<PocketScrollWidget> {
         getScrollArea().getScrollY()
             .setScrollSpeed(NekoPocketPanel.GRID);
         getScrollArea().getScrollY()
-            .texture(PocketGuiTextures.SCROLLBAR);
+            .texture(
+                GtitUiSkin.SKIN.skin()
+                    .surfaces()
+                    .scrollbarThumb());
         showScrollShadows(false);
     }
 }

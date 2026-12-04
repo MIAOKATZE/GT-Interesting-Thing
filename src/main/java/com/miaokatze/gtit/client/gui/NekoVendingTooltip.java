@@ -21,9 +21,11 @@ import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.screen.RichTooltip;
 import com.cleanroommc.modularui.screen.RichTooltipEvent;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
@@ -57,12 +59,19 @@ public final class NekoVendingTooltip {
         boolean expanded = Interactable.hasShiftDown();
         int width = Math.max(96, Math.min(expanded ? 310 : 272, screen.getScaledWidth() - 28));
         row(tooltip, width, 28, (context, x, y, w, h, theme) -> {
-            GuiDraw.drawRect(x, y, w, h, 0xff4e5941);
+            GtitUiSkin.surface(Surface.CARD)
+                .draw(context, x, y, w, h, theme);
             GuiDraw.drawRect(x, y + h - 1, w, 1, 0xffa99a6f);
             GuiDraw.drawItem(trade.getDisplayStack(), x + 4, y + 4, 20, 20, context.getCurrentDrawingZ());
-            text(trade.getDisplayItemName(), x + 30, y + 3, w - 36, 1f, 0xffffedc7);
-            text("GT Interesting Thing  /  #" + trade.getOrderId(), x + 30, y + 16, w - 49, .75f, 0xffc6c9ac);
-            text(trade.isFavourite() ? "★" : "☆", x + w - 14, y + 16, 12, .8f, 0xffffd083);
+            text(trade.getDisplayItemName(), x + 30, y + 3, w - 36, 1f, NekoVendingTheme.INK);
+            text(
+                "GT Interesting Thing  /  #" + trade.getOrderId(),
+                x + 30,
+                y + 16,
+                w - 49,
+                .75f,
+                NekoVendingTheme.MUTED);
+            text(trade.isFavourite() ? "★" : "☆", x + w - 14, y + 16, 12, .8f, NekoVendingTheme.GOLD);
         });
         int statusColor = trade.isTradeable() && !trade.isBqLocked() && trade.getCooldownRemaining() == 0
             ? NekoVendingTheme.GREEN
@@ -153,7 +162,8 @@ public final class NekoVendingTooltip {
             0xff61704d);
         choices(tooltip, width, trade.getOutputs(), true, expanded, 13 + budget - Math.max(0, spent - 13));
         row(tooltip, width, 27, (context, x, y, w, h, theme) -> {
-            GuiDraw.drawRect(x, y, w, h, 0xffdfd5ba);
+            GtitUiSkin.surface(Surface.CARD)
+                .draw(context, x, y, w, h, theme);
             GuiDraw.drawRect(x, y, w, 1, 0xffc6b796);
             text(tr("view") + "  ·  " + tr("trade"), x + 5, y + 4, w - 10, .8f, NekoVendingTheme.INK);
             text(
@@ -217,7 +227,8 @@ public final class NekoVendingTooltip {
 
     private static void section(RichTooltip tooltip, int width, String title, String rule, int accent) {
         row(tooltip, width, 15, (context, x, y, w, h, theme) -> {
-            GuiDraw.drawRect(x, y, w, h, 0xffdbcfb1);
+            GtitUiSkin.surface(Surface.INSET)
+                .draw(context, x, y, w, h, theme);
             GuiDraw.drawRect(x, y, 3, h, accent);
             text(title, x + 7, y + 3, w - 14, .85f, NekoVendingTheme.INK);
         });
@@ -246,7 +257,7 @@ public final class NekoVendingTooltip {
     private static void row(RichTooltip tooltip, int width, int height, IDrawable content) {
         IDrawable paper = (context, x, y, w, h, theme) -> {
             // ComposedLine owns one extra interline pixel beneath each of these drawable rows.
-            GuiDraw.drawRect(x, y, w, h + 1, 0xffeee4ca);
+            GuiDraw.drawRect(x, y, w, h + 1, GtitUiSkin.INK.surfaceBg);
             content.draw(context, x, y, w, h, theme);
         };
         tooltip.addLine(
@@ -271,9 +282,9 @@ public final class NekoVendingTooltip {
     public void color(RichTooltipEvent.Color event) {
         if (!STYLED.contains(event.getTooltip())) return;
         if (RECEIPTS.contains(event.getTooltip())) {
-            event.setBackground(0xffeee4ca);
-            event.setBorderStart(0xffb09a70);
-            event.setBorderEnd(0xff8b8764);
+            event.setBackground(GtitUiSkin.INK.surfaceBg);
+            event.setBorderStart(GtitUiSkin.INK.bevelLight);
+            event.setBorderEnd(GtitUiSkin.INK.bevelDark);
             return;
         }
         event.setBackground(0xf71d2e26);

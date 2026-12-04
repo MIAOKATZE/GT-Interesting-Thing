@@ -51,7 +51,7 @@ public final class NekoVendingLayout {
         int rightX = w - rightWidth - 8, leftX = 8;
         int leftWidth = rightX - gap - leftX, bodyY = 78;
         // Four real inventory rows occupy 76 px, plus title/insets. Leave a clear footer gutter.
-        int bottomY = h - 120;
+        int bottomY = h - 123;
         header = new Rect(0, 0, w, 32);
         tools = new Rect(leftX, 36, leftWidth, 40);
         mainRail = new Rect(182, 4, 228, 24);
@@ -72,7 +72,7 @@ public final class NekoVendingLayout {
         tradeEditor = new Rect(rightX + 4, 40, rightWidth - 8, 180);
         catalog = new Rect(rightX + 6, 266, rightWidth - 12, h - 294);
         tradeCatalog = new Rect(rightX + 6, 226, rightWidth - 12, h - 254);
-        footer = new Rect(0, h - 15, w, 15);
+        footer = new Rect(0, h - 18, w, 18);
         return changed;
     }
 }

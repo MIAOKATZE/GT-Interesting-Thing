@@ -515,6 +515,12 @@ public class NekoPocketFluidSlot extends FluidSlot {
      * ghost 样本那半条旧判据也一并由自绘的"有真流体才画"承接。
      */
     @Override
+    public void onMouseStartHover() {
+        super.onMouseStartHover();
+        if (owner != null) owner.inspectTank(slotIndex);
+    }
+
+    @Override
     protected boolean displayAmountText() {
         return false;
     }

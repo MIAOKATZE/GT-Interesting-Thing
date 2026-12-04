@@ -5,8 +5,10 @@ package com.miaokatze.gtit.gui.pocket;
 
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.SlotGroupWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.items.pocket.PocketConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
+import com.miaokatze.miaoui.widget.MiaoSlots;
 
 /**
  * 当前中栏为 23×9 = 207 格，内容高 414px，视口高 198px（11 行），列宽含滚动条为 168px。
@@ -154,7 +156,7 @@ public final class NekoPocketStorageColumn {
                             .storage(ui.inventory(), index),
                         ui.inventory()));
                 widget.name("storage_" + index);
-                widget.background(PocketGuiTextures.SLOT);
+                MiaoSlots.skinItemSlot(GtitUiSkin.SKIN, widget);
                 widget.bindGhost(ui, index);
                 ui.trackItemSlot(index, widget);
                 return widget;
