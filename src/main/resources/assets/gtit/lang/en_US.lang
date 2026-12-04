@@ -1072,3 +1072,4 @@ gtit.gift.ui.library_heading=Gift library
 gtit.gift.ui.rewards_heading=Rewards
 gtit.preset.ui.preview=Preset details
 gtit.pocket.magnet.clear.question=Clear the filter? You can add items again afterward.
+gtit.pocket.magnet.install_hint=Install the magnet module in a pocket upgrade slot.

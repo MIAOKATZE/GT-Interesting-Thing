@@ -40,6 +40,7 @@ import com.miaokatze.miaoui.widget.MiaoControls.MiaoSwitch;
 import com.miaokatze.miaoui.widget.MiaoDisplay.MiaoProgressBar;
 
 import codegt.mui2.v7.modules.DomainIconButton.KeyTone;
+import codegt.mui2.v7.modules.EmptyTelemetryState;
 import codegt.mui2.v7.modules.V8ControlSurfaces;
 import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 
@@ -1694,6 +1695,13 @@ public final class PocketConfigPanel {
      */
     private static void mountMagnet(NekoPocketPanel ui, ModularPanel panel, PocketUpgradeType type) {
         panel.child(magnetGrid(ui, type));
+        panel.child(
+            new EmptyTelemetryState(GtitUiSkin.SKIN, "pocket_magnet_missing")
+                .title(() -> StatCollector.translateToLocal("gtit.pocket.config.state.absent"))
+                .subtitle(() -> StatCollector.translateToLocal("gtit.pocket.magnet.install_hint"))
+                .pos(magnetGridXOf(type), MAGNET_GRID_Y)
+                .size(MAGNET_GRID_WIDTH, MAGNET_GRID_HEIGHT)
+                .setEnabledIf(widget -> !ui.magnetEditable()));
         // ★三枚控制钮横排在格盘上方（x 走 magnetButtonXOf 的单源式），计数行贴盘下。
         // ★常驻树形：这四枚件不随名单条数增删（R32/R41b），名单变化只进各件的 IKey.dynamic / 内容层。
         // ★整块只发码或发键，一个字节都不写本地 NBT。
