@@ -114,10 +114,10 @@ dependencies {
 
 
 
-// The compile dependency and runtime minimum both use Core 1.0.0.
+// The compile dependency and runtime minimum both use Core 1.0.1.
 // miaokatzeCoreDevJar selects a local dev artifact while testing unpublished builds.
 dependencies {
-    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.0"
+    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.1"
     def coreDevJar = project.findProperty("miaokatzeCoreDevJar")
     if (coreDevJar) {
         api(project.files(coreDevJar))

@@ -27,6 +27,7 @@ import com.miaokatze.gtit.reincarnation.core.ReincarnationCycle;
 import com.miaokatze.gtit.reincarnation.gui.ReincarnationContainer;
 import com.miaokatze.gtit.reincarnation.gui.ReincarnationHullMatcher;
 import com.miaokatze.gtit.reincarnation.gui.ReincarnationLayout;
+import com.miaokatze.miaoui.client.V9TextInk;
 import com.miaokatze.miaoui.core.UiBehaviors;
 
 import codegt.mui2.v7.modules.SplitFlapCounter;
@@ -112,7 +113,7 @@ public class ReincarnationGuiContainer extends GuiContainer {
     private static final boolean[] HULL_GHOST_RESOLVED = new boolean[ReincarnationCycle.COLUMN_COUNT];
 
     private final SplitFlapCounter stash = new SplitFlapCounter(GtitUiSkin.SKIN, "reincarnation-stash")
-        .title(() -> StatCollector.translateToLocal(KEY_PREFIX + "gui.stash"))
+        .title(ReincarnationGuiContainer::stashTitle)
         .value(() -> String.format(java.util.Locale.ROOT, "%02d", container().getPendingCount()))
         .highlightLastFlap(true);
 
@@ -337,7 +338,7 @@ public class ReincarnationGuiContainer extends GuiContainer {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(ReincarnationLayout.ACTION_X + 80, 174, 0);
-            stash.drawFace(54, 39);
+            V9TextInk.withWeight(usesChineseTypography(stashTitle()), () -> stash.drawFace(54, 39));
         } finally {
             GL11.glPopMatrix();
         }
@@ -523,12 +524,11 @@ public class ReincarnationGuiContainer extends GuiContainer {
      */
     private void drawTooltips(ReincarnationContainer container, int mouseX, int mouseY) {
         if (hitRect(mouseX, mouseY, ReincarnationLayout.ACTION_X + 4, 188, 71, 24)) {
-            drawHoveringText(
+            drawHint(
                 Collections
                     .singletonList(StatCollector.translateToLocal(mouseY < 200 ? KEY_IGNORE_NBT : KEY_ENCRYPTED)),
                 mouseX,
-                mouseY,
-                this.fontRendererObj);
+                mouseY);
             return;
         }
         int hullColumn = hitHullColumn(mouseX, mouseY);
@@ -546,7 +546,7 @@ public class ReincarnationGuiContainer extends GuiContainer {
                         KEY_HULL_TOOLTIP_DONE,
                         StatCollector.translateToLocal(KEY_COLUMN_PREFIX + hullColumn)));
             }
-            drawHoveringText(lines, mouseX, mouseY, this.fontRendererObj);
+            drawHint(lines, mouseX, mouseY);
             return;
         }
         // v1.8.8 按钮悬浮增补：解锁按钮（整钮 136×18 命中区，布局常量取值）与确认按钮（150×16）
@@ -557,7 +557,7 @@ public class ReincarnationGuiContainer extends GuiContainer {
             ReincarnationLayout.ACTION_Y,
             ReincarnationLayout.UNLOCK_BUTTON_WIDTH,
             ReincarnationLayout.SLOT_SIZE)) {
-            drawHoveringText(unlockTooltipLines(container, true), mouseX, mouseY, this.fontRendererObj);
+            drawHint(unlockTooltipLines(container, true), mouseX, mouseY);
             return;
         }
         if (hitRect(
@@ -567,7 +567,7 @@ public class ReincarnationGuiContainer extends GuiContainer {
             ReincarnationLayout.ACTION_Y + ReincarnationLayout.ACTION_PITCH,
             ReincarnationLayout.UNLOCK_BUTTON_WIDTH,
             ReincarnationLayout.SLOT_SIZE)) {
-            drawHoveringText(unlockTooltipLines(container, false), mouseX, mouseY, this.fontRendererObj);
+            drawHint(unlockTooltipLines(container, false), mouseX, mouseY);
             return;
         }
         if (hitRect(
@@ -579,7 +579,7 @@ public class ReincarnationGuiContainer extends GuiContainer {
             CONFIRM_BUTTON_HEIGHT)) {
             String line = confirmTooltipLine(container);
             if (line != null) {
-                drawHoveringText(Collections.singletonList(line), mouseX, mouseY, this.fontRendererObj);
+                drawHint(Collections.singletonList(line), mouseX, mouseY);
             }
         }
     }
@@ -685,17 +685,28 @@ public class ReincarnationGuiContainer extends GuiContainer {
             .translateToLocalFormatted(key, event == ReincarnationLayout.MSG_UNLOCK_FAIL_SHIMMER ? "0.1%" : "0.001%");
     }
 
+    private static String stashTitle() {
+        return StatCollector.translateToLocal(KEY_PREFIX + "gui.stash");
+    }
+
+    private static boolean usesChineseTypography(String text) {
+        return text != null && "zh_CN".equals(Minecraft.getMinecraft().gameSettings.language)
+            && text.codePoints()
+                .anyMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN);
+    }
+
+    /** Only hints created by this screen enter its typography scope. */
+    private void drawHint(List<String> lines, int mouseX, int mouseY) {
+        boolean bold = lines.stream()
+            .anyMatch(ReincarnationGuiContainer::usesChineseTypography);
+        V9TextInk.withWeight(bold, () -> drawHoveringText(lines, mouseX, mouseY, this.fontRendererObj));
+    }
+
     private static void drawFitted(String text, int x, int y, int width, int height, int color, Alignment alignment) {
-        UiBehaviors.drawFittedSingleLine(
-            EnumChatFormatting.getTextWithoutFormattingCodes(text),
-            x,
-            y,
-            width,
-            height,
-            color,
-            false,
-            alignment,
-            false);
+        String plain = EnumChatFormatting.getTextWithoutFormattingCodes(text);
+        V9TextInk.withWeight(
+            usesChineseTypography(plain),
+            () -> UiBehaviors.drawFittedSingleLine(plain, x, y, width, height, color, false, alignment, false));
     }
 
     /** 不暂停单机游戏（与旧 MUI2 GUI 打开时不暂停集成服的观感一致） */
