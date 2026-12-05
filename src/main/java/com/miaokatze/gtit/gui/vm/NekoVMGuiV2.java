@@ -1776,14 +1776,11 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .widthRel(1f);
         boolean remote = isRemoteVending();
         if (!remote) summary.addRow(() -> uiText("remaining"), this::tradeLimit);
-        summary.heightRelOffset(1f, remote ? 0 : -30);
-        return new ParentWidget<>().child(summary)
-            .tooltipBuilder(t -> {
-                if (selectedTrade == null) return;
-                if (remote) t.addLine(uiText("remaining") + " · " + tradeLimit());
-                NekoTradeItemDisplayWidget.describeTrade(t, selectedTrade);
-            })
+        summary.heightRelOffset(1f, remote ? 0 : -30)
+            .tooltipBuilder(
+                t -> { if (selectedTrade != null) NekoTradeItemDisplayWidget.describeTrade(t, selectedTrade); })
             .tooltipAutoUpdate(true);
+        return new ParentWidget<>().child(summary);
     }
 
     private static String tradeChoices(NekoTradeItemDisplay trade, boolean output) {
