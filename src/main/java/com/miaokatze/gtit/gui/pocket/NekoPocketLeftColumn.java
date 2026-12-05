@@ -354,7 +354,6 @@ public final class NekoPocketLeftColumn {
             final int tankIndex = tank;
             final NekoPocketFluidSlot slot = new NekoPocketFluidSlot().bindBar(ui, tank);
             LongFluidReadout.skin(GtitUiSkin.SKIN, slot);
-            slot.contentPaddingBottom(8);
             ui.trackFluidSlot(tank, slot);
             field.child(
                 (IWidget) slot.pos(column * CELL, groupTop(group) + CELL)

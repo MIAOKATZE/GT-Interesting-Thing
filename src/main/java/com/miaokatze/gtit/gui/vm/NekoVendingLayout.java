@@ -31,7 +31,7 @@ public final class NekoVendingLayout {
     public int width = MIN_WIDTH, height = MIN_HEIGHT;
     public float scale = 1;
     public Rect header, tools, mainRail, categories, business, inventory, detail, input, scene, outputStats, editor,
-        catalog, tradeEditor, tradeCatalog, detailActions, rightPane, footer;
+        catalog, tradeEditor, tradeCatalog, detailActions, purchaseDock, rightPane, footer;
 
     public NekoVendingLayout() {
         resize(MIN_WIDTH, MIN_HEIGHT);
@@ -62,6 +62,7 @@ public final class NekoVendingLayout {
         // Put the familiar inventory next to the central divider, not under the far-left navigation.
         inventory = new Rect(Math.min(rightX - gap - 174, w / 2 - 87), bottomY + gap, 174, inventoryHeight);
         detail = new Rect(leftX, bottomY + gap, inventory.x - gap - leftX, inventoryHeight);
+        purchaseDock = new Rect(detail.x, detail.bottom() - 28, detail.width, 28);
         int actionSpace = rightX - gap - inventory.right() - gap;
         detailActions = actionSpace >= 96
             ? new Rect(inventory.right() + gap, inventory.y, Math.min(120, actionSpace), inventoryHeight)

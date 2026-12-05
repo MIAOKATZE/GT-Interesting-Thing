@@ -18,8 +18,11 @@ import com.cleanroommc.modularui.screen.RichTooltip;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetThemeEntry;
 import com.cleanroommc.modularui.widgets.ItemDisplayWidget;
+import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
+
+import codegt.mui2.v7.modules.V8ControlSurfaces.Surface;
 
 /**
  * 交易显示渲染组件
@@ -393,13 +396,17 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
         String title = display.getDisplayItemName();
         String identity = "#" + display.getOrderId();
         GuiDraw.drawText(
-            fit(list ? identity + " · " + title : title, width - (list ? 118 : 39), .8f),
+            fit(list ? identity + " · " + title : title, width - (list ? 118 : 39), 1f),
             5,
-            4,
-            .8f,
+            3,
+            1f,
             NekoVendingTheme.INK,
             false);
-        if (!list) GuiDraw.drawText(fit(identity, 26, .65f), width - 31, 4, .65f, NekoVendingTheme.MUTED, false);
+        if (!list) {
+            String order = fit(identity, 26, 1f);
+            int orderWidth = Minecraft.getMinecraft().fontRenderer.getStringWidth(order);
+            GuiDraw.drawText(order, width - 5 - orderWidth, 3, 1f, NekoVendingTheme.MUTED, false);
+        }
         int rowY = geometry.rowY;
         GuiDraw.drawText("→", center - 4, rowY + 5, 1f, NekoVendingTheme.GOLD, false);
         drawRequirements(6, rowY, geometry.inputWidth, context);
@@ -407,15 +414,16 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
 
         // A full-width, high-contrast status strip remains legible without hiding the actual cost.
         boolean blocked = display.isOneTimeRedeemed() || display.isBqLocked() || display.getCooldownRemaining() > 0;
-        int fill = blocked ? 0xff424b3c : display.isTradeable() ? 0xffdce0bf : 0xffead8bf;
         int ink = display.isOneTimeRedeemed() || display.isBqLocked() ? 0xffffc25e
             : display.getCooldownRemaining() > 0 ? NekoVendingTheme.CYAN
-                : display.isTradeable() ? NekoVendingTheme.GREEN : NekoVendingTheme.DANGER;
+                : display.isTradeable() ? NekoVendingTheme.INK : NekoVendingTheme.DANGER;
         int statusX = geometry.statusX, statusY = geometry.statusY;
         int statusWidth = geometry.statusWidth;
-        GuiDraw.drawRect(statusX, statusY, statusWidth, 10, fill);
+        if (blocked) GuiDraw.drawRect(statusX, statusY, statusWidth, 10, 0xff424b3c);
+        else GtitUiSkin.surface(Surface.BADGE)
+            .draw(context, statusX, statusY, statusWidth, 10, theme.getTheme());
         String status = nativeStatus(display);
-        GuiDraw.drawText(fit(status, statusWidth - 13, .8f), statusX + 4, statusY + 2, .8f, ink, blocked);
+        GuiDraw.drawText(fit(status, statusWidth - 16, 1f), statusX + 4, statusY + 1, 1f, ink, blocked);
         if (blocked) {
             // Approved R5 hierarchy: dim the transfer, then put the state above it, not just in a tiny footer.
             // Keep wallet payment icons above the veil so neither ordinary nor shiny cost becomes invisible.

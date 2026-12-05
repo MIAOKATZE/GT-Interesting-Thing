@@ -37,7 +37,9 @@ public final class VendingSceneBridge extends SyncHandler<VendingSceneBridge> {
         IoColumnPanel io) {
         VendingSceneBridge bridge = new VendingSceneBridge(gui, machine);
         sync.syncValue("nekoV2NativeOutputScene", bridge);
-        if (sync.isClient()) com.miaokatze.gtit.client.vending.scene.VendingSceneWidgets.attach(bridge, io);
+        if (sync.isClient()) {
+            com.miaokatze.gtit.client.vending.scene.VendingSceneWidgets.attach(bridge, io, gui.isRemoteVending());
+        }
     }
 
     @Override

@@ -112,32 +112,9 @@ public final class TerminalMailPage {
     /** 动作发送冷却（毫秒，客户端防抖，防连点重复发包；MailGui 同款 1.5s） */
     private static final long ACTION_COOLDOWN_MS = 1500L;
 
-    // ==================== 页面文案（页内局部常量，硬编码中文） ====================
-
-    private static final String LABEL_TARGET = "目标:";
-    private static final String HINT_NO_SELECTION = "请点选玩家";
-    private static final String HINT_NO_PLAYERS = "（无在线玩家快照）";
-    private static final String LABEL_TITLE = "标题:";
-    private static final String LABEL_BODY = "正文:";
-    private static final String LABEL_REWARD_ID = "奖励ID:";
-    private static final String HINT_ATTACHMENT = "附件=服务端手持（空手无附件，不消耗）";
-
-    private static final String BTN_SEND = "发送邮件";
-    private static final String BTN_QUERY = "查询模板";
-    private static final String BTN_FIRST_SET = "设置首登模板";
-    private static final String BTN_FIRST_CLEAR = "清除首登模板";
-    private static final String BTN_ONCE = "发布一次性奖励";
-
-    /** 模板信息区标题（查询后由服务端推送刷新） */
-    private static final String TEMPLATE_HEADER = "── 当前首登奖励模板 ──";
-    private static final String TEMPLATE_EMPTY = "（未查询或暂无）";
-    private static final String TEMPLATE_BODY_EMPTY = "（空）";
-
-    /** MAIL_FIRST_CLEAR 二次确认文案 */
-    private static final String CONFIRM_FIRST_CLEAR = "确认清除首登奖励模板？清除后新玩家首次登录将不再自动收到奖励（已发出的不撤回，可重新设置）。";
-
-    /** MAIL_ONCE 二次确认文案（含全服一次性、不可撤回警示） */
-    private static final String CONFIRM_ONCE = "确认发布一次性奖励？该奖励为全服一次性、发布后不可撤回，全体玩家各领取一次，奖励ID不可重复使用。";
+    private static IKey mailLabel(String name, Object... args) {
+        return IKey.lang("gtit.terminal.mail." + name, args);
+    }
 
     // ==================== 页内状态（GUI 重建恢复，MailGui 静态草稿先例） ====================
 
@@ -205,14 +182,14 @@ public final class TerminalMailPage {
 
         // 目标标签 + 选中玩家显示
         section.child(
-            new TextWidget<>(IKey.str(LABEL_TARGET)).pos(2, 1)
+            new TextWidget<>(mailLabel("recipient")).pos(2, 1)
                 .size(LABEL_W - 4, 9)
                 .scale(0.8f)
                 .shadow(false));
         section.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> selectedPlayer.isEmpty() ? EnumChatFormatting.DARK_GRAY + HINT_NO_SELECTION
+                    () -> selectedPlayer.isEmpty() ? EnumChatFormatting.DARK_GRAY + mailLabel("choose_player").get()
                         : EnumChatFormatting.DARK_GREEN + selectedPlayer)).pos(34, 1)
                             .size(TARGET_W - 36, 9)
                             .scale(0.8f)
@@ -220,7 +197,7 @@ public final class TerminalMailPage {
 
         // 空列表提示（仅快照为空时显示）
         section.child(
-            new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + HINT_NO_PLAYERS)).pos(0, 26)
+            new TextWidget<>(mailLabel("empty_players").style(EnumChatFormatting.DARK_GRAY)).pos(0, 26)
                 .size(TARGET_W, 9)
                 .textAlign(Alignment.Center)
                 .scale(0.8f)
@@ -300,8 +277,8 @@ public final class TerminalMailPage {
 
         // 标题
         section.child(
-            new TextWidget<>(IKey.str(LABEL_TITLE)).pos(2, TITLE_Y + 2)
-                .size(LABEL_W - 4, 9)
+            new TextWidget<>(mailLabel("subject")).pos(2, TITLE_Y + 2)
+                .size(FIELD_X - 7, 9)
                 .scale(0.8f)
                 .shadow(false));
         TextFieldWidget titleField = new UtilityControls.Field()
@@ -310,16 +287,16 @@ public final class TerminalMailPage {
         titleField.pos(FIELD_X, TITLE_Y)
             .size(FIELD_W, FIELD_H);
         titleField.tooltipBuilder(t -> {
-            t.addLine(IKey.str("邮件标题（必填）"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + TerminalActionPacket.MAX_TEXT1_LENGTH + " 字符"));
+            t.addLine(mailLabel("subject_hint"));
+            t.addLine(mailLabel("length", TerminalActionPacket.MAX_TEXT1_LENGTH).style(EnumChatFormatting.GRAY));
         });
         titleField.tooltipAutoUpdate(true);
         section.child(titleField);
 
         // 正文
         section.child(
-            new TextWidget<>(IKey.str(LABEL_BODY)).pos(2, BODY_Y + 2)
-                .size(LABEL_W - 4, 9)
+            new TextWidget<>(mailLabel("body")).pos(2, BODY_Y + 2)
+                .size(FIELD_X - 7, 9)
                 .scale(0.8f)
                 .shadow(false));
         TextFieldWidget bodyField = new UtilityControls.Field()
@@ -328,16 +305,16 @@ public final class TerminalMailPage {
         bodyField.pos(FIELD_X, BODY_Y)
             .size(FIELD_W, FIELD_H);
         bodyField.tooltipBuilder(t -> {
-            t.addLine(IKey.str("邮件正文（单行输入，可留空）"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + TerminalActionPacket.MAX_TEXT2_LENGTH + " 字符"));
+            t.addLine(mailLabel("body_hint"));
+            t.addLine(mailLabel("length", TerminalActionPacket.MAX_TEXT2_LENGTH).style(EnumChatFormatting.GRAY));
         });
         bodyField.tooltipAutoUpdate(true);
         section.child(bodyField);
 
         // 奖励ID（发布一次性奖励用）
         section.child(
-            new TextWidget<>(IKey.str(LABEL_REWARD_ID)).pos(2, REWARD_ID_Y + 2)
-                .size(LABEL_W - 4, 9)
+            new TextWidget<>(mailLabel("reward_id")).pos(2, REWARD_ID_Y + 2)
+                .size(FIELD_X - 7, 9)
                 .scale(0.8f)
                 .shadow(false));
         TextFieldWidget rewardIdField = new UtilityControls.Field()
@@ -346,15 +323,15 @@ public final class TerminalMailPage {
         rewardIdField.pos(FIELD_X, REWARD_ID_Y)
             .size(FIELD_W, FIELD_H);
         rewardIdField.tooltipBuilder(t -> {
-            t.addLine(IKey.str("全服一次性奖励的防重 ID（发布时必填）"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + TerminalActionPacket.MAX_TEXT3_LENGTH + " 字符"));
+            t.addLine(mailLabel("reward_id_hint"));
+            t.addLine(mailLabel("length", TerminalActionPacket.MAX_TEXT3_LENGTH).style(EnumChatFormatting.GRAY));
         });
         rewardIdField.tooltipAutoUpdate(true);
         section.child(rewardIdField);
 
         // 附件说明（附件在服务端读取管理员手持物品，客户端不传物品数据）
         section.child(
-            new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + HINT_ATTACHMENT)).pos(2, HINT_Y)
+            new TextWidget<>(mailLabel("attachment_hint").style(EnumChatFormatting.DARK_GRAY)).pos(2, HINT_Y)
                 .size(FORM_W - 4, 8)
                 .scale(0.65f)
                 .shadow(false));
@@ -376,10 +353,10 @@ public final class TerminalMailPage {
                 .available(
                     () -> !selectedPlayer.isEmpty() && !draftTitle.trim()
                         .isEmpty() && actionReady())
-                .overlay(IKey.str(BTN_SEND))
+                .overlay(mailLabel("send"))
                 .tooltipBuilder(t -> {
-                    t.addLine(IKey.str("向选中玩家发送管理员邮件"));
-                    t.addLine(IKey.str(EnumChatFormatting.GRAY + "标题必填；附件=服务端手持物品"));
+                    t.addLine(mailLabel("send_hint"));
+                    t.addLine(mailLabel("attachment_hint").style(EnumChatFormatting.GRAY));
                 })
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(
@@ -395,9 +372,10 @@ public final class TerminalMailPage {
         section.child(
             new TerminalButton().pos(FORM_W - BTN_W - 6, BTN_ROW1_Y)
                 .size(BTN_W, BTN_H)
+                .name("terminal-mail-query")
                 .available(TerminalMailPage::actionReady)
-                .overlay(IKey.str(BTN_QUERY))
-                .tooltipBuilder(t -> t.addLine(IKey.str(EnumChatFormatting.GRAY + "刷新下方首登模板信息区")))
+                .overlay(mailLabel("query_template"))
+                .tooltipBuilder(t -> t.addLine(mailLabel("query_hint").style(EnumChatFormatting.GRAY)))
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(
                     mouse -> trySendAction(mouse, TerminalActionHandler.ACTION_MAIL_FIRST_QUERY, "", "", "", "")));
@@ -409,11 +387,8 @@ public final class TerminalMailPage {
                 .available(
                     () -> !draftTitle.trim()
                         .isEmpty() && actionReady())
-                .overlay(IKey.str(BTN_FIRST_SET))
-                .tooltipBuilder(t -> {
-                    t.addLine(IKey.str("用当前标题/正文/附件覆盖首登奖励模板"));
-                    t.addLine(IKey.str(EnumChatFormatting.GRAY + "新玩家首次登录自动投递（老玩家不补发）"));
-                })
+                .overlay(mailLabel("set_template"))
+                .tooltipBuilder(t -> { t.addLine(mailLabel("set_hint")); })
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(
                     mouse -> trySendAction(
@@ -428,14 +403,14 @@ public final class TerminalMailPage {
         ButtonWidget<?> clearBtn = new TerminalButton().pos(FORM_W - BTN_W - 6, BTN_ROW2_Y)
             .size(BTN_W, BTN_H)
             .available(TerminalMailPage::actionReady)
-            .overlay(IKey.str(BTN_FIRST_CLEAR));
-        clearBtn.tooltipBuilder(t -> t.addLine(IKey.str(EnumChatFormatting.RED + "清除首登奖励模板（需二次确认）")));
+            .overlay(mailLabel("clear_template"));
+        clearBtn.tooltipBuilder(t -> t.addLine(mailLabel("clear_hint").style(EnumChatFormatting.RED)));
         clearBtn.tooltipAutoUpdate(true);
         clearBtn.onMouseTapped(mouse -> {
             if (mouse != 0) return false;
             openConfirmDialog(
                 clearBtn,
-                CONFIRM_FIRST_CLEAR,
+                mailLabel("confirm_clear").get(),
                 () -> sendActionNow(TerminalActionHandler.ACTION_MAIL_FIRST_CLEAR, "", "", "", ""));
             return true;
         });
@@ -450,10 +425,10 @@ public final class TerminalMailPage {
                     && !draftRewardId.trim()
                         .isEmpty()
                     && actionReady())
-            .overlay(IKey.str(BTN_ONCE));
+            .overlay(mailLabel("publish"));
         onceBtn.tooltipBuilder(t -> {
-            t.addLine(IKey.str("按奖励ID发布全服一次性奖励邮件"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "使用当前标题/正文/附件；在线立即送达，离线登录补投"));
+            t.addLine(mailLabel("publish_hint"));
+            t.addLine(mailLabel("publish_timing").style(EnumChatFormatting.GRAY));
         });
         onceBtn.tooltipAutoUpdate(true);
         onceBtn.onMouseTapped(mouse -> {
@@ -463,7 +438,7 @@ public final class TerminalMailPage {
             }
             openConfirmDialog(
                 onceBtn,
-                CONFIRM_ONCE,
+                mailLabel("confirm_publish").get(),
                 () -> sendActionNow(
                     TerminalActionHandler.ACTION_MAIL_ONCE,
                     "",
@@ -485,7 +460,8 @@ public final class TerminalMailPage {
             .size(TARGET_W, PAGE_HEIGHT);
 
         section.child(
-            new TextWidget<>(IKey.str(EnumChatFormatting.DARK_GRAY + TEMPLATE_HEADER)).pos(0, TEMPLATE_HEADER_Y)
+            new TextWidget<>(mailLabel("template_heading").style(EnumChatFormatting.DARK_GRAY))
+                .pos(0, TEMPLATE_HEADER_Y)
                 .size(TARGET_W, 9)
                 .textAlign(Alignment.Center)
                 .scale(0.75f)
@@ -493,9 +469,10 @@ public final class TerminalMailPage {
         section.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> EnumChatFormatting.DARK_GRAY + "标题: "
+                    () -> EnumChatFormatting.DARK_GRAY + mailLabel("subject").get()
+                        + " "
                         + (TerminalClientData.getMailTemplateTitle()
-                            .isEmpty() ? EnumChatFormatting.DARK_GRAY + TEMPLATE_EMPTY
+                            .isEmpty() ? EnumChatFormatting.DARK_GRAY + mailLabel("template_no_data").get()
                                 : TerminalGui.fitLine(TerminalClientData.getMailTemplateTitle(), TARGET_W - 38, 0.8f))))
                                     .pos(4, TEMPLATE_TITLE_Y)
                                     .size(TARGET_W - 8, 9)
@@ -506,10 +483,11 @@ public final class TerminalMailPage {
         section.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> EnumChatFormatting.DARK_GRAY + "正文: "
+                    () -> EnumChatFormatting.DARK_GRAY + mailLabel("body").get()
+                        + " "
                         + (TerminalClientData.getMailTemplateBody()
                             .isEmpty()
-                                ? EnumChatFormatting.DARK_GRAY + TEMPLATE_BODY_EMPTY
+                                ? EnumChatFormatting.DARK_GRAY + mailLabel("template_empty").get()
                                 : TerminalGui.fitLine(
                                     firstBodyLine(TerminalClientData.getMailTemplateBody()),
                                     TARGET_W - 38,
@@ -523,9 +501,11 @@ public final class TerminalMailPage {
         section.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> EnumChatFormatting.DARK_GRAY + "附件: "
-                        + (TerminalClientData.isMailTemplateHasAttachment() ? EnumChatFormatting.DARK_GREEN + "有"
-                            : EnumChatFormatting.RED + "无"))).pos(4, TEMPLATE_ATTACH_Y)
+                    () -> EnumChatFormatting.DARK_GRAY + mailLabel("attachment").get()
+                        + " "
+                        + (TerminalClientData.isMailTemplateHasAttachment()
+                            ? EnumChatFormatting.DARK_GREEN + mailLabel("template_has_attachment").get()
+                            : EnumChatFormatting.RED + mailLabel("template_empty").get()))).pos(4, TEMPLATE_ATTACH_Y)
                                 .size(TARGET_W - 8, 9)
                                 .scale(0.8f)
                                 .shadow(false));
@@ -597,6 +577,6 @@ public final class TerminalMailPage {
     /** 正文首行（多行正文按 \n 取第一行，供信息区单行展示） */
     private static String firstBodyLine(String body) {
         String line = body.split("\n", 2)[0];
-        return line.isEmpty() ? TEMPLATE_BODY_EMPTY : line;
+        return line.isEmpty() ? mailLabel("template_empty").get() : line;
     }
 }

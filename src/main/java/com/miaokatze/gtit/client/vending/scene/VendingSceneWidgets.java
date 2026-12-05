@@ -16,9 +16,11 @@ import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetThemeEntry;
+import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.gui.vm.IoColumnPanel;
@@ -35,7 +37,9 @@ import com.miaokatze.miaokatzecore.client.miaovision.MiaoVisionRenderer;
 import com.miaokatze.miaokatzecore.client.miaovision.SceneCamera;
 import com.miaokatze.miaokatzecore.client.miaovision.SceneModelResolver;
 import com.miaokatze.miaokatzecore.client.miaovision.SceneViewport;
+import com.miaokatze.miaoui.core.UiBehaviors;
 
+import codegt.mui2.v7.modules.CompactStudioFrame;
 import codegt.mui2.v7.modules.NativeCanvasPane;
 import codegt.mui2.v7.modules.V8ControlSurfaces;
 import cpw.mods.fml.relauncher.Side;
@@ -45,7 +49,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class VendingSceneWidgets {
 
-    public static void attach(VendingSceneBridge bridge, IoColumnPanel io) {
+    public static void attach(VendingSceneBridge bridge, IoColumnPanel io, boolean remote) {
         VendingSceneView view = new VendingSceneView(io.getOutputSlotRefs());
         NativeScene scene = new NativeScene(view, bridge).name("gtit-vending-pickup-scene");
         io.getSceneMount()
@@ -124,6 +128,25 @@ public final class VendingSceneWidgets {
                 .bottom(1)
                 .fullWidth()
                 .height(20));
+        if (!remote) {
+            io.getOutputStatsMount()
+                .child(
+                    CompactStudioFrame.sectionMat(
+                        GtitUiSkin.SKIN,
+                        "gtit-vending-pickup-count",
+                        () -> vendingText("pickup_quantity"),
+                        () -> {
+                            var group = view.selected();
+                            if (group != null)
+                                return NekoTradeItemDisplayWidget.compactQuantity(view.quantity(group.pose.id));
+                            return view.entries()
+                                .isEmpty() ? "0" : "—";
+                        })
+                        .left(0)
+                        .top(-17)
+                        .widthRel(1f)
+                        .height(16));
+        }
     }
 
     static String vendingText(String key) {
@@ -248,9 +271,23 @@ public final class VendingSceneWidgets {
                 });
             if (isHovering()) view.hover(pick(c.getMouseX(), c.getMouseY()));
             if (view.entries()
-                .isEmpty())
-                IKey.str(vendingText("pickup_empty"))
-                    .draw(c, 6, getArea().height - 15, 150, 10, theme.getTheme());
+                .isEmpty()) {
+                int captionX = 4, captionY = getArea().h() - 17;
+                int width = Math.min(154, getArea().w() - 8);
+                GtitUiSkin.SKIN.skin()
+                    .surfaces()
+                    .inset()
+                    .draw(c, captionX, captionY, width, 15, theme.getTheme());
+                UiBehaviors.drawFittedSingleLine(
+                    vendingText("pickup_empty"),
+                    captionX + 2,
+                    captionY,
+                    width - 4,
+                    15,
+                    GtitUiSkin.INK.textPrimary,
+                    !GtitUiSkin.INK.light,
+                    Alignment.CenterLeft);
+            }
         }
 
         private static void outline(SceneBody b) {

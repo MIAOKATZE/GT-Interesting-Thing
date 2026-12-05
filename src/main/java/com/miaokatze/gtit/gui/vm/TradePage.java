@@ -26,7 +26,9 @@ import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.drawable.ItemDrawable;
+import com.cleanroommc.modularui.drawable.text.TextRenderer;
 import com.cleanroommc.modularui.utils.Alignment;
+import com.cleanroommc.modularui.utils.GlStateManager;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
@@ -676,14 +678,15 @@ public final class TradePage {
                 .size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
             tabButton.overlay((context, x, y, width, height, theme) -> {
                 if (icon != null) GuiDraw.drawItem(icon, x + 4, y + 4, 16, 16, (int) context.getCurrentDrawingZ());
-                String label = NekoTradeItemDisplayWidget.fit(name, width - 26, .8f);
-                GuiDraw.drawText(
-                    label,
+                UiBehaviors.drawFittedSingleLine(
+                    name,
                     x + 24,
-                    y + 8,
-                    .8f,
-                    tabController.getActivePageIndex() == index ? NekoVendingTheme.LIGHT : NekoVendingTheme.INK,
-                    false);
+                    y,
+                    width - 28,
+                    height,
+                    NekoVendingTheme.INK,
+                    !GtitUiSkin.INK.light,
+                    Alignment.CenterLeft);
                 if (highlightedTabs.contains(category)) GuiDraw.drawRect(x, y, 2, height, 0xffeacc7a);
             });
             tabButton.tooltipBuilder(t -> {
@@ -1200,11 +1203,40 @@ public final class TradePage {
             tradeContent = Flow.column()
                 .pos(0, 24)
                 .widthRel(1f)
-                .heightRelOffset(1f, -24);
+                .heightRelOffset(1f, -24)
+                .setEnabledIf(w -> gui.isMachineActive() || gui.isEditModeActive());
             tradeContent.child(createTradePagedWidget());
             mainColumn.child(tradeContent);
+            mainColumn.child(
+                new EmptyTelemetryState(GtitUiSkin.SKIN, "vending_incomplete").title(null)
+                    .subtitle(null)
+                    .pos(0, 24)
+                    .widthRel(1f)
+                    .heightRelOffset(1f, -24)
+                    .setEnabledIf(w -> !gui.isMachineActive() && !gui.isEditModeActive())
+                    .overlay((ctx, x, y, width, height, theme) -> drawIncompleteCaption(x, y, width, height)));
         }
         return mainColumn.excludeAreaInRecipeViewer();
+    }
+
+    private void drawIncompleteCaption(int x, int y, int width, int height) {
+        String title = vendingText("incomplete");
+        String hint = vendingText("incomplete_hint");
+        var font = TextRenderer.getFontRenderer();
+        int titleWidth = font.getStringWidth(title);
+        int hintWidth = font.getStringWidth(hint);
+        float canvasScale = gui.vendingLayout().scale;
+        float captionScale = Math.min(1f, (width - 16) * canvasScale / Math.max(1, Math.max(titleWidth, hintWidth)));
+        // Let the two structure instructions use native screen pixels inside the scaled canvas.
+        GlStateManager.pushMatrix();
+        try {
+            GlStateManager.translate(x + width / 2f, y + height / 2f + 4, 0);
+            GlStateManager.scale(captionScale / canvasScale, captionScale / canvasScale, 1);
+            GuiDraw.drawText(title, -titleWidth / 2f, 0, 1f, GtitUiSkin.INK.textPrimary, !GtitUiSkin.INK.light);
+            GuiDraw.drawText(hint, -hintWidth / 2f, 11, 1f, GtitUiSkin.INK.textMuted, !GtitUiSkin.INK.light);
+        } finally {
+            GlStateManager.popMatrix();
+        }
     }
 
     /** Only resize existing client presentation widgets; no slot/sync tree rebuild. */
@@ -1383,7 +1415,6 @@ public final class TradePage {
             Flow.row()
                 .height(2));
 
-        // 结构不完整提示行
         tradeList.child(
             IKey.lang("gtit.trade.custom.empty")
                 .asWidget()
@@ -1402,14 +1433,6 @@ public final class TradePage {
                 .scale(0.9f)
                 .tooltipBuilder(t -> t.addLine(IKey.lang("gtit.trade.custom.files")))
                 .setEnabledIf(w -> isCustomEmpty() && canManageCustomSync != null && canManageCustomSync.getValue()));
-
-        tradeList.child(
-            new EmptyTelemetryState(GtitUiSkin.SKIN, "vending_incomplete").title(() -> vendingText("incomplete"))
-                .subtitle(() -> vendingText("incomplete_hint"))
-                .height(88)
-                .widthRelOffset(1f, -4)
-                .marginLeft(2)
-                .setEnabledIf(w -> !gui.isMachineActive()));
 
         // One wrapping native Flow: compact cards gain columns rather than becoming empty wide banners.
         List<NekoTradeItemDisplayWidget> tileWidgets = gui.displayedTradesTiles.get(category);

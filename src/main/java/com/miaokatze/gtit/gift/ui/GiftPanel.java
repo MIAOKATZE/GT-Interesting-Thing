@@ -18,6 +18,7 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.ObjectValue;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.GenericSyncValue;
+import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.InteractionSyncHandler;
 import com.cleanroommc.modularui.value.sync.PanelSyncHandler;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
@@ -618,8 +619,8 @@ final class GiftPanel {
             .background(GtitUiSkin.PANEL)
             .disableThemeBackground(true);
         ParentWidget<?> panel = new ParentWidget<>().size(352, 226);
-        Flow required = rewardColumn(panel, "gtit.gift.ui.required", 7);
-        Flow random = rewardColumn(panel, "gtit.gift.ui.random", 179);
+        Flow required = rewardColumn(sm, session, panel, false, 7);
+        Flow random = rewardColumn(sm, session, panel, true, 179);
         panel.child(
             IKey.lang("gtit.gift.ui.preview")
                 .asWidget()
@@ -678,11 +679,23 @@ final class GiftPanel {
         return UiBehaviors.fitInsideViewport(dialog, 3);
     }
 
-    private static Flow rewardColumn(ParentWidget<?> panel, String key, int x) {
+    private static Flow rewardColumn(PanelSyncManager sm, GiftEditorSession session, ParentWidget<?> panel,
+        boolean random, int x) {
+        String kind = random ? "random" : "required";
+        String key = "gtit.gift.ui." + kind;
+        IntSyncValue total = new IntSyncValue(() -> {
+            GiftDefinition gift = session.selected();
+            return gift == null ? 0 : (random ? gift.randomRewards : gift.rewards).size();
+        });
+        sm.syncValue("gift_preview_" + kind + "_count", total);
         ParentWidget<?> card = UtilityUiStyle.section(x, 27, 166, 170);
         card.child(
-            IKey.lang(key)
+            IKey.dynamic(
+                () -> IKey.lang(key)
+                    .get() + " · "
+                    + total.getIntValue())
                 .asWidget()
+                .name("gift-preview-" + kind + "-total")
                 .pos(5, 3)
                 .size(156, 11));
         Flow rows = Flow.column()

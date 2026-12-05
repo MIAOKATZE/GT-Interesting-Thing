@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -26,6 +28,7 @@ import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.screen.viewport.LocatedWidget;
 import com.cleanroommc.modularui.screen.viewport.TransformationMatrix;
+import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.value.IntValue;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
@@ -168,6 +171,10 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
 
     public IoColumnPanel getIoColumnPanel() {
         return ioColumnPanel;
+    }
+
+    public boolean isRemoteVending() {
+        return guiData instanceof RemoteVendingSession;
     }
 
     @Override
@@ -529,7 +536,9 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 .pos(6, 14));
         panel.child(place(bag, () -> layout.inventory).excludeAreaInRecipeViewer());
         panel.child(place(createTradeDetail(), () -> layout.detail).excludeAreaInRecipeViewer());
-        panel.child(place(createTradeActions(), () -> layout.detailActions).excludeAreaInRecipeViewer());
+        panel.child(
+            place(createTradeActions(), () -> isRemoteVending() ? layout.detailActions : layout.purchaseDock)
+                .excludeAreaInRecipeViewer());
         panel.child(place(createHeader(), () -> layout.header).excludeAreaInRecipeViewer());
         panel.child(place(createFooter(), () -> layout.footer).excludeAreaInRecipeViewer());
 
@@ -1727,11 +1736,14 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     private ParentWidget<?> createHeader() {
         ParentWidget<?> header = new ParentWidget<>().background(NekoVendingTheme.PANEL);
         header.child(
-            IKey.lang(guiData instanceof RemoteVendingSession ? "gtit.vending.ui.remote" : "gtit.vending.ui.title")
+            IKey.lang(isRemoteVending() ? "gtit.vending.ui.remote" : "gtit.vending.ui.title")
                 .color(NekoVendingTheme.INK)
                 .asWidget()
-                .pos(10, 7)
-                .height(12));
+                .name("gtit-vending-title")
+                .alignment(Alignment.CenterLeft)
+                .scale(1.2f)
+                .pos(10, 5)
+                .size(164, 20));
         header.child(
             IKey.lang("gtit.vending.ui.editing")
                 .color(NekoVendingTheme.GREEN)
@@ -1744,14 +1756,16 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     }
 
     private ParentWidget<?> createFooter() {
-        return new StatusFooterDock(GtitUiSkin.SKIN, "gtit-vending-receipt")
-            .tone(
-                () -> tradeResultMessage.startsWith(EnumChatFormatting.RED.toString()) ? DockTone.ERROR
-                    : (tradeResultMessage.startsWith(EnumChatFormatting.GREEN.toString()) ? DockTone.SUCCESS
-                        : DockTone.READY))
+        return new StatusFooterDock(GtitUiSkin.SKIN, "gtit-vending-receipt").tone(() -> receiptTone(DockTone.READY))
             .message(
                 () -> tradeResultMessage.isEmpty() ? uiText("trade_hint")
                     : EnumChatFormatting.getTextWithoutFormattingCodes(tradeResultMessage));
+    }
+
+    private DockTone receiptTone(DockTone fallback) {
+        if (tradeResultMessage.startsWith(EnumChatFormatting.RED.toString())) return DockTone.ERROR;
+        if (tradeResultMessage.startsWith(EnumChatFormatting.GREEN.toString())) return DockTone.SUCCESS;
+        return fallback;
     }
 
     private ParentWidget<?> createTradeDetail() {
@@ -1759,16 +1773,17 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .title(() -> selectedTrade == null ? uiText("selected") : selectedTrade.getDisplayItemName())
             .addRow(() -> uiText("cost"), () -> tradeChoices(selectedTrade, false))
             .addRow(() -> uiText("receive"), () -> tradeChoices(selectedTrade, true))
-            .addRow(() -> uiText("remaining"), this::tradeLimit)
-            .widthRel(1f)
-            .heightRelOffset(1f, -26);
-        ParentWidget<?> detail = new ParentWidget<>().background(NekoVendingTheme.PANEL)
-            .child(summary);
-        detail
-            .tooltipBuilder(
-                t -> { if (selectedTrade != null) NekoTradeItemDisplayWidget.describeTrade(t, selectedTrade); })
+            .widthRel(1f);
+        boolean remote = isRemoteVending();
+        if (!remote) summary.addRow(() -> uiText("remaining"), this::tradeLimit);
+        summary.heightRelOffset(1f, remote ? 0 : -30);
+        return new ParentWidget<>().child(summary)
+            .tooltipBuilder(t -> {
+                if (selectedTrade == null) return;
+                if (remote) t.addLine(uiText("remaining") + " · " + tradeLimit());
+                NekoTradeItemDisplayWidget.describeTrade(t, selectedTrade);
+            })
             .tooltipAutoUpdate(true);
-        return detail;
     }
 
     private static String tradeChoices(NekoTradeItemDisplay trade, boolean output) {
@@ -1795,12 +1810,44 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     }
 
     private ParentWidget<?> createTradeActions() {
+        Supplier<String> caption = () -> uiText(isEditModeActive() ? "edit_action" : "trade_action");
+        BooleanSupplier enabled = () -> selectedTrade != null && (isEditModeActive() || selectedTrade.isTradeable());
+        ButtonWidget<?> purchase = NekoVendingTheme.button(caption, () -> {
+            if (selectedTrade == null) return;
+            if (isEditModeActive()) onEditRequested(selectedTrade);
+            else onTradeRequested(selectedTrade);
+        }, () -> selectedTrade != null && selectedTrade.isTradeable(), enabled);
+        if (isRemoteVending()) return createRemoteTradeActions(purchase);
+
+        int buttonWidth = 100;
+        purchase.name("gtit-vending-purchase")
+            .right(4)
+            .top(3)
+            .size(buttonWidth, 22)
+            .overlay(
+                IKey.dynamic(caption)
+                    .scale(1.2f)
+                    .color(() -> enabled.getAsBoolean() ? NekoVendingTheme.INK : GtitUiSkin.INK.textDisabled)
+                    .shadow(!GtitUiSkin.INK.light));
+        return new StatusFooterDock(GtitUiSkin.SKIN, "gtit-vending-offer-status")
+            .tone(
+                () -> receiptTone(
+                    !isMachineActive() || (selectedTrade != null && !selectedTrade.isTradeable()) ? DockTone.DIRTY
+                        : DockTone.READY))
+            .message(this::offerStatus)
+            .actionReserveWidth(buttonWidth + 8)
+            .tooltipBuilder(t -> { if (!tradeResultMessage.isEmpty()) t.addLine(IKey.str(tradeResultMessage)); })
+            .tooltipAutoUpdate(true)
+            .child(purchase);
+    }
+
+    private ParentWidget<?> createRemoteTradeActions(ButtonWidget<?> purchase) {
         ParentWidget<?> actions = new ParentWidget<>().background(
             (context, x, y, width, height, theme) -> {
                 if (height > 20) NekoVendingTheme.PANEL.draw(context, x, y, width, height, theme);
             });
         actions.child(
-            IKey.dynamic(() -> selectedTrade == null ? "—" : NekoTradeItemDisplayWidget.nativeStatus(selectedTrade))
+            IKey.dynamic(() -> selectedTrade == null ? "" : NekoTradeItemDisplayWidget.nativeStatus(selectedTrade))
                 .color(NekoVendingTheme.INK)
                 .asWidget()
                 .left(6)
@@ -1809,17 +1856,24 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 .height(12)
                 .scale(.8f)
                 .setEnabledIf(w -> layout.detailActions.height > 20));
-        actions.child(NekoVendingTheme.button(() -> uiText(isEditModeActive() ? "edit_action" : "trade_action"), () -> {
-            if (selectedTrade == null) return;
-            if (isEditModeActive()) onEditRequested(selectedTrade);
-            else onTradeRequested(selectedTrade);
-        },
-            () -> selectedTrade != null && selectedTrade.isTradeable(),
-            () -> selectedTrade != null && (isEditModeActive() || selectedTrade.isTradeable()))
-            .horizontalCenter()
-            .bottom(0)
-            .size(96, 20));
+        actions.child(
+            purchase.name("gtit-vending-remote-buy")
+                .horizontalCenter()
+                .bottom(0)
+                .size(96, 20)
+                .tooltipBuilder(
+                    t -> t
+                        .addLine(!isMachineActive() && !isEditModeActive() ? uiText("incomplete_hint") : offerStatus()))
+                .tooltipAutoUpdate(true));
         return actions;
+    }
+
+    private String offerStatus() {
+        if (!tradeResultMessage.isEmpty()) return EnumChatFormatting.getTextWithoutFormattingCodes(tradeResultMessage);
+        if (!isMachineActive() && !isEditModeActive()) return uiText("incomplete");
+        if (selectedTrade == null) return uiText("selected");
+        if (isEditModeActive()) return uiText("editing");
+        return EnumChatFormatting.getTextWithoutFormattingCodes(NekoTradeItemDisplayWidget.nativeStatus(selectedTrade));
     }
 
     private static String detailChoice(com.miaokatze.gtit.trade.v2.NekoBigItemStack choice) {

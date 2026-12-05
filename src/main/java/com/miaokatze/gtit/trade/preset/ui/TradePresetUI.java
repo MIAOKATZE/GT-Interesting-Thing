@@ -530,21 +530,28 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
             PresetSummary p = preview();
             if (p == null) return IKey.lang("gtit.preset.ui.none")
                 .get();
-            return p.name + "\n\n"
+            String source = IKey.lang(p.builtin ? "gtit.preset.builtin" : "gtit.preset.custom")
+                .get();
+            String override = p.overridden ? " · " + IKey.lang("gtit.preset.ui.local_override")
+                .get() : "";
+            String conflicts = p.mutuallyExclusiveIds.isEmpty() ? ""
+                : "\n" + IKey.lang("gtit.preset.conflicts", String.join(", ", p.mutuallyExclusiveIds))
+                    .get();
+            return p.name + "\n"
                 + p.description
-                + "\n\n"
-                + "PRESET / "
+                + "\n"
+                + contents(p).get()
+                + "\n"
                 + p.id
-                + "\n来源: "
-                + p.sourceKind
-                + (p.overridden ? " · 本地覆盖" : "")
-                + "\n\n"
-                + IKey.lang("gtit.preset.contents", p.tabCount, p.tradeCount)
-                    .get()
-                + "\n\n"
-                + IKey.lang("gtit.preset.conflicts", String.join(", ", p.mutuallyExclusiveIds))
-                    .get()
-                + "\n\n独立预设贸易页；不改写默认 / 自定义贸易。\n领取记录、库存和已结算记录保留。";
+                + " · "
+                + source
+                + override
+                + conflicts;
+        }
+
+        private static IKey contents(PresetSummary preset) {
+            return preset.tabCount == 1 ? IKey.lang("gtit.preset.contents.one_tab", preset.tradeCount)
+                : IKey.lang("gtit.preset.contents", preset.tabCount, preset.tradeCount);
         }
 
         IWidget chooser() {
@@ -619,14 +626,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                     188,
                     15,
                     1f);
-                label(
-                    row,
-                    IKey.lang("gtit.preset.contents", preset.tabCount, preset.tradeCount),
-                    59,
-                    29,
-                    188,
-                    12,
-                    .85f);
+                label(row, contents(preset), 59, 29, 188, 12, 1f);
                 label(row, IKey.str(preset.id), 8, 56, 173, 12, .75f).color(NekoVendingTheme.MUTED);
                 row.child(
                     button(
@@ -673,7 +673,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                             .shadow(false)
                             .widthRelOffset(1f, -8)
                             .padding(2)
-                            .scale(.95f)));
+                            .scale(1.2f)));
             label(
                 impact,
                 IKey.lang("gtit.preset.ui.applied")
