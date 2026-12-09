@@ -122,7 +122,7 @@ gtit.gui.volume.percent=%s%%
 ## GT Interesting Thing
 
 betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.name=§3§lGT Interesting Thing§r
-betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.desc=Cozy quality-of-life tools with a feline twist for your GTNH journey.%n§6§l1. Neko Shop§r: Trade, sign in, pull prizes, and mail items at the §3Neko Vending Machine§r with a shared team wallet.%n§3§l2. Travel Gear§r: Gather Neko Coins for Float & Ore Scanner Cores, and collect seven rings for free flight.%n§2§l3. Pocket Storage§r: Link a Dimensional Pocket to ME and restock anywhere on the move.
+betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.desc=Cozy quality-of-life tools with a feline twist for your GTNH journey.%n§6§l1. Neko Shop§r: Trade, sign in, pull prizes, and mail items at the §3Neko Vending Machine§r with a shared team wallet.%n§3§l2. Travel Gear§r: Gather Neko Coins for Float & Ore Scanner Cores, and collect seven rings for free flight.%n§5§l3. Pocket Storage§r: Link a Dimensional Pocket to ME and restock anywhere on the move.
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAQ.name=§3§lBegin Your Neko Journey§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAQ.desc=Fresh into the world? Unpack your §3Starter Gift§r to settle in, then follow whichever convenience you want first:%n%n§6§l1. Build the Neko Shop§r: Set up a §3Neko Vending Machine§r for trades, daily sign-in, draws, and mail.%n§6§l2. Gear up to explore§r: Gather your first Neko Coins to craft a §3Float Core§r, a §3Telekinesis Ore Scanner Core§r, and seven utility rings.
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAg.name=Open Gift & Set Home

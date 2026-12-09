@@ -54,15 +54,21 @@ class GtitFinding:
 
 
 def _git_ls(repo: Path, *paths: str) -> list[str]:
-    proc = subprocess.run(
-        ["git", "-c", "core.quotepath=false", "-C", str(repo), "ls-files", *paths],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if proc.returncode != 0:
+    if not (repo / ".git").exists():
         return []
+    try:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotepath=false", "-C", str(repo), "ls-files", *paths],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError as exc:
+        raise RuntimeError(f"git ls-files failed to execute: {exc}") from exc
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"
+        raise RuntimeError(f"git ls-files failed ({proc.returncode}): {detail}")
     return [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
 
 
@@ -122,27 +128,36 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
             )
 
     # 3. Core version sync across @Mod and README.md
+    mod_java_rel = "src/main/java/com/miaokatze/gtit/main/GTInterestingThing.java"
+    mod_java = repo / mod_java_rel
+    if not mod_java.is_file():
+        findings.append(
+            GtitFinding(
+                "mod_annotation.missing_mod_file",
+                mod_java_rel,
+                "Missing GTInterestingThing.java",
+            )
+        )
+    else:
+        mod_src = mod_java.read_text(encoding="utf-8", errors="replace")
+        m_dep = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
+        if not m_dep:
+            findings.append(
+                GtitFinding(
+                    "mod_annotation.missing_core_dep",
+                    mod_java_rel,
+                    "@Mod dependencies missing required-after:miaokatzecore@[X,)",
+                )
+            )
+        elif core_ver and m_dep.group(1) != core_ver:
+            findings.append(
+                GtitFinding(
+                    "mod_annotation.core_version_drift",
+                    mod_java_rel,
+                    f"@Mod miaokatzecore min '{m_dep.group(1)}' != dependencies.gradle default '{core_ver}'",
+                )
+            )
     if core_ver:
-        mod_java = repo / "src/main/java/com/miaokatze/gtit/main/GTInterestingThing.java"
-        if mod_java.is_file():
-            mod_src = mod_java.read_text(encoding="utf-8", errors="replace")
-            m_dep = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
-            if not m_dep:
-                findings.append(
-                    GtitFinding(
-                        "mod_annotation.missing_core_dep",
-                        "src/main/java/com/miaokatze/gtit/main/GTInterestingThing.java",
-                        "@Mod dependencies missing required-after:miaokatzecore@[X,)",
-                    )
-                )
-            elif m_dep.group(1) != core_ver:
-                findings.append(
-                    GtitFinding(
-                        "mod_annotation.core_version_drift",
-                        "src/main/java/com/miaokatze/gtit/main/GTInterestingThing.java",
-                        f"@Mod miaokatzecore min '{m_dep.group(1)}' != dependencies.gradle default '{core_ver}'",
-                    )
-                )
         readme = repo / "README.md"
         if readme.is_file():
             r_text = readme.read_text(encoding="utf-8", errors="replace")
@@ -163,7 +178,18 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
 
     # 5. No tracked artgen process chronicles
     if not allow_artgen_chronicles:
-        for rel in _git_ls(repo, "tools/artgen_catalog"):
+        try:
+            tracked_artgen = _git_ls(repo, "tools/artgen_catalog")
+        except RuntimeError as exc:
+            findings.append(
+                GtitFinding(
+                    "git.ls_files_failed",
+                    "tools/artgen_catalog",
+                    str(exc),
+                )
+            )
+            tracked_artgen = []
+        for rel in tracked_artgen:
             low = rel.lower()
             if "/design" in low and low.endswith(".md"):
                 findings.append(
@@ -240,15 +266,14 @@ def main(argv: list[str] | None = None) -> int:
         if rc != 0:
             return rc
 
-        bq_files = sorted((repo / "src/main/resources/assets/gtit/bqquests/Quests").rglob("*.json"))
-        tt_files = [
-            p
-            for p in (
-                repo / "src/main/resources/assets/gtit/tooltip/authored_zh_CN.json",
-                repo / "src/main/resources/assets/gtit/tooltip/authored_en_US.json",
-            )
-            if p.is_file()
-        ]
+        bq_root = repo / "src/main/resources/assets/gtit/bqquests"
+        bq_files = sorted(
+            [
+                *(bq_root / "Quests").rglob("*.json"),
+                *(bq_root / "QuestLines").rglob("QuestLine.json"),
+            ]
+        )
+        tt_files = sorted((repo / "src/main/resources/assets/gtit/tooltip").glob("*.json"))
         if bq_files or tt_files:
             copy_lint = tools_dir / "player_copy_lint.py"
             if not copy_lint.is_file():
