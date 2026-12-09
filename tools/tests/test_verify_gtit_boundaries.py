@@ -2,10 +2,13 @@
 """Unit tests for tools/verify_gtit_boundaries.py."""
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
+import io
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TOOLS_DIR = Path(__file__).resolve().parents[1]
 if str(TOOLS_DIR) not in sys.path:
@@ -33,6 +36,14 @@ def _make_minimal_repo(root: Path, *, core_deps: str = "1.0.3", core_mod: str = 
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("license\n", encoding="utf-8")
+
+
+def _run_main(argv: list[str]) -> tuple[int, str, str]:
+    out = io.StringIO()
+    err = io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        rc = vgb.main(argv)
+    return rc, out.getvalue(), err.getvalue()
 
 
 class VerifyGtitBoundariesTests(unittest.TestCase):
@@ -72,8 +83,16 @@ class VerifyGtitBoundariesTests(unittest.TestCase):
             repo = Path(td) / "standalone"
             repo.mkdir()
             _make_minimal_repo(repo)
-            self.assertEqual(vgb.main(["--repo", str(repo), "--allow-artgen-chronicles"]), 0)
-            self.assertEqual(vgb.main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"]), 2)
+            rc, out, err = _run_main(["--repo", str(repo), "--allow-artgen-chronicles"])
+            self.assertEqual(rc, 0)
+            self.assertIn("GTIT_BOUNDARIES_OK", out)
+            self.assertEqual(err, "")
+            with mock.patch.object(vgb, "_find_codegt_tools", return_value=None):
+                rc, out, err = _run_main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"])
+            self.assertEqual(rc, 2)
+            self.assertNotIn("GTIT_BOUNDARIES_OK", out)
+            self.assertIn("[ERROR]", err)
+            self.assertIn("mod_lint.py", err)
 
     def test_with_mod_lint_fails_when_player_copy_lint_missing_for_bq(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -87,7 +106,80 @@ class VerifyGtitBoundariesTests(unittest.TestCase):
             bq = repo / "src/main/resources/assets/gtit/bqquests/Quests/q1.json"
             bq.parent.mkdir(parents=True, exist_ok=True)
             bq.write_text("{}\n", encoding="utf-8")
-            self.assertEqual(vgb.main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"]), 2)
+            rc, out, err = _run_main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"])
+            self.assertEqual(rc, 2)
+            self.assertNotIn("GTIT_BOUNDARIES_OK", out)
+            self.assertIn("[ERROR]", err)
+            self.assertIn("player_copy_lint.py", err)
+
+    def test_with_mod_lint_fails_when_player_copy_lint_missing_for_tooltip_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            repo = root / "gtit"
+            repo.mkdir()
+            _make_minimal_repo(repo)
+            tt = repo / "src/main/resources/assets/gtit/tooltip/authored_zh_CN.json"
+            tt.parent.mkdir(parents=True, exist_ok=True)
+            tt.write_text("{}\n", encoding="utf-8")
+            rc, out, err = _run_main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"])
+            self.assertEqual(rc, 2)
+            self.assertNotIn("GTIT_BOUNDARIES_OK", out)
+            self.assertIn("[ERROR]", err)
+            self.assertIn("player_copy_lint.py", err)
+
+    def test_with_mod_lint_propagates_mod_lint_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(3)\n", encoding="utf-8")
+            repo = root / "gtit"
+            repo.mkdir()
+            _make_minimal_repo(repo)
+            rc, out, _ = _run_main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"])
+            self.assertEqual(rc, 3)
+            self.assertNotIn("GTIT_BOUNDARIES_OK", out)
+
+    def test_with_mod_lint_propagates_player_copy_lint_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            (tools / "player_copy_lint.py").write_text("import sys; sys.exit(4)\n", encoding="utf-8")
+            repo = root / "gtit"
+            repo.mkdir()
+            _make_minimal_repo(repo)
+            bq = repo / "src/main/resources/assets/gtit/bqquests/Quests/q1.json"
+            bq.parent.mkdir(parents=True, exist_ok=True)
+            bq.write_text("{}\n", encoding="utf-8")
+            rc, out, _ = _run_main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"])
+            self.assertEqual(rc, 4)
+            self.assertNotIn("GTIT_BOUNDARIES_OK", out)
+
+    def test_with_mod_lint_passes_all_green(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            (tools / "player_copy_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            repo = root / "gtit"
+            repo.mkdir()
+            _make_minimal_repo(repo)
+            bq = repo / "src/main/resources/assets/gtit/bqquests/Quests/q1.json"
+            bq.parent.mkdir(parents=True, exist_ok=True)
+            bq.write_text("{}\n", encoding="utf-8")
+            tt = repo / "src/main/resources/assets/gtit/tooltip/authored_zh_CN.json"
+            tt.parent.mkdir(parents=True, exist_ok=True)
+            tt.write_text("{}\n", encoding="utf-8")
+            rc, out, err = _run_main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"])
+            self.assertEqual(rc, 0)
+            self.assertIn("GTIT_BOUNDARIES_OK", out)
+            self.assertEqual(err, "")
 
 
 if __name__ == "__main__":

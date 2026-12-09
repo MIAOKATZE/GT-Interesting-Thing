@@ -18,7 +18,6 @@ from dataclasses import dataclass
 import importlib.util
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 
@@ -206,12 +205,8 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
     return findings
 
 
-def _python_exe() -> str:
-    return shutil.which("python") or shutil.which("python3") or sys.executable
-
-
 def _find_codegt_tools(repo: Path) -> Path | None:
-    for parent in [repo.parent, *repo.parents]:
+    for parent in repo.parents:
         cand = parent / "tools" / "mod_lint.py"
         if cand.is_file():
             return parent / "tools"
@@ -229,15 +224,15 @@ def main(argv: list[str] | None = None) -> int:
     findings = verify_gtit_repo(repo, allow_artgen_chronicles=args.allow_artgen_chronicles)
     if findings:
         for f in findings:
-            print(f"[ERROR] {f.rule} {f.path}: {f.message}")
+            print(f"[ERROR] {f.rule} {f.path}: {f.message}", file=sys.stderr)
         return 1
 
     if args.with_mod_lint:
         tools_dir = _find_codegt_tools(repo)
         if tools_dir is None:
-            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found")
+            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found", file=sys.stderr)
             return 2
-        py = _python_exe()
+        py = sys.executable
         mod_lint = tools_dir / "mod_lint.py"
         rc = subprocess.run(
             [py, "-B", "-X", "utf8", str(mod_lint), "--repo", str(repo), "--check-lang-copy"]
@@ -257,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         if bq_files or tt_files:
             copy_lint = tools_dir / "player_copy_lint.py"
             if not copy_lint.is_file():
-                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found")
+                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found", file=sys.stderr)
                 return 2
             if bq_files:
                 rc = subprocess.run(
