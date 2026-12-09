@@ -157,19 +157,40 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
                     f"@Mod miaokatzecore min '{m_dep.group(1)}' != dependencies.gradle default '{core_ver}'",
                 )
             )
+        if not re.search(r"required-before:gregtech\b", mod_src):
+            findings.append(
+                GtitFinding(
+                    "mod_annotation.missing_gregtech_order",
+                    mod_java_rel,
+                    "@Mod dependencies missing required-before:gregtech",
+                )
+            )
     if core_ver:
         readme = repo / "README.md"
         if readme.is_file():
             r_text = readme.read_text(encoding="utf-8", errors="replace")
-            m_rm = re.search(r"Core\s+(\d+\.\d+\.\d+)\+?", r_text)
-            if m_rm and m_rm.group(1) != core_ver:
+            rm_vers = re.findall(
+                r"(?:\[MIAOKATZE Core\]\([^)]+\)\s*\|\s*|MIAOKATZE Core\s+|Core\s+)(\d+\.\d+\.\d+)",
+                r_text,
+            )
+            if not rm_vers:
                 findings.append(
                     GtitFinding(
-                        "readme.core_version_drift",
+                        "readme.missing_core_version",
                         "README.md",
-                        f"README.md states Core {m_rm.group(1)}, but dependencies.gradle defaults to {core_ver}",
+                        "README.md missing MIAOKATZE Core version reference",
                     )
                 )
+            else:
+                for ver in sorted(set(rm_vers)):
+                    if ver != core_ver:
+                        findings.append(
+                            GtitFinding(
+                                "readme.core_version_drift",
+                                "README.md",
+                                f"README.md states Core {ver}, but dependencies.gradle defaults to {core_ver}",
+                            )
+                        )
 
     # 4. Required legal files
     for rel in REQUIRED_LEGAL_FILES:
