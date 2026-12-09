@@ -232,12 +232,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[ERROR] {f.rule} {f.path}: {f.message}")
         return 1
 
-    print("GTIT_BOUNDARIES_OK")
     if args.with_mod_lint:
         tools_dir = _find_codegt_tools(repo)
         if tools_dir is None:
-            print("[WARN] Sibling CodeGT tools/ directory not found; skipped mod_lint & player_copy_lint")
-            return 0
+            print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/mod_lint.py was not found")
+            return 2
         py = _python_exe()
         mod_lint = tools_dir / "mod_lint.py"
         rc = subprocess.run(
@@ -246,29 +245,33 @@ def main(argv: list[str] | None = None) -> int:
         if rc != 0:
             return rc
 
-        copy_lint = tools_dir / "player_copy_lint.py"
-        if copy_lint.is_file():
-            bq_files = sorted((repo / "src/main/resources/assets/gtit/bqquests/Quests").rglob("*.json"))
+        bq_files = sorted((repo / "src/main/resources/assets/gtit/bqquests/Quests").rglob("*.json"))
+        tt_files = [
+            p
+            for p in (
+                repo / "src/main/resources/assets/gtit/tooltip/authored_zh_CN.json",
+                repo / "src/main/resources/assets/gtit/tooltip/authored_en_US.json",
+            )
+            if p.is_file()
+        ]
+        if bq_files or tt_files:
+            copy_lint = tools_dir / "player_copy_lint.py"
+            if not copy_lint.is_file():
+                print("[ERROR] --with-mod-lint requested, but sibling CodeGT tools/player_copy_lint.py was not found")
+                return 2
             if bq_files:
                 rc = subprocess.run(
                     [py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "bq", *[str(p) for p in bq_files]]
                 ).returncode
                 if rc != 0:
                     return rc
-            tt_files = [
-                p
-                for p in (
-                    repo / "src/main/resources/assets/gtit/tooltip/authored_zh_CN.json",
-                    repo / "src/main/resources/assets/gtit/tooltip/authored_en_US.json",
-                )
-                if p.is_file()
-            ]
             if tt_files:
                 rc = subprocess.run(
                     [py, "-B", "-X", "utf8", str(copy_lint), "--carrier", "ui", *[str(p) for p in tt_files]]
                 ).returncode
                 if rc != 0:
                     return rc
+    print("GTIT_BOUNDARIES_OK")
     return 0
 
 

@@ -67,6 +67,28 @@ class VerifyGtitBoundariesTests(unittest.TestCase):
             rules = {f.rule for f in vgb.verify_gtit_repo(root, allow_artgen_chronicles=True)}
             self.assertIn("legal.missing_file", rules)
 
+    def test_with_mod_lint_fails_when_shared_tools_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "standalone"
+            repo.mkdir()
+            _make_minimal_repo(repo)
+            self.assertEqual(vgb.main(["--repo", str(repo), "--allow-artgen-chronicles"]), 0)
+            self.assertEqual(vgb.main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"]), 2)
+
+    def test_with_mod_lint_fails_when_player_copy_lint_missing_for_bq(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tools = root / "tools"
+            tools.mkdir()
+            (tools / "mod_lint.py").write_text("import sys; sys.exit(0)\n", encoding="utf-8")
+            repo = root / "gtit"
+            repo.mkdir()
+            _make_minimal_repo(repo)
+            bq = repo / "src/main/resources/assets/gtit/bqquests/Quests/q1.json"
+            bq.parent.mkdir(parents=True, exist_ok=True)
+            bq.write_text("{}\n", encoding="utf-8")
+            self.assertEqual(vgb.main(["--repo", str(repo), "--allow-artgen-chronicles", "--with-mod-lint"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
