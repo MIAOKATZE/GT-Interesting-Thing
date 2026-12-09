@@ -249,6 +249,21 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
                 GtitFinding("catalog.audit_failed", "tools/verify_item_order_catalog.py", str(exc))
             )
 
+    # 7. Pocket test suite single-file line budget (<= 1,500 lines)
+    pocket_test_dir = repo / "src/test/java/com/miaokatze/gtit/common/items/pocket"
+    if pocket_test_dir.is_dir():
+        for java_file in sorted(pocket_test_dir.glob("*.java")):
+            line_count = len(java_file.read_text(encoding="utf-8").splitlines())
+            if line_count > 1500:
+                rel_path = java_file.relative_to(repo).as_posix()
+                findings.append(
+                    GtitFinding(
+                        "test.file_too_long",
+                        rel_path,
+                        f"Pocket test file exceeds 1,500-line cap ({line_count} lines)",
+                    )
+                )
+
     return findings
 
 
