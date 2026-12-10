@@ -10,15 +10,19 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.common.ForgeChunkManager;
+import net.minecraftforge.event.world.WorldEvent;
 
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.miaokatzecore.api.testlab.LabEvents;
 import com.miaokatze.miaokatzecore.api.testlab.LabRegistry;
 import com.miaokatze.miaokatzecore.api.testlab.LabResult;
+import com.miaokatze.miaokatzecore.testlab.MiaoTestCommand;
+import com.miaokatze.miaokatzecore.testlab.runtime.ChunkTicketGuard;
+import com.miaokatze.miaokatzecore.testlab.runtime.ReportRetryWriter;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -27,7 +31,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
- * Cooperative single-run scheduler. World operations stay on the server thread; completed reports use a writer thread.
+ * Cooperative single-run scheduler. World operations stay on the server thread; completed reports use Core
+ * {@link ReportRetryWriter} with atomic publishing and bounded cross-tick retries.
  */
 public final class TestLabRuntime {
 
@@ -35,12 +40,14 @@ public final class TestLabRuntime {
     private static final Map<String, ProbeScenario> SCENARIOS = new LinkedHashMap<>();
     private final Deque<ProbeScenario> remaining = new ArrayDeque<>();
     private final List<Double> tickSamples = new ArrayList<>();
+    private final ReportRetryWriter reportWriter = new ReportRetryWriter();
     private TestLabReport report;
     private volatile TestLabReport lastCompleted;
+    private TestLabReport pendingReport;
+    private int pendingReportCompletedBaseline;
     private ProbeContext context;
     private ProbeTask task;
     private WorldServer world;
-    private ExecutorService writer;
     private boolean resetting;
     private boolean refresh;
     private String refreshRequestId;
@@ -53,7 +60,7 @@ public final class TestLabRuntime {
     private long cleanupNanos;
     private boolean executing;
     private boolean finishRequested;
-    private net.minecraftforge.common.ForgeChunkManager.Ticket ticket;
+    private ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> ticketGuard;
     private final List<net.minecraft.entity.Entity> spawned = new ArrayList<>();
 
     private TestLabRuntime() {}
@@ -77,12 +84,12 @@ public final class TestLabRuntime {
             .register(INSTANCE);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(INSTANCE);
         TestLabUiNetwork.initialize();
-        LabRegistry.register(new TestLabModule());
-        net.minecraftforge.common.ForgeChunkManager
-            .setForcedChunkLoadingCallback(GTInterestingThing.instance, (tickets, loadedWorld) -> {
-                for (net.minecraftforge.common.ForgeChunkManager.Ticket stale : tickets)
-                    net.minecraftforge.common.ForgeChunkManager.releaseTicket(stale);
-            });
+        TestLabModule module = new TestLabModule();
+        LabRegistry.register(module);
+        MiaoTestCommand.registerOpisHoldHook(module.id(), module);
+        ForgeChunkManager.setForcedChunkLoadingCallback(GTInterestingThing.instance, (tickets, loadedWorld) -> {
+            for (ForgeChunkManager.Ticket stale : tickets) ForgeChunkManager.releaseTicket(stale);
+        });
     }
 
     static void registerScenarios() {
@@ -123,12 +130,7 @@ public final class TestLabRuntime {
                 : new java.io.File(TestLabConfig.reportDirectory, visible.runId + ".json").getAbsolutePath());
         facts.put("reportWritten", visible != null && visible.written);
         facts.put("reportError", visible == null ? null : visible.writeError);
-        facts.put(
-            "cleanupPending",
-            resetting || context != null
-                || !spawned.isEmpty()
-                || (report == null && visible != null
-                    && !Boolean.TRUE.equals(visible.environment.get("cleanupComplete"))));
+        facts.put("cleanupPending", isCleanupPending());
         facts.put("taskId", context == null ? null : context.scenarioId());
         facts.put("remainingTasks", remaining.size());
         String activeScenario = context == null ? null : context.scenarioId();
@@ -277,12 +279,27 @@ public final class TestLabRuntime {
     }
 
     @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world == null || event.world.isRemote) return;
+        if (!TestLabDimension.isLab(event.world)) return;
+        MinecraftServer server = MinecraftServer.getServer();
+        boolean serverRunning = server != null && server.isServerRunning();
+        if (ticketGuard != null) {
+            ticketGuard.onWorldUnload(false, serverRunning);
+        }
+        if (world == event.world) {
+            world = null;
+        }
+    }
+
+    @SubscribeEvent
     public void onTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
             tickStarted = System.nanoTime();
             return;
         }
         TestLabUiNetwork.tick();
+        tickReportWriter();
         if (report == null && !resetting) return;
         boolean measured = report != null;
         try {
@@ -299,7 +316,7 @@ public final class TestLabRuntime {
                 if (owned.size() != 0) return;
                 resetting = false;
                 if (report == null) {
-                    releaseTicket();
+                    releaseRunTickets();
                     GTInterestingThing.LOG.info("[GTIT-LAB] RESET_COMPLETE");
                     if (refresh) {
                         refresh = false;
@@ -367,7 +384,7 @@ public final class TestLabRuntime {
                 finishRequested = false;
                 finish();
                 resetting = false;
-                releaseTicket();
+                releaseRunTickets();
                 if (refresh) {
                     refresh = false;
                     if (world != null && TestLabOwnership.get(world)
@@ -447,15 +464,10 @@ public final class TestLabRuntime {
             null,
             LabResult.valueOf(report.status),
             ownedRemaining == 0 ? "complete" : "pending");
-        if (writer == null || writer.isShutdown()) writer = Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "GTIT-testlab-report");
-            thread.setDaemon(true);
-            return thread;
-        });
         TestLabReport completed = report;
         lastCompleted = completed;
         report = null;
-        writer.execute(completed::write);
+        enqueueReport(completed);
     }
 
     public static void serverStopping() {
@@ -482,58 +494,106 @@ public final class TestLabRuntime {
         }
         INSTANCE.remaining.clear();
         INSTANCE.world = null;
-        INSTANCE.releaseTicket();
+        if (INSTANCE.ticketGuard != null) {
+            INSTANCE.ticketGuard.onWorldUnload(false, false);
+            INSTANCE.ticketGuard = null;
+        }
         INSTANCE.resetting = INSTANCE.refresh = false;
         INSTANCE.refreshRequestId = null;
         TestLabUiNetwork.stop();
         TestLabVendingFixture.stop();
-        if (INSTANCE.writer != null) {
-            INSTANCE.writer.shutdown();
-            try {
-                if (!INSTANCE.writer.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS))
-                    GTInterestingThing.LOG.error("[GTIT-LAB] REPORT_FAILED shutdown timed out while flushing reports");
-            } catch (InterruptedException error) {
-                Thread.currentThread()
-                    .interrupt();
-                GTInterestingThing.LOG.error("[GTIT-LAB] REPORT_FAILED report flush interrupted", error);
-            }
-        }
+        INSTANCE.flushReportsOnShutdown();
     }
 
     static void pin(WorldServer world, int x, int z) {
-        if (!TestLabDimension.isLab(world)) throw new IllegalArgumentException("Not the laboratory world");
-        if (net.minecraftforge.common.DimensionManager.getWorld(TestLabConfig.dimensionId) != world)
-            throw new IllegalStateException("Laboratory world is no longer registered");
-        if (INSTANCE.ticket == null) {
-            INSTANCE.ticket = net.minecraftforge.common.ForgeChunkManager.requestTicket(
-                GTInterestingThing.instance,
-                world,
-                net.minecraftforge.common.ForgeChunkManager.Type.NORMAL);
-            if (INSTANCE.ticket == null) throw new IllegalStateException("No GTIT laboratory chunk ticket available");
+        if (!TestLabDimension.ownsWorld(world)) {
+            throw new IllegalStateException("Laboratory world is not owned or no longer registered");
         }
-        net.minecraft.world.ChunkCoordIntPair chunk = new net.minecraft.world.ChunkCoordIntPair(x >> 4, z >> 4);
-        if (!INSTANCE.ticket.getChunkList()
-            .contains(chunk)) {
-            if (INSTANCE.ticket.getChunkList()
-                .size() >= INSTANCE.ticket.getMaxChunkListDepth())
-                throw new IllegalStateException("Laboratory chunk-ticket budget exceeded");
-            net.minecraftforge.common.ForgeChunkManager.forceChunk(INSTANCE.ticket, chunk);
-        }
-        // A ticket only prevents unloading: Forge's forceChunk does not load a chunk. With no real players,
-        // loadChunkOnProvideRequest may be false and World.setBlock would silently target EmptyChunk,
-        // whose setter returns true even though subsequent reads always return air.
-        net.minecraft.world.chunk.Chunk loaded = world.theChunkProviderServer.loadChunk(x >> 4, z >> 4);
-        if (loaded == null || loaded instanceof net.minecraft.world.chunk.EmptyChunk
-            || loaded.worldObj != world
-            || loaded.xPosition != (x >> 4)
-            || loaded.zPosition != (z >> 4)
-            || world.theChunkProviderServer.provideChunk(x >> 4, z >> 4) != loaded)
-            throw new IllegalStateException(
-                "Laboratory fixture chunk did not synchronously load at " + (x >> 4) + "," + (z >> 4));
+        int chunkX = x >> 4;
+        int chunkZ = z >> 4;
+        ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> guard = INSTANCE.ticketGuard();
+        guard.forceChunk(world, chunkX, chunkZ);
+        guard.loadAndVerifyChunk(world, chunkX, chunkZ);
     }
 
-    private void releaseTicket() {
-        if (ticket != null) net.minecraftforge.common.ForgeChunkManager.releaseTicket(ticket);
-        ticket = null;
+    boolean isCleanupPending() {
+        TestLabReport visible = report != null ? report : lastCompleted;
+        return resetting || context != null
+            || !spawned.isEmpty()
+            || (report == null && visible != null
+                && !Boolean.TRUE.equals(visible.environment.get("cleanupComplete")));
+    }
+
+    int activeTickets() {
+        return ticketGuard == null ? 0 : ticketGuard.activeTicketCount();
+    }
+
+    void acquireOpisHold(String reason) {
+        if (!TestLabConfig.enabled || TestLabDimension.problem() != null) return;
+        WorldServer labWorld = TestLabDimension.world();
+        ticketGuard().acquireHold(labWorld, TestLabWorldProvider.SPAWN_X >> 4, TestLabWorldProvider.SPAWN_Z >> 4, reason);
+    }
+
+    void releaseOpisHold(String reason) {
+        if (ticketGuard == null) return;
+        ticketGuard.releaseHold(reason);
+    }
+
+    private ChunkTicketGuard<WorldServer, ForgeChunkManager.Ticket> ticketGuard() {
+        if (ticketGuard == null) {
+            ticketGuard = ChunkTicketGuard.forForge(GTInterestingThing.instance, "gtit-testlab");
+        }
+        return ticketGuard;
+    }
+
+    private void releaseRunTickets() {
+        if (ticketGuard == null) return;
+        if (ticketGuard.hasActiveHolds()) {
+            if (ticketGuard.beginStagedRelease(Integer.MAX_VALUE) > 0) {
+                ticketGuard.tickStagedRelease();
+            }
+        } else {
+            ticketGuard.releaseAll();
+        }
+    }
+
+    private void enqueueReport(TestLabReport completed) {
+        int beforeCompleted = reportWriter.completedJobCount();
+        if (!completed.publish(reportWriter) && reportWriter.pendingJobCount() > 0) {
+            pendingReport = completed;
+            pendingReportCompletedBaseline = beforeCompleted;
+        }
+    }
+
+    private void tickReportWriter() {
+        if (reportWriter.pendingJobCount() <= 0) return;
+        if (reportWriter.tick() == 0 && pendingReport != null) {
+            completePendingReport();
+        }
+    }
+
+    private void flushReportsOnShutdown() {
+        int maxSteps = reportWriter.maxRetryTicks() + 1;
+        for (int i = 0; i < maxSteps && reportWriter.pendingJobCount() > 0; i++) {
+            reportWriter.tick();
+        }
+        if (pendingReport != null) {
+            completePendingReport();
+        }
+        if (!reportWriter.shutdown(3000L)) {
+            GTInterestingThing.LOG.error("[GTIT-LAB] REPORT_FAILED shutdown timed out while flushing reports");
+        }
+    }
+
+    private void completePendingReport() {
+        TestLabReport finishedReport = pendingReport;
+        pendingReport = null;
+        if (reportWriter.completedJobCount() > pendingReportCompletedBaseline) {
+            finishedReport.markWritten(finishedReport.reportPath());
+        } else {
+            finishedReport.markWriteFailed(
+                "ReportRetryWriter exhausted retries for " + finishedReport.reportPath()
+                    .toAbsolutePath());
+        }
     }
 }

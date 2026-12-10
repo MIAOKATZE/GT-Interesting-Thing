@@ -7,15 +7,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.command.ICommandSender;
 import net.minecraft.world.World;
 
 import com.miaokatze.miaokatzecore.api.testlab.LabCase;
 import com.miaokatze.miaokatzecore.api.testlab.LabModule;
+import com.miaokatze.miaokatzecore.testlab.MiaoTestCommand;
+import com.miaokatze.miaokatzecore.testlab.base.DimensionSnapshot;
+import com.miaokatze.miaokatzecore.testlab.base.PlayerAccessPolicy;
 
 /** Adapts the existing native scenario scheduler to the shared command and environment driver. */
-public final class TestLabModule implements LabModule {
+public final class TestLabModule implements LabModule, MiaoTestCommand.OpisHoldHook {
 
     @Override
     public String id() {
@@ -88,13 +92,39 @@ public final class TestLabModule implements LabModule {
     }
 
     @Override
-    public java.util.Map<String, Object> snapshot() {
+    public Map<String, Object> snapshot() {
         return TestLabRuntime.INSTANCE.snapshot();
     }
 
     @Override
+    public Map<String, Object> dimensionInfo() {
+        return DimensionSnapshot.builder()
+            .dimensionId(TestLabConfig.dimensionId)
+            .providerId(TestLabConfig.dimensionId)
+            .saveFolder(TestLabWorldProvider.SAVE_FOLDER)
+            .registered(TestLabDimension.isRegistered())
+            .loaded(TestLabDimension.isLoaded())
+            .accessPolicy(PlayerAccessPolicy.ALLOW_PROBES)
+            .spawnPos(TestLabWorldProvider.SPAWN_X, TestLabWorldProvider.SPAWN_Y, TestLabWorldProvider.SPAWN_Z)
+            .activeTickets(TestLabRuntime.INSTANCE.activeTickets())
+            .cleanupPending(TestLabRuntime.INSTANCE.isCleanupPending())
+            .build()
+            .toMap();
+    }
+
+    @Override
     public boolean ownsWorld(World world) {
-        return enabled() && TestLabDimension.isLab(world)
-            && net.minecraftforge.common.DimensionManager.getWorld(TestLabConfig.dimensionId) == world;
+        return enabled() && TestLabDimension.ownsWorld(world);
+    }
+
+    @Override
+    public void acquireHold(String reason) {
+        if (!enabled()) return;
+        TestLabRuntime.INSTANCE.acquireOpisHold(reason);
+    }
+
+    @Override
+    public void releaseHold(String reason) {
+        TestLabRuntime.INSTANCE.releaseOpisHold(reason);
     }
 }

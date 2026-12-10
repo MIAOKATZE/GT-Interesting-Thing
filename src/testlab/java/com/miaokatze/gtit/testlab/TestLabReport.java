@@ -4,11 +4,11 @@
 package com.miaokatze.gtit.testlab;
 
 import java.io.File;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +20,7 @@ import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.miaokatzecore.api.testlab.ArtifactIdentity;
 import com.miaokatze.miaokatzecore.api.testlab.LabEvents;
 import com.miaokatze.miaokatzecore.api.testlab.LabResult;
+import com.miaokatze.miaokatzecore.testlab.runtime.ReportRetryWriter;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
@@ -126,34 +127,57 @@ final class TestLabReport {
             : cancelled > 0 ? "CANCELLED" : passed > 0 && !incompleteCoverage ? "PASS" : "SKIP";
     }
 
-    /** Called only by the enabled lab's report executor, after all server-thread mutations have finished. */
-    void write() {
-        File output = new File(TestLabConfig.reportDirectory, runId + ".json");
+    Path reportPath() {
+        return new File(TestLabConfig.reportDirectory, runId + ".json").toPath();
+    }
+
+    /** Enqueues atomic report publication via Core {@link ReportRetryWriter} with cross-tick retry support. */
+    boolean publish(ReportRetryWriter retryWriter) {
+        Path output = reportPath();
+        Path errorReceipt = output.resolveSibling(runId + ".error.json");
         try {
-            Files.createDirectories(
-                output.toPath()
-                    .getParent());
-            try (Writer writer = Files.newBufferedWriter(output.toPath(), StandardCharsets.UTF_8)) {
-                new GsonBuilder().setPrettyPrinting()
-                    .disableHtmlEscaping()
-                    .create()
-                    .toJson(this, writer);
+            byte[] payload = new GsonBuilder().setPrettyPrinting()
+                .disableHtmlEscaping()
+                .create()
+                .toJson(this)
+                .getBytes(StandardCharsets.UTF_8);
+            boolean immediate = retryWriter.enqueue(Collections.singletonMap(output, payload), errorReceipt, null);
+            if (immediate) {
+                markWritten(output);
+            } else if (retryWriter.pendingJobCount() == 0) {
+                markWriteFailed("ReportRetryWriter failed to publish " + output.toAbsolutePath());
             }
-            written = true;
-            LabEvents.publish(
-                "gtit",
-                runId,
-                null,
-                "report.written",
-                null,
-                LabResult.valueOf(status),
-                Boolean.TRUE.equals(environment.get("cleanupComplete")) ? "complete" : "pending");
-            GTInterestingThing.LOG
-                .info("[GTIT-LAB] COMPLETE run={} status={} report={}", runId, status, output.getAbsolutePath());
+            return immediate;
         } catch (Exception | LinkageError error) {
-            writeError = error.toString();
-            LabEvents.publish("gtit", runId, null, "report.failed", null, LabResult.FAIL, "unknown");
-            GTInterestingThing.LOG.error("[GTIT-LAB] REPORT_FAILED run=" + runId, error);
+            markWriteFailed(error);
+            return false;
         }
+    }
+
+    void markWritten(Path output) {
+        written = true;
+        writeError = null;
+        LabEvents.publish(
+            "gtit",
+            runId,
+            null,
+            "report.written",
+            null,
+            LabResult.valueOf(status),
+            Boolean.TRUE.equals(environment.get("cleanupComplete")) ? "complete" : "pending");
+        GTInterestingThing.LOG
+            .info("[GTIT-LAB] COMPLETE run={} status={} report={}", runId, status, output.toAbsolutePath());
+    }
+
+    void markWriteFailed(String reason) {
+        writeError = reason;
+        LabEvents.publish("gtit", runId, null, "report.failed", null, LabResult.FAIL, "unknown");
+        GTInterestingThing.LOG.error("[GTIT-LAB] REPORT_FAILED run={} reason={}", runId, reason);
+    }
+
+    private void markWriteFailed(Throwable error) {
+        writeError = error.toString();
+        LabEvents.publish("gtit", runId, null, "report.failed", null, LabResult.FAIL, "unknown");
+        GTInterestingThing.LOG.error("[GTIT-LAB] REPORT_FAILED run=" + runId, error);
     }
 }

@@ -3,25 +3,18 @@
 
 package com.miaokatze.gtit.testlab;
 
-import net.minecraft.util.ChunkCoordinates;
-import net.minecraft.world.WorldProvider;
-import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.world.biome.WorldChunkManagerHell;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.IChunkProvider;
+import com.miaokatze.miaokatzecore.testlab.base.TestLabWorldProviderBase;
 
 /** Empty world; never alters shared overworld WorldInfo, weather or gamerules. */
-public final class TestLabWorldProvider extends WorldProvider {
+public final class TestLabWorldProvider extends TestLabWorldProviderBase {
 
-    @Override
-    protected void registerWorldChunkManager() {
-        worldChunkMgr = new WorldChunkManagerHell(BiomeGenBase.plains, 0);
-        hasNoSky = false;
-    }
+    static final String SAVE_FOLDER = "GTIT-TESTLAB";
+    static final int SPAWN_X = 0;
+    static final int SPAWN_Y = 64;
+    static final int SPAWN_Z = 0;
 
-    @Override
-    public IChunkProvider createChunkGenerator() {
-        return new TestLabChunkProvider(worldObj);
+    public TestLabWorldProvider() {
+        setSpawnCoordinates(SPAWN_X, SPAWN_Y, SPAWN_Z);
     }
 
     @Override
@@ -31,34 +24,11 @@ public final class TestLabWorldProvider extends WorldProvider {
 
     @Override
     public String getSaveFolder() {
-        return "GTIT-TESTLAB";
+        return SAVE_FOLDER;
     }
 
     @Override
-    public boolean canRespawnHere() {
-        return false;
+    protected String chunkProviderLabel() {
+        return "GTIT test laboratory void";
     }
-
-    @Override
-    public boolean canDoLightning(Chunk chunk) {
-        return false;
-    }
-
-    @Override
-    public boolean canDoRainSnowIce(Chunk chunk) {
-        return false;
-    }
-
-    @Override
-    public ChunkCoordinates getSpawnPoint() {
-        return new ChunkCoordinates(0, 64, 0);
-    }
-
-    @Override
-    public float calculateCelestialAngle(long time, float partial) {
-        return 0;
-    }
-
-    @Override
-    public void updateWeather() {}
 }
