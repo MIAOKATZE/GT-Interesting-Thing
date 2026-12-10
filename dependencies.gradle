@@ -115,14 +115,68 @@ dependencies {
 
 
 // The compile dependency and runtime minimum both use Core 1.0.3.
-// miaokatzeCoreDevJar selects a local dev artifact while testing unpublished builds.
+// Prefer explicit -P properties, then auto-detect sibling ../MIAOKATZE-Core/build/libs/ builds, then fall back to Maven.
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.3"
+def resolveLocalCoreJar = { String explicitProp, String exactName, Closure<Boolean> fallbackFilter ->
+    def explicit = project.findProperty(explicitProp)
+    if (explicit) {
+        def explicitFile = file(explicit)
+        if (!explicitFile.isFile()) {
+            throw new GradleException("Core JAR (${explicitProp}) does not exist: " + explicitFile)
+        }
+        return explicitFile
+    }
+    if (providers.gradleProperty("miaokatzeCoreRepository").isPresent()) {
+        return null
+    }
+    def siblingLibs = file("../MIAOKATZE-Core/build/libs")
+    if (!siblingLibs.isDirectory()) {
+        return null
+    }
+    def candidates = siblingLibs.listFiles()?.findAll { File f -> f.isFile() && fallbackFilter(f.name) } ?: []
+    if (!candidates.isEmpty()) {
+        candidates.sort { File a, File b ->
+            int cmp = Long.compare(b.lastModified(), a.lastModified())
+            if (cmp != 0) return cmp
+            if (a.name == exactName) return -1
+            if (b.name == exactName) return 1
+            return b.name <=> a.name
+        }
+        return candidates[0]
+    }
+    def exact = new File(siblingLibs, exactName)
+    return exact.isFile() ? exact : null
+}
+def coreDevJar = resolveLocalCoreJar(
+    "miaokatzeCoreDevJar",
+    "miaokatzecore-v${coreVersion}-dev.jar",
+    { String n -> n.startsWith("miaokatzecore-v") && n.endsWith("-dev.jar") && !n.endsWith("-testlab-dev.jar") }
+)
+def coreTestlabDevJar = resolveLocalCoreJar(
+    "miaokatzeCoreTestlabDevJar",
+    "miaokatzecore-v${coreVersion}-testlab-dev.jar",
+    { String n -> n.startsWith("miaokatzecore-v") && n.endsWith("-testlab-dev.jar") }
+)
+
 dependencies {
-    def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.3"
-    def coreDevJar = project.findProperty("miaokatzeCoreDevJar")
-    if (coreDevJar) {
+    if (coreDevJar != null) {
         api(project.files(coreDevJar))
     } else {
         api("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
+    }
+    if (coreTestlabDevJar != null) {
+        testImplementation(project.files(coreTestlabDevJar))
+    } else {
+        testImplementation("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:testlab-dev") { transitive = false }
+    }
+}
+configurations.matching { it.name == "testlabImplementation" }.configureEach {
+    if (coreTestlabDevJar != null) {
+        project.dependencies.add("testlabImplementation", project.files(coreTestlabDevJar))
+    } else {
+        project.dependencies.add("testlabImplementation", "com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:testlab-dev") {
+            transitive = false
+        }
     }
 }
 
