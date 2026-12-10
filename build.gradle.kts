@@ -46,10 +46,14 @@ if (providers.gradleProperty("skipTestlabJar").orNull?.toBoolean() != true) {
     tasks.named("assemble") { dependsOn("reobfTestlabJar") }
 }
 
-// 测试源是手写零依赖断言套件（TestRunner.main，无 JUnit 注解）；
-// Gradle 9 在存在 test 源但零发现时使 :test 直接失败，按报错提示关闭该门。
-tasks.test {
-    failOnNoDiscoveredTests = false
+// JUnit 5 + jqwik property suites run via :test alongside the existing JavaExec suites.
+// Avoid scanning large mod JARs for fixture superclasses; scope JUnit Platform discovery to *PropertyTest.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    useJUnitPlatform()
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+    isScanForTestClasses = false
+    include("**/*PropertyTest.class")
+    classpath += configurations.getByName("nativeLwjglTestRuntime")
 }
 
 // ASM9 is confined to the bytecode reader lane; native Forge/AE suites still require the real ASM5.

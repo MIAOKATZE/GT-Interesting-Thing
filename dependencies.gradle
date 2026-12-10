@@ -110,6 +110,9 @@ dependencies {
 
     // Add test dependencies here if you plan to run unit tests locally.
     // (Optional) testImplementation(platform('org.junit:junit-bom:5.14.1'))
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testImplementation("net.jqwik:jqwik:1.9.2")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }
 
 

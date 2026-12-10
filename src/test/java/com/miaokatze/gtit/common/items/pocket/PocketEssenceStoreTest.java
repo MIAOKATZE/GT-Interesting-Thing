@@ -5,88 +5,23 @@ package com.miaokatze.gtit.common.items.pocket;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
-import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
 import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
-import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
-import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
-import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
 
 import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
@@ -213,8 +148,7 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(5, store.extract("ignis", 99), "请求量超过存量时按存量给");
         SimpleAssert.eq(0, store.extract("aer", 1), "空格取出为 0");
 
-        final NBTTagCompound root = new NBTTagCompound();
-        store.writeTo(root);
+        final NBTTagCompound root = writeNbt(store::writeTo);
         final NBTTagList aspects = aspectsOf(root);
         SimpleAssert.eq(1, aspects.tagCount(), "只有非 0 条目落档（0 值不落 NBT，防存量档膨胀）");
         final NBTTagCompound only = aspects.getCompoundTagAt(0);
@@ -236,8 +170,7 @@ public final class PocketEssenceStoreTest {
         final PocketEssenceStore store = new PocketEssenceStore();
         store.add("lux", 64);
         store.add("aer", 3);
-        final NBTTagCompound root = new NBTTagCompound();
-        store.writeTo(root);
+        final NBTTagCompound root = writeNbt(store::writeTo);
 
         final NBTTagCompound ess = root.getCompoundTag(PocketConstants.ESSENCE);
         SimpleAssert.that(ess.hasKey(PocketConstants.ASPECTS, 9), "\"Aspects\" 必须是 NBTTagList（TAG_List=9）");
@@ -263,25 +196,17 @@ public final class PocketEssenceStoreTest {
             "快照按 tag 取值（不可变副本）");
 
         // 读档钳制：外部/陈旧档写进 70 点不能直接吃下；0 值条目读档即丢；无 key 条目忽略
-        final NBTTagCompound dirty = new NBTTagCompound();
-        final NBTTagList dirtyList = new NBTTagList();
         // ★R84：上限抬到 256 后"70 点"不再是越界样本 ⇒ 改造 cap+6，钳制分支必须继续被真实走到
-        dirtyList.appendTag(aspectEntry("lux", PocketConstants.ESSENCE_CAP_PER_TAG + 6));
-        dirtyList.appendTag(aspectEntry("mortuus", 0));
-        dirtyList.appendTag(new NBTTagCompound());
-        final NBTTagCompound dirtyEss = new NBTTagCompound();
-        dirtyEss.setTag(PocketConstants.ASPECTS, dirtyList);
-        dirty.setTag(PocketConstants.ESSENCE, dirtyEss);
-        boolean rejected = false;
-        try {
-            PocketEssenceStore.readFrom(dirty);
-        } catch (IllegalStateException expected) {
-            rejected = true;
-        }
-        SimpleAssert.that(rejected, "Malformed essence storage is rejected with raw data retained");
+        final NBTTagCompound dirty = essenceAspectsNbt(
+            aspectEntry("lux", PocketConstants.ESSENCE_CAP_PER_TAG + 6),
+            aspectEntry("mortuus", 0),
+            new NBTTagCompound());
+        assertThrowsIllegalState(
+            () -> PocketEssenceStore.readFrom(dirty),
+            "Malformed essence storage is rejected with raw data retained");
         SimpleAssert.eq(
             PocketConstants.ESSENCE_CAP_PER_TAG + 6,
-            (int) dirtyList.getCompoundTagAt(0)
+            (int) aspectsOf(dirty).getCompoundTagAt(0)
                 .getShort(PocketConstants.ASPECT_AMOUNT),
             "Loading must not truncate the original essence amount");
     }
@@ -460,8 +385,7 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(4, store.assignedCellCount(), "ignis / aqua / aer / terra 各占一格");
 
         // ---- ② 持久化：写出 → 读回 → 格序逐字不变（重开面板/重进世界不重排）----
-        final NBTTagCompound root = new NBTTagCompound();
-        store.writeTo(root);
+        final NBTTagCompound root = writeNbt(store::writeTo);
         SimpleAssert.that(root.hasKey(PocketConstants.ESSENCE_CELL_ORDER), "★格位归属必须真的落 NBT（不落 = 重开就重排）");
         final PocketEssenceStore again = PocketEssenceStore.readFrom(root);
         SimpleAssert.eq(0, again.cellOf("ignis"), "重开后 ignis 仍在 0 格");
@@ -509,8 +433,7 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(0, migrated.cellOf("potentia"), "旧档第 1 条落 0 格（插入序即首次入账序）");
         SimpleAssert.eq(1, migrated.cellOf("bestia"), "旧档第 2 条落 1 格");
         SimpleAssert.eq(2, migrated.cellOf("ignis"), "旧档第 3 条落 2 格");
-        final NBTTagCompound migratedRoot = new NBTTagCompound();
-        migrated.writeTo(migratedRoot);
+        final NBTTagCompound migratedRoot = writeNbt(migrated::writeTo);
         SimpleAssert.that(migratedRoot.hasKey(PocketConstants.ESSENCE_CELL_ORDER), "旧档一次读写即升到新形状（★只升不降）");
         final PocketEssenceStore twice = PocketEssenceStore.readFrom(migratedRoot);
         for (int index = 0; index < legacyOrder.length; index++) {
@@ -576,8 +499,7 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(1, store.cellOf("terra"), "★terra 拿到的正是 aer 腾出来的 1 格；还剩 5 点 ⇒ 格位不动");
         SimpleAssert.eq(-1, store.cellOf("aer"), "腾出去的格被新 tag 占走后 aer 仍是无格位（不会自己「回来」）");
         // ---- 旧档折叠：手搭一份"格位表里有 aer、库存里没有"的档（R78③ 期间的合法形状）----
-        final NBTTagCompound root = new NBTTagCompound();
-        store.writeTo(root);
+        final NBTTagCompound root = writeNbt(store::writeTo);
         final NBTTagList holes = new NBTTagList();
         holes.appendTag(new NBTTagString("ignis"));
         holes.appendTag(new NBTTagString("aer"));
@@ -741,8 +663,7 @@ public final class PocketEssenceStoreTest {
             inv.essenceDeltas()
                 .get("aer"),
             "落盘前日志非空（对照）");
-        final NBTTagCompound root = new NBTTagCompound();
-        inv.writeTo(root);
+        final NBTTagCompound root = writeNbt(inv::writeTo);
         SimpleAssert.eq(
             Integer.valueOf(64),
             inv.essenceDeltas()
@@ -771,8 +692,7 @@ public final class PocketEssenceStoreTest {
             reopened.essenceDeltas()
                 .get("ignis"),
             "新会话的变更照常入日志");
-        final NBTTagCompound again = new NBTTagCompound();
-        reopened.writeTo(again);
+        final NBTTagCompound again = writeNbt(reopened::writeTo);
         reopened.committedTo(again);
         SimpleAssert.that(
             reopened.essenceDeltas()
@@ -949,10 +869,8 @@ public final class PocketEssenceStoreTest {
     private static void essenceIntakeMemoryGateStates() {
         final int unit = PocketConstants.ESSENCE_OUT_UNIT_POINTS;
         // ---- ① 源质入槽的四档：null 闸 / 放行闸 / 拦下闸 / pending ----
-        final StubGate gate = new StubGate();
-        gate.splitContentFallback = TaumAspectAmounts.single("ignis", unit);
         final ItemStack phials = stack(2);
-        gate.putContainer(phials, TaumAspectAmounts.single("ignis", unit));
+        final StubGate gate = phialGate("ignis", unit, phials);
         // a) 三参旧形态 ⇒ 不判
         final PocketEssenceStore legacy = new PocketEssenceStore();
         SimpleAssert.eq(
@@ -993,10 +911,8 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(1, locked.seen.size(), "★拦下之前也问过恰一次（问都没有就问出个 MEMORY_LOCKED ⇒ 桩件被绕过）");
         SimpleAssert.eq("gtit.pocket.essence.intake.memory_locked", hit.langKey(), "★新态必须有独立回执键（静默或复用别键 = 本次缺陷本身）");
         // ★正控：同一条 langKey() 判据在旧态上给出旧键 ⇒ 上面那条新键不是"恒返新键"读出来的
-        final StubGate tight = new StubGate();
-        tight.splitContentFallback = TaumAspectAmounts.single("ignis", unit);
         final ItemStack tooMany = stack(10);
-        tight.putContainer(tooMany, TaumAspectAmounts.single("ignis", unit));
+        final StubGate tight = phialGate("ignis", unit, tooMany);
         final PocketEssenceStore nearlyFull = new PocketEssenceStore();
         nearlyFull.add("ignis", PocketConstants.ESSENCE_CAP_PER_TAG - 4);
         final PocketEssenceIntake.Result noRoom = PocketEssenceIntake.intake(tooMany, nearlyFull, tight, pass);
@@ -1056,11 +972,8 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.that(cfg.memoryAllowsTag(Kind.ESSENCE, 71, "aer"), "★pending 记忆格（无载荷）⇒ 不拦");
         SimpleAssert.that(cfg.memoryAllowsTag(null, 2, "aer"), "★null 区域 ⇒ 不拦（attrAt 回落 NONE，不得 NPE）");
         // ---- ③ 接线半边：服务端确实把闸接上，且判据不在 handler 里抄第二份 ----
-        final java.util.List<String> handler = guiPocketSource("NekoPocketServerHandler.java");
-        if (handler == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketServerHandler.java ⇒「记忆闸接线」的半边【未验】（★不是通过）");
-            return;
-        }
+        final List<String> handler = guiSourceOrNote("NekoPocketServerHandler.java", "读不到 NekoPocketServerHandler.java ⇒「记忆闸接线」的半边【未验】（★不是通过）");
+        if (handler == null) return;
         final int start = methodStart(handler, "void performEssenceIntake(int clickedCell) {");
         SimpleAssert.that(start >= 0, "★入槽执行体必须还能按签名定位");
         final int end = methodEnd(handler, start);
@@ -1071,11 +984,8 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(0, countRegionCode(handler, start, end, "attrAt("), "★handler 不直接读 attr（判据整条住在位表里）");
         SimpleAssert.that(regionContainsCode(handler, start, end, "intake("), "★四参形态真的是生产入口");
         // 物品支：PocketInventory 的 isItemValid 链
-        final java.util.List<String> inventory = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java");
-        if (inventory == null) {
-            System.out.println("[NOTE] 读不到 PocketInventory.java ⇒「L 的物品执法腿」半边【未验】（★不是通过）");
-        } else {
+        final List<String> inventory = sourceOrNote("src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java", "读不到 PocketInventory.java ⇒「L 的物品执法腿」半边【未验】（★不是通过）");
+        if (inventory != null) {
             SimpleAssert.eq(1, countCodeLinesIn(inventory, "allowsPlayerPlacement("), "★物品支只问那一条单源判据（恰 1 处）");
             SimpleAssert.eq(
                 0,
@@ -1179,10 +1089,8 @@ public final class PocketEssenceStoreTest {
         final PocketFilterConfig cfg = new PocketFilterConfig();
         cfg.add(landing, new PocketFilterConfig.EssenceFilter(landing, "essentia", "ignis"));
         cfg.setAttr(Kind.ESSENCE, landing, PocketConstants.GHOST_ATTR_MEMORY);
-        final StubGate gate = new StubGate();
-        gate.splitContentFallback = TaumAspectAmounts.single("ignis", unit);
         final ItemStack phials = stack(2);
-        gate.putContainer(phials, TaumAspectAmounts.single("ignis", unit));
+        final StubGate gate = phialGate("ignis", unit, phials);
         final int[] asked = { -2 };
         final PocketEssenceIntake.Result same = PocketEssenceIntake.intake(phials, store, gate, tag -> {
             final int cell = store.cellOf(tag);
@@ -1312,13 +1220,9 @@ public final class PocketEssenceStoreTest {
         base.setCapPerTag(() -> PocketConstants.essenceCapPerTag(true));
         base.add("aer", 1000);
         base.writeTo(legacy);
-        boolean rejected = false;
-        try {
-            PocketInventory.readFrom(legacy);
-        } catch (IllegalStateException expected) {
-            rejected = true;
-        }
-        SimpleAssert.that(rejected, "Over-capacity legacy data is retained for recovery");
+        assertThrowsIllegalState(
+            () -> PocketInventory.readFrom(legacy),
+            "Over-capacity legacy data is retained for recovery");
         SimpleAssert.eq(
             1000,
             (int) aspectsOf(legacy).getCompoundTagAt(0)

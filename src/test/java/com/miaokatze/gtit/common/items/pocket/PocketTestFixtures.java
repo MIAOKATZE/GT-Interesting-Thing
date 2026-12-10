@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
@@ -24,7 +23,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
@@ -32,56 +30,25 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
 import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
 import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
 import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
 import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
 import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
 import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
 import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
 import com.miaokatze.gtit.crossmod.taum.TaumCompat;
 import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
-import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
 import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
 import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
-import com.miaokatze.gtit.testutil.TestRunner;
 import com.mojang.authlib.GameProfile;
 
 import appeng.api.storage.IMEInventoryHandler;
@@ -1018,13 +985,6 @@ final class PocketTestFixtures {
         return carrier;
     }
 
-    static final String R96_S11_COMMON_PROXY = "src/main/java/com/miaokatze/gtit/main/CommonProxy.java";
-
-    // ★R96 S11-fix：需求 8「符文护盾 +20」那一半的<b>真正落点</b>与它的注册面（判据跟着接口一起搬过来）
-    static final String R96_S11_RUNIC_MIXIN = "src/mixin/java/com/miaokatze/gtit/mixin/thaum/MixinItemNekoDimensionPocket_RunicArmor.java";
-
-    static final String R96_S11_EARLY_MIXIN_JSON = "src/main/resources/mixins.gtit.json";
-
     static final String R96_S11_ON_UPDATE = "public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean selected) {";
 
     static final String R96_S11_BODY = "private void runPassives(ItemStack stack, World world, Entity entity,";
@@ -1043,71 +1003,6 @@ final class PocketTestFixtures {
         "PocketWandChargeDriver.onItemTick(stack, world, player);",
         "PocketCoinChargeDriver.onItemTick(stack, world, player);",
         "PocketEssenceTransmuteDriver.onItemTick(stack, world, player);" };
-
-    /**
-     * ★R96 S11-fix：某一行是否<b>把 TC 的类型当类型用</b> —— 剥掉注释行，再把<b>成对引号整段抹掉</b>
-     * 之后看还剩不剩 {@code thaumcraft.}。剩下的那种（{@code implements thaumcraft.x.Y}、
-     * {@code private thaumcraft.x.Y f;}、签名/返回/局部变量）才是类型引用；只剩字符串字面量的那种
-     * 进常量池的是 String 而非 Class 符号 ⇒ 不构成运行期类型依赖（{@code TaumCompat} 的双哨兵就是这个形状）。
-     * <p>
-     * ★为什么要"抹掉字面量"而不是"行内有引号就放过"：后者会把
-     * {@code @Ann("x") class Bar implements thaumcraft.api.IRunicArmor} 这类混合行一起放过——
-     * 而那正是本判据要抓的形状，所以 {@code wearable_mount_is_optional_universal_and_honest}
-     * 里为它单独立了一条阳性对照。
-     * <p>
-     * ★与 {@code verify-pocket.sh} 的 ★R96-S11-fix 门 F-1 共用同一条判据（两处同判据、各带自己的
-     * 阳性对照 ⇒ 不可能一边假绿）。旧门只看 {@code ^import thaumcraft}，对 {@code implements} /
-     * 字段类型 / 方法签名 / 返回类型 / 局部变量<b>五类位置全盲</b> —— S11 那个「TC 缺席即整模起不来」
-     * 的缺陷正是从这一格里漏过去的，所以本谓词的第一条阳性对照必须喂 {@code implements} 位那一行。
-     */
-    static boolean isTaumTypeReferenceLine(String line) {
-        if (isCommentLine(line) || !line.contains("thaumcraft.")) {
-            return false;
-        }
-        return line.replaceAll("\"[^\"]*\"", "")
-            .contains("thaumcraft.");
-    }
-
-    /**
-     * ★R96 S11-fix：扫整棵 {@code src/main/java}，数 {@link #isTaumTypeReferenceLine(String)} 命中的代码行。
-     * ★唯一例外是 {@code crossmod/taum/TaumBridge.java}（在册的桥，只经 {@code Class.forName} 装配 ⇒
-     * 常驻面不静态引用它；与既有 import 门同一例外口径，★不是本片新开的口子）。
-     * 读不到树返回 {@code -1}（调用方按"未验"处理，不算通过——与 {@link #countTaumImportsOutsideBridge()} 同口径）。
-     */
-    static int countMainJavaTaumTypeRefsOutsideBridge() {
-        final java.nio.file.Path base = repoRootOrNull();
-        if (base == null) {
-            return -1;
-        }
-        final java.nio.file.Path root = base.resolve("src/main/java");
-        if (!java.nio.file.Files.isDirectory(root)) {
-            return -1;
-        }
-        int hits = 0;
-        try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(root)) {
-            final java.util.Iterator<java.nio.file.Path> it = walk.iterator();
-            while (it.hasNext()) {
-                final java.nio.file.Path file = it.next();
-                final String name = file.getFileName()
-                    .toString();
-                if (!name.endsWith(".java") || name.equals("TaumBridge.java")
-                // ★R97 S1：crossmod/taum/PocketVisSupport.java（TC 条件 mixin 的判据体，从 mixin 声明包
-                // 搬来）与 TaumBridge 同一张安全论证：只被 TC 条件施加的 mixin handler 引用、
-                // 常驻面零静态引用 ⇒ 同款豁免（verify-pocket.sh 门 F-1 扩的同一枚，不是新开的口子）。
-                    || name.equals("PocketVisSupport.java")) {
-                    continue;
-                }
-                for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
-                    if (isTaumTypeReferenceLine(line)) {
-                        hits++;
-                    }
-                }
-            }
-        } catch (java.io.IOException ignored) {
-            return -1;
-        }
-        return hits;
-    }
 
     /**
      * ★R96 S11（双宿主桥）：S11 把 {@code onUpdate} 的体段抽成了私有
@@ -1457,6 +1352,102 @@ final class PocketTestFixtures {
         ItemStack carrier = new ItemStack(FakePlainItem.INSTANCE, 1, 0);
         player.inventory.mainInventory[0] = carrier;
         return new PocketRuntimeSession(() -> player, () -> player.inventory.mainInventory[0], 0, carrier, false);
+    }
+
+    static NBTTagCompound writeNbt(java.util.function.Consumer<NBTTagCompound> writer) {
+        final NBTTagCompound root = new NBTTagCompound();
+        writer.accept(root);
+        return root;
+    }
+
+    static void assertThrowsIllegalState(Runnable action, String message) {
+        boolean rejected = false;
+        try {
+            action.run();
+        } catch (IllegalStateException expected) {
+            rejected = true;
+        }
+        SimpleAssert.that(rejected, message);
+    }
+
+    static List<String> sourceOrNote(String path, String note) {
+        final List<String> lines = sourceLinesOrNull(path);
+        if (lines == null) {
+            System.out.println("[NOTE] " + note);
+        }
+        return lines;
+    }
+
+    static List<String> guiSourceOrNote(String fileName, String note) {
+        final List<String> lines = guiPocketSource(fileName);
+        if (lines == null) {
+            System.out.println("[NOTE] " + note);
+        }
+        return lines;
+    }
+
+    static void assertCodeOrder(List<String> lines, int start, int end, String message, String... needles) {
+        int prev = -1;
+        for (final String needle : needles) {
+            final int at = firstCodeLineWith(lines, prev < 0 ? start : prev, end, needle);
+            SimpleAssert.that(at >= 0 && at > prev, message);
+            prev = at;
+        }
+    }
+
+    static StubGate phialGate(String tag, int unit, ItemStack... stacks) {
+        final StubGate gate = new StubGate();
+        final TaumAspectAmounts single = TaumAspectAmounts.single(tag, unit);
+        gate.splitContentFallback = single;
+        for (final ItemStack stack : stacks) {
+            gate.putContainer(stack, single);
+        }
+        return gate;
+    }
+
+    static StubGate crystalGate(String tag, int unit, ItemStack... stacks) {
+        final StubGate gate = new StubGate();
+        final TaumAspectAmounts single = TaumAspectAmounts.single(tag, unit);
+        gate.splitContentFallback = single;
+        for (final ItemStack stack : stacks) {
+            gate.putCrystal(stack, single);
+        }
+        return gate;
+    }
+
+    static NBTTagCompound flagEntry(String kind, int slot, int attr, int uploadBlock) {
+        final NBTTagCompound entry = new NBTTagCompound();
+        entry.setString(PocketConstants.FILTER_FLAG_KIND, kind);
+        entry.setInteger(PocketConstants.FILTER_SLOT, slot);
+        entry.setInteger(PocketConstants.FILTER_ATTR, attr);
+        if (uploadBlock != 0) {
+            entry.setInteger(PocketConstants.FILTER_UPLOAD_BLOCK, uploadBlock);
+        }
+        return entry;
+    }
+
+    static NBTTagCompound filterFlagsNbt(NBTTagCompound... entries) {
+        final NBTTagList list = new NBTTagList();
+        for (final NBTTagCompound entry : entries) {
+            list.appendTag(entry);
+        }
+        final NBTTagCompound domain = new NBTTagCompound();
+        domain.setTag(PocketConstants.FILTER_FLAGS, list);
+        final NBTTagCompound root = new NBTTagCompound();
+        root.setTag(PocketConstants.FILTERS, domain);
+        return root;
+    }
+
+    static NBTTagCompound essenceAspectsNbt(NBTTagCompound... entries) {
+        final NBTTagList list = new NBTTagList();
+        for (final NBTTagCompound entry : entries) {
+            list.appendTag(entry);
+        }
+        final NBTTagCompound ess = new NBTTagCompound();
+        ess.setTag(PocketConstants.ASPECTS, list);
+        final NBTTagCompound root = new NBTTagCompound();
+        root.setTag(PocketConstants.ESSENCE, ess);
+        return root;
     }
 
 }

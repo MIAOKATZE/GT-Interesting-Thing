@@ -5,88 +5,33 @@ package com.miaokatze.gtit.common.items.pocket;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularContainer;
 import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
-import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
-import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
-import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
 import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
 import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
-import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
 
 import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
@@ -176,19 +121,15 @@ public final class PocketMagnetFilterTest {
         bare.setMode(PocketMagnetFilter.Mode.BLACKLIST);
         SimpleAssert.that(bare.allows(1, 0), "黑名单 + 空名单 = 全放行（表里没有该被拦的）");
         // ---- 执法读的是"落档那一份"：写出→读回，判定必须逐字相同 ----
-        final NBTTagCompound root = new NBTTagCompound();
-        filter.writeTo(root);
+        final NBTTagCompound root = writeNbt(filter::writeTo);
         final PocketMagnetFilter back = PocketMagnetFilter.readFrom(root);
         SimpleAssert.eq(PocketMagnetFilter.Mode.BLACKLIST, back.mode(), "往返后三态不变");
         SimpleAssert.eq(3, back.size(), "往返后条目数不变");
         SimpleAssert.that(!back.allows(100, 0) && back.allows(999, 7), "★往返后执法判定相同（驱动读的是档，不是谁手里那份现造的）");
         SimpleAssert.eq(0, back.readDropped(), "正向对照：自家写出的档零丢弃（畸形那条另测）");
         // ---- 源码腿：判定腿确实在抓取路径上、且实参逐字是 itemId + meta（★摘掉/换判据即红）----
-        final java.util.List<String> mag = sourceLinesOrNull(R96_MAGNET_FILES[0]);
-        if (mag == null) {
-            System.out.println("[NOTE] 读不到 PocketMagnetDriver.java ⇒ 「执法腿的实参与位置」【未验】（★不是通过）");
-            return;
-        }
+        final List<String> mag = sourceOrNote(R96_MAGNET_FILES[0], "读不到 PocketMagnetDriver.java ⇒ 「执法腿的实参与位置」【未验】（★不是通过）");
+        if (mag == null) return;
         final int tick = methodStart(
             mag,
             "public static void onItemTick(ItemStack stack, World world, EntityPlayer player) {");
@@ -341,8 +282,7 @@ public final class PocketMagnetFilterTest {
         // "态非默认 + 名单已空"的形状 ⇒ 这里显式回到白名单（离线跑暴露：不补这一句时下面两条
         // 读的是整根键被摘掉的空 compound，属测试自己的前置漂移，不是产品形状）。
         SimpleAssert.that(filter.setMode(PocketMagnetFilter.Mode.WHITELIST), "前置：切回白名单（态非默认）");
-        final NBTTagCompound cleared = new NBTTagCompound();
-        filter.writeTo(cleared);
+        final NBTTagCompound cleared = writeNbt(filter::writeTo);
         final NBTTagCompound clearedDomain = cleared.getCompoundTag(PocketConstants.MAGNET_FILTER);
         SimpleAssert.that(
             clearedDomain.hasKey(PocketConstants.MAGNET_FILTER_MODE, 8),
@@ -662,22 +602,28 @@ public final class PocketMagnetFilterTest {
         final int req = methodStart(sheet, "void onServerMagnetRequest(String request) {");
         SimpleAssert.that(req >= 0, "★定位 onServerMagnetRequest");
         final int reqEnd = methodEnd(sheet, req);
-        final int guard = firstCodeLineWith(sheet, req, reqEnd, "serverGuardOk()");
-        final int parse = firstCodeLineWith(sheet, req, reqEnd, "NekoPocketPanel.magnetAddKeyOf(request)");
-        final int mouth = firstCodeLineWith(sheet, req, reqEnd, "performMagnetEntryAdd(key);");
-        SimpleAssert
-            .that(guard >= 0 && parse > guard && mouth > parse, "★跳⑤：守卫 → 解键 → 写腿（★反过来就是「先写给完再想写给谁」）；解不出只回一条说法、★不写档");
+        assertCodeOrder(
+            sheet,
+            req,
+            reqEnd,
+            "★跳⑤：守卫 → 解键 → 写腿（★反过来就是「先写给完再想写给谁」）；解不出只回一条说法、★不写档",
+            "serverGuardOk()",
+            "NekoPocketPanel.magnetAddKeyOf(request)",
+            "performMagnetEntryAdd(key);");
         SimpleAssert.that(
             regionContainsCode(sheet, req, reqEnd, "view.report(MAGNET_RECEIPT_UNPARSED, 0);"),
             "跳⑤：畸形包有说法（不静默丢弃）");
         // ---- 跳⑥：写口只在真改变时落档（★本片第一次突变的摘除点）----
         final int perfAdd = methodStart(sheet, "boolean performMagnetEntryAdd(String key) {");
         final int perfAddEnd = methodEnd(sheet, perfAdd);
-        final int change = firstCodeLineWith(sheet, perfAdd, perfAddEnd, "filter.addEntryKey(key)");
-        final int commit = firstCodeLineWith(sheet, perfAdd, perfAddEnd, "commitMagnetFilter(filter);");
-        SimpleAssert.that(
-            perfAdd >= 0 && change >= 0 && commit > change,
-            "★★跳⑥：addEntryKey 返回真才落档（★写口返「本次是否真改变」那条 S7a 契约在本片被消费；" + "摘掉这一行 = 名单永远不进 NBT ⇒ 本行与跳⑦ 同红）");
+        SimpleAssert.that(perfAdd >= 0, "★定位 performMagnetEntryAdd");
+        assertCodeOrder(
+            sheet,
+            perfAdd,
+            perfAddEnd,
+            "★★跳⑥：addEntryKey 返回真才落档（★写口返「本次是否真改变」那条 S7a 契约在本片被消费；摘掉这一行 = 名单永远不进 NBT ⇒ 本行与跳⑦ 同红）",
+            "filter.addEntryKey(key)",
+            "commitMagnetFilter(filter);");
         SimpleAssert.that(
             regionContainsCode(sheet, perfAdd, perfAddEnd, "view.report(magnetAddRefusalKey(filter, key), 0);"),
             "跳⑥：三种「加不进去」各有各的回执（重复 ≠ 已满 ≠ 键不认识）");
@@ -685,12 +631,14 @@ public final class PocketMagnetFilterTest {
         final int commitBody = methodStart(sheet, "private void commitMagnetFilter(PocketMagnetFilter filter) {");
         SimpleAssert.that(commitBody >= 0, "★定位 commitMagnetFilter（名单唯一的落档后段）");
         final int commitEnd = methodEnd(sheet, commitBody);
-        final int write = firstCodeLineWith(sheet, commitBody, commitEnd, "filter.writeTo(root);");
-        final int invalid = firstCodeLineWith(sheet, commitBody, commitEnd, "view.magnetChanged();");
-        final int dirty = firstCodeLineWith(sheet, commitBody, commitEnd, "markDirty();");
-        SimpleAssert.that(
-            write >= 0 && invalid > write && dirty > invalid,
-            "★跳⑦：writeTo → 快照失效 → markDirty 三件事齐备且判序如此" + "（★漏中间那一件 = 服务端写了档但客户端盘面永远念旧名单 = 本片验收 1 要防的「画了控件没接线」）");
+        assertCodeOrder(
+            sheet,
+            commitBody,
+            commitEnd,
+            "★跳⑦：writeTo → 快照失效 → markDirty 三件事齐备且判序如此（★漏中间那一件 = 服务端写了档但客户端盘面永远念旧名单 = 本片验收 1 要防的「画了控件没接线」）",
+            "filter.writeTo(root);",
+            "view.magnetChanged();",
+            "markDirty();");
         SimpleAssert.eq(1, countCodeLinesIn(sheet, "filter.writeTo(root);"), "全 handler 落档恰一处（第二处 = 第二份真相）");
         SimpleAssert.eq(1, countCodeLinesIn(sheet, "view.magnetChanged();"), "作废快照恰一处（就在落档之后）");
         // ---- 跳⑧：读数回到格件（同步 getter 重算 → 客户端镜像 → 原位刷格）----
@@ -724,10 +672,8 @@ public final class PocketMagnetFilterTest {
                 methodEnd(driver, tick),
                 "PocketMagnetFilter.readFrom(stack.getTagCompound())"),
             "★跳⑨：驱动读的仍是载体栈根层那一份名单");
-        final java.util.List<String> filt = sourceLinesOrNull(R96_MAGNET_FILTER_FILE);
-        if (filt == null) {
-            System.out.println("[NOTE] 读不到 PocketMagnetFilter.java ⇒ 「写口与执法同根键」【未验】（★不是通过）");
-        } else {
+        final List<String> filt = sourceOrNote(R96_MAGNET_FILTER_FILE, "读不到 PocketMagnetFilter.java ⇒ 「写口与执法同根键」【未验】（★不是通过）");
+        if (filt != null) {
             SimpleAssert.that(
                 countCodeLinesIn(filt, "PocketConstants.MAGNET_FILTER") >= 2,
                 "★读写两侧都走同一枚根键常量（★字符串抄两遍 = 改一处就静默失联）");
@@ -957,8 +903,7 @@ public final class PocketMagnetFilterTest {
         SimpleAssert.eq(2, filter.size(), "★★切到无限制，名单一条都没掉（保留但不生效那条不对称的数据半边）");
         SimpleAssert.that(filter.allows(id, 9), "★NONE ⇒ 名单外也放行（★「不生效」就是这意思）");
         SimpleAssert.that(filter.allows(4101, 0) && filter.allows(4102, 5), "★NONE ⇒ 名单内的同样放行（不是反过来）");
-        final NBTTagCompound root = new NBTTagCompound();
-        filter.writeTo(root);
+        final NBTTagCompound root = writeNbt(filter::writeTo);
         SimpleAssert.that(
             PocketMagnetFilter.readFrom(root)
                 .mode() == PocketMagnetFilter.Mode.NONE,
@@ -984,8 +929,7 @@ public final class PocketMagnetFilterTest {
         SimpleAssert.that(untouched.isDefaultShape(), "★默认三件（NONE + 空 + POCKET）⇒ 一个字节都不必落档");
         untouched.setTarget(PocketMagnetFilter.Target.PLAYER);
         SimpleAssert.that(!untouched.isDefaultShape(), "★只改目标也算「不是默认形状」 ⇒ 必须落档");
-        final NBTTagCompound targetRoot = new NBTTagCompound();
-        untouched.writeTo(targetRoot);
+        final NBTTagCompound targetRoot = writeNbt(untouched::writeTo);
         SimpleAssert.eq(
             PocketMagnetFilter.Target.PLAYER,
             PocketMagnetFilter.readFrom(targetRoot)
@@ -1083,11 +1027,8 @@ public final class PocketMagnetFilterTest {
             "★NONE 那句说明不许只是把标签重念一遍（★「无限制」三个字承载不了「名单还在」这条不对称）");
         SimpleAssert.that(formatLang(zh, noneNote).contains("名单"), "★zh 的 NONE 说明必须念到「名单」（验收 4 原文「保留名单但不生效」的文案落地）");
         // ---- ⑥ 清空 ≠ 切无限制（源码腿：两条腿各自只动该动的东西）----
-        final java.util.List<String> sheet = sourceLinesOrNull(R96_SERVER_HANDLER_FILE);
-        if (sheet == null) {
-            System.out.println("[NOTE] 读不到写口源码 ⇒ 「清空只抹条目」【未验】（★不是通过）");
-            return;
-        }
+        final List<String> sheet = sourceOrNote(R96_SERVER_HANDLER_FILE, "读不到写口源码 ⇒ 「清空只抹条目」【未验】（★不是通过）");
+        if (sheet == null) return;
         final int clear = methodStart(sheet, "boolean performMagnetClearEntries() {");
         SimpleAssert.that(
             clear >= 0 && regionContainsCode(sheet, clear, methodEnd(sheet, clear), "filter.clearEntries()"),
@@ -1290,11 +1231,8 @@ public final class PocketMagnetFilterTest {
      * +1 元素储量键 = 413 → S4 撤配置面板三条静态说明 = 410）。
      */
     private static void magnetPendingRemovedFromMagnetMount() {
-        final java.util.List<String> conf = sourceLinesOrNull(R96_CONFIG_PANEL_FILE);
-        if (conf == null) {
-            System.out.println("[NOTE] 读不到 PocketConfigPanel.java ⇒ ★pending 退场【未验】（★不是通过）");
-            return;
-        }
+        final List<String> conf = sourceOrNote(R96_CONFIG_PANEL_FILE, "读不到 PocketConfigPanel.java ⇒ ★pending 退场【未验】（★不是通过）");
+        if (conf == null) return;
         // ---- 分派表这一侧：磁力与魔法使的挂载段都接的是真控件（★前提：不是「段都没画」的空读数）----
         SimpleAssert.that(
             PocketConfigPanel.sectionsOf(PocketUpgradeType.MAGNET)

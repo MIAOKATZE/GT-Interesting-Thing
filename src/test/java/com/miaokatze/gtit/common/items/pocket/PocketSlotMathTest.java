@@ -5,88 +5,34 @@ package com.miaokatze.gtit.common.items.pocket;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable.Result;
 import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
 import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
-import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
 import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
 import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
 import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
 import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
 import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
-import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
 import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
 
 import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
@@ -295,8 +241,7 @@ public final class PocketSlotMathTest {
         }
         SimpleAssert.that(outOfRangeThrows, "★135 号已不是合法槽位：读它必须越界抛（说明形状真的收成了 135，没被旧档带大）");
         // ③ 写档一律按新形状（旧档的 150 号条目不会复活，Size 也不得写回 150）
-        final NBTTagCompound rewritten = new NBTTagCompound();
-        shrunk.writeTo(rewritten);
+        final NBTTagCompound rewritten = writeNbt(shrunk::writeTo);
         final NBTTagCompound written = rewritten.getCompoundTag(PocketConstants.ITEM_CONTENTS);
         if (itemNbtUsable()) {
             SimpleAssert.eq(207, written.getInteger("Size"), "★写档按新形状 Size=135（旧档的 150 不得被写回去）");
@@ -400,8 +345,7 @@ public final class PocketSlotMathTest {
             "★流体槽上界那一格越界拒收（R78② 后是第 18 格；旧口径合法到 5）");
         SimpleAssert.eq(Boolean.FALSE, config.add(-1, item(-1, 1, 0, "")), "负索引拒收");
 
-        final NBTTagCompound root = new NBTTagCompound();
-        config.writeTo(root);
+        final NBTTagCompound root = writeNbt(config::writeTo);
         final PocketFilterConfig back = PocketFilterConfig.readFrom(root);
         SimpleAssert.eq(5, back.size(), "五条声明往返后条数不变（中栏两条 + 流体两条 + 源质一条）");
         // 逐字段：槽索引 + 载荷 + 种类
@@ -754,8 +698,7 @@ public final class PocketSlotMathTest {
             source.storage()
                 .setStackInSlot(index, stackOf(1, (index % 64) + 1));
         }
-        final NBTTagCompound root = new NBTTagCompound();
-        source.writeTo(root);
+        final NBTTagCompound root = writeNbt(source::writeTo);
         final NBTTagCompound group = root.getCompoundTag(PocketConstants.ITEM_CONTENTS);
         SimpleAssert.that(group != null, "有货的中栏必须落档");
         SimpleAssert.eq(207, group.getInteger("Size"), "★写档一律按新形状（Size=135），旧档的 Size=128/150 只出现在读侧");
@@ -795,19 +738,13 @@ public final class PocketSlotMathTest {
         items.appendTag(far);
         final NBTTagCompound dirtyRoot = new NBTTagCompound();
         dirtyRoot.setTag(PocketConstants.ITEM_CONTENTS, group);
-        boolean rejected = false;
-        try {
-            PocketInventory.readFrom(dirtyRoot);
-        } catch (IllegalStateException expected) {
-            rejected = true;
-        }
-        SimpleAssert.that(rejected, "Out-of-range entries reject loading instead of being discarded");
+        assertThrowsIllegalState(
+            () -> PocketInventory.readFrom(dirtyRoot),
+            "Out-of-range entries reject loading instead of being discarded");
         SimpleAssert.eq(129, items.tagCount(), "Original entries survive rejection");
 
         // ③ 空档不写壳
-        final NBTTagCompound empty = new NBTTagCompound();
-        PocketInventory.readFrom(null)
-            .writeTo(empty);
+        final NBTTagCompound empty = writeNbt(PocketInventory.readFrom(null)::writeTo);
         SimpleAssert.eq(Boolean.FALSE, empty.hasKey(PocketConstants.ITEM_CONTENTS), "空区一律 removeTag");
     }
 
@@ -1288,9 +1225,9 @@ public final class PocketSlotMathTest {
             assertSingleReadoutLine(
                 lang,
                 PocketConfigPanel.READOUT_FREQ_KEY,
-                Integer.valueOf(PocketConstants.CHANNEL_FREQ_SECONDS_MAX),
                 PocketConfigPanel.FREQ_LABEL_WIDTH,
-                "通道面频率档读数");
+                "通道面频率档读数",
+                Integer.valueOf(PocketConstants.CHANNEL_FREQ_SECONDS_MAX));
             // ★R101 魔法使面：三列名单（按钮行在上、名单行在下）——模式名在列宽里 ≤2 行（两行盒）；
             // 状态读数收进按钮的动态 overlay（"开启 / 关闭"本来就是状态位），名单行只念模式名。
             // ★R101.4：名单行按正文 1.0 档量（en 最坏 111px 在 76px 列里折两行，20px 两行盒仍装下）。
@@ -1318,27 +1255,10 @@ public final class PocketSlotMathTest {
         return PocketConfigPanel.panelWidthOf(type) - 2 * PocketConfigPanel.MARGIN;
     }
 
-    /** 单行读数像素账（无格式参数版）：最坏串按正文 1.0 档（★R101.4 起 {@code PocketConfigPanel.BODY_TEXT_SCALE}）折进盒宽必须 ≤ 1 行。 */
-    private static void assertSingleReadoutLine(java.util.List<String> lang, String key, int box, String what) {
-        final int w = residentLogicalWidth(formatLang(lang, key));
-        final int lines = (int) Math.ceil(w * PocketConfigPanel.BODY_TEXT_SCALE / box);
-        SimpleAssert
-            .that(lines <= 1, "★" + what + "一行放得下（键 " + key + " 逻辑宽 " + w + " 盒宽 " + box + " ⇒ " + lines + " 行）");
-    }
-
-    /** 单行读数像素账（单格式参数版，★R101.4 起同按正文 1.0 档量）。 */
-    private static void assertSingleReadoutLine(java.util.List<String> lang, String key, Object argA, int box,
-        String what) {
-        final int w = residentLogicalWidth(formatLang(lang, key, argA));
-        final int lines = (int) Math.ceil(w * PocketConfigPanel.BODY_TEXT_SCALE / box);
-        SimpleAssert
-            .that(lines <= 1, "★" + what + "一行放得下（键 " + key + " 逻辑宽 " + w + " 盒宽 " + box + " ⇒ " + lines + " 行）");
-    }
-
-    /** 单行读数像素账（双格式参数版，★R101.4 起同按正文 1.0 档量）。 */
-    private static void assertSingleReadoutLine(java.util.List<String> lang, String key, Object argA, Object argB,
-        int box, String what) {
-        final int w = residentLogicalWidth(formatLang(lang, key, argA, argB));
+    /** 单行读数像素账（变参版，★R101.4 起按正文 1.0 档 {@code PocketConfigPanel.BODY_TEXT_SCALE} 量）。 */
+    private static void assertSingleReadoutLine(java.util.List<String> lang, String key, int box, String what,
+        Object... args) {
+        final int w = residentLogicalWidth(formatLang(lang, key, args));
         final int lines = (int) Math.ceil(w * PocketConfigPanel.BODY_TEXT_SCALE / box);
         SimpleAssert
             .that(lines <= 1, "★" + what + "一行放得下（键 " + key + " 逻辑宽 " + w + " 盒宽 " + box + " ⇒ " + lines + " 行）");

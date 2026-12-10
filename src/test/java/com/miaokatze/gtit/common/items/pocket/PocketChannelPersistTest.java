@@ -3,90 +3,28 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
 import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
 import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
-import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
 import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
 import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
-import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
-import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
-import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
 import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
 import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
-import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
-import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
 
 import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
@@ -261,11 +199,8 @@ public final class PocketChannelPersistTest {
         SimpleAssert.eq(0, state.remainingBatches(), "不再回满 ⇒ 30 批用尽归零");
         SimpleAssert.eq(PocketChannelState.Mode.NONE, state.mode(), "★无位时归零即回收（stop 分支仍在 ⇒ 常亮不是免死金牌）");
         // ---- 源码半边①：driver 的回满点在批边界、只复用 activate 一个装填口 ----
-        final java.util.List<String> driver = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/channel/PocketChannelDriver.java");
-        if (driver == null) {
-            System.out.println("[NOTE] 读不到 PocketChannelDriver.java ⇒ 「批边界回满」的接线半边【未验】（★不是通过）");
-        } else {
+        final List<String> driver = sourceOrNote("src/main/java/com/miaokatze/gtit/common/items/pocket/channel/PocketChannelDriver.java", "读不到 PocketChannelDriver.java ⇒ 「批边界回满」的接线半边【未验】（★不是通过）");
+        if (driver != null) {
             final int tick = methodStart(
                 driver,
                 "public static void onItemTick(ItemStack stack, World world, EntityPlayer player, int slot, boolean isHeld) {");
@@ -304,11 +239,8 @@ public final class PocketChannelPersistTest {
                 "driver 不自己写批次字段（批次权威只在 PocketChannelState）");
         }
         // ---- 源码半边②：服务端常开支（★R96 S5 整段重写，见下方删除说明）----
-        final java.util.List<String> handler = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketServerHandler.java");
-        if (handler == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketServerHandler.java ⇒ 「performChannelRequest 常开支」的半边【未验】");
-        } else {
+        final List<String> handler = sourceOrNote("src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketServerHandler.java", "读不到 NekoPocketServerHandler.java ⇒ 「performChannelRequest 常开支」的半边【未验】");
+        if (handler != null) {
             // ★★R96 S5（TP-S5 验收 5）本用例的旧钉 <b>已被删除</b>，不是被改弱：
             // 被删的是这三行 + 那两条断言 ——
             // final int ret = firstCodeLineWith(handler, receipt, reqEnd, "return;");
@@ -364,13 +296,9 @@ public final class PocketChannelPersistTest {
 
     private static final String R96_S5_MANAGER = "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketChannelManager.java";
 
-    private static final String R96_S5_ITEM = "src/main/java/com/miaokatze/gtit/common/items/pocket/ItemNekoDimensionPocket.java";
-
     private static final String R96_S5_HANDLER = "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketServerHandler.java";
 
     private static final String R96_S5_BAND = "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketBottomBand.java";
-
-    private static final String R96_S5_PANEL = "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketPanel.java";
 
     private static final String R96_S5_REQUEST_SIG = "void performChannelRequest(PocketChannelState.Mode mode) {";
 
@@ -657,8 +585,8 @@ public final class PocketChannelPersistTest {
             ItemNekoDimensionPocket.isWorkActive(switchedOff),
             "★清掉 work 位 ⇒ 关着开关 + 没在跑 ⇒ 不亮（三态逐条对上）");
         // ---- 半边②（源码）：状态行与 tooltip 共用的那条单源判据也要问"在场" ----
-        final java.util.List<String> panel = sourceLinesOrNull(R96_S5_PANEL);
-        final java.util.List<String> item = sourceLinesOrNull(R96_S5_ITEM);
+        final java.util.List<String> panel = sourceLinesOrNull(R96_POCKET_PANEL_FILE);
+        final java.util.List<String> item = sourceLinesOrNull(R96_POCKET_ITEM_FILE);
         if (panel == null || item == null) {
             System.out.println("[NOTE] 读不到 NekoPocketPanel / ItemNekoDimensionPocket ⇒ B4 的 GUI 半边【未验】（★不是通过）");
             return;

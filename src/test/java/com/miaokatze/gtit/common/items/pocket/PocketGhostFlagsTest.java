@@ -3,90 +3,20 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
-import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
-import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
-import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
 import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
-import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
 import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
-import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
 
 import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
@@ -176,18 +106,17 @@ public final class PocketGhostFlagsTest {
                 .attrAt(item, 2),
             "★replaceFilters 之后 filters().attrAt 仍在（客户端 isItemValid 预测读的就是这份）");
         // ---- ④ 接线形状：面板两条应用点都并入（blob 先并后换；属性包到时同步推进预测那份）----
-        final java.util.List<String> panel = guiPocketSource("NekoPocketPanel.java");
-        if (panel == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketPanel.java ⇒ R1 的接线半边【未验】（★不是通过）");
-            return;
-        }
+        final List<String> panel = guiSourceOrNote("NekoPocketPanel.java", "读不到 NekoPocketPanel.java ⇒ R1 的接线半边【未验】（★不是通过）");
+        if (panel == null) return;
         final int view = methodStart(panel, "private void applyGhostView(String blob) {");
         SimpleAssert.that(view >= 0, "★按签名定位 applyGhostView");
-        final int viewEnd = methodEnd(panel, view);
-        final int mergeAt = firstCodeLineWith(panel, view, viewEnd, "applyFlagsBlob(");
-        final int replaceAt = firstCodeLineWith(panel, view, viewEnd, "replaceFilters(");
-        SimpleAssert
-            .that(mergeAt >= 0 && replaceAt > mergeAt, "★applyGhostView 里位表并入必须排在 replaceFilters 之前（换实例前并入才不会被自己抹掉）");
+        assertCodeOrder(
+            panel,
+            view,
+            methodEnd(panel, view),
+            "★applyGhostView 里位表并入必须排在 replaceFilters 之前（换实例前并入才不会被自己抹掉）",
+            "applyFlagsBlob(",
+            "replaceFilters(");
         final int flagsView = methodStart(panel, "private void applyGhostFlagsView(String blob) {");
         SimpleAssert.that(flagsView >= 0, "★按签名定位 applyGhostFlagsView");
         SimpleAssert.eq(
@@ -386,18 +315,18 @@ public final class PocketGhostFlagsTest {
         final PocketFilterConfig ok = new PocketFilterConfig();
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(PocketGhostRequest.flagRequest(3, Kind.ITEM, gBind), ok).outcome,
+            applyFlag(3, Kind.ITEM, gBind, ok).outcome,
             "B 合法 ⇒ APPLIED");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, ok.attrAt(Kind.ITEM, 3), "B 落的是 attr");
         SimpleAssert.eq(Boolean.FALSE, ok.uploadBlockedAt(Kind.ITEM, 3), "★B 手势不得同时改 P");
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(PocketGhostRequest.flagRequest(3, Kind.ITEM, gMemory), ok).outcome,
+            applyFlag(3, Kind.ITEM, gMemory, ok).outcome,
             "M 合法 ⇒ APPLIED");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_MEMORY, ok.attrAt(Kind.ITEM, 3), "M 换档成功（★互斥单值不是叠加）");
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(PocketGhostRequest.flagRequest(3, Kind.ITEM, gBlock), ok).outcome,
+            applyFlag(3, Kind.ITEM, gBlock, ok).outcome,
             "P 合法 ⇒ APPLIED");
         SimpleAssert.that(ok.uploadBlockedAt(Kind.ITEM, 3), "P 落的是正交位");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_MEMORY, ok.attrAt(Kind.ITEM, 3), "★P 手势不得动 attr（MEMORY 还在）");
@@ -440,10 +369,8 @@ public final class PocketGhostFlagsTest {
             "CAP 四段但 cap 非整数 ⇒ 拒（★同一条槽位/cap 判据没被 FLG 顺带动坏）");
         // ---- ⑤ 同一格反复同一手势：撤销 → 再挂，两次都是 APPLIED（★不得 UNCHANGED 也不得 REJECTED）----
         final PocketFilterConfig loop = new PocketFilterConfig();
-        final PocketGhostRequest.Decision first = PocketGhostRequest
-            .apply(PocketGhostRequest.flagRequest(9, Kind.ITEM, gBind), loop);
-        final PocketGhostRequest.Decision second = PocketGhostRequest
-            .apply(PocketGhostRequest.flagRequest(9, Kind.ITEM, gBind), loop);
+        final PocketGhostRequest.Decision first = applyFlag(9, Kind.ITEM, gBind, loop);
+        final PocketGhostRequest.Decision second = applyFlag(9, Kind.ITEM, gBind, loop);
         SimpleAssert.eq(PocketGhostRequest.Outcome.APPLIED, first.outcome, "第一次挂 ⇒ APPLIED");
         SimpleAssert.eq(PocketGhostRequest.Outcome.APPLIED, second.outcome, "★第二次（撤销）也是 APPLIED：撤销不是「没变化」");
         SimpleAssert.eq(Kind.ITEM, second.kind, "Decision 带回区域（面板据此刷那一格的虚化）");
@@ -452,16 +379,14 @@ public final class PocketGhostFlagsTest {
         SimpleAssert.eq(0, loop.flagEntryCount(), "★撤干净 ⇒ 条目数为 0 ⇒ 写档侧回到旧形状（成对门禁的另一半）");
         // ---- ⑥ P 连按两次回到原值（★翻转不是"只挂不撤"的读数复述）----
         final PocketFilterConfig flip = new PocketFilterConfig();
-        PocketGhostRequest.apply(PocketGhostRequest.flagRequest(2, Kind.FLUID, gBlock), flip);
+        applyFlag(2, Kind.FLUID, gBlock, flip);
         SimpleAssert.that(flip.uploadBlockedAt(Kind.FLUID, 2), "第一次 ⇒ on");
-        PocketGhostRequest.apply(PocketGhostRequest.flagRequest(2, Kind.FLUID, gBlock), flip);
+        applyFlag(2, Kind.FLUID, gBlock, flip);
         SimpleAssert.eq(Boolean.FALSE, flip.uploadBlockedAt(Kind.FLUID, 2), "第二次 ⇒ off");
         SimpleAssert.eq(0, flip.flagEntryCount(), "★off 之后不留条目（否则 P 撤了还在写档）");
         // ---- ⑦ 三条 C2S 出口共用一条通道（★零新动作码、零新同步键的静态面）----
-        final java.util.List<String> panel = guiPocketSource("NekoPocketPanel.java");
-        if (panel == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketPanel.java ⇒「FLG 复用 SYNC_GHOST_REQUEST」的接线半边【未验】（★不是通过）");
-        } else {
+        final List<String> panel = guiSourceOrNote("NekoPocketPanel.java", "读不到 NekoPocketPanel.java ⇒「FLG 复用 SYNC_GHOST_REQUEST」的接线半边【未验】（★不是通过）");
+        if (panel != null) {
             final int start = methodStart(
                 panel,
                 "boolean requestGhostFlag(PocketFilterConfig.Kind kind, int slotIndex, String gesture) {");
@@ -496,8 +421,7 @@ public final class PocketGhostFlagsTest {
                 final int expected = gesture == 0 ? bind : memory;
                 final PocketFilterConfig cfg = new PocketFilterConfig();
                 final RecordingPayloads payloads = new RecordingPayloads("");
-                final PocketGhostRequest.Decision decision = PocketGhostRequest
-                    .apply(PocketGhostRequest.flagRequest(4, kind, letter), cfg, null, payloads);
+                final PocketGhostRequest.Decision decision = applyFlag(4, kind, letter, cfg, null, payloads);
                 SimpleAssert.eq(
                     PocketGhostRequest.Outcome.APPLIED,
                     decision.outcome,
@@ -519,10 +443,7 @@ public final class PocketGhostFlagsTest {
         final PocketFilterConfig legacy = new PocketFilterConfig();
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(
-                PocketGhostRequest.flagRequest(0, Kind.ITEM, PocketConstants.GHOST_FLAG_BIND),
-                legacy,
-                null).outcome,
+            applyFlag(0, Kind.ITEM, PocketConstants.GHOST_FLAG_BIND, legacy, null).outcome,
             "三参形态：FLG 仍生效");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, legacy.attrAt(Kind.ITEM, 0), "attr 照落");
         SimpleAssert.eq(null, legacy.at(Kind.ITEM, 0), "★载荷照旧为空（三参与四参在「格内空」这一档同行为）");
@@ -531,10 +452,7 @@ public final class PocketGhostFlagsTest {
         final RecordingPayloads neverAsked = new RecordingPayloads("i:2621:0:");
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(
-                PocketGhostRequest.flagRequest(6, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK),
-                onlyP,
-                null,
+            applyFlag(6, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK, onlyP, null,
                 neverAsked).outcome,
             "alt+右 在空格上合法");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_NONE, onlyP.attrAt(Kind.ITEM, 6), "★P 不携带内容 ⇒ attr 仍是 NONE");
@@ -549,8 +467,7 @@ public final class PocketGhostFlagsTest {
         SimpleAssert
             .eq("P", PocketGhostRequest.uploadBlockBadgeText(onlyP.uploadBlockedAt(Kind.ITEM, 6)), "只有 P 的格画绿 P");
         // ---- ④ pending 态的载荷表形状必须与"根本没有这一格"同形（★旧档零污染）----
-        final NBTTagCompound root = new NBTTagCompound();
-        onlyP.writeTo(root);
+        final NBTTagCompound root = writeNbt(onlyP::writeTo);
         final NBTTagCompound domain = root.getCompoundTag(PocketConstants.FILTERS);
         SimpleAssert.eq(
             0,
@@ -581,7 +498,7 @@ public final class PocketGhostFlagsTest {
         final RecordingPayloads payloads = new RecordingPayloads(itemKey);
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(PocketGhostRequest.flagRequest(9, Kind.ITEM, gBind), cfg, null, payloads).outcome,
+            applyFlag(9, Kind.ITEM, gBind, cfg, null, payloads).outcome,
             "中键 = 建档（旧 alt+左 的语义迁到这里）");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, cfg.attrAt(Kind.ITEM, 9), "attr 落了");
         SimpleAssert.that(cfg.at(Kind.ITEM, 9) != null, "★载荷也落了（用户原话「格内有物就按那个东西记」）");
@@ -594,8 +511,7 @@ public final class PocketGhostFlagsTest {
         // ---- ② 已有载荷 ⇒ 不再问、不覆盖 ----
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest
-                .apply(PocketGhostRequest.flagRequest(9, Kind.ITEM, gMemory), cfg, null, payloads).outcome,
+            applyFlag(9, Kind.ITEM, gMemory, cfg, null, payloads).outcome,
             "同格再挂 MEMORY ⇒ 换档");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_MEMORY, cfg.attrAt(Kind.ITEM, 9), "换档成功");
         SimpleAssert.eq(
@@ -607,10 +523,7 @@ public final class PocketGhostFlagsTest {
         // ---- ③ 外来/解不出的键 ⇒ attr 照落，载荷停在 pending（★不猜）----
         for (String junk : new String[] { "", null, "junk", "z:1", "i", "e:essentia", "x:1:2:AAA", "i:1:2:3|4" }) {
             final PocketFilterConfig pending = new PocketFilterConfig();
-            final PocketGhostRequest.Decision decision = PocketGhostRequest.apply(
-                PocketGhostRequest.flagRequest(11, Kind.ITEM, gBind),
-                pending,
-                null,
+            final PocketGhostRequest.Decision decision = applyFlag(11, Kind.ITEM, gBind, pending, null,
                 new RecordingPayloads(junk));
             SimpleAssert
                 .eq(PocketGhostRequest.Outcome.APPLIED, decision.outcome, "★键解不出也不能把属性手势本身弄成 REJECTED（" + junk + "）");
@@ -623,15 +536,14 @@ public final class PocketGhostFlagsTest {
         hostile.hostile = true;
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(PocketGhostRequest.flagRequest(12, Kind.ITEM, gBind), boom, null, hostile).outcome,
+            applyFlag(12, Kind.ITEM, gBind, boom, null, hostile).outcome,
             "★注入口抛 ⇒ 仍然 APPLIED（内容读取碰注册表，桩件与真实档都可能抛）");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, boom.attrAt(Kind.ITEM, 12), "属性已经落了，不因抛异常回退");
         SimpleAssert.eq(null, boom.at(Kind.ITEM, 12), "载荷这一次不要它");
         // ---- ⑤ 撤属性 ⇒ 载荷随解绑一起撤（★留一条载荷就是玩家眼里"我没清掉的需求"）----
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest
-                .apply(PocketGhostRequest.flagRequest(9, Kind.ITEM, gMemory), cfg, null, payloads).outcome,
+            applyFlag(9, Kind.ITEM, gMemory, cfg, null, payloads).outcome,
             "MEMORY + alt+左 ⇒ 撤销 attr");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_NONE, cfg.attrAt(Kind.ITEM, 9), "attr 回 NONE");
         SimpleAssert.eq(null, cfg.at(Kind.ITEM, 9), "★载荷一起撤（回到「普通格」）");
@@ -641,14 +553,11 @@ public final class PocketGhostFlagsTest {
         final RecordingPayloads pAsked = new RecordingPayloads(itemKey);
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(PocketGhostRequest.flagRequest(9, Kind.ITEM, gBind), pOnly, null, pAsked).outcome,
+            applyFlag(9, Kind.ITEM, gBind, pOnly, null, pAsked).outcome,
             "前置：先挂 BIND + 落载荷");
         SimpleAssert.that(pOnly.at(Kind.ITEM, 9) != null, "前置：载荷在场");
         final int queriesBefore = pAsked.queries;
-        PocketGhostRequest.apply(
-            PocketGhostRequest.flagRequest(9, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK),
-            pOnly,
-            null,
+        applyFlag(9, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK, pOnly, null,
             pAsked);
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, pOnly.attrAt(Kind.ITEM, 9), "★P 不动 attr");
         SimpleAssert.eq(
@@ -662,10 +571,7 @@ public final class PocketGhostFlagsTest {
         final PocketFilterConfig fluid = new PocketFilterConfig();
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(
-                PocketGhostRequest.flagRequest(3, Kind.FLUID, gBind),
-                fluid,
-                null,
+            applyFlag(3, Kind.FLUID, gBind, fluid, null,
                 new RecordingPayloads(PocketFilterConfig.fluidKey("lava"))).outcome,
             "流体列中键建档");
         SimpleAssert.that(fluid.at(Kind.FLUID, 3) instanceof PocketFilterConfig.FluidFilter, "落的是流体声明（★区域由键自己决定）");
@@ -680,28 +586,20 @@ public final class PocketGhostFlagsTest {
         final int cell = store.cellOf("aer");
         SimpleAssert.that(cell >= 0, "前置：桩件源质已占一格");
         final PocketFilterConfig wrongOwner = new PocketFilterConfig();
-        final PocketGhostRequest.Decision mismatched = PocketGhostRequest.apply(
-            PocketGhostRequest.flagRequest(cell, Kind.ESSENCE, gBind),
-            wrongOwner,
-            store,
+        final PocketGhostRequest.Decision mismatched = applyFlag(cell, Kind.ESSENCE, gBind, wrongOwner, store,
             new RecordingPayloads(PocketFilterConfig.essenceKey("essentia", "ignis")));
         SimpleAssert.eq(PocketGhostRequest.Outcome.APPLIED, mismatched.outcome, "★归属不符也不毁掉属性手势本身");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, wrongOwner.attrAt(Kind.ESSENCE, cell), "attr 落了");
         SimpleAssert.eq(null, wrongOwner.at(Kind.ESSENCE, cell), "★载荷被归属对账挡下（不是「ignis」这种不属于本格的声明）");
         SimpleAssert.eq(0, store.get("ignis"), "★也没因此给盘凭空造出一格 ignis 归属");
         final PocketFilterConfig rightOwner = new PocketFilterConfig();
-        PocketGhostRequest.apply(
-            PocketGhostRequest.flagRequest(cell, Kind.ESSENCE, gBind),
-            rightOwner,
-            store,
+        applyFlag(cell, Kind.ESSENCE, gBind, rightOwner, store,
             new RecordingPayloads(PocketFilterConfig.essenceKey("essentia", "aer")));
         SimpleAssert.that(rightOwner.at(Kind.ESSENCE, cell) != null, "★同 tag ⇒ 属性 + 载荷一次写全");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, rightOwner.attrAt(Kind.ESSENCE, cell), "attr 同场");
         // ---- ⑨ ★生产读数口按区域分支（不读声明样本、不自造第二种键）----
-        final java.util.List<String> handler = guiPocketSource("NekoPocketServerHandler.java");
-        if (handler == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketServerHandler.java ⇒「ghostPayloadAt 按区域读真值」的接线半边【未验】（★不是通过）");
-        } else {
+        final List<String> handler = guiSourceOrNote("NekoPocketServerHandler.java", "读不到 NekoPocketServerHandler.java ⇒「ghostPayloadAt 按区域读真值」的接线半边【未验】（★不是通过）");
+        if (handler != null) {
             final int start = methodStart(
                 handler,
                 "String ghostPayloadAt(PocketFilterConfig.Kind kind, int slotIndex) {");
@@ -731,8 +629,7 @@ public final class PocketGhostFlagsTest {
     private static void ghostFlagsPersistencePairwise() {
         // ---- 半边 A：旧形状消失（★无属性 ⇒ 域里根本没有 flags 键）----
         final PocketFilterConfig bare = new PocketFilterConfig();
-        final NBTTagCompound bareRoot = new NBTTagCompound();
-        bare.writeTo(bareRoot);
+        final NBTTagCompound bareRoot = writeNbt(bare::writeTo);
         final NBTTagCompound bareDomain = bareRoot.getCompoundTag(PocketConstants.FILTERS);
         SimpleAssert.eq(
             Boolean.FALSE,
@@ -741,8 +638,7 @@ public final class PocketGhostFlagsTest {
         // ---- 半边 B：正控（同一条判据在"真挂了属性"的档上必须为 true，否则 A 是空转）----
         final PocketFilterConfig flagged = new PocketFilterConfig();
         flagged.setAttr(Kind.ITEM, 7, PocketConstants.GHOST_ATTR_BIND);
-        final NBTTagCompound flaggedRoot = new NBTTagCompound();
-        flagged.writeTo(flaggedRoot);
+        final NBTTagCompound flaggedRoot = writeNbt(flagged::writeTo);
         SimpleAssert.that(
             flaggedRoot.getCompoundTag(PocketConstants.FILTERS)
                 .hasKey(PocketConstants.FILTER_FLAGS),
@@ -758,8 +654,7 @@ public final class PocketGhostFlagsTest {
         mixed.setUploadBlocked(Kind.ESSENCE, 12, true);
         mixed.setUploadBlocked(Kind.ITEM, 40, true); // ★只有 P、没有 attr 的一格
         mixed.add(40, new PocketFilterConfig.ItemFilter(40, 2621, 0, ""));
-        final NBTTagCompound mixedRoot = new NBTTagCompound();
-        mixed.writeTo(mixedRoot);
+        final NBTTagCompound mixedRoot = writeNbt(mixed::writeTo);
         final PocketFilterConfig back = PocketFilterConfig.readFrom(mixedRoot);
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, back.attrAt(Kind.ITEM, 7), "中栏 BIND 往返");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_MEMORY, back.attrAt(Kind.FLUID, 3), "流体 MEMORY 往返");
@@ -820,40 +715,18 @@ public final class PocketGhostFlagsTest {
         SimpleAssert.eq(Boolean.FALSE, legacyBack.uploadBlockedAt(Kind.ITEM, 20), "旧档那一格不拦上传");
         SimpleAssert.that(legacyBack.at(Kind.ITEM, 20) != null, "★旧档的载荷一条不掉（第四枚列表缺键不得波及三枚载荷列表）");
         // ---- 半边 F：越界/陌生条目丢弃 ⇒ 按"无属性"处理，★宁可少读也不臆造 ----
-        final NBTTagCompound junkRoot = new NBTTagCompound();
-        final NBTTagCompound junkDomain = new NBTTagCompound();
-        final NBTTagList junkFlags = new NBTTagList();
-        for (Object[] row : new Object[][] {
-            { "ITEM", Integer.valueOf(999), Integer.valueOf(PocketConstants.GHOST_ATTR_BIND) },
-            { "BOGUS", Integer.valueOf(0), Integer.valueOf(PocketConstants.GHOST_ATTR_MEMORY) },
-            { "", Integer.valueOf(0), Integer.valueOf(PocketConstants.GHOST_ATTR_BIND) },
-            { "FLUID", Integer.valueOf(36), Integer.valueOf(PocketConstants.GHOST_ATTR_MEMORY) },
-            { "ESSENCE", Integer.valueOf(PocketConstants.GHOST_ESSENCE_SLOT_LIMIT),
-                Integer.valueOf(PocketConstants.GHOST_ATTR_BIND) } }) {
-            final NBTTagCompound junk = new NBTTagCompound();
-            junk.setString(PocketConstants.FILTER_FLAG_KIND, (String) row[0]);
-            junk.setInteger(PocketConstants.FILTER_SLOT, ((Integer) row[1]).intValue());
-            junk.setInteger(PocketConstants.FILTER_ATTR, ((Integer) row[2]).intValue());
-            junkFlags.appendTag(junk);
-        }
-        junkDomain.setTag(PocketConstants.FILTER_FLAGS, junkFlags);
-        junkRoot.setTag(PocketConstants.FILTERS, junkDomain);
-        final PocketFilterConfig junkBack = PocketFilterConfig.readFrom(junkRoot);
+        final PocketFilterConfig junkBack = PocketFilterConfig.readFrom(
+            filterFlagsNbt(
+                flagEntry("ITEM", 999, PocketConstants.GHOST_ATTR_BIND, 0),
+                flagEntry("BOGUS", 0, PocketConstants.GHOST_ATTR_MEMORY, 0),
+                flagEntry("", 0, PocketConstants.GHOST_ATTR_BIND, 0),
+                flagEntry("FLUID", 36, PocketConstants.GHOST_ATTR_MEMORY, 0),
+                flagEntry("ESSENCE", PocketConstants.GHOST_ESSENCE_SLOT_LIMIT, PocketConstants.GHOST_ATTR_BIND, 0)));
         SimpleAssert.eq(0, junkBack.flagEntryCount(), "★五条越界/陌生条目全丢（臆造成「有属性」会凭空拦掉玩家的上传与落位）");
         SimpleAssert.that(junkBack.hasNoFlags(), "同上 ⇒ 位表仍为空");
         // attr 值越界但区域与槽号合法 ⇒ 归一成 NONE，★不丢整条（P 那一半可能还在）
-        final NBTTagCompound clampRoot = new NBTTagCompound();
-        final NBTTagCompound clampDomain = new NBTTagCompound();
-        final NBTTagList clampFlags = new NBTTagList();
-        final NBTTagCompound clampEntry = new NBTTagCompound();
-        clampEntry.setString(PocketConstants.FILTER_FLAG_KIND, Kind.ITEM.name());
-        clampEntry.setInteger(PocketConstants.FILTER_SLOT, 3);
-        clampEntry.setInteger(PocketConstants.FILTER_ATTR, 99);
-        clampEntry.setInteger(PocketConstants.FILTER_UPLOAD_BLOCK, 1);
-        clampFlags.appendTag(clampEntry);
-        clampDomain.setTag(PocketConstants.FILTER_FLAGS, clampFlags);
-        clampRoot.setTag(PocketConstants.FILTERS, clampDomain);
-        final PocketFilterConfig clampBack = PocketFilterConfig.readFrom(clampRoot);
+        final PocketFilterConfig clampBack = PocketFilterConfig
+            .readFrom(filterFlagsNbt(flagEntry(Kind.ITEM.name(), 3, 99, 1)));
         SimpleAssert
             .eq(PocketConstants.GHOST_ATTR_NONE, clampBack.attrAt(Kind.ITEM, 3), "★attr 越界值读档归一成 NONE（不钳到最近的一档）");
         SimpleAssert.that(clampBack.uploadBlockedAt(Kind.ITEM, 3), "★同条的 P 仍生效（一条坏值不许连坐另一个位）");
@@ -1069,10 +942,8 @@ public final class PocketGhostFlagsTest {
         // ★R100 片 F 翻新：三份逐字同形的 private drawBadge 收拢进共享助手 PocketBadgeDrawer
         // ⇒ 早退判据改钉单点（助手文件：空文本早退 + 恰一份绘制体），格件侧改钉「确实接了助手」
         // （L/P 两次调用各就位；旧的逐格 text.isEmpty() 读数随三份同形体一起退役）。
-        final java.util.List<String> drawer = guiPocketSource("PocketBadgeDrawer.java");
-        if (drawer == null) {
-            System.out.println("[NOTE] 读不到 PocketBadgeDrawer.java ⇒「角标空文本即不画」的单源半边【未验】（★不是通过）");
-        } else {
+        final List<String> drawer = guiSourceOrNote("PocketBadgeDrawer.java", "读不到 PocketBadgeDrawer.java ⇒「角标空文本即不画」的单源半边【未验】（★不是通过）");
+        if (drawer != null) {
             SimpleAssert.that(
                 countCodeLinesIn(drawer, "text.isEmpty()") >= 1,
                 "★共享角标绘制体必须对空文本早退（读不到 ⇒ 所谓「不绘制」只是传了个空串给 drawText）");
@@ -1100,11 +971,8 @@ public final class PocketGhostFlagsTest {
             SimpleAssert.that(countCodeLinesIn(lines, "capReadout(") >= 1, "★同一条「空即不画」的家族：cap 读数也在这三组格件上");
         }
         // ---- ⑦ ★attr 的读数只能来自服务端同步（客户端不得自己从载荷推一个出来画图）----
-        final java.util.List<String> panel = guiPocketSource("NekoPocketPanel.java");
-        if (panel == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketPanel.java ⇒「双源 accessor」的半边【未验】（★不是通过）");
-            return;
-        }
+        final List<String> panel = guiSourceOrNote("NekoPocketPanel.java", "读不到 NekoPocketPanel.java ⇒「双源 accessor」的半边【未验】（★不是通过）");
+        if (panel == null) return;
         SimpleAssert.that(
             textMatches(
                 panel,
@@ -1147,8 +1015,7 @@ public final class PocketGhostFlagsTest {
             for (String foreign : new String[] { foreignFluid, foreignEssence }) {
                 final PocketFilterConfig cfg = new PocketFilterConfig();
                 final RecordingPayloads payloads = new RecordingPayloads(foreign);
-                final PocketGhostRequest.Decision decision = PocketGhostRequest
-                    .apply(PocketGhostRequest.flagRequest(slot, Kind.ITEM, gesture), cfg, null, payloads);
+                final PocketGhostRequest.Decision decision = applyFlag(slot, Kind.ITEM, gesture, cfg, null, payloads);
                 SimpleAssert.eq(
                     PocketGhostRequest.Outcome.REJECTED,
                     decision.outcome,
@@ -1169,10 +1036,7 @@ public final class PocketGhostFlagsTest {
         final String itemKey = PocketFilterConfig.itemKey(2621, 7, "AAA");
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(
-                PocketGhostRequest.flagRequest(slot, Kind.ITEM, gBind),
-                okCfg,
-                null,
+            applyFlag(slot, Kind.ITEM, gBind, okCfg, null,
                 new RecordingPayloads(itemKey)).outcome,
             "★同区合法键仍 APPLIED（成对：只钉「拒」不钉「放」，门坏了也读绿）");
         SimpleAssert.eq(PocketConstants.GHOST_ATTR_BIND, okCfg.attrAt(Kind.ITEM, slot), "attr 落了");
@@ -1184,10 +1048,7 @@ public final class PocketGhostFlagsTest {
             "键逐字落地");
         // ---- ③ 解不开的杂键【不是】跨区键：attr 照落、载荷停 pending（与 R91-B 用例③分家）----
         final PocketFilterConfig junkCfg = new PocketFilterConfig();
-        final PocketGhostRequest.Decision junked = PocketGhostRequest.apply(
-            PocketGhostRequest.flagRequest(slot, Kind.ITEM, gBind),
-            junkCfg,
-            null,
+        final PocketGhostRequest.Decision junked = applyFlag(slot, Kind.ITEM, gBind, junkCfg, null,
             new RecordingPayloads("junk:not:parseable"));
         SimpleAssert
             .eq(PocketGhostRequest.Outcome.APPLIED, junked.outcome, "★解不出的键没有可比对的 kind ⇒ 不得被硬校验顺带毁掉属性手势本身（R91-⑤ 共同规则）");
@@ -1199,10 +1060,7 @@ public final class PocketGhostFlagsTest {
         final int essenceCell = store.cellOf("aer");
         SimpleAssert.that(essenceCell >= 0, "前置：桩件源质已占一格");
         final PocketFilterConfig essenceCfg = new PocketFilterConfig();
-        final PocketGhostRequest.Decision essenceForged = PocketGhostRequest.apply(
-            PocketGhostRequest.flagRequest(essenceCell, Kind.ESSENCE, gBind),
-            essenceCfg,
-            store,
+        final PocketGhostRequest.Decision essenceForged = applyFlag(essenceCell, Kind.ESSENCE, gBind, essenceCfg, store,
             new RecordingPayloads(itemKey));
         SimpleAssert
             .eq(PocketGhostRequest.Outcome.REJECTED, essenceForged.outcome, "★源质格上伪造物品键 ⇒ 整条拒（不写、不猜；物品声明永远不该出现在 e 区）");
@@ -1217,10 +1075,7 @@ public final class PocketGhostFlagsTest {
         final RecordingPayloads pPayloads = new RecordingPayloads(foreignFluid);
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.APPLIED,
-            PocketGhostRequest.apply(
-                PocketGhostRequest.flagRequest(slot, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK),
-                pCfg,
-                null,
+            applyFlag(slot, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK, pCfg, null,
                 pPayloads).outcome,
             "P 手势合法（它根本不解载荷）");
         SimpleAssert.eq(0, pPayloads.queries, "★P 支一次都不问载荷 ⇒ kind 校验对 P 天然零触发");
@@ -1247,8 +1102,7 @@ public final class PocketGhostFlagsTest {
                 PocketConstants.GHOST_FLAG_UPLOAD_BLOCK }) {
                 final PocketFilterConfig filters = new PocketFilterConfig();
                 filters.setAttr(Kind.ITEM, 7, attr);
-                final PocketGhostRequest.Decision d = PocketGhostRequest
-                    .apply(PocketGhostRequest.flagRequest(7, Kind.ITEM, gesture), filters);
+                final PocketGhostRequest.Decision d = applyFlag(7, Kind.ITEM, gesture, filters);
                 SimpleAssert.eq(
                     PocketGhostRequest.Outcome.APPLIED,
                     d.outcome,
@@ -1263,18 +1117,13 @@ public final class PocketGhostFlagsTest {
             filters.setUploadBlocked(Kind.ITEM, 7, blocked);
             SimpleAssert.eq(
                 PocketGhostRequest.Outcome.APPLIED,
-                PocketGhostRequest.apply(
-                    PocketGhostRequest.flagRequest(7, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK),
-                    filters).outcome,
+                applyFlag(7, Kind.ITEM, PocketConstants.GHOST_FLAG_UPLOAD_BLOCK, filters).outcome,
                 "★P 恒翻转 ⇒ blocked=" + blocked + " 也 APPLIED（矩阵补全：P 没有等值档）");
         }
         SimpleAssert.eq(0, unchangedHits, "★整张合法矩阵里 UNCHANGED 出洞数 = 0（正是 R91-r 反推的结论，现在可执行）");
         // ---- ② 源码半边：兜底支在场 + 标注在场 + 与 applyCap 复核支同形 ----
-        final java.util.List<String> request = guiPocketSource("PocketGhostRequest.java");
-        if (request == null) {
-            System.out.println("[NOTE] 读不到 PocketGhostRequest.java ⇒ R91-r 半边【未验】（★不是通过）");
-            return;
-        }
+        final List<String> request = guiSourceOrNote("PocketGhostRequest.java", "读不到 PocketGhostRequest.java ⇒ R91-r 半边【未验】（★不是通过）");
+        if (request == null) return;
         final int flag = methodStart(
             request,
             "private static Decision applyFlag(int slotIndex, String letter, String gesture, PocketFilterConfig filters,");
@@ -1290,4 +1139,18 @@ public final class PocketGhostFlagsTest {
         SimpleAssert.eq(0, region.contains("TODO") ? 1 : 0, "★不许留 TODO 尸替代标注");
     }
 
+    private static PocketGhostRequest.Decision applyFlag(int slot, Kind kind, String gesture,
+        PocketFilterConfig cfg) {
+        return PocketGhostRequest.apply(PocketGhostRequest.flagRequest(slot, kind, gesture), cfg);
+    }
+
+    private static PocketGhostRequest.Decision applyFlag(int slot, Kind kind, String gesture,
+        PocketFilterConfig cfg, PocketEssenceStore essence) {
+        return PocketGhostRequest.apply(PocketGhostRequest.flagRequest(slot, kind, gesture), cfg, essence);
+    }
+
+    private static PocketGhostRequest.Decision applyFlag(int slot, Kind kind, String gesture,
+        PocketFilterConfig cfg, PocketEssenceStore essence, PocketGhostRequest.PayloadSource payloads) {
+        return PocketGhostRequest.apply(PocketGhostRequest.flagRequest(slot, kind, gesture), cfg, essence, payloads);
+    }
 }
