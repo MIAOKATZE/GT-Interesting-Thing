@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -10,10 +12,6 @@ import java.util.Arrays;
 
 /** 在独立 JVM 中验证普通导航落盘、稳定 ID 和编辑导航隔离。 */
 public final class NekoNavigationMemoryTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     public static void main(String[] args) throws Exception {
         if (args.length == 0) {

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gift;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +14,7 @@ import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.miaokatzecore.api.io.AtomicFilePublisher;
 
 public final class GiftHostPlayerFileTest {
@@ -38,8 +41,7 @@ public final class GiftHostPlayerFileTest {
             info.playerTag = new NBTTagCompound();
             host.hostPlayerData = new NBTTagCompound();
             NBTTagCompound oldInfo = info.playerTag, oldHost = host.hostPlayerData;
-            Field world = Info.class.getDeclaredField("playerTag");
-            world.setAccessible(true);
+            Field world = ReflectTestHelper.field(Info.class, "playerTag");
             Field hostField = GiftHostPlayerFile.findHostField(Host.class);
             NBTTagCompound player = new NBTTagCompound();
             player.setString("inventory-and-receipt", "same-commit");
@@ -101,7 +103,4 @@ public final class GiftHostPlayerFileTest {
         }
     }
 
-    private static void check(boolean pass, String message) {
-        if (!pass) throw new AssertionError(message);
-    }
 }

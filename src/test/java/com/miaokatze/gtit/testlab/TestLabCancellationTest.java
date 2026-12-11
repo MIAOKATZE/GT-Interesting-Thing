@@ -6,6 +6,8 @@ package com.miaokatze.gtit.testlab;
 import java.lang.reflect.Field;
 import java.util.Deque;
 
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
+
 /** Exercises cancellation of the real scheduler without constructing a world or mirroring business logic. */
 public final class TestLabCancellationTest {
 
@@ -75,8 +77,7 @@ public final class TestLabCancellationTest {
     }
 
     private static Field field(String name) throws Exception {
-        Field field = TestLabRuntime.class.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(TestLabRuntime.class, name);
         return field;
     }
 }

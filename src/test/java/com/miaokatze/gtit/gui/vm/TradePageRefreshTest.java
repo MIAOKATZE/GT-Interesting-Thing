@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -10,6 +12,7 @@ import java.util.List;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplay;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.NekoPageConfig;
 import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
@@ -20,10 +23,6 @@ import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 
 /** 标签增删后的选择、分页与同步注册表回归，无 Minecraft GUI 实机依赖。 */
 public final class TradePageRefreshTest {
-
-    private static void check(boolean result, String message) {
-        if (!result) throw new AssertionError(message);
-    }
 
     private static List<NekoTradeCategory> categories(int... ids) {
         List<NekoTradeCategory> result = new ArrayList<>();
@@ -82,8 +81,7 @@ public final class TradePageRefreshTest {
         check(NekoPageRegistry.getVersion() > before, "删除空页和更名必须改变注册表版本");
         check(snapshot.size() == 2 && NekoPageRegistry.getPageCount() == 1, "同步后旧快照不被修改");
         check("renamed".equals(NekoPageRegistry.getPageName(1)), "更名即时应用到注册表");
-        java.lang.reflect.Method reload = TradePage.class.getDeclaredMethod("loadTradeCategories");
-        reload.setAccessible(true);
+        java.lang.reflect.Method reload = ReflectTestHelper.method(TradePage.class, "loadTradeCategories");
         reload.invoke(tradePage);
         check(
             tradePage.getTradeCategories()
@@ -92,10 +90,9 @@ public final class TradePageRefreshTest {
         before = NekoPageRegistry.getVersion();
         NekoPageRegistry.applySyncedPages(null);
         check(NekoPageRegistry.getVersion() == before, "无效同步不能产生虚假修订");
-        java.lang.reflect.Field pendingTab = TradePage.class.getDeclaredField("pendingTabId");
-        pendingTab.setAccessible(true);
-        java.lang.reflect.Method updateSelectedCategory = TradePage.class.getDeclaredMethod("updateSelectedCategory");
-        updateSelectedCategory.setAccessible(true);
+        java.lang.reflect.Field pendingTab = ReflectTestHelper.field(TradePage.class, "pendingTabId");
+        java.lang.reflect.Method updateSelectedCategory = ReflectTestHelper
+            .method(TradePage.class, "updateSelectedCategory");
         pendingTab.set(tradePage, 27);
         updateSelectedCategory.invoke(tradePage);
         check(
@@ -134,8 +131,7 @@ public final class TradePageRefreshTest {
             tradePage.getTradeCategories()
                 .equals(categories(-1, -400001)),
             "Default navigation contains only the base source, not optional presets");
-        java.lang.reflect.Field scope = TradePage.class.getDeclaredField("tradeScope");
-        scope.setAccessible(true);
+        java.lang.reflect.Field scope = ReflectTestHelper.field(TradePage.class, "tradeScope");
         scope.setInt(tradePage, TradePage.SCOPE_CUSTOM);
         reload.invoke(tradePage);
         check(

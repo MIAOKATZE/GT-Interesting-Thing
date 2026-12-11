@@ -74,9 +74,11 @@ public final class InfinityExactStockPropertyTest {
                     case "copy":
                         return stubStack(id, count[0]);
                     case "isSameType":
-                        return args[0] != null && args[0].toString().startsWith("Stub(" + id + ":");
+                        return args[0] != null && args[0].toString()
+                            .startsWith("Stub(" + id + ":");
                     case "equals":
-                        return args[0] != null && args[0].toString().startsWith("Stub(" + id + ":");
+                        return args[0] != null && args[0].toString()
+                            .startsWith("Stub(" + id + ":");
                     case "hashCode":
                         return id.hashCode();
                     case "toString":
@@ -129,9 +131,11 @@ public final class InfinityExactStockPropertyTest {
             LONG_MAX.subtract(BigInteger.ONE),
             LONG_MAX,
             LONG_MAX.add(BigInteger.ONE),
-            BigInteger.ONE.shiftLeft(126).subtract(BigInteger.ONE),
+            BigInteger.ONE.shiftLeft(126)
+                .subtract(BigInteger.ONE),
             BigInteger.ONE.shiftLeft(126),
-            BigInteger.ONE.shiftLeft(189).subtract(BigInteger.ONE),
+            BigInteger.ONE.shiftLeft(189)
+                .subtract(BigInteger.ONE),
             BigInteger.ONE.shiftLeft(189),
             BigInteger.ONE.shiftLeft(252));
         final Arbitrary<BigInteger> small = Arbitraries.bigIntegers()
@@ -146,65 +150,79 @@ public final class InfinityExactStockPropertyTest {
 
     @Provide
     Arbitrary<Long> boundaryLongRequests() {
-        final Arbitrary<Long> edges = Arbitraries.of(
-            0L,
-            1L,
-            2L,
-            64L,
-            (long) Integer.MAX_VALUE,
-            Long.MAX_VALUE - 1L,
-            Long.MAX_VALUE);
-        final Arbitrary<Long> positive = Arbitraries.longs().between(1L, Long.MAX_VALUE);
-        return Arbitraries.frequencyOf(
-            net.jqwik.api.Tuple.of(3, edges),
-            net.jqwik.api.Tuple.of(7, positive));
+        final Arbitrary<Long> edges = Arbitraries
+            .of(0L, 1L, 2L, 64L, (long) Integer.MAX_VALUE, Long.MAX_VALUE - 1L, Long.MAX_VALUE);
+        final Arbitrary<Long> positive = Arbitraries.longs()
+            .between(1L, Long.MAX_VALUE);
+        return Arbitraries.frequencyOf(net.jqwik.api.Tuple.of(3, edges), net.jqwik.api.Tuple.of(7, positive));
     }
 
     @Provide
     Arbitrary<String> malformedDecimals() {
         return Arbitraries.oneOf(
             Arbitraries.of("", "-1", "+1", " 1", "1 ", "1_000", "12a34", "\uff10", "\uff19", "0x10"),
-            Arbitraries.strings().withCharRange('a', 'z').ofMinLength(1).ofMaxLength(16));
+            Arbitraries.strings()
+                .withCharRange('a', 'z')
+                .ofMinLength(1)
+                .ofMaxLength(16));
     }
 
     @Property(tries = 200)
-    void exactAmountDecimalRoundTripAndVisibilityMatchesBigInteger(
-        @ForAll("nonNegativeExactValues") BigInteger value) {
+    void exactAmountDecimalRoundTripAndVisibilityMatchesBigInteger(@ForAll("nonNegativeExactValues") BigInteger value) {
         final InfinityExactAmount parsed = InfinityExactAmount.parse(value.toString());
         assertEquals(value.toString(), parsed.toDecimalString());
-        assertEquals(value.min(LONG_MAX).longValueExact(), parsed.visible());
+        assertEquals(
+            value.min(LONG_MAX)
+                .longValueExact(),
+            parsed.visible());
         assertEquals(value.compareTo(LONG_MAX) > 0, parsed.exceedsLong());
         assertTrue(parsed.isPersistable());
     }
 
     @Property(tries = 200)
-    void exactAmountAdditionIsCommutativeAssociativeAndConservesSum(
-        @ForAll("nonNegativeExactValues") BigInteger a,
-        @ForAll("nonNegativeExactValues") BigInteger b,
-        @ForAll("nonNegativeExactValues") BigInteger c) {
+    void exactAmountAdditionIsCommutativeAssociativeAndConservesSum(@ForAll("nonNegativeExactValues") BigInteger a,
+        @ForAll("nonNegativeExactValues") BigInteger b, @ForAll("nonNegativeExactValues") BigInteger c) {
         final InfinityExactAmount ea = InfinityExactAmount.parse(a.toString());
         final InfinityExactAmount eb = InfinityExactAmount.parse(b.toString());
         final InfinityExactAmount ec = InfinityExactAmount.parse(c.toString());
 
         final BigInteger expectedAB = a.add(b);
-        assertEquals(expectedAB.toString(), ea.add(eb).toDecimalString());
-        assertEquals(expectedAB.toString(), eb.add(ea).toDecimalString());
+        assertEquals(
+            expectedAB.toString(),
+            ea.add(eb)
+                .toDecimalString());
+        assertEquals(
+            expectedAB.toString(),
+            eb.add(ea)
+                .toDecimalString());
 
         final BigInteger expectedABC = expectedAB.add(c);
-        assertEquals(expectedABC.toString(), ea.add(eb).add(ec).toDecimalString());
-        assertEquals(expectedABC.toString(), ea.add(eb.add(ec)).toDecimalString());
-        assertEquals(a.toString(), ea.add(InfinityExactAmount.of(0)).toDecimalString());
+        assertEquals(
+            expectedABC.toString(),
+            ea.add(eb)
+                .add(ec)
+                .toDecimalString());
+        assertEquals(
+            expectedABC.toString(),
+            ea.add(eb.add(ec))
+                .toDecimalString());
+        assertEquals(
+            a.toString(),
+            ea.add(InfinityExactAmount.of(0))
+                .toDecimalString());
     }
 
     @Property(tries = 200)
     void exactAmountSplitMergeSymmetryAcrossLongMaxAndLimbBoundaries(
-        @ForAll("nonNegativeExactValues") BigInteger initial,
-        @ForAll("boundaryLongRequests") long delta) {
+        @ForAll("nonNegativeExactValues") BigInteger initial, @ForAll("boundaryLongRequests") long delta) {
         final InfinityExactAmount base = InfinityExactAmount.parse(initial.toString());
 
         // Add then subtract restores the exact original value even across Long.MAX_VALUE / limb transitions.
         final InfinityExactAmount raised = base.add(delta);
-        assertEquals(initial.add(BigInteger.valueOf(delta)).toString(), raised.toDecimalString());
+        assertEquals(
+            initial.add(BigInteger.valueOf(delta))
+                .toString(),
+            raised.toDecimalString());
         final InfinityExactAmount restored = raised.subtract(delta);
         assertEquals(initial.toString(), restored.toDecimalString());
         assertEquals(base.visible(), restored.visible());
@@ -218,8 +236,7 @@ public final class InfinityExactStockPropertyTest {
     }
 
     @Property(tries = 200)
-    void exactAmountRejectsNegativeAndMalformedInputs(
-        @ForAll @LongRange(min = Long.MIN_VALUE, max = -1L) long negative,
+    void exactAmountRejectsNegativeAndMalformedInputs(@ForAll @LongRange(min = Long.MIN_VALUE, max = -1L) long negative,
         @ForAll @LongRange(min = 0L, max = Long.MAX_VALUE - 1L) long baseVal,
         @ForAll("malformedDecimals") String badDecimal) {
         assertThrows(IllegalArgumentException.class, () -> InfinityExactAmount.of(negative));
@@ -230,8 +247,7 @@ public final class InfinityExactStockPropertyTest {
     }
 
     @Property(tries = 200)
-    void exactAmountPersistenceBudgetAtDecimalCeiling(
-        @ForAll @LongRange(min = 1L, max = Long.MAX_VALUE) long headroom,
+    void exactAmountPersistenceBudgetAtDecimalCeiling(@ForAll @LongRange(min = 1L, max = Long.MAX_VALUE) long headroom,
         @ForAll @LongRange(min = 1L, max = 10_000L) long overflow) {
         assertTrue(PERSISTENCE_CAP.isPersistable());
         assertEquals(0L, PERSISTENCE_CAP.remainingPersistableCapacity());
@@ -302,8 +318,13 @@ public final class InfinityExactStockPropertyTest {
                     final long accepted = raw - modRemSize;
                     expected = expected.add(BigInteger.valueOf(accepted));
                     assertEquals(expected, cell.exactStock());
-                    assertEquals(expected.min(LONG_MAX).longValueExact(), cell.visibleStock());
-                    assertTrue(cell.exactStock().signum() >= 0);
+                    assertEquals(
+                        expected.min(LONG_MAX)
+                            .longValueExact(),
+                        cell.visibleStock());
+                    assertTrue(
+                        cell.exactStock()
+                            .signum() >= 0);
                 }
             } else {
                 // Use magnitude for extraction (handle Long.MIN_VALUE safely by clamping to Long.MAX_VALUE).
@@ -323,7 +344,10 @@ public final class InfinityExactStockPropertyTest {
                     Actionable.MODULATE,
                     cell.storage,
                     changed -> cell.saves++);
-                final long expectedRemoved = Math.min(request, expected.min(LONG_MAX).longValueExact());
+                final long expectedRemoved = Math.min(
+                    request,
+                    expected.min(LONG_MAX)
+                        .longValueExact());
                 if (expectedRemoved == 0L) {
                     assertNull(simOut);
                     assertNull(modOut);
@@ -335,8 +359,13 @@ public final class InfinityExactStockPropertyTest {
                     assertEquals(expectedRemoved, modOut.getStackSize());
                     expected = expected.subtract(BigInteger.valueOf(expectedRemoved));
                     assertEquals(expected, cell.exactStock());
-                    assertEquals(expected.min(LONG_MAX).longValueExact(), cell.visibleStock());
-                    assertTrue(cell.exactStock().signum() >= 0);
+                    assertEquals(
+                        expected.min(LONG_MAX)
+                            .longValueExact(),
+                        cell.visibleStock());
+                    assertTrue(
+                        cell.exactStock()
+                            .signum() >= 0);
                 }
             }
         }
@@ -381,10 +410,8 @@ public final class InfinityExactStockPropertyTest {
     }
 
     @Property(tries = 200)
-    void diskSnapshotsRoundTripAndExactFormatFlag(
-        @ForAll("nonNegativeExactValues") BigInteger exactValue,
-        @ForAll @IntRange(min = 1, max = 5) int initialEntries,
-        @ForAll boolean replaceUpdate) throws IOException {
+    void diskSnapshotsRoundTripAndExactFormatFlag(@ForAll("nonNegativeExactValues") BigInteger exactValue,
+        @ForAll @IntRange(min = 1, max = 5) int initialEntries, @ForAll boolean replaceUpdate) throws IOException {
         final Path tempDir = Files.createTempDirectory("gtit-inf-snap-prop");
         try {
             final InfinityDiskFiles files = new InfinityDiskFiles(tempDir);
@@ -406,15 +433,20 @@ public final class InfinityExactStockPropertyTest {
             final NBTTagCompound updatedEntry = new NBTTagCompound();
             updatedEntry.setString("id", "entry_exact");
             final boolean isOverflow = exactValue.compareTo(LONG_MAX) > 0;
-            updatedEntry.setLong("Cnt", exactValue.min(LONG_MAX).longValueExact());
+            updatedEntry.setLong(
+                "Cnt",
+                exactValue.min(LONG_MAX)
+                    .longValueExact());
             if (isOverflow) {
                 updatedEntry.setString(InfinityCellConstants.EXACT_STORED_AMOUNT, exactValue.toString());
             }
 
             final Map<Object, NBTTagCompound> deltaEntries = new LinkedHashMap<>();
             deltaEntries.put(firstKey, updatedEntry);
-            final Map<String, Map<Object, NBTTagCompound>> deltaChannels = Collections.singletonMap("item", deltaEntries);
-            snapshots.save(Collections.singletonMap(diskId, new InfinityDiskSnapshots.Update(replaceUpdate, deltaChannels)));
+            final Map<String, Map<Object, NBTTagCompound>> deltaChannels = Collections
+                .singletonMap("item", deltaEntries);
+            snapshots
+                .save(Collections.singletonMap(diskId, new InfinityDiskSnapshots.Update(replaceUpdate, deltaChannels)));
 
             final InfinityDiskFiles reader = new InfinityDiskFiles(tempDir);
             final Map<UUID, NBTTagCompound> loaded = reader.load();
@@ -422,7 +454,8 @@ public final class InfinityExactStockPropertyTest {
             assertEquals(isOverflow, reader.allowsExactAmounts());
             assertTrue(loaded.containsKey(diskId));
 
-            final NBTTagList loadedItems = loaded.get(diskId).getTagList("item", 10);
+            final NBTTagList loadedItems = loaded.get(diskId)
+                .getTagList("item", 10);
             final int expectedCount = replaceUpdate ? 1 : initialEntries;
             assertEquals(expectedCount, loadedItems.tagCount());
 
@@ -431,7 +464,10 @@ public final class InfinityExactStockPropertyTest {
                 final NBTTagCompound tag = loadedItems.getCompoundTagAt(i);
                 if ("entry_exact".equals(tag.getString("id"))) {
                     foundExact = true;
-                    assertEquals(exactValue.min(LONG_MAX).longValueExact(), tag.getLong("Cnt"));
+                    assertEquals(
+                        exactValue.min(LONG_MAX)
+                            .longValueExact(),
+                        tag.getLong("Cnt"));
                     if (isOverflow) {
                         assertEquals(exactValue.toString(), tag.getString(InfinityCellConstants.EXACT_STORED_AMOUNT));
                     } else {
@@ -442,12 +478,12 @@ public final class InfinityExactStockPropertyTest {
             assertTrue(foundExact);
         } finally {
             try (Stream<Path> walk = Files.walk(tempDir)) {
-                walk.sorted(Comparator.reverseOrder()).forEach(path -> {
-                    try {
-                        Files.deleteIfExists(path);
-                    } catch (IOException ignored) {
-                    }
-                });
+                walk.sorted(Comparator.reverseOrder())
+                    .forEach(path -> {
+                        try {
+                            Files.deleteIfExists(path);
+                        } catch (IOException ignored) {}
+                    });
             }
         }
     }

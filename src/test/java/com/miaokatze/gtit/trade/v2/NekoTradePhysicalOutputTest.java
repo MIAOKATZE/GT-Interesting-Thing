@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -17,10 +19,6 @@ public final class NekoTradePhysicalOutputTest {
     private static final java.util.UUID TEST_PLAYER = java.util.UUID.randomUUID();
 
     private NekoTradePhysicalOutputTest() {}
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     public static void run() {
         int previous = Items.iron_ingot.getItemStackLimit();

@@ -3,38 +3,25 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import java.util.ArrayList;
-import java.util.Arrays;
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
+
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
-import net.minecraft.world.World;
 
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
 import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
 import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
-import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 public final class PocketMagnetFilterTest {
 
@@ -46,14 +33,22 @@ public final class PocketMagnetFilterTest {
         cases.put("magnet_filter_three_state_enforcement", PocketMagnetFilterTest::magnetFilterEnforcementThreeStates);
         cases.put("magnet_filter_one_scan_gate_per_scan", PocketMagnetFilterTest::magnetFilterOneScanGatePerScan);
         cases.put("magnet_filter_cycle_keeps_entries", PocketMagnetFilterTest::magnetFilterCycleKeepsEntries);
-        cases.put("magnet_filter_key_round_trip_and_malformed", PocketMagnetFilterTest::magnetFilterKeyRoundTripAndMalformed);
-        cases.put("magnet_filter_call_chain_and_no_real_slot", PocketMagnetFilterTest::magnetFilterCallChainAndNoRealSlot);
+        cases.put(
+            "magnet_filter_key_round_trip_and_malformed",
+            PocketMagnetFilterTest::magnetFilterKeyRoundTripAndMalformed);
+        cases.put(
+            "magnet_filter_call_chain_and_no_real_slot",
+            PocketMagnetFilterTest::magnetFilterCallChainAndNoRealSlot);
         cases.put("magnet_config_ui_reaches_enforcement", PocketMagnetFilterTest::magnetConfigUiReachesEnforcement);
         cases.put("magnet_drag_records_without_consuming", PocketMagnetFilterTest::magnetDragRecordsWithoutConsuming);
         cases.put("magnet_three_state_ui_semantics", PocketMagnetFilterTest::magnetThreeStateUiSemantics);
         cases.put("magnet_panel_geometry_closes", PocketMagnetFilterTest::magnetPanelGeometryCloses);
-        cases.put("magnet_pending_removed_from_magnet_mount", PocketMagnetFilterTest::magnetPendingRemovedFromMagnetMount);
-        cases.put("magnet_blob_roundtrip_grammar_and_malformed", PocketMagnetFilterTest::magnetBlobRoundtripGrammarAndMalformed);
+        cases.put(
+            "magnet_pending_removed_from_magnet_mount",
+            PocketMagnetFilterTest::magnetPendingRemovedFromMagnetMount);
+        cases.put(
+            "magnet_blob_roundtrip_grammar_and_malformed",
+            PocketMagnetFilterTest::magnetBlobRoundtripGrammarAndMalformed);
         TestRunner.run(PocketMagnetFilterTest.class, cases);
     }
 
@@ -128,7 +123,9 @@ public final class PocketMagnetFilterTest {
         SimpleAssert.that(!back.allows(100, 0) && back.allows(999, 7), "★往返后执法判定相同（驱动读的是档，不是谁手里那份现造的）");
         SimpleAssert.eq(0, back.readDropped(), "正向对照：自家写出的档零丢弃（畸形那条另测）");
         // ---- 源码腿：判定腿确实在抓取路径上、且实参逐字是 itemId + meta（★摘掉/换判据即红）----
-        final List<String> mag = sourceOrNote(R96_MAGNET_FILES[0], "读不到 PocketMagnetDriver.java ⇒ 「执法腿的实参与位置」【未验】（★不是通过）");
+        final List<String> mag = sourceOrNote(
+            R96_MAGNET_FILES[0],
+            "读不到 PocketMagnetDriver.java ⇒ 「执法腿的实参与位置」【未验】（★不是通过）");
         if (mag == null) return;
         final int tick = methodStart(
             mag,
@@ -672,7 +669,9 @@ public final class PocketMagnetFilterTest {
                 methodEnd(driver, tick),
                 "PocketMagnetFilter.readFrom(stack.getTagCompound())"),
             "★跳⑨：驱动读的仍是载体栈根层那一份名单");
-        final List<String> filt = sourceOrNote(R96_MAGNET_FILTER_FILE, "读不到 PocketMagnetFilter.java ⇒ 「写口与执法同根键」【未验】（★不是通过）");
+        final List<String> filt = sourceOrNote(
+            R96_MAGNET_FILTER_FILE,
+            "读不到 PocketMagnetFilter.java ⇒ 「写口与执法同根键」【未验】（★不是通过）");
         if (filt != null) {
             SimpleAssert.that(
                 countCodeLinesIn(filt, "PocketConstants.MAGNET_FILTER") >= 2,
@@ -1231,7 +1230,9 @@ public final class PocketMagnetFilterTest {
      * +1 元素储量键 = 413 → S4 撤配置面板三条静态说明 = 410）。
      */
     private static void magnetPendingRemovedFromMagnetMount() {
-        final List<String> conf = sourceOrNote(R96_CONFIG_PANEL_FILE, "读不到 PocketConfigPanel.java ⇒ ★pending 退场【未验】（★不是通过）");
+        final List<String> conf = sourceOrNote(
+            R96_CONFIG_PANEL_FILE,
+            "读不到 PocketConfigPanel.java ⇒ ★pending 退场【未验】（★不是通过）");
         if (conf == null) return;
         // ---- 分派表这一侧：磁力与魔法使的挂载段都接的是真控件（★前提：不是「段都没画」的空读数）----
         SimpleAssert.that(

@@ -3,93 +3,29 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
 import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
 import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
-import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
-import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
-
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
-import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 public final class PocketEssenceDistillTest {
 
@@ -99,29 +35,55 @@ public final class PocketEssenceDistillTest {
         PocketTestFixtures.ensurePlainItemRegistered();
         final Map<String, Runnable> cases = new LinkedHashMap<>();
         cases.put("distill_no_aspect_does_not_advance", PocketEssenceDistillTest::distillNoAspectDoesNotAdvance);
-        cases.put("distill_all_or_nothing_keeps_item_and_store", PocketEssenceDistillTest::distillAllOrNothingKeepsBoth);
+        cases
+            .put("distill_all_or_nothing_keeps_item_and_store", PocketEssenceDistillTest::distillAllOrNothingKeepsBoth);
         cases.put("distill_path_never_sees_container", PocketEssenceDistillTest::distillPathNeverSeesContainer);
         cases.put("inject_vessel_drains_into_store", PocketEssenceDistillTest::injectVesselDrainsIntoStore);
-        cases.put("inject_full_store_leaves_vessel_untouched", PocketEssenceDistillTest::injectFullStoreLeavesVesselUntouched);
-        cases.put("inject_crystal_consumes_whole_stack_into_store", PocketEssenceDistillTest::injectCrystalConsumesWholeStack);
+        cases.put(
+            "inject_full_store_leaves_vessel_untouched",
+            PocketEssenceDistillTest::injectFullStoreLeavesVesselUntouched);
+        cases.put(
+            "inject_crystal_consumes_whole_stack_into_store",
+            PocketEssenceDistillTest::injectCrystalConsumesWholeStack);
         cases.put("dual_phase_runs_inject_then_refill", PocketEssenceDistillTest::dualPhaseRunsInjectThenRefill);
         cases.put("inject_batch_no_longer_stops_on_full", PocketEssenceDistillTest::injectBatchNoLongerStopsOnFull);
-        cases.put("inject_phase_rotation_fairness_across_batches", PocketEssenceDistillTest::injectPhaseRotationFairnessAcrossBatches);
-        cases.put("inject_unknown_channel_kind_conservative_pair", PocketEssenceDistillTest::injectUnknownChannelKindConservativePair);
-        cases.put("inject_no_essence_seat_still_surfaces_no_channel", PocketEssenceDistillTest::injectNoEssenceSeatStillSurfacesNoChannel);
-        cases.put("refill_cursor_untouched_by_inject_phase", PocketEssenceDistillTest::refillCursorUntouchedByInjectPhase);
-        cases.put("essence_declared_tag_keeps_cell_on_drain_and_fold", PocketEssenceDistillTest::essenceDeclaredTagKeepsCellOnDrainAndFold);
-        cases.put("native_present_undeclared_routes_to_native", PocketEssenceDistillTest::nativePresentUndeclaredRoutesToNative);
+        cases.put(
+            "inject_phase_rotation_fairness_across_batches",
+            PocketEssenceDistillTest::injectPhaseRotationFairnessAcrossBatches);
+        cases.put(
+            "inject_unknown_channel_kind_conservative_pair",
+            PocketEssenceDistillTest::injectUnknownChannelKindConservativePair);
+        cases.put(
+            "inject_no_essence_seat_still_surfaces_no_channel",
+            PocketEssenceDistillTest::injectNoEssenceSeatStillSurfacesNoChannel);
+        cases.put(
+            "refill_cursor_untouched_by_inject_phase",
+            PocketEssenceDistillTest::refillCursorUntouchedByInjectPhase);
+        cases.put(
+            "essence_declared_tag_keeps_cell_on_drain_and_fold",
+            PocketEssenceDistillTest::essenceDeclaredTagKeepsCellOnDrainAndFold);
+        cases.put(
+            "native_present_undeclared_routes_to_native",
+            PocketEssenceDistillTest::nativePresentUndeclaredRoutesToNative);
         cases.put("declared_tag_not_injected_antiloop", PocketEssenceDistillTest::declaredTagNotInjectedAntiloop);
-        cases.put("native_absent_declared_extract_no_channel", PocketEssenceDistillTest::nativeAbsentDeclaredExtractNoChannel);
+        cases.put(
+            "native_absent_declared_extract_no_channel",
+            PocketEssenceDistillTest::nativeAbsentDeclaredExtractNoChannel);
         cases.put("extract_symmetric_carriers_from_units", PocketEssenceDistillTest::extractSymmetricCarriersFromUnits);
         cases.put("declaration_tag_carrier_truth_table", PocketEssenceDistillTest::declarationTagCarrierTruthTable);
         cases.put("pseudo_aspect_carrier_never_credited", PocketEssenceDistillTest::pseudoAspectCarrierIsNeverCredited);
-        cases.put("essence_probe_uses_container_contract_only", PocketEssenceDistillTest::essenceProbeUsesContainerContractOnly);
-        cases.put("declaration_tag_single_source_is_wired", PocketEssenceDistillTest::declarationTagSingleSourceIsWired);
+        cases.put(
+            "essence_probe_uses_container_contract_only",
+            PocketEssenceDistillTest::essenceProbeUsesContainerContractOnly);
+        cases
+            .put("declaration_tag_single_source_is_wired", PocketEssenceDistillTest::declarationTagSingleSourceIsWired);
         cases.put("intake_prefilter_truth_table", PocketEssenceDistillTest::intakePrefilterTruthTable);
-        cases.put("tag_of_carrier_prefers_cell_then_payload", PocketEssenceDistillTest::tagOfCarrierPrefersCellThenPayload);
-        cases.put("r100_distill_driver_classifies_via_common_intake_ops", PocketEssenceDistillTest::r100DistillDriverClassifiesViaCommonIntakeOps);
+        cases.put(
+            "tag_of_carrier_prefers_cell_then_payload",
+            PocketEssenceDistillTest::tagOfCarrierPrefersCellThenPayload);
+        cases.put(
+            "r100_distill_driver_classifies_via_common_intake_ops",
+            PocketEssenceDistillTest::r100DistillDriverClassifiesViaCommonIntakeOps);
         TestRunner.run(PocketEssenceDistillTest.class, cases);
     }
 

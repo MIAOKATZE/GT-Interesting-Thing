@@ -20,6 +20,11 @@ public final class SimpleAssert {
         if (!condition) throw new AssertionError(label);
     }
 
+    /** {@link #that(boolean, String)} 的简写别名，供各回归套件静态导入。 */
+    public static void check(boolean condition, String label) {
+        that(condition, label);
+    }
+
     /** 相等断言（null 安全） */
     public static void eq(Object expected, Object actual, String label) {
         if (expected == null ? actual != null : !expected.equals(actual)) {

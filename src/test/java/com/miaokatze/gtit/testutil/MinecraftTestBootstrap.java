@@ -39,9 +39,8 @@ public final class MinecraftTestBootstrap {
             Thread.currentThread()
                 .setContextClassLoader(loader);
             Class<?> injection = loader.loadClass("cpw.mods.fml.relauncher.FMLInjectionData");
-            java.lang.reflect.Method build = injection
-                .getDeclaredMethod("build", java.io.File.class, net.minecraft.launchwrapper.LaunchClassLoader.class);
-            build.setAccessible(true);
+            java.lang.reflect.Method build = ReflectTestHelper
+                .method(injection, "build", java.io.File.class, net.minecraft.launchwrapper.LaunchClassLoader.class);
             build.invoke(null, new java.io.File("."), loader);
             Object[] data = (Object[]) injection.getMethod("data")
                 .invoke(null);
@@ -71,12 +70,10 @@ public final class MinecraftTestBootstrap {
                 .invoke(null, new Object[] { args });
             return false;
         }
-        java.lang.reflect.Field side = cpw.mods.fml.relauncher.FMLRelaunchLog.class.getDeclaredField("side");
-        side.setAccessible(true);
+        java.lang.reflect.Field side = ReflectTestHelper.field(cpw.mods.fml.relauncher.FMLRelaunchLog.class, "side");
         side.set(null, cpw.mods.fml.relauncher.Side.SERVER);
-        java.lang.reflect.Field home = cpw.mods.fml.relauncher.FMLRelaunchLog.class.getDeclaredField("minecraftHome");
-        home.setAccessible(true);
-        home.set(null, new java.io.File("."));
+        ReflectTestHelper
+            .set(cpw.mods.fml.relauncher.FMLRelaunchLog.class, null, "minecraftHome", new java.io.File("."));
         net.minecraft.init.Bootstrap.func_151354_b();
         return true;
     }

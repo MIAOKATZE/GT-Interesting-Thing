@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
+
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,24 +13,15 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
 import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
 import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
-import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 public final class PocketChannelPersistTest {
 
@@ -38,17 +32,31 @@ public final class PocketChannelPersistTest {
         final Map<String, Runnable> cases = new LinkedHashMap<>();
         cases.put("short_channel_uses_relative_countdown", PocketChannelPersistTest::shortChannelCadence);
         cases.put("short_channel_survives_tick_base_rewind", PocketChannelPersistTest::tickBaseRewindKeepsCadence);
-        cases.put("channel_persist_refuels_at_batch_boundary", PocketChannelPersistTest::channelPersistRefuelsAtBatchBoundary);
-        cases.put("channel_persist_activation_reachable_from_production", PocketChannelPersistTest::channelPersistActivationReachableFromProduction);
-        cases.put("channel_persist_closed_loop_never_presses_button", PocketChannelPersistTest::channelPersistClosedLoopNeverPressesButton);
+        cases.put(
+            "channel_persist_refuels_at_batch_boundary",
+            PocketChannelPersistTest::channelPersistRefuelsAtBatchBoundary);
+        cases.put(
+            "channel_persist_activation_reachable_from_production",
+            PocketChannelPersistTest::channelPersistActivationReachableFromProduction);
+        cases.put(
+            "channel_persist_closed_loop_never_presses_button",
+            PocketChannelPersistTest::channelPersistClosedLoopNeverPressesButton);
         cases.put("channel_persist_burst_still_payable", PocketChannelPersistTest::channelPersistBurstStillPayable);
-        cases.put("channel_always_on_promise_requires_live_channel", PocketChannelPersistTest::channelAlwaysOnPromiseRequiresLiveChannel);
-        cases.put("channel_persist_switch_off_stops_channel_immediately", PocketChannelPersistTest::channelPersistSwitchOffStopsChannelImmediately);
-        cases.put("channel_freq_seconds_codec_default_and_commit", PocketChannelPersistTest::channelFreqSecondsCodecDefaultAndCommit);
+        cases.put(
+            "channel_always_on_promise_requires_live_channel",
+            PocketChannelPersistTest::channelAlwaysOnPromiseRequiresLiveChannel);
+        cases.put(
+            "channel_persist_switch_off_stops_channel_immediately",
+            PocketChannelPersistTest::channelPersistSwitchOffStopsChannelImmediately);
+        cases.put(
+            "channel_freq_seconds_codec_default_and_commit",
+            PocketChannelPersistTest::channelFreqSecondsCodecDefaultAndCommit);
         cases.put("channel_first_batch_fires_on_open", PocketChannelPersistTest::channelFirstBatchFiresOnOpen);
         cases.put("channel_conservative_skip_zero_write", PocketChannelPersistTest::channelConservativeSkipZeroWrite);
         cases.put("channel_session_restore_three_guards", PocketChannelPersistTest::channelSessionRestoreThreeGuards);
-        cases.put("channel_persist_tier_cadence_and_retime", PocketChannelPersistTest::channelPersistTierCadenceAndRetime);
+        cases.put(
+            "channel_persist_tier_cadence_and_retime",
+            PocketChannelPersistTest::channelPersistTierCadenceAndRetime);
         TestRunner.run(PocketChannelPersistTest.class, cases);
     }
 
@@ -199,7 +207,9 @@ public final class PocketChannelPersistTest {
         SimpleAssert.eq(0, state.remainingBatches(), "不再回满 ⇒ 30 批用尽归零");
         SimpleAssert.eq(PocketChannelState.Mode.NONE, state.mode(), "★无位时归零即回收（stop 分支仍在 ⇒ 常亮不是免死金牌）");
         // ---- 源码半边①：driver 的回满点在批边界、只复用 activate 一个装填口 ----
-        final List<String> driver = sourceOrNote("src/main/java/com/miaokatze/gtit/common/items/pocket/channel/PocketChannelDriver.java", "读不到 PocketChannelDriver.java ⇒ 「批边界回满」的接线半边【未验】（★不是通过）");
+        final List<String> driver = sourceOrNote(
+            "src/main/java/com/miaokatze/gtit/common/items/pocket/channel/PocketChannelDriver.java",
+            "读不到 PocketChannelDriver.java ⇒ 「批边界回满」的接线半边【未验】（★不是通过）");
         if (driver != null) {
             final int tick = methodStart(
                 driver,
@@ -239,7 +249,9 @@ public final class PocketChannelPersistTest {
                 "driver 不自己写批次字段（批次权威只在 PocketChannelState）");
         }
         // ---- 源码半边②：服务端常开支（★R96 S5 整段重写，见下方删除说明）----
-        final List<String> handler = sourceOrNote("src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketServerHandler.java", "读不到 NekoPocketServerHandler.java ⇒ 「performChannelRequest 常开支」的半边【未验】");
+        final List<String> handler = sourceOrNote(
+            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketServerHandler.java",
+            "读不到 NekoPocketServerHandler.java ⇒ 「performChannelRequest 常开支」的半边【未验】");
         if (handler != null) {
             // ★★R96 S5（TP-S5 验收 5）本用例的旧钉 <b>已被删除</b>，不是被改弱：
             // 被删的是这三行 + 那两条断言 ——

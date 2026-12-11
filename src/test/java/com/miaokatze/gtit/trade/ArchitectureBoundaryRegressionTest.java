@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.io.File;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -29,6 +31,7 @@ import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.config.MuteConfig;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.preset.PresetFileTransaction;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.util.PlayerResolver;
@@ -90,8 +93,7 @@ public final class ArchitectureBoundaryRegressionTest {
     }
 
     private static void partialTradeReadCannotDeleteAnotherTab() throws Exception {
-        Field defaults = DefaultContentConfig.class.getDeclaredField("tradeGroups");
-        defaults.setAccessible(true);
+        Field defaults = ReflectTestHelper.field(DefaultContentConfig.class, "tradeGroups");
         defaults.setBoolean(null, false);
         NekoTradeConfig.setDefaultTradesSuppressed(true);
         Path directory = Paths.get("config/gtit/trade/trades");
@@ -153,8 +155,7 @@ public final class ArchitectureBoundaryRegressionTest {
 
     private static void favouritesFollowWorldAndRetainFailedSaves() throws Exception {
         NekoFavouritesTracker tracker = NekoFavouritesTracker.INSTANCE;
-        Method bind = NekoFavouritesTracker.class.getDeclaredMethod("bindDirectory", File.class);
-        bind.setAccessible(true);
+        Method bind = ReflectTestHelper.method(NekoFavouritesTracker.class, "bindDirectory", File.class);
         Path a = Files.createTempDirectory("gtit-favourites-a-");
         Path b = Files.createTempDirectory("gtit-favourites-b-");
         UUID player = UUID.randomUUID(), group = UUID.randomUUID();
@@ -217,8 +218,7 @@ public final class ArchitectureBoundaryRegressionTest {
     }
 
     private static void muteUsesJsonBooleans() throws Exception {
-        Method parse = MuteConfig.class.getDeclaredMethod("parseConfig", String.class);
-        parse.setAccessible(true);
+        Method parse = ReflectTestHelper.method(MuteConfig.class, "parseConfig", String.class);
         parse.invoke(null, "{ \"extra_mute\" : true,\n\"mute_machine_working_sounds\" : true }");
         check(MuteConfig.isExtraMute() && MuteConfig.isMuteMachineWorkingSounds(), "valid JSON whitespace");
         parse.invoke(null, "{\"extra_mute\":\"true\",\"other\":true}");
@@ -240,7 +240,4 @@ public final class ArchitectureBoundaryRegressionTest {
         throw new AssertionError(message);
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

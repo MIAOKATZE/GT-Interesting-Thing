@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.gui;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 
 import com.cleanroommc.modularui.api.widget.IWidget;
@@ -15,6 +17,7 @@ import com.cleanroommc.modularui.widget.sizer.ResizeNode;
 import com.cleanroommc.modularui.widget.sizer.StaticResizer;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.layout.Flow;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 /** Native MUI2 sizing/scroll activation, without a client screen, font, GL or world. */
 public final class NekoTradeGridScrollTest {
@@ -106,11 +109,8 @@ public final class NekoTradeGridScrollTest {
     /** Attach only native parent/resize links; unrelated screen and synchronisation services stay absent. */
     private static void wire(IWidget widget, IWidget parent, ResizeNode resizeParent, ResizeNode root)
         throws Exception {
-        Field parentField = AbstractWidget.class.getDeclaredField("parent");
-        parentField.setAccessible(true);
-        parentField.set(widget, parent);
-        Field validField = AbstractWidget.class.getDeclaredField("valid");
-        validField.setAccessible(true);
+        ReflectTestHelper.set(AbstractWidget.class, widget, "parent", parent);
+        Field validField = ReflectTestHelper.field(AbstractWidget.class, "valid");
         validField.setBoolean(widget, true);
         widget.resizer()
             .initialize(resizeParent, root);
@@ -118,8 +118,7 @@ public final class NekoTradeGridScrollTest {
     }
 
     private static void invalidate(IWidget widget) throws Exception {
-        Field validField = AbstractWidget.class.getDeclaredField("valid");
-        validField.setAccessible(true);
+        Field validField = ReflectTestHelper.field(AbstractWidget.class, "valid");
         validField.setBoolean(widget, false);
         for (IWidget child : widget.getChildren()) invalidate(child);
     }
@@ -164,7 +163,4 @@ public final class NekoTradeGridScrollTest {
             "NekoTradeGridScrollTest: late data, cached reopen, dispose/rebuild and structure visibility passed");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

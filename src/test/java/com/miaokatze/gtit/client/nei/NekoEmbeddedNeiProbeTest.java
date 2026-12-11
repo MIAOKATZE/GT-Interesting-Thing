@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.nei;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.awt.Rectangle;
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -231,7 +233,4 @@ public final class NekoEmbeddedNeiProbeTest {
         check(sawNativeKey[0], "native NEI keyboard routes remain present");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

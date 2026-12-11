@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.reincarnation;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -37,6 +39,7 @@ import com.miaokatze.gtit.reincarnation.gui.ReincarnationContainer;
 import com.miaokatze.gtit.reincarnation.handler.ReincarnationHandler;
 import com.miaokatze.gtit.reincarnation.storage.ReincarnationWorldData;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
@@ -201,7 +204,7 @@ public final class ReincarnationResumeRegressionTest {
             ReincarnationContainer container = container(s, false);
             container.getSlot(15)
                 .putStack(new ItemStack((Item) Item.itemRegistry.getObject(ITEM), 1, 0));
-            IntegratedPlayerList players = ReincarnationDurabilityRegressionTest.allocate(IntegratedPlayerList.class);
+            IntegratedPlayerList players = ReflectTestHelper.allocate(IntegratedPlayerList.class);
             field(ServerConfigurationManager.class, "playerEntityList")
                 .set(players, Collections.singletonList(s.player));
             // Native 1.7.10 setter, also used by IntegratedServer itself.
@@ -278,8 +281,7 @@ public final class ReincarnationResumeRegressionTest {
         ReincarnationCycle cycle = s.store.load(ReincarnationDurabilityRegressionTest.ID);
         data.applyTo(cycle);
         field(ReincarnationContainer.class, "cycle").set(container, cycle);
-        Method fill = ReincarnationContainer.class.getDeclaredMethod("fillItemSlotsFromCycle");
-        fill.setAccessible(true);
+        Method fill = ReflectTestHelper.method(ReincarnationContainer.class, "fillItemSlotsFromCycle");
         fill.invoke(container);
         s.player.openContainer = container;
         return container;
@@ -320,7 +322,7 @@ public final class ReincarnationResumeRegressionTest {
             ServerTaskScheduler.clear();
             s.world = ReincarnationDurabilityRegressionTest.world(s.base, "save");
             field(World.class, "worldInfo").set(s.world, new WorldInfo(new NBTTagCompound()));
-            IntegratedServer server = ReincarnationDurabilityRegressionTest.allocate(IntegratedServer.class);
+            IntegratedServer server = ReflectTestHelper.allocate(IntegratedServer.class);
             server.setServerOwner("fixture");
             server.worldServers = new WorldServer[] { (WorldServer) s.world };
             serverField.set(null, server);
@@ -342,7 +344,7 @@ public final class ReincarnationResumeRegressionTest {
     }
 
     private static TestPlayer player(World world, Path base) throws Exception {
-        TestPlayer player = ReincarnationDurabilityRegressionTest.allocate(TestPlayer.class);
+        TestPlayer player = ReflectTestHelper.allocate(TestPlayer.class);
         player.worldObj = world;
         player.inventory = new InventoryPlayer(player);
         player.stats = new TestStats(
@@ -390,10 +392,6 @@ public final class ReincarnationResumeRegressionTest {
         public int writeStat(StatBase stat) {
             return ticks;
         }
-    }
-
-    private static Field field(Class<?> owner, String name) throws Exception {
-        return ReincarnationDurabilityRegressionTest.field(owner, name);
     }
 
     private static void checked(ReincarnationDurabilityRegressionTest.Checked action) {

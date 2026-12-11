@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,10 +16,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -32,30 +32,19 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
 import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
 import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
 import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
 import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.mojang.authlib.GameProfile;
 
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.ISaveProvider;
 import appeng.api.storage.StorageChannel;
-
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 
 final class PocketTestFixtures {
 
@@ -68,14 +57,12 @@ final class PocketTestFixtures {
             return;
         }
         try {
-            java.lang.reflect.Field integers = net.minecraft.util.RegistryNamespaced.class
-                .getDeclaredField("underlyingIntegerMap");
-            integers.setAccessible(true);
+            java.lang.reflect.Field integers = ReflectTestHelper
+                .field(net.minecraft.util.RegistryNamespaced.class, "underlyingIntegerMap");
             ((net.minecraft.util.ObjectIntIdentityMap) integers.get(Item.itemRegistry))
                 .func_148746_a(FakePlainItem.INSTANCE, 1);
-            java.lang.reflect.Field objects = net.minecraft.util.RegistrySimple.class
-                .getDeclaredField("registryObjects");
-            objects.setAccessible(true);
+            java.lang.reflect.Field objects = ReflectTestHelper
+                .field(net.minecraft.util.RegistrySimple.class, "registryObjects");
             ((java.util.Map) objects.get(Item.itemRegistry)).put("gtit:model_plain", FakePlainItem.INSTANCE);
             plainItemRegistered = true;
         } catch (ReflectiveOperationException failure) {
@@ -1078,11 +1065,7 @@ final class PocketTestFixtures {
      */
     static Object allocateWithoutConstructor(Class<?> target) {
         try {
-            final Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-            final java.lang.reflect.Field theUnsafe = unsafe.getDeclaredField("theUnsafe");
-            theUnsafe.setAccessible(true);
-            return unsafe.getMethod("allocateInstance", Class.class)
-                .invoke(theUnsafe.get(null), target);
+            return ReflectTestHelper.allocate(target);
         } catch (Throwable t) {
             SimpleAssert.that(false, "★本 JVM 分配不出 " + target.getSimpleName() + " 的壳 ⇒ 生产装配那条腿无从可验：" + t);
             return null;

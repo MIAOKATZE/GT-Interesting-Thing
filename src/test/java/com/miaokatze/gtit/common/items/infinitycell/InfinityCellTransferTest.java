@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.infinitycell;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Proxy;
 
 import appeng.api.config.Actionable;
@@ -63,10 +65,6 @@ public final class InfinityCellTransferTest {
         Stack extract(long amount, Actionable mode) {
             return InfinityCellTransfer.extract(list, stack(amount), mode, null, changed -> saves++);
         }
-    }
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 
     public static void main(String[] args) {

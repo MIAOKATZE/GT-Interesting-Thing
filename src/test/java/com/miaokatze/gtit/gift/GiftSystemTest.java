@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gift;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,6 +22,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.config.GiftConfig;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.v2.NekoBqQuestIdParser;
 
 /** Real Gson/NBT/registry persistence and GT energy-map transaction regression coverage. */
@@ -329,8 +332,7 @@ public final class GiftSystemTest {
         expectFailure(
             () -> registry.save(oldCustom, oldCustom.revision),
             "Pre-deletion stale editor cannot overwrite recreated gift");
-        java.lang.reflect.Field gate = DefaultContentConfig.class.getDeclaredField("gifts");
-        gate.setAccessible(true);
+        java.lang.reflect.Field gate = ReflectTestHelper.field(DefaultContentConfig.class, "gifts");
         boolean previous = gate.getBoolean(null);
         try {
             gate.setBoolean(null, false);
@@ -455,8 +457,7 @@ public final class GiftSystemTest {
     }
 
     private static void capacityBoundaries(Path root) throws Exception {
-        java.lang.reflect.Field gate = DefaultContentConfig.class.getDeclaredField("gifts");
-        gate.setAccessible(true);
+        java.lang.reflect.Field gate = ReflectTestHelper.field(DefaultContentConfig.class, "gifts");
         boolean previous = gate.getBoolean(null);
         try {
             gate.setBoolean(null, false);
@@ -715,7 +716,4 @@ public final class GiftSystemTest {
         throw new AssertionError(message);
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.common.machine.v2;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -38,6 +41,7 @@ import com.miaokatze.gtit.recipe.GTITRecipes;
 import com.miaokatze.gtit.register.BlockRegistrar;
 import com.miaokatze.gtit.register.TextureManager;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 /** Native ItemCasings/recipe and compiled shape checks; the full GT block constructor is not exercised. */
 public final class NekoTvStructureTest {
@@ -45,23 +49,16 @@ public final class NekoTvStructureTest {
     private static Block originalCasing;
     private static net.minecraft.item.Item uplinkItem;
 
-    private static void check(boolean ok, String message) {
-        if (!ok) throw new AssertionError(message);
-    }
-
     private static int[] coordinates(String name) throws Exception {
-        Field field = MTENekoVendingMachineV2.class.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(MTENekoVendingMachineV2.class, name);
         return (int[]) field.get(null);
     }
 
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(NekoTvStructureTest.class, args)) return;
-        Field namedMods = cpw.mods.fml.common.Loader.class.getDeclaredField("namedMods");
-        namedMods.setAccessible(true);
+        Field namedMods = ReflectTestHelper.field(cpw.mods.fml.common.Loader.class, "namedMods");
         namedMods.set(cpw.mods.fml.common.Loader.instance(), new java.util.HashMap<>());
-        Field modController = cpw.mods.fml.common.Loader.class.getDeclaredField("modController");
-        modController.setAccessible(true);
+        Field modController = ReflectTestHelper.field(cpw.mods.fml.common.Loader.class, "modController");
         modController.set(
             cpw.mods.fml.common.Loader.instance(),
             new cpw.mods.fml.common.LoadController(cpw.mods.fml.common.Loader.instance()));
@@ -179,34 +176,20 @@ public final class NekoTvStructureTest {
 
     private static Block casingFixture(Class<?> type, String name) throws Exception {
         // Keep the real block and ItemCasings classes, without loading GT's unrelated CTM runtime dependency.
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Field singleton = unsafe.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
-        Block block = (Block) unsafe.getMethod("allocateInstance", Class.class)
-            .invoke(singleton.get(null), type);
+        Block block = (Block) ReflectTestHelper.allocate(type);
         Field delegate = Block.class.getField("delegate");
         delegate.setAccessible(true);
         delegate.set(block, new cpw.mods.fml.common.registry.RegistryDelegate.Delegate<>(block, Block.class));
-        Field unlocalizedName = gregtech.api.items.GTGenericBlock.class.getDeclaredField("mUnlocalizedName");
-        unlocalizedName.setAccessible(true);
-        unlocalizedName.set(block, name);
+        ReflectTestHelper.set(gregtech.api.items.GTGenericBlock.class, block, "mUnlocalizedName", name);
         cpw.mods.fml.common.registry.GameRegistry.registerBlock(block, gregtech.common.blocks.ItemCasings.class, name);
         return block;
-    }
-
-    private static Object allocate(Class<?> type) throws Exception {
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Field singleton = unsafe.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
-        return unsafe.getMethod("allocateInstance", Class.class)
-            .invoke(singleton.get(null), type);
     }
 
     private static TileEntity tileFixture(Object machine) throws Exception {
         Class<?> type = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity");
         TileEntity tile = (TileEntity) allocate(type);
-        Field coordinates = gregtech.api.metatileentity.BaseTileEntity.class.getDeclaredField("mReturnedCoordinates");
-        coordinates.setAccessible(true);
+        Field coordinates = ReflectTestHelper
+            .field(gregtech.api.metatileentity.BaseTileEntity.class, "mReturnedCoordinates");
         coordinates.set(tile, new net.minecraft.util.ChunkCoordinates());
         gregtech.api.interfaces.tileentity.IGregTechTileEntity base = (gregtech.api.interfaces.tileentity.IGregTechTileEntity) tile;
         ((gregtech.api.interfaces.metatileentity.IMetaTileEntity) machine).setBaseMetaTileEntity(base);
@@ -230,9 +213,14 @@ public final class NekoTvStructureTest {
                     .equals("getBlockMetadata")) return 0;
                 throw new AssertionError("unexpected block query " + method.getName());
             });
-        Method maskMethod = BlockNekoVendingCasing.class
-            .getDeclaredMethod("connectionMask", IBlockAccess.class, int.class, int.class, int.class, int.class);
-        maskMethod.setAccessible(true);
+        Method maskMethod = ReflectTestHelper.method(
+            BlockNekoVendingCasing.class,
+            "connectionMask",
+            IBlockAccess.class,
+            int.class,
+            int.class,
+            int.class,
+            int.class);
         ForgeDirection[] right = { ForgeDirection.EAST, ForgeDirection.EAST, ForgeDirection.WEST, ForgeDirection.EAST,
             ForgeDirection.SOUTH, ForgeDirection.NORTH };
         for (int face = 0; face < 6; face++) {
@@ -268,8 +256,7 @@ public final class NekoTvStructureTest {
     private static void uplinkClone() throws Exception {
         Class<?> type = Class.forName("com.miaokatze.gtit.common.machine.v2.MTENekoVendingUplinkHatch");
         Object prototype = allocate(type);
-        Field name = gregtech.api.metatileentity.CommonMetaTileEntity.class.getDeclaredField("mName");
-        name.setAccessible(true);
+        Field name = ReflectTestHelper.field(gregtech.api.metatileentity.CommonMetaTileEntity.class, "mName");
         name.set(prototype, "neko_uplink_fixture");
         Method clone = type
             .getDeclaredMethod("newMetaEntity", gregtech.api.interfaces.tileentity.IGregTechTileEntity.class);
@@ -318,8 +305,7 @@ public final class NekoTvStructureTest {
             empty.getTagList("pendingInject", 10)
                 .tagCount() == 0,
             "fresh clones retain an empty pending injection queue");
-        Field queue = original.getDeclaredField("pendingItemInject");
-        queue.setAccessible(true);
+        Field queue = ReflectTestHelper.field(original, "pendingItemInject");
         check(queue.get(first) != queue.get(second), "clones do not share pending item ownership");
         uplinkPolicy(first, second, allocate(original));
     }
@@ -334,8 +320,7 @@ public final class NekoTvStructureTest {
 
     private static void uplinkPolicy(Object first, Object second, Object original) throws Exception {
         Class<?> tileType = gregtech.api.interfaces.tileentity.IGregTechTileEntity.class;
-        Method add = MTENekoVendingMachineV2.class.getDeclaredMethod("addUplinkHatch", tileType, int.class);
-        add.setAccessible(true);
+        Method add = ReflectTestHelper.method(MTENekoVendingMachineV2.class, "addUplinkHatch", tileType, int.class);
         final ItemStack controllerIcon = new ItemStack(Items.iron_ingot);
         MTENekoVendingMachineV2 controller = new MTENekoVendingMachineV2("uplink_policy_fixture") {
 
@@ -403,8 +388,7 @@ public final class NekoTvStructureTest {
             .getRecipeList();
         int previousSize = recipes.size();
         try {
-            Method add = GTITRecipes.class.getDeclaredMethod("addNekoVendingUplinkHatchRecipe");
-            add.setAccessible(true);
+            Method add = ReflectTestHelper.method(GTITRecipes.class, "addNekoVendingUplinkHatchRecipe");
             add.invoke(null);
             check(recipes.size() == previousSize + 1, "one dedicated uplink conversion is registered");
             IRecipe recipe = (IRecipe) recipes.get(previousSize);
@@ -440,8 +424,7 @@ public final class NekoTvStructureTest {
             .getRecipeList();
         int previousSize = recipes.size();
         try {
-            Method add = GTITRecipes.class.getDeclaredMethod("addNekoVendingCasingRecipe");
-            add.setAccessible(true);
+            Method add = ReflectTestHelper.method(GTITRecipes.class, "addNekoVendingCasingRecipe");
             add.invoke(null);
             check(recipes.size() == previousSize + 1, "exactly one casing recipe is registered");
             IRecipe recipe = (IRecipe) recipes.get(previousSize);

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -12,6 +14,7 @@ import java.util.Base64;
 
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.preset.PresetFileTransaction;
 import com.miaokatze.gtit.trade.preset.TradePresetLayout;
 
@@ -23,11 +26,9 @@ public final class TradeEditTransactionTest {
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(TradeEditTransactionTest.class, args)) return;
         Path root = Files.createTempDirectory("gtit-combined-edit-");
-        Field config = Loader.class.getDeclaredField("canonicalConfigDir");
-        config.setAccessible(true);
+        Field config = ReflectTestHelper.field(Loader.class, "canonicalConfigDir");
         Object previous = config.get(Loader.instance());
-        Field defaults = DefaultContentConfig.class.getDeclaredField("tradeGroups");
-        defaults.setAccessible(true);
+        Field defaults = ReflectTestHelper.field(DefaultContentConfig.class, "tradeGroups");
         boolean previousDefaults = defaults.getBoolean(null);
         try {
             Files.createDirectories(root.resolve("config"));
@@ -148,8 +149,8 @@ public final class TradeEditTransactionTest {
                 1);
             com.miaokatze.gtit.trade.api.NekoTradeIntegrationAPI.registerTradeGroup(queued);
             queued.setVersion(9);
-            Field pending = com.miaokatze.gtit.trade.api.NekoTradeIntegrationAPI.class.getDeclaredField("PENDING");
-            pending.setAccessible(true);
+            Field pending = ReflectTestHelper
+                .field(com.miaokatze.gtit.trade.api.NekoTradeIntegrationAPI.class, "PENDING");
             java.util.Queue<?> queue = (java.util.Queue<?>) pending.get(null);
             Object copied = queue.poll();
             check(
@@ -164,7 +165,4 @@ public final class TradeEditTransactionTest {
         }
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.lottery;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.Arrays;
 import java.util.List;
 
@@ -14,10 +16,6 @@ import com.miaokatze.gtit.util.NbtBase64Util;
 
 /** Headless coverage of pre-charge bounds; no player, network, world, wallet, or machine instance. */
 public final class LotteryDeliveryPlanTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     private static LotteryEntry item(String name, int min, int max) {
         return LotteryEntry.createItemPrize(name, "minecraft:" + name, 0, min, max, 1, LotteryRarity.COMMON);

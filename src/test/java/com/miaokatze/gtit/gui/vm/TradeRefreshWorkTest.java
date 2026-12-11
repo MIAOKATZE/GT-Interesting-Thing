@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtit.gui.vm;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -30,6 +29,7 @@ import com.miaokatze.gtit.client.gui.NekoWalletMode;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeKey;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeStatus;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
@@ -90,9 +90,7 @@ public final class TradeRefreshWorkTest {
                 new Class<?>[] { NekoTradeMainPanel.PanelCallback.class },
                 (proxy, method, values) -> view.call(codec, method.getName(), values));
             NekoTradeMainPanel panel = new NekoTradeMainPanel("trade_refresh_work", callback, null, manager);
-            Field player = NekoTradeMainPanel.class.getDeclaredField("playerId");
-            player.setAccessible(true);
-            player.set(panel, PLAYER);
+            ReflectTestHelper.set(NekoTradeMainPanel.class, panel, "playerId", PLAYER);
             panel.updateGui();
             int built = definitionWrites;
             check(built == 360 && view.structures == 1, "initial catalogue constructs exactly 360 definitions once");
@@ -324,8 +322,7 @@ public final class TradeRefreshWorkTest {
     }
 
     private static void applyChanges(NekoTradeMainPanel panel, Map<TradeKey, TradeStatus> changes) throws Exception {
-        Method method = NekoTradeMainPanel.class.getDeclaredMethod("applyTradeStatusChanges", Map.class);
-        method.setAccessible(true);
+        Method method = ReflectTestHelper.method(NekoTradeMainPanel.class, "applyTradeStatusChanges", Map.class);
         method.invoke(panel, changes);
     }
 

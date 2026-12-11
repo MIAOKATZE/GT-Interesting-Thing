@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm.scene;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import com.miaokatze.gtit.client.vending.scene.VendingNativeModelPolicy;
 import com.miaokatze.gtit.client.vending.scene.VendingNativeModelPolicy.Geometry;
 
@@ -41,7 +43,4 @@ public final class VendingNativeModelPolicyTest {
             .println("VendingNativeModelPolicyTest PASS: exact sprite/tool/special dispatch and bounded transforms");
     }
 
-    private static void check(boolean value, String why) {
-        if (!value) throw new AssertionError(why);
-    }
 }

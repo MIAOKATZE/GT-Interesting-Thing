@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.pocket;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Proxy;
 
 import net.minecraft.inventory.IInventory;
@@ -14,10 +16,6 @@ import com.miaokatze.gtit.common.items.pocket.PocketCarrierIdentity;
 
 /** Carrier selection must survive vanilla copies without granting writes to another pocket. */
 public final class PocketCarrierIdentityTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     public static void run() {
         Item item = new Item();

@@ -168,4 +168,29 @@ final class NativeFixtures {
         File directory = (File) field(manager, "saveDir");
         return directory == null ? null : new File(directory, id + ".dat");
     }
+
+    static void placeAe(ProbeContext context, int x, appeng.api.definitions.ITileDefinition definition) {
+        int meta = definition.maybeStack(1)
+            .get()
+            .getItemDamage();
+        if (!context.setBlock(
+            x,
+            3,
+            5,
+            definition.maybeBlock()
+                .get(),
+            meta)) {
+            throw new IllegalStateException("Could not place AE fixture at x=" + x);
+        }
+    }
+
+    static RuntimeException attempt(RuntimeException previous, String message, Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException | LinkageError error) {
+            if (previous == null) return new IllegalStateException(message, error);
+            previous.addSuppressed(error);
+        }
+        return previous;
+    }
 }

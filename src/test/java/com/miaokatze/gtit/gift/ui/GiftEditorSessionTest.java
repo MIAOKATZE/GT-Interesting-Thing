@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gift.ui;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -385,7 +387,4 @@ public final class GiftEditorSessionTest {
         }
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

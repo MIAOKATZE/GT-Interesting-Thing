@@ -3,93 +3,31 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
+
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
 import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.widget.scroll.ScrollArea;
 import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
-import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
-import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
-import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
-import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
 import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
-import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
-import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
-
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
-import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 public final class PocketStorageAndStackLimitTest {
 
@@ -98,18 +36,36 @@ public final class PocketStorageAndStackLimitTest {
     public static void runAll() {
         PocketTestFixtures.ensurePlainItemRegistered();
         final Map<String, Runnable> cases = new LinkedHashMap<>();
-        cases.put("native_storage_scrollbar_drag_and_viewport_bounds", PocketStorageAndStackLimitTest::nativeStorageScrollbarDragAndViewportBounds);
-        cases.put("expanded_storage_preserves_old_save_and_new_tail", PocketStorageAndStackLimitTest::expandedStoragePreservesOldSaveAndNewTail);
+        cases.put(
+            "native_storage_scrollbar_drag_and_viewport_bounds",
+            PocketStorageAndStackLimitTest::nativeStorageScrollbarDragAndViewportBounds);
+        cases.put(
+            "expanded_storage_preserves_old_save_and_new_tail",
+            PocketStorageAndStackLimitTest::expandedStoragePreservesOldSaveAndNewTail);
         cases.put("sort_targets_skip_bound_slots", PocketStorageAndStackLimitTest::sortTargetsSkipBoundSlots);
         cases.put("storage_slot_drag_leg_disabled", PocketStorageAndStackLimitTest::storageSlotDragLegDisabled);
-        cases.put("sort_merge_ceiling_uses_effective_storage_limit", PocketStorageAndStackLimitTest::sortMergeCeilingUsesEffectiveStorageLimit);
-        cases.put("ae_push_batch_ceiling_uses_effective_storage_limit", PocketStorageAndStackLimitTest::aePushBatchCeilingUsesEffectiveStorageLimit);
-        cases.put("storage_slot_write_enforces_per_item_tier", PocketStorageAndStackLimitTest::storageSlotWriteEnforcesPerItemTier);
-        cases.put("pocket_exit_funnel_splits_at_natural_limit", PocketStorageAndStackLimitTest::pocketExitFunnelSplitsAtNaturalLimit);
-        cases.put("slot_click_oversized_reject_pure_function", PocketStorageAndStackLimitTest::slotClickOversizedRejectPureFunction);
+        cases.put(
+            "sort_merge_ceiling_uses_effective_storage_limit",
+            PocketStorageAndStackLimitTest::sortMergeCeilingUsesEffectiveStorageLimit);
+        cases.put(
+            "ae_push_batch_ceiling_uses_effective_storage_limit",
+            PocketStorageAndStackLimitTest::aePushBatchCeilingUsesEffectiveStorageLimit);
+        cases.put(
+            "storage_slot_write_enforces_per_item_tier",
+            PocketStorageAndStackLimitTest::storageSlotWriteEnforcesPerItemTier);
+        cases.put(
+            "pocket_exit_funnel_splits_at_natural_limit",
+            PocketStorageAndStackLimitTest::pocketExitFunnelSplitsAtNaturalLimit);
+        cases.put(
+            "slot_click_oversized_reject_pure_function",
+            PocketStorageAndStackLimitTest::slotClickOversizedRejectPureFunction);
         cases.put("oversized_slot_packet_int_roundtrip", PocketStorageAndStackLimitTest::oversizedSlotPacketRoundTrip);
-        cases.put("precise_slot_resync_pending_state_and_schedule", PocketStorageAndStackLimitTest::preciseSlotResyncPendingStateAndSchedule);
-        cases.put("oversized_storage_native_click_safe_append", PocketStorageAndStackLimitTest::oversizedStorageNativeClickSafeAppend);
+        cases.put(
+            "precise_slot_resync_pending_state_and_schedule",
+            PocketStorageAndStackLimitTest::preciseSlotResyncPendingStateAndSchedule);
+        cases.put(
+            "oversized_storage_native_click_safe_append",
+            PocketStorageAndStackLimitTest::oversizedStorageNativeClickSafeAppend);
         TestRunner.run(PocketStorageAndStackLimitTest.class, cases);
     }
 
@@ -234,13 +190,11 @@ public final class PocketStorageAndStackLimitTest {
         // A private registered fixture exercises actual PacketBuffer identity/NBT, without bootstrapping vanilla Items.
         final Item fixture = new Item();
         try {
-            final java.lang.reflect.Field integerMap = net.minecraft.util.RegistryNamespaced.class
-                .getDeclaredField("underlyingIntegerMap");
-            integerMap.setAccessible(true);
+            java.lang.reflect.Field integerMap = ReflectTestHelper
+                .field(net.minecraft.util.RegistryNamespaced.class, "underlyingIntegerMap");
             ((net.minecraft.util.ObjectIntIdentityMap) integerMap.get(Item.itemRegistry)).func_148746_a(fixture, 32000);
-            final java.lang.reflect.Field objects = net.minecraft.util.RegistrySimple.class
-                .getDeclaredField("registryObjects");
-            objects.setAccessible(true);
+            java.lang.reflect.Field objects = ReflectTestHelper
+                .field(net.minecraft.util.RegistrySimple.class, "registryObjects");
             ((java.util.Map) objects.get(Item.itemRegistry)).put("gtit:test_oversized_packet", fixture);
         } catch (ReflectiveOperationException error) {
             throw new AssertionError("isolated native registry fixture", error);
@@ -319,9 +273,7 @@ public final class PocketStorageAndStackLimitTest {
             new PocketSlots().storage(inventory, 0),
             inventory);
         try {
-            final java.lang.reflect.Field pending = handler.getClass()
-                .getDeclaredField("pendingResend");
-            pending.setAccessible(true);
+            java.lang.reflect.Field pending = ReflectTestHelper.field(handler.getClass(), "pendingResend");
             SimpleAssert.that(!pending.getBoolean(handler), "resend starts inactive");
             handler.requestResync();
             SimpleAssert
@@ -515,9 +467,12 @@ public final class PocketStorageAndStackLimitTest {
     /** 反射腿（★判据本体仍是生产那一份纯函数，反射只跨过包私有这道编译期门槛）。 */
     private static boolean rejectsOversizedClickReflect(ItemStack slotStack, int mode, ItemStack held) {
         try {
-            final java.lang.reflect.Method method = NekoPocketContainer.class
-                .getDeclaredMethod("rejectsOversizedClick", ItemStack.class, int.class, ItemStack.class);
-            method.setAccessible(true);
+            java.lang.reflect.Method method = ReflectTestHelper.method(
+                NekoPocketContainer.class,
+                "rejectsOversizedClick",
+                ItemStack.class,
+                int.class,
+                ItemStack.class);
             final Object out = method.invoke(null, slotStack, Integer.valueOf(mode), held);
             return out instanceof Boolean && ((Boolean) out).booleanValue();
         } catch (Throwable t) {

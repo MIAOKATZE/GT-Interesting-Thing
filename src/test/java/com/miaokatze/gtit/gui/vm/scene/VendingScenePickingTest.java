@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm.scene;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -12,10 +14,6 @@ import com.miaokatze.miaokatzecore.api.miaovision.SceneBounds;
 
 /** Pure geometry regressions: independent of OpenGL, Minecraft registries and insertion order. */
 public final class VendingScenePickingTest {
-
-    private static void check(boolean ok, String reason) {
-        if (!ok) throw new AssertionError(reason);
-    }
 
     private static String pick(List<SceneBody> bodies, double x, double y, double yaw, double pitch) {
         return VendingScenePicking.pick(

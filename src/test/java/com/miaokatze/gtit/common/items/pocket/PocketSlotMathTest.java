@@ -3,26 +3,24 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
 import com.cleanroommc.modularui.screen.ModularContainer;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
 import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
 import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
 import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
@@ -34,9 +32,6 @@ import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
-import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
-
 public final class PocketSlotMathTest {
 
     private PocketSlotMathTest() {}
@@ -47,22 +42,45 @@ public final class PocketSlotMathTest {
         cases.put("remainder留源槽并顺延", PocketSlotMathTest::remainderStaysInSourceSlot);
         cases.put("filter_slotindex_roundtrip", PocketSlotMathTest::filterSlotIndexRoundTrip);
         cases.put("filter_slot_overwrite_not_append", PocketSlotMathTest::filterSlotOverwriteNotAppend);
-        cases.put("distill_same_item_across_slots_counts_per_cell", PocketSlotMathTest::distillSameItemAcrossSlotsCountsPerCell);
+        cases.put(
+            "distill_same_item_across_slots_counts_per_cell",
+            PocketSlotMathTest::distillSameItemAcrossSlotsCountsPerCell);
         cases.put("slot_math_321_and_row_column_products", PocketSlotMathTest::slotMathAndProducts);
-        cases.put("real_slot_count_assertion_accepts_321_rejects_320_and_322", PocketSlotMathTest::realSlotCountAssertion);
-        cases.put("storage_group_shape_roundtrip_pins_library_keys", PocketSlotMathTest::storageGroupShapeRoundTripPinsLibraryKeys);
-        cases.put("c2_texture_contract_table_matches_geometry_limits", PocketSlotMathTest::c2TextureContractTableMatchesGeometry);
+        cases.put(
+            "real_slot_count_assertion_accepts_321_rejects_320_and_322",
+            PocketSlotMathTest::realSlotCountAssertion);
+        cases.put(
+            "storage_group_shape_roundtrip_pins_library_keys",
+            PocketSlotMathTest::storageGroupShapeRoundTripPinsLibraryKeys);
+        cases.put(
+            "c2_texture_contract_table_matches_geometry_limits",
+            PocketSlotMathTest::c2TextureContractTableMatchesGeometry);
         cases.put("panel_geometry_closes_416x288", PocketSlotMathTest::panelGeometryCloses);
         cases.put("backpack_slot_mapping_is_bijection", PocketSlotMathTest::backpackSlotMappingIsBijection);
-        cases.put("slot_math_321_positive_with_224_and_226_negative_controls", PocketSlotMathTest::slotMath321WithNegativeControls);
-        cases.put("storage_matrix_is_twenty_three_rows_of_nine_single_char", PocketSlotMathTest::storageMatrixIsNineColumnsSingleChar);
+        cases.put(
+            "slot_math_321_positive_with_224_and_226_negative_controls",
+            PocketSlotMathTest::slotMath321WithNegativeControls);
+        cases.put(
+            "storage_matrix_is_twenty_three_rows_of_nine_single_char",
+            PocketSlotMathTest::storageMatrixIsNineColumnsSingleChar);
         cases.put("backpack_band_shares_storage_x_and_width", PocketSlotMathTest::backpackBandSharesStorageXAndWidth);
-        cases.put("left_column_vertical_sum_closes_without_title_strips", PocketSlotMathTest::leftColumnVerticalSumWithoutStrips);
-        cases.put("legacy_150_slot_save_expands_to_207_preserving_indices", PocketSlotMathTest::legacyFiftySlotSaveExpandsTo207);
-        cases.put("take_out_overlay_declares_hover_pass_through", PocketSlotMathTest::takeOutOverlayDeclaresHoverPassThrough);
-        cases.put("stack_off_guard_uses_effective_storage_limit_false", PocketSlotMathTest::stackOffGuardUsesEffectiveStorageLimitFalse);
-        cases.put("config_panel_geometry_within_secondary_caps", PocketSlotMathTest::configPanelGeometryWithinSecondaryCaps);
-        cases.put("stack_slot_ruler_is_flat_across_items_cost", PocketSlotMathTest::stackSlotRulerIsFlatAcrossItemsCost);
+        cases.put(
+            "left_column_vertical_sum_closes_without_title_strips",
+            PocketSlotMathTest::leftColumnVerticalSumWithoutStrips);
+        cases.put(
+            "legacy_150_slot_save_expands_to_207_preserving_indices",
+            PocketSlotMathTest::legacyFiftySlotSaveExpandsTo207);
+        cases.put(
+            "take_out_overlay_declares_hover_pass_through",
+            PocketSlotMathTest::takeOutOverlayDeclaresHoverPassThrough);
+        cases.put(
+            "stack_off_guard_uses_effective_storage_limit_false",
+            PocketSlotMathTest::stackOffGuardUsesEffectiveStorageLimitFalse);
+        cases.put(
+            "config_panel_geometry_within_secondary_caps",
+            PocketSlotMathTest::configPanelGeometryWithinSecondaryCaps);
+        cases
+            .put("stack_slot_ruler_is_flat_across_items_cost", PocketSlotMathTest::stackSlotRulerIsFlatAcrossItemsCost);
         TestRunner.run(PocketSlotMathTest.class, cases);
     }
 

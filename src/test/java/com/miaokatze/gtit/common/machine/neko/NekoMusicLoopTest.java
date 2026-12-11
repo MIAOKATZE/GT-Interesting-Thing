@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.machine.neko;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.PositionedSoundRecord;
 
@@ -29,7 +31,4 @@ public final class NekoMusicLoopTest {
         System.out.println("NekoMusicLoopTest: 9 native sound contracts passed; no game or audio device started");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

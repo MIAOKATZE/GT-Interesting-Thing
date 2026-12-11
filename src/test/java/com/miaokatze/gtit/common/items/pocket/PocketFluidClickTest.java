@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -18,16 +20,13 @@ import com.cleanroommc.modularui.value.sync.FluidSlotSyncHandler;
 import com.cleanroommc.modularui.value.sync.ModularSyncManager;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 import cpw.mods.fml.relauncher.Side;
 import io.netty.buffer.Unpooled;
 
 /** Real MUI click packets, Forge buckets, dirty-gated close and NBT reopen. No fluid skip probe. */
 public final class PocketFluidClickTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     /** Only the cursor transport is replaced: the library click/transfer implementation runs unchanged. */
     private static final class Cursor extends ModularSyncManager {
@@ -147,9 +146,11 @@ public final class PocketFluidClickTest {
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(PocketFluidClickTest.class, args)) return;
         // The headless Forge bootstrap has no discovery pass; no optional NEI mod is loaded in this suite.
-        java.lang.reflect.Field names = cpw.mods.fml.common.Loader.class.getDeclaredField("namedMods");
-        names.setAccessible(true);
-        names.set(cpw.mods.fml.common.Loader.instance(), new java.util.HashMap<>());
+        ReflectTestHelper.set(
+            cpw.mods.fml.common.Loader.class,
+            cpw.mods.fml.common.Loader.instance(),
+            "namedMods",
+            new java.util.HashMap<>());
         System.out.println(
             "MUI handler: " + FluidSlotSyncHandler.class.getProtectionDomain()
                 .getCodeSource()

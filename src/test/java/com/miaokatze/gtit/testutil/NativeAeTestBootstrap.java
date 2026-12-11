@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.testutil;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
+
 /**
  * Actual FML/AE2 coremod prerequisites for suites exercising native AE stacks, not substitute APIs.
  * This test-only fixture reconstructs absent discovery state; it is not a production version adapter.
@@ -17,14 +19,13 @@ public final class NativeAeTestBootstrap {
         if (!MinecraftTestBootstrap
             .enter(suite, args, "cpw.mods.fml.common.asm.transformers.EventSubscriptionTransformer")) return false;
         // Native integration filtering uses FMLLaunchHandler.side(), not the logging side.
-        java.lang.reflect.Field launchSide = cpw.mods.fml.relauncher.FMLLaunchHandler.class.getDeclaredField("side");
-        launchSide.setAccessible(true);
+        java.lang.reflect.Field launchSide = ReflectTestHelper
+            .field(cpw.mods.fml.relauncher.FMLLaunchHandler.class, "side");
         if (launchSide.get(null) == null) launchSide.set(null, cpw.mods.fml.relauncher.Side.SERVER);
         if (launchSide.get(null) != cpw.mods.fml.relauncher.Side.SERVER) {
             throw new IllegalStateException("Native AE headless fixture requires the existing server side");
         }
-        java.lang.reflect.Field names = cpw.mods.fml.common.Loader.class.getDeclaredField("namedMods");
-        names.setAccessible(true);
+        java.lang.reflect.Field names = ReflectTestHelper.field(cpw.mods.fml.common.Loader.class, "namedMods");
         if (names.get(cpw.mods.fml.common.Loader.instance()) == null) {
             names.set(cpw.mods.fml.common.Loader.instance(), new java.util.HashMap<>());
         }
@@ -248,9 +249,4 @@ public final class NativeAeTestBootstrap {
                 + "; modern server/MR acceptance remains separate");
     }
 
-    private static java.lang.reflect.Field field(Class<?> owner, String name) throws Exception {
-        java.lang.reflect.Field result = owner.getDeclaredField(name);
-        result.setAccessible(true);
-        return result;
-    }
 }

@@ -12,10 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
@@ -77,19 +75,15 @@ public final class PocketPersistenceAndCodecPropertyTest {
     @Provide
     Arbitrary<String> namespacedTypeIds() {
         final Arbitrary<String> plain = Arbitraries.of("item", "fluid", "essentia", "gas");
-        final Arbitrary<String> namespaced = Arbitraries.of(
-            "thaumicenergistics:essentia",
-            "ae2fc:fluid",
-            "gtit:custom:channel");
+        final Arbitrary<String> namespaced = Arbitraries
+            .of("thaumicenergistics:essentia", "ae2fc:fluid", "gtit:custom:channel");
         return Arbitraries.oneOf(plain, namespaced);
     }
 
     @Provide
     Arbitrary<Integer> validGhostAttr() {
-        return Arbitraries.of(
-            PocketConstants.GHOST_ATTR_NONE,
-            PocketConstants.GHOST_ATTR_BIND,
-            PocketConstants.GHOST_ATTR_MEMORY);
+        return Arbitraries
+            .of(PocketConstants.GHOST_ATTR_NONE, PocketConstants.GHOST_ATTR_BIND, PocketConstants.GHOST_ATTR_MEMORY);
     }
 
     @Provide
@@ -114,12 +108,12 @@ public final class PocketPersistenceAndCodecPropertyTest {
     @Property(tries = 200)
     void partialWithdrawalMarksDirtyAndPersistsRemainingCount(
         @ForAll @IntRange(min = 0, max = PocketInventory.STORAGE_SLOTS - 1) int slotIndex,
-        @ForAll @IntRange(min = 2, max = 64) int initialCount,
-        @ForAll @IntRange(min = 0, max = 15) int meta,
+        @ForAll @IntRange(min = 2, max = 64) int initialCount, @ForAll @IntRange(min = 0, max = 15) int meta,
         @ForAll @IntRange(min = 1, max = 63) int rawTake) {
         final int take = Math.min(rawTake, initialCount - 1);
         final PocketInventory inv = PocketInventory.readFrom(new NBTTagCompound());
-        inv.storage().setStackInSlot(slotIndex, new ItemStack(plainItem(), initialCount, meta));
+        inv.storage()
+            .setStackInSlot(slotIndex, new ItemStack(plainItem(), initialCount, meta));
 
         final NBTTagCompound carrier = new NBTTagCompound();
         inv.writeTo(carrier);
@@ -149,7 +143,9 @@ public final class PocketPersistenceAndCodecPropertyTest {
      */
     @Property(tries = 200)
     void atomicWriteToPreservesCarrierMetadataAndRoundTripsContents(
-        @ForAll @Size(min = 1, max = 8) List<@IntRange(min = 0, max = PocketInventory.STORAGE_SLOTS - 1) Integer> rawSlots,
+        @ForAll @Size(
+            min = 1,
+            max = 8) List<@IntRange(min = 0, max = PocketInventory.STORAGE_SLOTS - 1) Integer> rawSlots,
         @ForAll @Size(min = 1, max = 8) List<@IntRange(min = 1, max = 64) Integer> counts,
         @ForAll @Size(min = 1, max = 6) List<@IntRange(min = 1, max = 256) Integer> essenceAmounts,
         @ForAll @LongRange(min = 1L, max = Long.MAX_VALUE) long foreignToken) {
@@ -159,15 +155,20 @@ public final class PocketPersistenceAndCodecPropertyTest {
         for (int i = 0; i < itemOps; i++) {
             final int slot = rawSlots.get(i);
             final int count = counts.get(i);
-            inv.storage().setStackInSlot(slot, new ItemStack(plainItem(), count, i % 16));
+            inv.storage()
+                .setStackInSlot(slot, new ItemStack(plainItem(), count, i % 16));
             expectedSlots.put(slot, count);
         }
 
         final Map<String, Integer> expectedEssence = new LinkedHashMap<>();
         for (int i = 0; i < essenceAmounts.size(); i++) {
             final String tag = "aspect_" + i;
-            final int added = inv.essence().add(tag, essenceAmounts.get(i));
-            assertEquals(essenceAmounts.get(i).intValue(), added);
+            final int added = inv.essence()
+                .add(tag, essenceAmounts.get(i));
+            assertEquals(
+                essenceAmounts.get(i)
+                    .intValue(),
+                added);
             expectedEssence.put(tag, added);
         }
 
@@ -180,16 +181,26 @@ public final class PocketPersistenceAndCodecPropertyTest {
         inv.writeTo(carrier);
         assertEquals(foreignToken, carrier.getLong("gtit_unrelated_marker"));
         assertTrue(carrier.hasKey(PocketTransferReservation.NBT_KEY, 10));
-        assertEquals(foreignToken, carrier.getCompoundTag(PocketTransferReservation.NBT_KEY).getLong("reservationToken"));
+        assertEquals(
+            foreignToken,
+            carrier.getCompoundTag(PocketTransferReservation.NBT_KEY)
+                .getLong("reservationToken"));
 
         final PocketInventory reloaded = PocketInventory.readFrom(carrier);
         for (final Map.Entry<Integer, Integer> entry : expectedSlots.entrySet()) {
             final ItemStack stack = reloaded.storageStack(entry.getKey());
             assertNotNull(stack);
-            assertEquals(entry.getValue().intValue(), stack.stackSize);
+            assertEquals(
+                entry.getValue()
+                    .intValue(),
+                stack.stackSize);
         }
         for (final Map.Entry<String, Integer> entry : expectedEssence.entrySet()) {
-            assertEquals(entry.getValue().intValue(), reloaded.essence().get(entry.getKey()));
+            assertEquals(
+                entry.getValue()
+                    .intValue(),
+                reloaded.essence()
+                    .get(entry.getKey()));
         }
     }
 
@@ -198,8 +209,7 @@ public final class PocketPersistenceAndCodecPropertyTest {
      * rejected with IllegalStateException while leaving the caller's original NBT completely untouched.
      */
     @Property(tries = 200)
-    void malformedPocketNbtIsRejectedWithoutMutatingOriginalTag(
-        @ForAll @IntRange(min = -1000, max = 1000) int bogusInt,
+    void malformedPocketNbtIsRejectedWithoutMutatingOriginalTag(@ForAll @IntRange(min = -1000, max = 1000) int bogusInt,
         @ForAll boolean corruptStorageInsteadOfEssence) {
         final NBTTagCompound root = new NBTTagCompound();
         root.setString("sentinel", "preserve_me");
@@ -222,15 +232,12 @@ public final class PocketPersistenceAndCodecPropertyTest {
     @Property(tries = 200)
     void filterConfigCodecRoundTripPreservesFiltersCapsAndFlags(
         @ForAll @IntRange(min = 0, max = PocketConstants.GHOST_ITEM_SLOT_LIMIT - 1) int itemSlot,
-        @ForAll @IntRange(min = 1, max = 4096) int itemId,
-        @ForAll @IntRange(min = 0, max = 32767) int itemMeta,
+        @ForAll @IntRange(min = 1, max = 4096) int itemId, @ForAll @IntRange(min = 0, max = 32767) int itemMeta,
         @ForAll @IntRange(min = 0, max = PocketConstants.GHOST_FLUID_SLOT_LIMIT - 1) int fluidSlot,
         @ForAll("fluidNames") String fluidName,
         @ForAll @IntRange(min = 0, max = PocketConstants.GHOST_ESSENCE_SLOT_LIMIT - 1) int essenceSlot,
-        @ForAll("namespacedTypeIds") String typeId,
-        @ForAll("aspectTags") String aspectTag,
-        @ForAll @IntRange(min = 0, max = 4096) int rawCap,
-        @ForAll("validGhostAttr") int itemAttr,
+        @ForAll("namespacedTypeIds") String typeId, @ForAll("aspectTags") String aspectTag,
+        @ForAll @IntRange(min = 0, max = 4096) int rawCap, @ForAll("validGhostAttr") int itemAttr,
         @ForAll boolean uploadBlocked) {
         final int cap = rawCap == 0 ? PocketConstants.FILTER_CAP_UNSET : rawCap;
         final PocketFilterConfig original = new PocketFilterConfig();
@@ -252,17 +259,35 @@ public final class PocketPersistenceAndCodecPropertyTest {
         assertNotNull(dFluid);
         assertNotNull(dEssence);
 
-        assertEquals(original.at(Kind.ITEM, itemSlot).key(), dItem.key());
-        assertEquals(original.at(Kind.FLUID, fluidSlot).key(), dFluid.key());
-        assertEquals(original.at(Kind.ESSENCE, essenceSlot).key(), dEssence.key());
+        assertEquals(
+            original.at(Kind.ITEM, itemSlot)
+                .key(),
+            dItem.key());
+        assertEquals(
+            original.at(Kind.FLUID, fluidSlot)
+                .key(),
+            dFluid.key());
+        assertEquals(
+            original.at(Kind.ESSENCE, essenceSlot)
+                .key(),
+            dEssence.key());
         assertEquals(cap, dItem.cap());
         assertEquals(cap, dFluid.cap());
         assertEquals(cap, dEssence.cap());
 
         // parseKey must round-trip every generated key back to an identical payload key.
-        assertEquals(dItem.key(), PocketFilterConfig.parseKey(dItem.key()).key());
-        assertEquals(dFluid.key(), PocketFilterConfig.parseKey(dFluid.key()).key());
-        assertEquals(dEssence.key(), PocketFilterConfig.parseKey(dEssence.key()).key());
+        assertEquals(
+            dItem.key(),
+            PocketFilterConfig.parseKey(dItem.key())
+                .key());
+        assertEquals(
+            dFluid.key(),
+            PocketFilterConfig.parseKey(dFluid.key())
+                .key());
+        assertEquals(
+            dEssence.key(),
+            PocketFilterConfig.parseKey(dEssence.key())
+                .key());
 
         assertEquals(itemAttr, decoded.attrAt(Kind.ITEM, itemSlot));
         assertEquals(uploadBlocked, decoded.uploadBlockedAt(Kind.ITEM, itemSlot));
@@ -274,17 +299,19 @@ public final class PocketPersistenceAndCodecPropertyTest {
      * D5: Out-of-bounds slot indices and malformed payload keys are cleanly rejected.
      */
     @Property(tries = 200)
-    void filterConfigRejectsOutOfBoundsSlotsAndMalformedKeys(
-        @ForAll @IntRange(min = -50, max = -1) int negativeSlot,
-        @ForAll @IntRange(min = 0, max = 50) int excessOffset,
-        @ForAll("malformedFilterKeys") String badKey) {
+    void filterConfigRejectsOutOfBoundsSlotsAndMalformedKeys(@ForAll @IntRange(min = -50, max = -1) int negativeSlot,
+        @ForAll @IntRange(min = 0, max = 50) int excessOffset, @ForAll("malformedFilterKeys") String badKey) {
         assertNull(PocketFilterConfig.parseKey(badKey));
 
         final PocketFilterConfig config = new PocketFilterConfig();
         assertFalse(PocketFilterConfig.isAllowedSlotIndex(Kind.ITEM, negativeSlot));
-        assertFalse(PocketFilterConfig.isAllowedSlotIndex(Kind.ITEM, PocketConstants.GHOST_ITEM_SLOT_LIMIT + excessOffset));
-        assertFalse(PocketFilterConfig.isAllowedSlotIndex(Kind.FLUID, PocketConstants.GHOST_FLUID_SLOT_LIMIT + excessOffset));
-        assertFalse(PocketFilterConfig.isAllowedSlotIndex(Kind.ESSENCE, PocketConstants.GHOST_ESSENCE_SLOT_LIMIT + excessOffset));
+        assertFalse(
+            PocketFilterConfig.isAllowedSlotIndex(Kind.ITEM, PocketConstants.GHOST_ITEM_SLOT_LIMIT + excessOffset));
+        assertFalse(
+            PocketFilterConfig.isAllowedSlotIndex(Kind.FLUID, PocketConstants.GHOST_FLUID_SLOT_LIMIT + excessOffset));
+        assertFalse(
+            PocketFilterConfig
+                .isAllowedSlotIndex(Kind.ESSENCE, PocketConstants.GHOST_ESSENCE_SLOT_LIMIT + excessOffset));
 
         final Filter validPayload = new ItemFilter(PocketConstants.FILTER_SLOT_UNSET, 1, 0, "");
         assertNull(config.declare(Kind.ITEM, negativeSlot, validPayload));
@@ -300,8 +327,7 @@ public final class PocketPersistenceAndCodecPropertyTest {
     @Property(tries = 200)
     void essenceStoreCodecRoundTripAndMalformedRejection(
         @ForAll @Size(min = 1, max = 10) List<@IntRange(min = 1, max = 4096) Integer> rawAmounts,
-        @ForAll boolean stackUpgraded,
-        @ForAll @IntRange(min = 1, max = 500) int excessOverCap) {
+        @ForAll boolean stackUpgraded, @ForAll @IntRange(min = 1, max = 500) int excessOverCap) {
         final int cap = PocketConstants.essenceCapPerTag(stackUpgraded);
         final PocketEssenceStore store = new PocketEssenceStore();
         store.setCapPerTag(() -> cap);
@@ -321,7 +347,10 @@ public final class PocketPersistenceAndCodecPropertyTest {
         final PocketEssenceStore reloaded = PocketEssenceStore.readFrom(root, null, () -> cap);
 
         for (final String tag : tags) {
-            assertEquals(expected.get(tag).intValue(), reloaded.get(tag));
+            assertEquals(
+                expected.get(tag)
+                    .intValue(),
+                reloaded.get(tag));
             assertEquals(store.cellOf(tag), reloaded.cellOf(tag));
         }
 
@@ -369,10 +398,8 @@ public final class PocketPersistenceAndCodecPropertyTest {
      * device cooldown NBT round-trip, and dual-dimension burst cooldown monotonicity.
      */
     @Property(tries = 200)
-    void channelStateCountdownRetimeSkipAndCooldownInvariants(
-        @ForAll @IntRange(min = 1, max = 200) int initialPeriod,
-        @ForAll @IntRange(min = 1, max = 200) int newPeriod,
-        @ForAll @IntRange(min = 0, max = 250) int advanceTicks,
+    void channelStateCountdownRetimeSkipAndCooldownInvariants(@ForAll @IntRange(min = 1, max = 200) int initialPeriod,
+        @ForAll @IntRange(min = 1, max = 200) int newPeriod, @ForAll @IntRange(min = 0, max = 250) int advanceTicks,
         @ForAll @LongRange(min = 1_000_000L, max = 2_000_000_000_000L) long deviceBurstMs,
         @ForAll @LongRange(min = 1_000_000L, max = 2_000_000_000_000L) long playerBurstMs,
         @ForAll @LongRange(min = 0L, max = 600_000L) long elapsedMs,
@@ -427,7 +454,8 @@ public final class PocketPersistenceAndCodecPropertyTest {
         final long nowMs = Math.max(deviceBurstMs, playerBurstMs) + elapsedMs;
         final long devRem = PocketChannelState.remainingCooldownSeconds(deviceBurstMs, nowMs, cooldownSeconds);
         final long plyRem = PocketChannelState.remainingCooldownSeconds(playerBurstMs, nowMs, cooldownSeconds);
-        final long dualRem = PocketChannelState.burstCooldownRemaining(deviceBurstMs, playerBurstMs, nowMs, cooldownSeconds);
+        final long dualRem = PocketChannelState
+            .burstCooldownRemaining(deviceBurstMs, playerBurstMs, nowMs, cooldownSeconds);
         assertTrue(devRem >= 0L && plyRem >= 0L && dualRem >= 0L);
         assertEquals(Math.max(devRem, plyRem), dualRem);
         if (cooldownSeconds <= 0) {

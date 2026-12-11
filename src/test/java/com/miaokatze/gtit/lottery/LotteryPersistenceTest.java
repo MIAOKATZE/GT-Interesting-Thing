@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.lottery;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +17,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.storage.ISaveHandler;
 
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.RewardDeliveryTestPlayer;
 
 /** Persistent pity belongs to its world and unreadable existing records never become zero. */
@@ -26,10 +29,9 @@ public final class LotteryPersistenceTest {
         if (!MinecraftTestBootstrap.enter(LotteryPersistenceTest.class, args)) return;
         // These focused fixtures bind a temporary save directory instead of starting a server.
         try {
-            Field ready = LotteryManager.class.getDeclaredField("sessionUnavailable");
-            ready.setAccessible(true);
+            Field ready = ReflectTestHelper.field(LotteryManager.class, "sessionUnavailable");
             ready.setBoolean(LotteryManager.INSTANCE, false);
-        } catch (NoSuchFieldException legacyBaseline) { /* Pre-fence baseline comparison. */ }
+        } catch (AssertionError legacyBaseline) { /* Pre-fence baseline comparison. */ }
         int failed = 0;
         for (String name : new String[] { "worldSwitchSavesBeforeClearing", "corruptPityFailsClosed",
             "failedWorldSwitchNeverServesOldPity" }) {
@@ -50,8 +52,7 @@ public final class LotteryPersistenceTest {
         Path old = Files.createTempDirectory("gtit-lottery-old-");
         Path next = Files.createTempDirectory("gtit-lottery-new-");
         set(manager, "saveDir", old.toFile());
-        Field field = LotteryManager.class.getDeclaredField("pityCounters");
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(LotteryManager.class, "pityCounters");
         @SuppressWarnings("unchecked")
         Map<UUID, Map<String, Integer>> counters = (Map<UUID, Map<String, Integer>>) field.get(manager);
         UUID id = UUID.randomUUID();
@@ -62,8 +63,7 @@ public final class LotteryPersistenceTest {
                 new Class<?>[] { ISaveHandler.class },
                 (proxy, method, arguments) -> method.getName()
                     .equals("getWorldDirectory") ? next.toFile() : null);
-            Field save = World.class.getDeclaredField("saveHandler");
-            save.setAccessible(true);
+            Field save = ReflectTestHelper.field(World.class, "saveHandler");
             save.set(actor.world, handler);
             manager.init(actor.world);
             check(Files.exists(old.resolve(id + ".dat")), "Old world's pending pity is saved before switch");
@@ -113,8 +113,7 @@ public final class LotteryPersistenceTest {
         Path old = Files.createTempDirectory("gtit-lottery-failed-old-");
         Path next = Files.createTempDirectory("gtit-lottery-unbound-new-");
         set(manager, "saveDir", old.toFile());
-        Field field = LotteryManager.class.getDeclaredField("pityCounters");
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(LotteryManager.class, "pityCounters");
         @SuppressWarnings("unchecked")
         Map<UUID, Map<String, Integer>> counters = (Map<UUID, Map<String, Integer>>) field.get(manager);
         UUID id = UUID.randomUUID();
@@ -147,12 +146,8 @@ public final class LotteryPersistenceTest {
     }
 
     private static void set(LotteryManager manager, String name, Object value) throws Exception {
-        Field field = LotteryManager.class.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(LotteryManager.class, name);
         field.set(manager, value);
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

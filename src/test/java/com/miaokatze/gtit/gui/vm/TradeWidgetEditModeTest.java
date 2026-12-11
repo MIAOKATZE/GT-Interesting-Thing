@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
@@ -12,6 +14,7 @@ import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplay;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.NekoPageConfig;
 import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
@@ -38,25 +41,17 @@ public final class TradeWidgetEditModeTest {
 
     public static void run() throws Exception {
         // Allocate only the GUI shell: constructing an unrelated GT machine requires the full mod lifecycle.
-        Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-        Field unsafeField = unsafeClass.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        FixtureGui gui = (FixtureGui) unsafeClass.getMethod("allocateInstance", Class.class)
-            .invoke(unsafeField.get(null), FixtureGui.class);
+        FixtureGui gui = ReflectTestHelper.allocate(FixtureGui.class);
         set(gui, "displayedTradesTiles", new java.util.HashMap<>());
         set(gui, "displayedTradesList", new java.util.HashMap<>());
         BooleanSyncValue editMode = new BooleanSyncValue(() -> true);
         set(gui, "editModeSync", editMode);
         TradePage page = new TradePage(gui);
         set(gui, "tradePage", page);
-        Field scope = TradePage.class.getDeclaredField("tradeScope");
-        scope.setAccessible(true);
-        Method reload = TradePage.class.getDeclaredMethod("loadTradeCategories");
-        reload.setAccessible(true);
-        Method allocate = NekoVMGuiV2.class.getDeclaredMethod("initPreAllocatedWidgets");
-        allocate.setAccessible(true);
-        Method propagate = NekoVMGuiV2.class.getDeclaredMethod("propagateEditModeToWidgets", boolean.class);
-        propagate.setAccessible(true);
+        Field scope = ReflectTestHelper.field(TradePage.class, "tradeScope");
+        Method reload = ReflectTestHelper.method(TradePage.class, "loadTradeCategories");
+        Method allocate = ReflectTestHelper.method(NekoVMGuiV2.class, "initPreAllocatedWidgets");
+        Method propagate = ReflectTestHelper.method(NekoVMGuiV2.class, "propagateEditModeToWidgets", boolean.class);
 
         NekoPageEntry defaults = new NekoPageEntry(-400001, "default", "minecraft:stone", 0, false);
         defaults.setPresetBuiltin(true);
@@ -126,13 +121,8 @@ public final class TradeWidgetEditModeTest {
             "TradeWidgetEditModeTest: 5 rebuild phases, tile/list state, identity reuse and edit clicks passed");
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
-
     private static void set(FixtureGui gui, String name, Object value) throws Exception {
-        Field field = NekoVMGuiV2.class.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(NekoVMGuiV2.class, name);
         field.set(gui, value);
     }
 }

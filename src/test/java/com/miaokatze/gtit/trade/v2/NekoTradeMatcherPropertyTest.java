@@ -88,10 +88,8 @@ public final class NekoTradeMatcherPropertyTest {
      * recordNBT=true.
      */
     @Property(tries = 200)
-    void nbtMatchingReflexivityAndStrictVsRelaxedPolicy(
-        @ForAll @IntRange(min = 0, max = 15) int meta,
-        @ForAll @IntRange(min = 0, max = 200_000) int powerA,
-        @ForAll @IntRange(min = 0, max = 200_000) int powerB,
+    void nbtMatchingReflexivityAndStrictVsRelaxedPolicy(@ForAll @IntRange(min = 0, max = 15) int meta,
+        @ForAll @IntRange(min = 0, max = 200_000) int powerA, @ForAll @IntRange(min = 0, max = 200_000) int powerB,
         @ForAll boolean requirementHasNbt) {
         final NBTTagCompound reqNbt = requirementHasNbt ? chargeTag(powerA) : null;
         final ItemStack reqStack = stackOf(ITEM_A, 1, meta, reqNbt);
@@ -119,15 +117,15 @@ public final class NekoTradeMatcherPropertyTest {
      * exceeding any individual supply slot.
      */
     @Property(tries = 200)
-    void sufficientSplitSupplyConservesExactRequiredAmounts(
-        @ForAll @IntRange(min = 1, max = 128) int reqA,
-        @ForAll @IntRange(min = 1, max = 128) int reqB,
-        @ForAll @IntRange(min = 0, max = 64) int extraA,
+    void sufficientSplitSupplyConservesExactRequiredAmounts(@ForAll @IntRange(min = 1, max = 128) int reqA,
+        @ForAll @IntRange(min = 1, max = 128) int reqB, @ForAll @IntRange(min = 0, max = 64) int extraA,
         @ForAll @IntRange(min = 0, max = 64) int extraB) {
         final NekoTrade trade = new NekoTrade();
         trade.setRecordNBT(false);
-        trade.getFromItems().add(new NekoBigItemStack(stackOf(ITEM_A, reqA, 0, null)));
-        trade.getFromItems().add(new NekoBigItemStack(stackOf(ITEM_B, reqB, 0, null)));
+        trade.getFromItems()
+            .add(new NekoBigItemStack(stackOf(ITEM_A, reqA, 0, null)));
+        trade.getFromItems()
+            .add(new NekoBigItemStack(stackOf(ITEM_B, reqB, 0, null)));
 
         final int totalA = reqA + extraA;
         final int totalB = reqB + extraB;
@@ -140,10 +138,8 @@ public final class NekoTradeMatcherPropertyTest {
         if (splitB > 0) supplies.add(stackOf(ITEM_B, splitB, 0, null));
         if (totalB - splitB > 0) supplies.add(stackOf(ITEM_B, totalB - splitB, 0, null));
 
-        final NekoTradeMatcher.Check check = NekoTradeMatcher.check(
-            trade,
-            null,
-            new LocalInput(supplies.toArray(new ItemStack[0])));
+        final NekoTradeMatcher.Check check = NekoTradeMatcher
+            .check(trade, null, new LocalInput(supplies.toArray(new ItemStack[0])));
         assertNotNull(check.plan);
         assertNull(check.failure);
 
@@ -165,26 +161,24 @@ public final class NekoTradeMatcherPropertyTest {
      * and reports the exact missing count and item display name.
      */
     @Property(tries = 200)
-    void deficitAccountingReportsExactMissingQuantity(
-        @ForAll @IntRange(min = 2, max = 200) int reqA,
-        @ForAll @IntRange(min = 1, max = 199) int rawDeficit,
-        @ForAll @IntRange(min = 1, max = 100) int reqB) {
+    void deficitAccountingReportsExactMissingQuantity(@ForAll @IntRange(min = 2, max = 200) int reqA,
+        @ForAll @IntRange(min = 1, max = 199) int rawDeficit, @ForAll @IntRange(min = 1, max = 100) int reqB) {
         final int deficit = Math.min(rawDeficit, reqA);
         final int haveA = reqA - deficit;
 
         final NekoTrade trade = new NekoTrade();
         trade.setRecordNBT(false);
-        trade.getFromItems().add(new NekoBigItemStack(stackOf(ITEM_A, reqA, 0, null)));
-        trade.getFromItems().add(new NekoBigItemStack(stackOf(ITEM_B, reqB, 0, null)));
+        trade.getFromItems()
+            .add(new NekoBigItemStack(stackOf(ITEM_A, reqA, 0, null)));
+        trade.getFromItems()
+            .add(new NekoBigItemStack(stackOf(ITEM_B, reqB, 0, null)));
 
         final List<ItemStack> slots = new ArrayList<>();
         if (haveA > 0) slots.add(stackOf(ITEM_A, haveA, 0, null));
         slots.add(stackOf(ITEM_B, reqB, 0, null));
 
-        final NekoTradeMatcher.Check check = NekoTradeMatcher.check(
-            trade,
-            null,
-            new LocalInput(slots.toArray(new ItemStack[0])));
+        final NekoTradeMatcher.Check check = NekoTradeMatcher
+            .check(trade, null, new LocalInput(slots.toArray(new ItemStack[0])));
         assertNull(check.plan);
         assertNotNull(check.failure);
         assertTrue(
@@ -201,29 +195,26 @@ public final class NekoTradeMatcherPropertyTest {
      * an explicit NBT mismatch explanation.
      */
     @Property(tries = 200)
-    void strictNbtMismatchDiagnosesReasonWhileRelaxedSucceeds(
-        @ForAll @IntRange(min = 1, max = 64) int count,
+    void strictNbtMismatchDiagnosesReasonWhileRelaxedSucceeds(@ForAll @IntRange(min = 1, max = 64) int count,
         @ForAll @IntRange(min = 1, max = 200_000) int storedPower) {
         final ItemStack requiredPlain = stackOf(ITEM_A, count, 0, null);
         final ItemStack chargedSupply = stackOf(ITEM_A, count, 0, chargeTag(storedPower));
 
         final NekoTrade relaxedTrade = new NekoTrade();
         relaxedTrade.setRecordNBT(false);
-        relaxedTrade.getFromItems().add(new NekoBigItemStack(requiredPlain));
-        final NekoTradeMatcher.Check relaxedCheck = NekoTradeMatcher.check(
-            relaxedTrade,
-            null,
-            new LocalInput(chargedSupply.copy()));
+        relaxedTrade.getFromItems()
+            .add(new NekoBigItemStack(requiredPlain));
+        final NekoTradeMatcher.Check relaxedCheck = NekoTradeMatcher
+            .check(relaxedTrade, null, new LocalInput(chargedSupply.copy()));
         assertNotNull(relaxedCheck.plan);
         assertNull(relaxedCheck.failure);
 
         final NekoTrade strictTrade = new NekoTrade();
         strictTrade.setRecordNBT(true);
-        strictTrade.getFromItems().add(new NekoBigItemStack(requiredPlain));
-        final NekoTradeMatcher.Check strictCheck = NekoTradeMatcher.check(
-            strictTrade,
-            null,
-            new LocalInput(chargedSupply.copy()));
+        strictTrade.getFromItems()
+            .add(new NekoBigItemStack(requiredPlain));
+        final NekoTradeMatcher.Check strictCheck = NekoTradeMatcher
+            .check(strictTrade, null, new LocalInput(chargedSupply.copy()));
         assertNull(strictCheck.plan);
         assertNotNull(strictCheck.failure);
         assertTrue(strictCheck.failure.contains("TestEnergyCellA × " + count));
@@ -235,27 +226,25 @@ public final class NekoTradeMatcherPropertyTest {
      * is satisfied, and when both are short the diagnostic chooses the minimum-deficit alternative.
      */
     @Property(tries = 200)
-    void branchingOptionSelectsSatisfiableBranchOrMinimalDeficit(
-        @ForAll @IntRange(min = 2, max = 64) int reqA,
-        @ForAll @IntRange(min = 2, max = 64) int reqB,
-        @ForAll @IntRange(min = 0, max = 64) int haveA,
+    void branchingOptionSelectsSatisfiableBranchOrMinimalDeficit(@ForAll @IntRange(min = 2, max = 64) int reqA,
+        @ForAll @IntRange(min = 2, max = 64) int reqB, @ForAll @IntRange(min = 0, max = 64) int haveA,
         @ForAll @IntRange(min = 0, max = 64) int haveB) {
         final NekoBigItemStack optionA = new NekoBigItemStack(stackOf(ITEM_A, reqA, 0, null));
         final NekoBigItemStack optionB = new NekoBigItemStack(stackOf(ITEM_B, reqB, 0, null));
-        optionA.getAlternatives().add(optionB);
+        optionA.getAlternatives()
+            .add(optionB);
 
         final NekoTrade trade = new NekoTrade();
         trade.setRecordNBT(false);
-        trade.getFromItems().add(optionA);
+        trade.getFromItems()
+            .add(optionA);
 
         final List<ItemStack> slots = new ArrayList<>();
         if (haveA > 0) slots.add(stackOf(ITEM_A, haveA, 0, null));
         if (haveB > 0) slots.add(stackOf(ITEM_B, haveB, 0, null));
 
-        final NekoTradeMatcher.Check check = NekoTradeMatcher.check(
-            trade,
-            null,
-            new LocalInput(slots.toArray(new ItemStack[0])));
+        final NekoTradeMatcher.Check check = NekoTradeMatcher
+            .check(trade, null, new LocalInput(slots.toArray(new ItemStack[0])));
 
         if (haveA >= reqA || haveB >= reqB) {
             assertNotNull(check.plan);

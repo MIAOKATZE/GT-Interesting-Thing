@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -15,10 +17,6 @@ import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 
 /** Tagged fluids must remain distinct through tank probes, commits, containers and persistence. */
 public final class PocketTaggedFluidTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     private static FluidStack tagged(String value, int amount) {
         FluidStack fluid = new FluidStack(FluidRegistry.WATER, amount);

@@ -16,6 +16,7 @@ import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraftforge.common.ChestGenHooks;
 
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.TestRunner;
 
 /** 使用真实 Forge 池替换和原版箱子抽取，复现 TooMuchLoot 的 ServerStarting 覆盖。 */
@@ -195,8 +196,7 @@ public final class LootRegistrarTest {
     @SuppressWarnings("unchecked")
     private static void resetPools() {
         try {
-            Field field = ChestGenHooks.class.getDeclaredField("chestInfo");
-            field.setAccessible(true);
+            Field field = ReflectTestHelper.field(ChestGenHooks.class, "chestInfo");
             Map<String, ChestGenHooks> pools = (Map<String, ChestGenHooks>) field.get(null);
             for (String category : CATEGORIES) {
                 pools.put(category, new ChestGenHooks(category, new WeightedRandomChestContent[0], 4, 9));

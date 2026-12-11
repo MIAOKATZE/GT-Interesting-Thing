@@ -395,18 +395,7 @@ final class ExactInfinityStockScenario implements ProbeScenario {
     }
 
     private static void place(ProbeContext context, int x, ITileDefinition definition) {
-        final int metadata = definition.maybeStack(1)
-            .get()
-            .getItemDamage();
-        require(
-            context.setBlock(
-                x,
-                3,
-                5,
-                definition.maybeBlock()
-                    .get(),
-                metadata),
-            "Could not place AE fixture at " + x);
+        NativeFixtures.placeAe(context, x, definition);
     }
 
     private static NBTTagCompound readCompressed(File file) throws IOException {

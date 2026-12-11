@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.gui;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.UUID;
 
 import net.minecraft.init.Items;
@@ -140,7 +142,4 @@ public final class NekoTradePresentationTest {
         check(soldOut.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " one-time redemption status");
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

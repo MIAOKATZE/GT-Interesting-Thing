@@ -8,6 +8,7 @@ import java.util.Map;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 
@@ -21,19 +22,13 @@ public class LotterySlotsTest {
         java.nio.file.Path worldDirectory = java.nio.file.Files.createTempDirectory("gtit-lottery-slots-");
         try {
             // Only the save handler is needed: enter the real manager lifecycle without a running server.
-            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-            java.lang.reflect.Field singleton = unsafeClass.getDeclaredField("theUnsafe");
-            singleton.setAccessible(true);
-            net.minecraft.world.World world = (net.minecraft.world.World) unsafeClass
-                .getMethod("allocateInstance", Class.class)
-                .invoke(singleton.get(null), net.minecraft.world.WorldServer.class);
+            net.minecraft.world.World world = ReflectTestHelper.allocate(net.minecraft.world.WorldServer.class);
             Object handler = java.lang.reflect.Proxy.newProxyInstance(
                 LotterySlotsTest.class.getClassLoader(),
                 new Class<?>[] { net.minecraft.world.storage.ISaveHandler.class },
                 (proxy, method, arguments) -> method.getName()
                     .equals("getWorldDirectory") ? worldDirectory.toFile() : null);
-            java.lang.reflect.Field save = net.minecraft.world.World.class.getDeclaredField("saveHandler");
-            save.setAccessible(true);
+            java.lang.reflect.Field save = ReflectTestHelper.field(net.minecraft.world.World.class, "saveHandler");
             save.set(world, handler);
             LotteryConfig.save(new LotteryConfig.LotteryConfigData());
             LotteryManager.INSTANCE.init(world);
@@ -243,8 +238,7 @@ public class LotterySlotsTest {
         animation.startAnimation("large", 9, 10, false);
         animation.startAnimation("small", 0, 4, false);
         try {
-            java.lang.reflect.Field field = LotteryAnimationController.class.getDeclaredField("startSlot");
-            field.setAccessible(true);
+            java.lang.reflect.Field field = ReflectTestHelper.field(LotteryAnimationController.class, "startSlot");
             SimpleAssert.eq(1, field.getInt(animation), "previous target modulo new count");
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);

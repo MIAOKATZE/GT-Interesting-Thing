@@ -3,12 +3,10 @@
 
 package com.miaokatze.gtit.gui.vm;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 /** Pure GUI-scale/region contracts; not a replacement for native GL and input validation. */
 public final class NekoVendingLayoutTest {
-
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 
     private static boolean overlaps(NekoVendingLayout.Rect a, NekoVendingLayout.Rect b) {
         return a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom();

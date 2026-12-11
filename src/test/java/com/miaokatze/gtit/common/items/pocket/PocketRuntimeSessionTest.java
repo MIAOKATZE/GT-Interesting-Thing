@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.util.UUID;
 
@@ -14,6 +16,7 @@ import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -213,8 +216,7 @@ public final class PocketRuntimeSessionTest {
         fixture.session.markDirty();
         RefusingRoot receipt = new RefusingRoot();
         receipt.refuse = true;
-        Field pending = PocketRuntimeSession.class.getDeclaredField("pendingOutgoing");
-        pending.setAccessible(true);
+        Field pending = ReflectTestHelper.field(PocketRuntimeSession.class, "pendingOutgoing");
         pending.set(fixture.session, receipt);
         rejects(fixture.session::persistFinal);
         check(
@@ -489,9 +491,7 @@ public final class PocketRuntimeSessionTest {
     }
 
     private static Player player(GameProfile profile) throws Exception {
-        final Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        final Player player = (Player) ((sun.misc.Unsafe) field.get(null)).allocateInstance(Player.class);
+        Player player = ReflectTestHelper.allocate(Player.class);
         player.profile = profile;
         player.inventory = new InventoryPlayer(player);
         return player;
@@ -506,7 +506,4 @@ public final class PocketRuntimeSessionTest {
         throw new AssertionError("expected rejection");
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

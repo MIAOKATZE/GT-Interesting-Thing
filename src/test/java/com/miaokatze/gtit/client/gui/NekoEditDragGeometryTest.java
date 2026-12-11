@@ -3,16 +3,14 @@
 
 package com.miaokatze.gtit.client.gui;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.function.IntBinaryOperator;
 
 import com.miaokatze.gtit.gui.vm.NekoVendingLayout;
 
 /** Uses the same inverse-parent callbacks as the live drag path; no client, GL or Gradle required. */
 public final class NekoEditDragGeometryTest {
-
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 
     public static void main(String[] args) {
         int checks = 0;

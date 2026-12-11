@@ -14,6 +14,8 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
+
 /** Actual mail models/manager and NBT; no server, network, player or Forge drop event required. */
 public class MailConservationTest {
 
@@ -21,10 +23,9 @@ public class MailConservationTest {
         if (!com.miaokatze.gtit.testutil.MinecraftTestBootstrap.enter(MailConservationTest.class, args)) return;
         // These focused fixtures bind a temporary save directory instead of starting a server.
         try {
-            Field ready = MailManager.class.getDeclaredField("sessionUnavailable");
-            ready.setAccessible(true);
+            Field ready = ReflectTestHelper.field(MailManager.class, "sessionUnavailable");
             ready.setBoolean(MailManager.INSTANCE, false);
-        } catch (NoSuchFieldException legacyBaseline) { /* Pre-fence baseline comparison. */ }
+        } catch (AssertionError legacyBaseline) { /* Pre-fence baseline comparison. */ }
         String[] cases = { "largeAttachmentCountsAndTagsSurviveNbt", "legacyByteCountRemainsReadable",
             "fullMailboxNeverEvictsExistingAttachments", "fullMailboxDefersFirstAndOnceRewardsWithoutConsumingReceipts",
             "rejectedAndPartialDeliverySurviveReloadWithoutReplay", "completedRowsDoNotReplayWhenLaterRowIsRejected",
@@ -70,9 +71,8 @@ public class MailConservationTest {
 
     private static int deliver(Mail mail, java.util.function.Consumer<ItemStack> delivery) {
         try {
-            java.lang.reflect.Method method = Mail.class
-                .getDeclaredMethod("deliverAttachments", java.util.function.Consumer.class);
-            method.setAccessible(true);
+            java.lang.reflect.Method method = ReflectTestHelper
+                .method(Mail.class, "deliverAttachments", java.util.function.Consumer.class);
             return (Integer) method.invoke(mail, delivery);
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError(failure);
@@ -133,8 +133,7 @@ public class MailConservationTest {
 
     public static void fullMailboxDefersFirstAndOnceRewardsWithoutConsumingReceipts() throws Exception {
         MailManager manager = MailManager.INSTANCE;
-        Field dir = MailManager.class.getDeclaredField("saveDir");
-        dir.setAccessible(true);
+        Field dir = ReflectTestHelper.field(MailManager.class, "saveDir");
         Object originalDir = dir.get(manager);
         dir.set(
             manager,
@@ -145,8 +144,7 @@ public class MailConservationTest {
         Mail old = reward(16);
         data.addMail(old);
         for (int i = 1; i < MailManager.MAX_MAILS; i++) data.addMail(reward(64));
-        Field first = MailManager.class.getDeclaredField("firstRewardTemplate");
-        first.setAccessible(true);
+        Field first = ReflectTestHelper.field(MailManager.class, "firstRewardTemplate");
         Object oldFirst = first.get(manager);
         Map<String, Mail> rewards = manager.getOnceRewards();
         String id = "test-" + UUID.randomUUID();
@@ -283,8 +281,7 @@ public class MailConservationTest {
 
     public static void failedWritesRetainSourceAndRemoveUncommittedMail() throws Exception {
         MailManager manager = MailManager.INSTANCE;
-        Field directory = MailManager.class.getDeclaredField("saveDir");
-        directory.setAccessible(true);
+        Field directory = ReflectTestHelper.field(MailManager.class, "saveDir");
         Object previous = directory.get(manager);
         java.nio.file.Path root = Files.createTempDirectory("gtit-mail-failed-write-");
         UUID id = UUID.randomUUID();
@@ -292,8 +289,7 @@ public class MailConservationTest {
         java.nio.file.Path blocked = Files.createDirectory(root.resolve(id + ".dat"));
         Files.write(blocked.resolve("keep"), new byte[] { 1 });
         directory.set(manager, root.toFile());
-        Field cache = MailManager.class.getDeclaredField("mailDataMap");
-        cache.setAccessible(true);
+        Field cache = ReflectTestHelper.field(MailManager.class, "mailDataMap");
         @SuppressWarnings("unchecked")
         Map<UUID, MailData> cached = (Map<UUID, MailData>) cache.get(manager);
         MailData data = new MailData();
@@ -318,8 +314,7 @@ public class MailConservationTest {
 
     public static void corruptExistingMailboxNeverBecomesAnEmptyMailbox() throws Exception {
         MailManager manager = MailManager.INSTANCE;
-        Field directory = MailManager.class.getDeclaredField("saveDir");
-        directory.setAccessible(true);
+        Field directory = ReflectTestHelper.field(MailManager.class, "saveDir");
         Object previous = directory.get(manager);
         java.nio.file.Path root = Files.createTempDirectory("gtit-mail-bad-read-");
         directory.set(manager, root.toFile());
@@ -347,8 +342,7 @@ public class MailConservationTest {
         UUID id = UUID.randomUUID();
         java.nio.file.Path oldRoot = Files.createTempDirectory("gtit-mail-old-world-");
         java.nio.file.Path newRoot = Files.createTempDirectory("gtit-mail-new-world-");
-        Field directory = MailManager.class.getDeclaredField("saveDir");
-        directory.setAccessible(true);
+        Field directory = ReflectTestHelper.field(MailManager.class, "saveDir");
         directory.set(manager, oldRoot.toFile());
         Mail old = reward(256);
         manager.getMailData(id)
@@ -359,8 +353,7 @@ public class MailConservationTest {
             new Class<?>[] { net.minecraft.world.storage.ISaveHandler.class },
             (proxy, method, arguments) -> method.getName()
                 .equals("getWorldDirectory") ? newRoot.toFile() : null);
-        Field handler = net.minecraft.world.World.class.getDeclaredField("saveHandler");
-        handler.setAccessible(true);
+        Field handler = ReflectTestHelper.field(net.minecraft.world.World.class, "saveHandler");
         handler.set(world, saveHandler);
         manager.init(world);
         assertTrue(Files.exists(oldRoot.resolve(id + ".dat")));
@@ -386,8 +379,7 @@ public class MailConservationTest {
         java.nio.file.Path oldRoot = Files.createTempDirectory("gtit-mail-failed-old-");
         java.nio.file.Path newRoot = Files.createTempDirectory("gtit-mail-unbound-new-");
         UUID id = UUID.randomUUID();
-        Field directory = MailManager.class.getDeclaredField("saveDir");
-        directory.setAccessible(true);
+        Field directory = ReflectTestHelper.field(MailManager.class, "saveDir");
         directory.set(manager, oldRoot.toFile());
         manager.getMailData(id)
             .addMail(reward(16));
@@ -399,8 +391,7 @@ public class MailConservationTest {
             new Class<?>[] { net.minecraft.world.storage.ISaveHandler.class },
             (proxy, method, arguments) -> method.getName()
                 .equals("getWorldDirectory") ? newRoot.toFile() : null);
-        Field save = net.minecraft.world.World.class.getDeclaredField("saveHandler");
-        save.setAccessible(true);
+        Field save = ReflectTestHelper.field(net.minecraft.world.World.class, "saveHandler");
         save.set(world, handler);
         boolean failed = false;
         try {
@@ -424,18 +415,14 @@ public class MailConservationTest {
     }
 
     private static net.minecraft.entity.player.EntityPlayerMP player(boolean accept) throws Exception {
-        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
+        sun.misc.Unsafe unsafe = ReflectTestHelper.unsafe();
         DropWorld world = (DropWorld) unsafe.allocateInstance(DropWorld.class);
-        Field provider = net.minecraft.world.World.class.getDeclaredField("provider");
-        provider.setAccessible(true);
+        Field provider = ReflectTestHelper.field(net.minecraft.world.World.class, "provider");
         provider.set(world, new net.minecraft.world.WorldProviderSurface());
         world.accept = accept;
         net.minecraft.entity.player.EntityPlayerMP player = (net.minecraft.entity.player.EntityPlayerMP) unsafe
             .allocateInstance(net.minecraft.entity.player.EntityPlayerMP.class);
-        Field id = net.minecraft.entity.Entity.class.getDeclaredField("entityUniqueID");
-        id.setAccessible(true);
+        Field id = ReflectTestHelper.field(net.minecraft.entity.Entity.class, "entityUniqueID");
         id.set(player, UUID.randomUUID());
         player.worldObj = world;
         player.inventory = new net.minecraft.entity.player.InventoryPlayer(player);

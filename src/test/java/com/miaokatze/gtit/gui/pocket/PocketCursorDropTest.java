@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.gui.pocket;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
@@ -30,6 +33,7 @@ import com.miaokatze.gtit.common.items.pocket.PocketInventory;
 import com.miaokatze.gtit.common.items.pocket.PocketRuntimeSession;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgrades;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 import cpw.mods.fml.common.Loader;
 
@@ -167,8 +171,7 @@ public final class PocketCursorDropTest {
         }
 
         void set(String field, Object value) throws Exception {
-            Field f = NekoPocketPanel.class.getDeclaredField(field);
-            f.setAccessible(true);
+            Field f = ReflectTestHelper.field(NekoPocketPanel.class, field);
             f.set(panel, value);
         }
 
@@ -192,24 +195,9 @@ public final class PocketCursorDropTest {
         }
     }
 
-    private static <T> T allocate(Class<T> type) {
-        try {
-            Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            return type.cast(((sun.misc.Unsafe) field.get(null)).allocateInstance(type));
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
-
     private static void oversizedShiftClick() throws Exception {
         // The headless Forge bootstrap skips mod discovery. MUI's optional NEA check expects a registry.
-        Field namedMods = Loader.class.getDeclaredField("namedMods");
-        namedMods.setAccessible(true);
+        Field namedMods = ReflectTestHelper.field(Loader.class, "namedMods");
         namedMods.set(Loader.instance(), Collections.emptyMap());
 
         for (boolean client : new boolean[] { false, true }) {

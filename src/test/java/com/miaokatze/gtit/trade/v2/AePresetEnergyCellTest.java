@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
@@ -15,6 +17,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtit.testutil.NativeAeTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.NekoTradeEntry;
 
 import appeng.block.AEBaseItemBlockChargeable;
@@ -26,11 +29,11 @@ public final class AePresetEnergyCellTest {
     public static void main(String[] args) throws Exception {
         if (!NativeAeTestBootstrap.enter(AePresetEnergyCellTest.class, args)) return;
         BlockEnergyCell block = new BlockEnergyCell();
-        java.lang.reflect.Field controllerField = cpw.mods.fml.common.Loader.class.getDeclaredField("modController");
-        controllerField.setAccessible(true);
+        java.lang.reflect.Field controllerField = ReflectTestHelper
+            .field(cpw.mods.fml.common.Loader.class, "modController");
         Object controller = controllerField.get(cpw.mods.fml.common.Loader.instance());
-        java.lang.reflect.Field owner = cpw.mods.fml.common.LoadController.class.getDeclaredField("activeContainer");
-        owner.setAccessible(true);
+        java.lang.reflect.Field owner = ReflectTestHelper
+            .field(cpw.mods.fml.common.LoadController.class, "activeContainer");
         Object previousOwner = owner.get(controller);
         try {
             owner.set(
@@ -166,7 +169,4 @@ public final class AePresetEnergyCellTest {
         }
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

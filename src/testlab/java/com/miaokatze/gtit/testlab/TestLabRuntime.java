@@ -87,9 +87,11 @@ public final class TestLabRuntime {
         TestLabModule module = new TestLabModule();
         LabRegistry.register(module);
         MiaoTestCommand.registerOpisHoldHook(module.id(), module);
-        ForgeChunkManager.setForcedChunkLoadingCallback(GTInterestingThing.instance, (tickets, loadedWorld) -> {
-            for (ForgeChunkManager.Ticket stale : tickets) ForgeChunkManager.releaseTicket(stale);
-        });
+        ForgeChunkManager.setForcedChunkLoadingCallback(
+            GTInterestingThing.instance,
+            (tickets, loadedWorld) -> {
+                for (ForgeChunkManager.Ticket stale : tickets) ForgeChunkManager.releaseTicket(stale);
+            });
     }
 
     static void registerScenarios() {
@@ -520,8 +522,7 @@ public final class TestLabRuntime {
         TestLabReport visible = report != null ? report : lastCompleted;
         return resetting || context != null
             || !spawned.isEmpty()
-            || (report == null && visible != null
-                && !Boolean.TRUE.equals(visible.environment.get("cleanupComplete")));
+            || (report == null && visible != null && !Boolean.TRUE.equals(visible.environment.get("cleanupComplete")));
     }
 
     int activeTickets() {
@@ -531,7 +532,8 @@ public final class TestLabRuntime {
     void acquireOpisHold(String reason) {
         if (!TestLabConfig.enabled || TestLabDimension.problem() != null) return;
         WorldServer labWorld = TestLabDimension.world();
-        ticketGuard().acquireHold(labWorld, TestLabWorldProvider.SPAWN_X >> 4, TestLabWorldProvider.SPAWN_Z >> 4, reason);
+        ticketGuard()
+            .acquireHold(labWorld, TestLabWorldProvider.SPAWN_X >> 4, TestLabWorldProvider.SPAWN_Z >> 4, reason);
     }
 
     void releaseOpisHold(String reason) {

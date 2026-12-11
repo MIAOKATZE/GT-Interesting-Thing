@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -14,15 +16,12 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.google.gson.Gson;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.NekoTradeEntry.ItemEntry;
 
 public final class NekoTradeMatchingTest {
 
     private static final java.util.UUID TEST_PLAYER = java.util.UUID.randomUUID();
-
-    private static void check(boolean ok, String message) {
-        if (!ok) throw new AssertionError(message);
-    }
 
     private static NekoBigItemStack iron(int count) {
         return new NekoBigItemStack(new ItemStack(Items.iron_ingot, count));
@@ -311,14 +310,12 @@ public final class NekoTradeMatchingTest {
 
     private static void oneTimeCooldown() throws Exception {
         NekoHistoryManager manager = NekoHistoryManager.INSTANCE;
-        java.lang.reflect.Field directory = NekoHistoryManager.class.getDeclaredField("saveDir");
-        directory.setAccessible(true);
+        java.lang.reflect.Field directory = ReflectTestHelper.field(NekoHistoryManager.class, "saveDir");
         Object previousDirectory = directory.get(manager);
-        java.lang.reflect.Field ready = NekoHistoryManager.class.getDeclaredField("acceptingHistories");
-        ready.setAccessible(true);
+        java.lang.reflect.Field ready = ReflectTestHelper.field(NekoHistoryManager.class, "acceptingHistories");
         boolean previousReady = ready.getBoolean(manager);
-        java.lang.reflect.Field teams = com.miaokatze.gtit.trade.TeamDataProvider.class.getDeclaredField("available");
-        teams.setAccessible(true);
+        java.lang.reflect.Field teams = ReflectTestHelper
+            .field(com.miaokatze.gtit.trade.TeamDataProvider.class, "available");
         Object previousTeams = teams.get(null);
         java.nio.file.Path fixture = java.nio.file.Files.createTempDirectory("gtit-once-history-")
             .toAbsolutePath()
@@ -466,9 +463,8 @@ public final class NekoTradeMatchingTest {
             Thread.currentThread()
                 .setContextClassLoader(loader);
             Class<?> injection = loader.loadClass("cpw.mods.fml.relauncher.FMLInjectionData");
-            java.lang.reflect.Method build = injection
-                .getDeclaredMethod("build", java.io.File.class, net.minecraft.launchwrapper.LaunchClassLoader.class);
-            build.setAccessible(true);
+            java.lang.reflect.Method build = ReflectTestHelper
+                .method(injection, "build", java.io.File.class, net.minecraft.launchwrapper.LaunchClassLoader.class);
             build.invoke(null, new java.io.File("."), loader);
             Class<?> fmlLoader = loader.loadClass("cpw.mods.fml.common.Loader");
             Object[] data = (Object[]) injection.getMethod("data")
@@ -480,27 +476,22 @@ public final class NekoTradeMatchingTest {
                 .invoke(null, new Object[] { args });
             return;
         }
-        java.lang.reflect.Field side = cpw.mods.fml.relauncher.FMLRelaunchLog.class.getDeclaredField("side");
-        side.setAccessible(true);
+        java.lang.reflect.Field side = ReflectTestHelper.field(cpw.mods.fml.relauncher.FMLRelaunchLog.class, "side");
         side.set(null, cpw.mods.fml.relauncher.Side.SERVER);
-        java.lang.reflect.Field home = cpw.mods.fml.relauncher.FMLRelaunchLog.class.getDeclaredField("minecraftHome");
-        home.setAccessible(true);
-        home.set(null, new java.io.File("."));
+        ReflectTestHelper
+            .set(cpw.mods.fml.relauncher.FMLRelaunchLog.class, null, "minecraftHome", new java.io.File("."));
         Bootstrap.func_151354_b();
-        java.lang.reflect.Field teamAvailability = com.miaokatze.gtit.trade.TeamDataProvider.class
-            .getDeclaredField("available");
-        teamAvailability.setAccessible(true);
+        java.lang.reflect.Field teamAvailability = ReflectTestHelper
+            .field(com.miaokatze.gtit.trade.TeamDataProvider.class, "available");
         Object previousTeamAvailability = teamAvailability.get(null);
         teamAvailability.set(null, Boolean.FALSE);
         java.io.File ledgerDirectory = java.nio.file.Files.createTempDirectory("gtit-matching-ledgers-")
             .toFile();
-        java.lang.reflect.Method bindHistory = NekoHistoryManager.class
-            .getDeclaredMethod("bindSaveDirectory", java.io.File.class);
-        bindHistory.setAccessible(true);
+        java.lang.reflect.Method bindHistory = ReflectTestHelper
+            .method(NekoHistoryManager.class, "bindSaveDirectory", java.io.File.class);
         bindHistory.invoke(NekoHistoryManager.INSTANCE, new java.io.File(ledgerDirectory, "histories"));
-        java.lang.reflect.Method bindWallet = com.miaokatze.gtit.trade.NekoWalletManager.class
-            .getDeclaredMethod("bindSaveDirectory", java.io.File.class);
-        bindWallet.setAccessible(true);
+        java.lang.reflect.Method bindWallet = ReflectTestHelper
+            .method(com.miaokatze.gtit.trade.NekoWalletManager.class, "bindSaveDirectory", java.io.File.class);
         bindWallet
             .invoke(com.miaokatze.gtit.trade.NekoWalletManager.INSTANCE, new java.io.File(ledgerDirectory, "wallets"));
         try {

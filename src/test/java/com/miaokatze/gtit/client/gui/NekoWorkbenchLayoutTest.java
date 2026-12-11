@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.gui;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.awt.Rectangle;
 
 import com.miaokatze.gtit.client.nei.NekoEmbeddedNeiGeometry;
@@ -41,7 +43,4 @@ public final class NekoWorkbenchLayoutTest {
         System.out.println("NekoWorkbenchLayoutTest: " + count + " display/GUI-scale combinations + resize passed");
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

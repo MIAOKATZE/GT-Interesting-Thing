@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -14,10 +16,6 @@ import appeng.util.item.AEFluidStack;
 
 /** Must run against the actual AE2 conversion, not an IAEFluidStack fixture. */
 public final class PocketFluidNativeBoundaryTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     public static void main(String[] args) throws Exception {
         if (!NativeAeTestBootstrap.enter(PocketFluidNativeBoundaryTest.class, args)) return;

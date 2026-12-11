@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.nei;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.ArrayList;
 import java.util.Collections;
 
@@ -21,10 +23,6 @@ import codechicken.nei.recipe.RecipeCatalysts;
 
 /** Exercises NEI's production handler query entry points without opening a game or rendering a GUI. */
 public final class NekoTradeRecipeHandlerTest {
-
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 
     private static NekoTradeGroup group(ItemStack input, ItemStack output) {
         NekoTrade trade = new NekoTrade();

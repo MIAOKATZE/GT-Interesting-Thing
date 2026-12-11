@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade.api;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -20,6 +22,7 @@ import com.google.common.collect.ArrayListMultimap;
 import com.miaokatze.gtit.crossmod.gtmb.GtmbProjectorCompat;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.NekoTradeConfig;
 import com.miaokatze.gtit.trade.NekoTradeEntry;
 
@@ -148,8 +151,7 @@ public final class GtmbProjectorCompatibilityTest {
 
     private static void setPresence(boolean present) throws Exception {
         Loader loader = Loader.instance();
-        Field names = Loader.class.getDeclaredField("namedMods");
-        names.setAccessible(true);
+        Field names = ReflectTestHelper.field(Loader.class, "namedMods");
         Map<String, ModContainer> mods = new HashMap<>();
         if (present) {
             ModMetadata metadata = new ModMetadata();
@@ -157,16 +159,12 @@ public final class GtmbProjectorCompatibilityTest {
             mods.put("gtmb", new DummyModContainer(metadata));
         }
         names.set(loader, mods);
-        Field controller = Loader.class.getDeclaredField("modController");
-        controller.setAccessible(true);
-        controller.set(loader, new LoadController(loader));
+        ReflectTestHelper.set(Loader.class, loader, "modController", new LoadController(loader));
     }
 
     private static void register(Item item, String id) throws Exception {
-        Method main = GameData.class.getDeclaredMethod("getMain");
-        main.setAccessible(true);
-        Method register = GameData.class.getDeclaredMethod("registerItem", Item.class, String.class, int.class);
-        register.setAccessible(true);
+        Method main = ReflectTestHelper.method(GameData.class, "getMain");
+        Method register = ReflectTestHelper.method(GameData.class, "registerItem", Item.class, String.class, int.class);
         register.invoke(main.invoke(null), item, id, -1);
     }
 
@@ -188,8 +186,7 @@ public final class GtmbProjectorCompatibilityTest {
             "production handler requests registered GTMB target");
         Constructor<GameData> empty = GameData.class.getDeclaredConstructor();
         empty.setAccessible(true);
-        Method main = GameData.class.getDeclaredMethod("getMain");
-        main.setAccessible(true);
+        Method main = ReflectTestHelper.method(GameData.class, "getMain");
         GameData current = (GameData) main.invoke(null);
         Constructor<GameData> copy = GameData.class.getDeclaredConstructor(GameData.class);
         copy.setAccessible(true);
@@ -199,8 +196,7 @@ public final class GtmbProjectorCompatibilityTest {
             GameData.processIdRematches(Collections.singletonList(mapping), true, remapped, new HashMap<>())
                 .isEmpty(),
             "native Forge rematch resolves saved ID");
-        Method replace = GameData.class.getDeclaredMethod("set", GameData.class);
-        replace.setAccessible(true);
+        Method replace = ReflectTestHelper.method(GameData.class, "set", GameData.class);
         try {
             replace.invoke(current, remapped);
             NBTTagCompound saved = new NBTTagCompound();
@@ -223,7 +219,4 @@ public final class GtmbProjectorCompatibilityTest {
         }
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

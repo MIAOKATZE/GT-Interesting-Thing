@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 
@@ -127,8 +128,7 @@ public final class WalletManagerPersistenceTest {
     }
 
     private static Field field(String name) throws Exception {
-        Field field = NekoWalletManager.class.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(NekoWalletManager.class, name);
         return field;
     }
 
@@ -209,8 +209,7 @@ public final class WalletManagerPersistenceTest {
     }
 
     private static void bind(NekoWalletManager manager, File directory) throws Exception {
-        Method method = NekoWalletManager.class.getDeclaredMethod("bindSaveDirectory", File.class);
-        method.setAccessible(true);
+        Method method = ReflectTestHelper.method(NekoWalletManager.class, "bindSaveDirectory", File.class);
         try {
             method.invoke(manager, directory);
         } catch (InvocationTargetException failure) {

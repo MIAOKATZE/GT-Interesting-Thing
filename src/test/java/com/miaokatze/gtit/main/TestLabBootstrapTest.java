@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
+
 /** Runs the actual production bootstrap with laboratory classes denied by its loader. */
 public final class TestLabBootstrapTest {
 
@@ -17,9 +19,8 @@ public final class TestLabBootstrapTest {
 
     public static void main(String[] args) throws Exception {
         Path directory = Files.createTempDirectory("gtit-bootstrap-");
-        java.lang.reflect.Field forgeHome = cpw.mods.fml.relauncher.FMLInjectionData.class
-            .getDeclaredField("minecraftHome");
-        forgeHome.setAccessible(true);
+        java.lang.reflect.Field forgeHome = ReflectTestHelper
+            .field(cpw.mods.fml.relauncher.FMLInjectionData.class, "minecraftHome");
         Object previousForgeHome = forgeHome.get(null);
         forgeHome.set(null, directory.toFile());
         try {
@@ -65,8 +66,7 @@ public final class TestLabBootstrapTest {
                 .invoke(null);
             bootstrap.getMethod("installClient")
                 .invoke(null);
-            java.lang.reflect.Field enabled = bootstrap.getDeclaredField("enabled");
-            enabled.setAccessible(true);
+            java.lang.reflect.Field enabled = ReflectTestHelper.field(bootstrap, "enabled");
             enabled.setBoolean(null, true);
             try {
                 bootstrap.getMethod("installClient")

@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.gui.pocket;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -22,6 +25,7 @@ import com.miaokatze.gtit.common.items.pocket.PocketCarrierIdentity;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
 import com.miaokatze.gtit.common.items.pocket.PocketRuntimeSession;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 /** Retained closed sessions must follow native inventory copies without granting another carrier write authority. */
 public final class PocketCarrierRelocationTest {
@@ -104,8 +108,7 @@ public final class PocketCarrierRelocationTest {
         }
 
         void set(String name, Object value) throws Exception {
-            Field field = NekoPocketPanel.class.getDeclaredField(name);
-            field.setAccessible(true);
+            Field field = ReflectTestHelper.field(NekoPocketPanel.class, name);
             field.set(panel, value);
         }
 
@@ -120,20 +123,6 @@ public final class PocketCarrierRelocationTest {
                 "native placement must split a new carrier reference");
             return moved;
         }
-    }
-
-    private static <T> T allocate(Class<T> type) {
-        try {
-            Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            return type.cast(((sun.misc.Unsafe) field.get(null)).allocateInstance(type));
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 
     public static void main(String[] args) throws Exception {

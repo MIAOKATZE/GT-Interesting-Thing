@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm.edit;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -106,7 +108,4 @@ public final class TradeEditorDraftContractTest {
             "TradeEditorDraftContractTest: 32 slots, copied quantities, append/remove/ore count and clear passed");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

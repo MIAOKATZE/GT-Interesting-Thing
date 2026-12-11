@@ -3,93 +3,24 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
 import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
-import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
 import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
-
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
-import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 public final class PocketEssencePhialTest {
 
@@ -98,23 +29,43 @@ public final class PocketEssencePhialTest {
     public static void runAll() {
         PocketTestFixtures.ensurePlainItemRegistered();
         final Map<String, Runnable> cases = new LinkedHashMap<>();
-        cases.put("inject_phial_stack_over_cap_fits_down_carrier_by_carrier", PocketEssencePhialTest::injectPhialStackFitsDownCarrierByCarrier);
+        cases.put(
+            "inject_phial_stack_over_cap_fits_down_carrier_by_carrier",
+            PocketEssencePhialTest::injectPhialStackFitsDownCarrierByCarrier);
         cases.put("extract_essence_branch_yields_phials", PocketEssencePhialTest::extractEssenceBranchYieldsPhials);
         cases.put("essence_out_rounds_down_to_whole_phials", PocketEssencePhialTest::essenceOutRoundsDownToWholePhials);
         cases.put("essence_channel_tier_one_point", PocketEssencePhialTest::essenceChannelTierOnePoint);
         cases.put("essence_batch_cap_256_fits_tray", PocketEssencePhialTest::essenceBatchCap256FitsTrayRoom);
-        cases.put("essence_channel_download_lands_in_tray_not_inventory", PocketEssencePhialTest::essenceChannelDownloadLandsInTrayNotInventory);
-        cases.put("essence_carries_tag_matches_phial_content_only_stocked_cells", PocketEssencePhialTest::essenceCarriesTagMatchesPhialContentOnlyStockedCells);
-        cases.put("essence_intake_carrier_from_cursor_four_states", PocketEssencePhialTest::essenceIntakeCarrierFromCursorFourStates);
-        cases.put("essence_legacy_crystal_is_read_only_but_still_soluble", PocketEssencePhialTest::essenceLegacyCrystalIsReadOnlyButStillSoluble);
-        cases.put("native_absent_undeclared_no_channel_no_phial", PocketEssencePhialTest::nativeAbsentUndeclaredNoChannelNoPhial);
-        cases.put("phial_fill_count_and_leftover_truth_table", PocketEssencePhialTest::phialFillCountAndLeftoverTruthTable);
-        cases.put("essence_intake_phial_refunds_empty_carriers", PocketEssencePhialTest::essenceIntakePhialRefundsEmptyCarriers);
-        cases.put("phial_self_materialization_revoked_pairwise", PocketEssencePhialTest::phialSelfMaterializationRevokedPairwise);
+        cases.put(
+            "essence_channel_download_lands_in_tray_not_inventory",
+            PocketEssencePhialTest::essenceChannelDownloadLandsInTrayNotInventory);
+        cases.put(
+            "essence_carries_tag_matches_phial_content_only_stocked_cells",
+            PocketEssencePhialTest::essenceCarriesTagMatchesPhialContentOnlyStockedCells);
+        cases.put(
+            "essence_intake_carrier_from_cursor_four_states",
+            PocketEssencePhialTest::essenceIntakeCarrierFromCursorFourStates);
+        cases.put(
+            "essence_legacy_crystal_is_read_only_but_still_soluble",
+            PocketEssencePhialTest::essenceLegacyCrystalIsReadOnlyButStillSoluble);
+        cases.put(
+            "native_absent_undeclared_no_channel_no_phial",
+            PocketEssencePhialTest::nativeAbsentUndeclaredNoChannelNoPhial);
+        cases.put(
+            "phial_fill_count_and_leftover_truth_table",
+            PocketEssencePhialTest::phialFillCountAndLeftoverTruthTable);
+        cases.put(
+            "essence_intake_phial_refunds_empty_carriers",
+            PocketEssencePhialTest::essenceIntakePhialRefundsEmptyCarriers);
+        cases.put(
+            "phial_self_materialization_revoked_pairwise",
+            PocketEssencePhialTest::phialSelfMaterializationRevokedPairwise);
         cases.put("essence_out_shift_bit_is_carried", PocketEssencePhialTest::essenceOutShiftBitIsCarried);
         cases.put("essence_out_packed_arg_bounds_rejected", PocketEssencePhialTest::essenceOutPackedArgBoundsRejected);
         cases.put("phial_take_guard_floors", PocketEssencePhialTest::phialTakeGuardFloors);
-        cases.put("intake_no_owner_still_rejects_empty_phial", PocketEssencePhialTest::intakeNoOwnerStillRejectsEmptyPhial);
+        cases.put(
+            "intake_no_owner_still_rejects_empty_phial",
+            PocketEssencePhialTest::intakeNoOwnerStillRejectsEmptyPhial);
         TestRunner.run(PocketEssencePhialTest.class, cases);
     }
 

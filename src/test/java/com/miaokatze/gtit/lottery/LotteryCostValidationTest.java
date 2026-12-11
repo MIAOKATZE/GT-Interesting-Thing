@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.lottery;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,6 +22,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.util.NbtBase64Util;
 
@@ -165,8 +168,7 @@ public final class LotteryCostValidationTest {
     @SuppressWarnings("unchecked")
     private static List<NekoBigItemStack> parseEditor(String json) throws Exception {
         Class<?> editor = Class.forName("com.miaokatze.gtit.trade.v2.LotteryEditActions");
-        Method parse = editor.getDeclaredMethod("parsePoolCostItems", JsonArray.class);
-        parse.setAccessible(true);
+        Method parse = ReflectTestHelper.method(editor, "parsePoolCostItems", JsonArray.class);
         return (List<NekoBigItemStack>) parse.invoke(
             null,
             new JsonParser().parse(json)
@@ -188,8 +190,7 @@ public final class LotteryCostValidationTest {
     }
 
     private static void runtimeMutationCannotSkipPayment() throws Exception {
-        java.lang.reflect.Field ready = LotteryManager.class.getDeclaredField("sessionUnavailable");
-        ready.setAccessible(true);
+        java.lang.reflect.Field ready = ReflectTestHelper.field(LotteryManager.class, "sessionUnavailable");
         ready.setBoolean(LotteryManager.INSTANCE, false);
         LotteryPool pool = new LotteryPool("test", "test", "", 0, PityConfig.createDefault());
         pool.getEntries()
@@ -227,9 +228,8 @@ public final class LotteryCostValidationTest {
     private static void assertEditorPreserves(String broken) throws Exception {
         write(broken);
         Class<?> editor = Class.forName("com.miaokatze.gtit.trade.v2.LotteryEditActions");
-        Method create = editor
-            .getDeclaredMethod("createLotteryPool", net.minecraft.entity.player.EntityPlayerMP.class, String.class);
-        create.setAccessible(true);
+        Method create = ReflectTestHelper
+            .method(editor, "createLotteryPool", net.minecraft.entity.player.EntityPlayerMP.class, String.class);
         try {
             create.invoke(null, null, "{\"id\":\"new_pool\",\"entryCount\":4,\"costItems\":[]}");
         } catch (java.lang.reflect.InvocationTargetException failure) {
@@ -241,7 +241,4 @@ public final class LotteryCostValidationTest {
             "Editor must not replace unreadable file with a new pool");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

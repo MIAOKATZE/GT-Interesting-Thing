@@ -27,9 +27,7 @@ import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 import com.miaokatze.gtit.trade.v2.NekoTradeResult;
 
-import gregtech.api.GregTechAPI;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
-import gregtech.common.blocks.ItemMachines;
 
 final class MachineNativeScenario implements ProbeScenario {
 
@@ -109,26 +107,7 @@ final class MachineNativeScenario implements ProbeScenario {
     }
 
     private static boolean place(ProbeContext context, FakePlayer player, ItemStack stack) {
-        ItemMachines item = (ItemMachines) stack.getItem();
-        int metadata = GregTechAPI.METATILEENTITIES[stack.getItemDamage()].getTileEntityBaseType();
-        return context.placeNativeBlock(
-            4,
-            0,
-            4,
-            GregTechAPI.sBlockMachines,
-            metadata,
-            () -> item.placeBlockAt(
-                stack,
-                player,
-                context.world(),
-                context.x(4),
-                context.y(0),
-                context.z(4),
-                1,
-                0.5F,
-                0.5F,
-                0.5F,
-                metadata));
+        return context.placeGregTechMachine(4, 0, 4, player, stack);
     }
 
     private static void trade(ProbeContext context, UUID player, MTENekoVendingMachineV2 machine, ItemStack input) {

@@ -20,9 +20,7 @@ import com.miaokatze.gtit.common.items.terminal.RemoteVendingContainer;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.register.BlockRegistrar;
 
-import gregtech.api.GregTechAPI;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
-import gregtech.common.blocks.ItemMachines;
 
 /** Explicit manual native-client fixture. Never opens a screen, teleports, or places blocks in a player's world. */
 final class TestLabVendingFixture implements ProbeScenario {
@@ -134,12 +132,7 @@ final class TestLabVendingFixture implements ProbeScenario {
     }
 
     private static void scrub(Session session) {
-        if (TestLabUiNetwork.marked(session.player.inventory.getItemStack(), session.context.runId()))
-            session.player.inventory.setItemStack(null);
-        for (int i = 0; i < session.player.inventory.getSizeInventory(); i++)
-            if (TestLabUiNetwork.marked(session.player.inventory.getStackInSlot(i), session.context.runId()))
-                session.player.inventory.setInventorySlotContents(i, null);
-        session.player.inventoryContainer.detectAndSendChanges();
+        TestLabUiNetwork.scrubPlayer(session.player, session.context.runId());
     }
 
     private static final class Session implements ProbeTask {
@@ -214,25 +207,7 @@ final class TestLabVendingFixture implements ProbeScenario {
 
         private void place() {
             ItemStack stack = context.mark(GTITItemList.NekoVendingMachine.get(1));
-            int metadata = GregTechAPI.METATILEENTITIES[stack.getItemDamage()].getTileEntityBaseType();
-            boolean placed = context.placeNativeBlock(
-                12,
-                0,
-                12,
-                GregTechAPI.sBlockMachines,
-                metadata,
-                () -> ((ItemMachines) stack.getItem()).placeBlockAt(
-                    stack,
-                    context.player("placer"),
-                    context.world(),
-                    context.x(12),
-                    context.y(0),
-                    context.z(12),
-                    1,
-                    0.5F,
-                    0.5F,
-                    0.5F,
-                    metadata));
+            boolean placed = context.placeGregTechMachine(12, 0, 12, context.player("placer"), stack);
             if (!placed || !(context.world()
                 .getTileEntity(context.x(12), context.y(0), context.z(12)) instanceof BaseMetaTileEntity tile)
                 || !(tile.getMetaTileEntity() instanceof MTENekoVendingMachineV2 vending))

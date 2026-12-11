@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -19,10 +21,6 @@ import io.netty.buffer.Unpooled;
 
 /** Pure read-model tests: membership isolation, pagination and hostile wire bounds. */
 public final class NekoTeamStatusServiceTest {
-
-    private static void check(boolean ok, String reason) {
-        if (!ok) throw new AssertionError(reason);
-    }
 
     private static void rejects(PacketBuffer buffer) throws Exception {
         try {

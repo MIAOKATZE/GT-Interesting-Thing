@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.gui;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 /** Pure density/overflow contract; not a substitute for native GL and mouse validation. */
 public final class NekoTradeCardLayoutTest {
 
@@ -55,7 +57,4 @@ public final class NekoTradeCardLayoutTest {
         System.out.println("NekoTradeCardLayoutTest: " + count + " density and overlap cases passed");
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

@@ -19,6 +19,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.TestRunner;
 
 import betterquesting.api.utils.NBTConverter;
@@ -98,8 +99,7 @@ public final class BqQuestPackTest {
                 .getAsJsonObject()
                 .get("idHigh")
                 .getAsLong();
-            Field field = BqQuestInjector.class.getDeclaredField("FRONT_ROW_LINE_HIGH");
-            field.setAccessible(true);
+            Field field = ReflectTestHelper.field(BqQuestInjector.class, "FRONT_ROW_LINE_HIGH");
             long[] actual = (long[]) field.get(null);
             require(
                 Arrays.equals(actual, new long[] { 0x4754535200000000L, 0x4754574E00000000L, shippedHigh }),

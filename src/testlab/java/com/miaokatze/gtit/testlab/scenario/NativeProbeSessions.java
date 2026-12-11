@@ -146,13 +146,7 @@ final class NativeProbeSessions implements AutoCloseable {
     }
 
     private static RuntimeException attempt(RuntimeException previous, Runnable action) {
-        try {
-            action.run();
-        } catch (RuntimeException | LinkageError error) {
-            if (previous == null) return new IllegalStateException("Native session cleanup failed", error);
-            previous.addSuppressed(error);
-        }
-        return previous;
+        return NativeFixtures.attempt(previous, "Native session cleanup failed", action);
     }
 
     private static final class Entry {

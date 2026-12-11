@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.reincarnation;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -29,6 +32,7 @@ import com.miaokatze.gtit.reincarnation.gui.ReincarnationLayout;
 import com.miaokatze.gtit.reincarnation.handler.HardcoreEnforcer;
 import com.miaokatze.gtit.reincarnation.handler.ReincarnationHandler;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.SymlinkFixture;
 import com.miaokatze.gtit.testutil.TestRunner;
@@ -126,8 +130,7 @@ public final class ReincarnationSessionRegressionTest {
             Files.write(region.resolve("r.0.0.mca"), new byte[] { 1 });
             Path selected = region.getParent();
             if (links) Files.createSymbolicLink(selected.resolve("linked-save"), outside);
-            Method delete = HardcoreEnforcer.class.getDeclaredMethod("deleteRecursively", java.io.File.class);
-            delete.setAccessible(true);
+            Method delete = ReflectTestHelper.method(HardcoreEnforcer.class, "deleteRecursively", java.io.File.class);
             SimpleAssert.eq(true, delete.invoke(null, selected.toFile()), "selected save deletion succeeds");
             SimpleAssert.that(!Files.exists(selected), "actual deletion callback removes nested files");
             SimpleAssert.that(Files.exists(sentinel), "actual deletion callback does not destroy linked save");
@@ -163,9 +166,8 @@ public final class ReincarnationSessionRegressionTest {
             Class<?> context = Class.forName(ReincarnationHandler.class.getName() + "$GrantShowContext");
             Constructor<?> constructor = context.getDeclaredConstructor(int.class);
             constructor.setAccessible(true);
-            Method complete = ReincarnationHandler.class
-                .getDeclaredMethod("completeGrant", EntityPlayerMP.class, context);
-            complete.setAccessible(true);
+            Method complete = ReflectTestHelper
+                .method(ReincarnationHandler.class, "completeGrant", EntityPlayerMP.class, context);
             complete.invoke(handler, player, constructor.newInstance(7));
             SimpleAssert.eq(1, inventory.deliveries, "first suffix item delivered before injected failure");
             int delivered = store.readGrantDelivered(GrantPlayer.ID.toString());
@@ -234,20 +236,6 @@ public final class ReincarnationSessionRegressionTest {
         field(ReincarnationContainer.class, "cycle").set(container, cycle);
         player.openContainer = container;
         return container;
-    }
-
-    private static Field field(Class<?> owner, String name) throws Exception {
-        Field field = owner.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
-
-    private static <T> T allocate(Class<T> type) throws Exception {
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Object instance = field(unsafe, "theUnsafe").get(null);
-        return type.cast(
-            unsafe.getMethod("allocateInstance", Class.class)
-                .invoke(instance, type));
     }
 
     private static void checked(Checked action) {

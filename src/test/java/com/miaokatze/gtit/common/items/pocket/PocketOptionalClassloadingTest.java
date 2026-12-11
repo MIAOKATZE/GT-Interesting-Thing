@@ -3,9 +3,12 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.unsafe;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
@@ -147,10 +150,6 @@ public final class PocketOptionalClassloadingTest {
         }
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
-
     private static void assertBlocked(ClassLoader loader, String name) throws Exception {
         try {
             Class.forName(name, false, loader);
@@ -158,15 +157,4 @@ public final class PocketOptionalClassloadingTest {
         } catch (ClassNotFoundException expected) { /* explicit absence despite parent/test dependency */ }
     }
 
-    private static void set(Class<?> type, Object owner, String name, Object value) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(owner, value);
-    }
-
-    private static sun.misc.Unsafe unsafe() throws Exception {
-        Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        return (sun.misc.Unsafe) field.get(null);
-    }
 }

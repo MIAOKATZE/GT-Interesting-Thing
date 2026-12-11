@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.testlab;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
+
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,17 +23,17 @@ public final class TestLabAllAliasTest {
 
     public static void main(String[] args) throws Exception {
         TestLabRuntime runtime = TestLabRuntime.INSTANCE;
-        Field problem = accessible(TestLabDimension.class, "problem");
-        Field reportField = accessible(TestLabRuntime.class, "report");
-        Field resetting = accessible(TestLabRuntime.class, "resetting");
-        Field loaderInstance = accessible(Loader.class, "instance");
-        Field unsafeField = accessible(sun.misc.Unsafe.class, "theUnsafe");
+        Field problem = field(TestLabDimension.class, "problem");
+        Field reportField = field(TestLabRuntime.class, "report");
+        Field resetting = field(TestLabRuntime.class, "resetting");
+        Field loaderInstance = field(Loader.class, "instance");
+        Field unsafeField = field(sun.misc.Unsafe.class, "theUnsafe");
         sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
         Object previousLoader = loaderInstance.get(null);
         Object previousProblem = problem.get(null);
         boolean previousEnabled = TestLabConfig.enabled;
         @SuppressWarnings("unchecked")
-        Deque<ProbeScenario> queue = (Deque<ProbeScenario>) accessible(TestLabRuntime.class, "remaining").get(runtime);
+        Deque<ProbeScenario> queue = (Deque<ProbeScenario>) field(TestLabRuntime.class, "remaining").get(runtime);
         if (reportField.get(runtime) != null || !queue.isEmpty() || resetting.getBoolean(runtime))
             throw new AssertionError("Contract requires an idle scheduler");
         try {
@@ -71,9 +73,4 @@ public final class TestLabAllAliasTest {
         System.out.println("GTIT canonical all starts the real default suite with request correlation");
     }
 
-    private static Field accessible(Class<?> owner, String name) throws Exception {
-        Field field = owner.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
 }

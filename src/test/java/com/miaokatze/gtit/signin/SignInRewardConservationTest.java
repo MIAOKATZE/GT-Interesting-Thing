@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.signin;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.Collections;
@@ -14,6 +16,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.RewardDeliveryTestPlayer;
 import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.util.NbtBase64Util;
@@ -28,12 +31,10 @@ public final class SignInRewardConservationTest {
         if (!MinecraftTestBootstrap.enter(SignInRewardConservationTest.class, args)) return;
         // These focused fixtures bind a temporary save directory instead of starting a server.
         try {
-            Field ready = DailySignInManager.class.getDeclaredField("sessionUnavailable");
-            ready.setAccessible(true);
+            Field ready = ReflectTestHelper.field(DailySignInManager.class, "sessionUnavailable");
             ready.setBoolean(DailySignInManager.INSTANCE, false);
-        } catch (NoSuchFieldException legacyBaseline) { /* Pre-fence baseline comparison. */ }
-        Field directory = DailySignInManager.class.getDeclaredField("saveDir");
-        directory.setAccessible(true);
+        } catch (AssertionError legacyBaseline) { /* Pre-fence baseline comparison. */ }
+        Field directory = ReflectTestHelper.field(DailySignInManager.class, "saveDir");
         directory.set(
             MANAGER,
             Files.createTempDirectory("gtit-signin-conservation-")
@@ -208,8 +209,7 @@ public final class SignInRewardConservationTest {
 
     private static void corruptExistingFileIsNeverReplaced() throws Exception {
         UUID id = UUID.randomUUID();
-        Field dir = DailySignInManager.class.getDeclaredField("saveDir");
-        dir.setAccessible(true);
+        Field dir = ReflectTestHelper.field(DailySignInManager.class, "saveDir");
         java.nio.file.Path path = ((java.io.File) dir.get(MANAGER)).toPath()
             .resolve(id + ".dat");
         byte[] bad = { 1, 2, 3, 4, 5 };
@@ -243,8 +243,7 @@ public final class SignInRewardConservationTest {
         UUID id = UUID.randomUUID();
         java.nio.file.Path oldRoot = Files.createTempDirectory("gtit-signin-failed-old-");
         java.nio.file.Path next = Files.createTempDirectory("gtit-signin-unbound-new-");
-        Field directory = DailySignInManager.class.getDeclaredField("saveDir");
-        directory.setAccessible(true);
+        Field directory = ReflectTestHelper.field(DailySignInManager.class, "saveDir");
         directory.set(MANAGER, oldRoot.toFile());
         MANAGER.getSignInData(id)
             .recordSignIn(DailySignInManager.getToday(), DailySignInManager.getYesterday(), 1);
@@ -303,12 +302,8 @@ public final class SignInRewardConservationTest {
     }
 
     private static void set(Class<?> type, String name, Object value) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
+        Field field = ReflectTestHelper.field(type, name);
         field.set(null, value);
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.machine.v2;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.util.ArrayList;
@@ -23,10 +25,6 @@ import com.miaokatze.miaokatzecore.api.miaovision.SceneSimulation;
 
 /** JavaExec regression; no client, world, texture, machine registration, or AE network needed. */
 public final class NekoOutputStateTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     private static ItemStack iron(int count) {
         return new ItemStack(Items.iron_ingot, count);

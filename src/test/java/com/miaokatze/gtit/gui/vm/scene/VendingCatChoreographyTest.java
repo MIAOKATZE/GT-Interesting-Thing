@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm.scene;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -12,10 +14,6 @@ import com.miaokatze.miaokatzecore.api.miaovision.SceneBody;
 
 /** Headless proof of finite, event-driven presentation without any game inventory or Entity. */
 public final class VendingCatChoreographyTest {
-
-    private static void check(boolean ok, String why) {
-        if (!ok) throw new AssertionError(why);
-    }
 
     private static SceneBody settled(String id, double x, double z) {
         return new SceneBody(id, .22, .22, .22, x, .3, z, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, true, 20);

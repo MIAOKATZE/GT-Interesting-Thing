@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.reincarnation;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -44,6 +46,7 @@ import com.miaokatze.gtit.reincarnation.handler.HardcoreEnforcer;
 import com.miaokatze.gtit.reincarnation.handler.ReincarnationHandler;
 import com.miaokatze.gtit.reincarnation.storage.ReincarnationWorldData;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
@@ -89,7 +92,7 @@ public final class ReincarnationFailureBoundaryRegressionTest {
         withSession(s -> {
             BoundaryWorld world = (BoundaryWorld) s.world;
             world.rejectSpawn = !accepted;
-            Entity priorMount = ReincarnationDurabilityRegressionTest.allocate(EntityAscensionCarrier.class);
+            Entity priorMount = ReflectTestHelper.allocate(EntityAscensionCarrier.class);
             s.player.ridingEntity = priorMount;
             EntityAscensionCarrier result = ReincarnationEntities.spawnFor(s.player, 37);
             SimpleAssert.that(world.spawnAttempt instanceof EntityAscensionCarrier, "native carrier spawn attempted");
@@ -240,8 +243,7 @@ public final class ReincarnationFailureBoundaryRegressionTest {
             method(ReincarnationHandler.class, "beginAscension", EntityPlayerMP.class).invoke(s.handler, s.player);
             s.actions()
                 .clear(); // Isolate cancellation from subsequent scheduled actions.
-            EntityAscensionCarrier carrier = ReincarnationDurabilityRegressionTest
-                .allocate(EntityAscensionCarrier.class);
+            EntityAscensionCarrier carrier = ReflectTestHelper.allocate(EntityAscensionCarrier.class);
             field(ReincarnationHandler.class, "activeCarrier").set(s.handler, carrier);
             field(ReincarnationHandler.class, "ascensionPlayer").set(s.handler, s.player);
             field(ReincarnationHandler.class, "ascensionPollTicksLeft").setInt(s.handler, 600);
@@ -395,7 +397,7 @@ public final class ReincarnationFailureBoundaryRegressionTest {
             s.actions()
                 .clear();
             field(ReincarnationHandler.class, "activeCarrier")
-                .set(s.handler, ReincarnationDurabilityRegressionTest.allocate(EntityAscensionCarrier.class));
+                .set(s.handler, ReflectTestHelper.allocate(EntityAscensionCarrier.class));
             field(ReincarnationHandler.class, "ascensionPlayer").set(s.handler, s.player);
             s.player.worldObj = ReincarnationDurabilityRegressionTest.world(s.base, "different-save");
             s.player.posY = 90;
@@ -416,7 +418,7 @@ public final class ReincarnationFailureBoundaryRegressionTest {
             s.actions()
                 .clear();
             field(ReincarnationHandler.class, "activeCarrier")
-                .set(s.handler, ReincarnationDurabilityRegressionTest.allocate(EntityAscensionCarrier.class));
+                .set(s.handler, ReflectTestHelper.allocate(EntityAscensionCarrier.class));
             field(ReincarnationHandler.class, "ascensionPlayer").set(s.handler, s.player);
             s.player.posX = 12;
             s.player.posY = 90;
@@ -527,14 +529,14 @@ public final class ReincarnationFailureBoundaryRegressionTest {
             ServerTaskScheduler.clear();
             s.world = ReincarnationDurabilityRegressionTest.world(s.base, "save", BoundaryWorld.class);
             field(World.class, "worldInfo").set(s.world, new WorldInfo(new NBTTagCompound()));
-            s.server = ReincarnationDurabilityRegressionTest.allocate(IntegratedServer.class);
+            s.server = ReflectTestHelper.allocate(IntegratedServer.class);
             s.server.setServerOwner("fixture");
             s.server.worldServers = new WorldServer[] { (WorldServer) s.world };
             serverField.set(null, s.server);
             s.store = new ReincarnationStore(s.base.toFile());
             s.store.save(new ReincarnationCycle(ID));
             storeField.set(s.handler, s.store);
-            s.player = ReincarnationDurabilityRegressionTest.allocate(TestPlayer.class);
+            s.player = ReflectTestHelper.allocate(TestPlayer.class);
             s.player.worldObj = s.world;
             s.player.inventory = new InventoryPlayer(s.player);
             s.player.manager = new TestManager(s.world);
@@ -638,15 +640,8 @@ public final class ReincarnationFailureBoundaryRegressionTest {
         return new TickEvent.ServerTickEvent(TickEvent.Phase.END);
     }
 
-    private static Field field(Class<?> type, String name) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
-
     private static Method method(Class<?> type, String name, Class<?>... args) throws Exception {
-        Method method = type.getDeclaredMethod(name, args);
-        method.setAccessible(true);
+        Method method = ReflectTestHelper.method(type, name, args);
         return method;
     }
 

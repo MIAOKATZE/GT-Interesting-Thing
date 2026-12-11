@@ -3,7 +3,9 @@
 
 package com.miaokatze.gtit.common.items.pocket.channel;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -54,16 +56,6 @@ public final class PocketHeadlessCarrierTest {
         public boolean canInteractWith(EntityPlayer player) {
             return true;
         }
-    }
-
-    private static <T> T allocate(Class<T> type) throws Exception {
-        Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        return type.cast(((sun.misc.Unsafe) field.get(null)).allocateInstance(type));
-    }
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 
     public static void main(String[] args) throws Exception {

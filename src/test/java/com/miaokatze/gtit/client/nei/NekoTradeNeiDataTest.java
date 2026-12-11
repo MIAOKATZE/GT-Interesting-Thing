@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.nei;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.List;
 
 import net.minecraft.init.Bootstrap;
@@ -18,10 +20,6 @@ import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 
 /** Headless data checks use NEI's native item matcher without starting a client or rendering a GUI. */
 public final class NekoTradeNeiDataTest {
-
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 
     private static NekoBigItemStack item(ItemStack stack) {
         return new NekoBigItemStack(stack);

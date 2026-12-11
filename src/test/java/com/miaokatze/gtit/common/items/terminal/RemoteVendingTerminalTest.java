@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.common.items.terminal;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
+
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
@@ -45,6 +48,7 @@ import com.miaokatze.gtit.mail.MailActionPacket;
 import com.miaokatze.gtit.mail.MailGui;
 import com.miaokatze.gtit.recipe.GTITRecipes;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 import com.mojang.authlib.GameProfile;
@@ -63,8 +67,7 @@ public final class RemoteVendingTerminalTest {
 
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(RemoteVendingTerminalTest.class, args)) return;
-        Field namedMods = cpw.mods.fml.common.Loader.class.getDeclaredField("namedMods");
-        namedMods.setAccessible(true);
+        Field namedMods = ReflectTestHelper.field(cpw.mods.fml.common.Loader.class, "namedMods");
         namedMods.set(cpw.mods.fml.common.Loader.instance(), new java.util.HashMap<>());
         cpw.mods.fml.server.FMLServerHandler.instance();
         Thread.currentThread()
@@ -310,7 +313,7 @@ public final class RemoteVendingTerminalTest {
         ModularSyncManager modularSync = new ModularSyncManager(false);
         PanelSyncManager sync = new PanelSyncManager(modularSync, true);
         ModularContainer container = (ModularContainer) allocate(ModularContainer.class);
-        setField(ModularSyncManager.class, modularSync, "container", container);
+        set(ModularSyncManager.class, modularSync, "container", container);
         container.windowId = 7;
         player.openContainer = container;
         int[] actions = { 0 };
@@ -336,9 +339,11 @@ public final class RemoteVendingTerminalTest {
         player.inventory.mainInventory[0] = stack;
         PlayerInventoryGuiData data = new PlayerInventoryGuiData(player, InventoryTypes.PLAYER, 0);
         try {
-            Method method = NekoRemoteVendingGui.class
-                .getDeclaredMethod("createDisplayModel", PlayerInventoryGuiData.class, NekoVendingTarget.class);
-            method.setAccessible(true);
+            Method method = ReflectTestHelper.method(
+                NekoRemoteVendingGui.class,
+                "createDisplayModel",
+                PlayerInventoryGuiData.class,
+                NekoVendingTarget.class);
             BaseMetaTileEntity model = (BaseMetaTileEntity) method.invoke(null, data, target);
             SimpleAssert.that(model.getWorld() == player.worldObj, "model uses only current client clock/world");
             SimpleAssert.eq(target.x, model.xCoord, "real remote x retained");
@@ -440,13 +445,14 @@ public final class RemoteVendingTerminalTest {
         player.inventory.mainInventory[0] = stack;
         PlayerInventoryGuiData data = new PlayerInventoryGuiData(player, InventoryTypes.PLAYER, 0);
         try {
-            Method create = NekoRemoteVendingGui.class
-                .getDeclaredMethod("createDisplayModel", PlayerInventoryGuiData.class, NekoVendingTarget.class);
-            create.setAccessible(true);
+            Method create = ReflectTestHelper.method(
+                NekoRemoteVendingGui.class,
+                "createDisplayModel",
+                PlayerInventoryGuiData.class,
+                NekoVendingTarget.class);
             BaseMetaTileEntity model = (BaseMetaTileEntity) create.invoke(null, data, target);
             for (Class<?> gui : new Class<?>[] { LotteryGui.class, MailGui.class }) {
-                Method dimension = gui.getDeclaredMethod("requestMachineDimension", IGregTechTileEntity.class);
-                dimension.setAccessible(true);
+                Method dimension = ReflectTestHelper.method(gui, "requestMachineDimension", IGregTechTileEntity.class);
                 SimpleAssert.eq(
                     -42,
                     dimension.invoke(null, model),
@@ -481,9 +487,8 @@ public final class RemoteVendingTerminalTest {
                     target.z,
                     target.dimension) };
             for (int i = 0; i < handlers.length; i++) {
-                Method find = handlers[i].getClass()
-                    .getDeclaredMethod("findMachine", EntityPlayerMP.class, requests[i].getClass());
-                find.setAccessible(true);
+                Method find = ReflectTestHelper
+                    .method(handlers[i].getClass(), "findMachine", EntityPlayerMP.class, requests[i].getClass());
                 SimpleAssert.that(
                     find.invoke(handlers[i], player, requests[i]) == model.getMetaTileEntity(),
                     "actual " + handlers[i].getClass()
@@ -501,9 +506,8 @@ public final class RemoteVendingTerminalTest {
             }
             session.close();
             for (int i = 0; i < handlers.length; i++) {
-                Method find = handlers[i].getClass()
-                    .getDeclaredMethod("findMachine", EntityPlayerMP.class, requests[i].getClass());
-                find.setAccessible(true);
+                Method find = ReflectTestHelper
+                    .method(handlers[i].getClass(), "findMachine", EntityPlayerMP.class, requests[i].getClass());
                 SimpleAssert
                     .eq(null, find.invoke(handlers[i], player, requests[i]), "closed session rejects actual endpoint");
             }
@@ -588,8 +592,7 @@ public final class RemoteVendingTerminalTest {
             .getRecipeList();
         int previousSize = recipes.size();
         try {
-            Method add = GTITRecipes.class.getDeclaredMethod("addNekoVendingTerminalRecipe");
-            add.setAccessible(true);
+            Method add = ReflectTestHelper.method(GTITRecipes.class, "addNekoVendingTerminalRecipe");
             add.invoke(null);
             SimpleAssert.eq(previousSize + 1, recipes.size(), "one terminal recipe registered");
             IRecipe recipe = (IRecipe) recipes.get(previousSize);
@@ -650,34 +653,12 @@ public final class RemoteVendingTerminalTest {
 
     private static PlayerShell playerShell() {
         World world = (World) allocate(WorldServer.class);
-        setField(World.class, world, "isRemote", true);
+        set(World.class, world, "isRemote", true);
         PlayerShell player = (PlayerShell) allocate(PlayerShell.class);
         player.worldObj = world;
         player.dimension = 0;
         player.inventory = new InventoryPlayer(player);
         return player;
-    }
-
-    private static Object allocate(Class<?> type) {
-        try {
-            Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-            Field field = unsafe.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            return unsafe.getMethod("allocateInstance", Class.class)
-                .invoke(field.get(null), type);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private static void setField(Class<?> owner, Object instance, String name, Object value) {
-        try {
-            Field field = owner.getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(instance, value);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
     }
 
     private static final class PlayerShell extends EntityPlayer {

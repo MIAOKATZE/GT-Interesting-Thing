@@ -3,15 +3,13 @@
 
 package com.miaokatze.gtit.common.machine.v2;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import com.miaokatze.miaokatzecore.api.miaovision.SceneBody;
 import com.miaokatze.miaokatzecore.api.miaovision.SceneBounds;
 
 /** Pure geometry checks; no Minecraft bootstrap, GL context or visual-pass claim. */
 public final class NekoOutputBodyGeometryTest {
-
-    private static void check(boolean ok, String message) {
-        if (!ok) throw new AssertionError(message);
-    }
 
     public static void main(String[] args) {
         for (int type : new int[] { 0, 11, 22, 31, 39 })

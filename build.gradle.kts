@@ -172,6 +172,42 @@ tasks.register<JavaExec>("runPocketTest") {
     classpath += configurations.detachedConfiguration(dependencies.create("org.joml:joml:1.10.8"))
 }
 
+tasks.named("check") {
+    dependsOn(
+        "runStoreTest",
+        "runGateTest",
+        "runTradeSyncTest",
+        "runNestedCellProbeTest",
+        "runStorageTypeKeyTest",
+        "runPocketTest"
+    )
+}
+
+mapOf(
+    "runTaumDistillRulesTest" to "com.miaokatze.gtit.crossmod.taum.TaumDistillRulesTest",
+    "runJarAssetManifestTest" to "com.miaokatze.gtit.trade.api.JarAssetManifestTest",
+    "runTradeIntegrationAssetDefTest" to "com.miaokatze.gtit.trade.api.TradeIntegrationAssetDefTest"
+).forEach { (taskName, entryPoint) ->
+    tasks.register<JavaExec>(taskName) {
+        group = "verification"
+        mainClass = entryPoint
+        classpath = storeTestRuntimeClasspath
+    }
+    tasks.named("check") { dependsOn(taskName) }
+}
+
+tasks.register<JavaExec>("runPoolGroupRecordTest") {
+    group = "verification"
+    description = "Runs lottery pool group record serialization and validation regressions."
+    mainClass = "com.miaokatze.gtit.lottery.api.PoolGroupRecordTest"
+    classpath = storeTestRuntimeClasspath
+    val scratchDir = layout.buildDirectory.dir("pool-group-record-test")
+    workingDir(scratchDir)
+    doFirst { scratchDir.get().asFile.mkdirs() }
+}
+
+tasks.named("check") { dependsOn("runPoolGroupRecordTest") }
+
 tasks.register<JavaExec>("runPocketFluidClickTest") {
     group = "verification"
     description = "Runs real MUI fluid click packets through dirty-gated NBT persistence."

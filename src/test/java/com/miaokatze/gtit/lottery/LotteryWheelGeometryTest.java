@@ -3,16 +3,14 @@
 
 package com.miaokatze.gtit.lottery;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.function.IntBinaryOperator;
 
 import com.miaokatze.gtit.gui.vm.NekoVendingLayout;
 
 /** No GL / Minecraft runtime: exercises the same production screen-space hit projection as click + tooltip. */
 public final class LotteryWheelGeometryTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     public static void main(String[] args) {
         int checks = 0;

@@ -3,9 +3,11 @@
 
 package com.miaokatze.gtit.reincarnation;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
+
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
@@ -348,20 +350,6 @@ public final class ReincarnationDurabilityRegressionTest {
     static ReincarnationWorldData reload(World world) {
         return (ReincarnationWorldData) new MapStorage(world.getSaveHandler())
             .loadData(ReincarnationWorldData.class, ReincarnationWorldData.DATA_NAME);
-    }
-
-    static Field field(Class<?> owner, String name) throws Exception {
-        Field field = owner.getDeclaredField(name);
-        field.setAccessible(true);
-        return field;
-    }
-
-    static <T> T allocate(Class<T> type) throws Exception {
-        Class<?> unsafe = Class.forName("sun.misc.Unsafe");
-        Object instance = field(unsafe, "theUnsafe").get(null);
-        return type.cast(
-            unsafe.getMethod("allocateInstance", Class.class)
-                .invoke(instance, type));
     }
 
     static void checked(Checked action) {

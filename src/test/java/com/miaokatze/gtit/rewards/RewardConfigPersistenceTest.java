@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.rewards;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +17,7 @@ import com.miaokatze.gtit.signin.DailySignInConfig;
 import com.miaokatze.gtit.signin.OnlineTimeConfig;
 import com.miaokatze.gtit.signin.SignInReward;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 /** File-writing mains require the build's explicit isolated scratch opt-in. */
 public final class RewardConfigPersistenceTest {
@@ -229,9 +232,8 @@ public final class RewardConfigPersistenceTest {
 
     private static void editorRejectsPresentMalformedReward() throws Exception {
         Class<?> editor = Class.forName("com.miaokatze.gtit.trade.v2.SignInEditActions");
-        java.lang.reflect.Method parse = editor
-            .getDeclaredMethod("parseReward", com.google.gson.JsonObject.class, String.class);
-        parse.setAccessible(true);
+        java.lang.reflect.Method parse = ReflectTestHelper
+            .method(editor, "parseReward", com.google.gson.JsonObject.class, String.class);
         com.google.gson.JsonObject malformed = new com.google.gson.JsonParser().parse("{\"reward\":\"owed-items\"}")
             .getAsJsonObject();
         rejects(() -> parse.invoke(null, malformed, "reward"));
@@ -270,7 +272,4 @@ public final class RewardConfigPersistenceTest {
         throw new AssertionError("Expected explicit unavailable/error result");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

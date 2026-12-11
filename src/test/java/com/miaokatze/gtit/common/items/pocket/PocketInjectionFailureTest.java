@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.UUID;
@@ -15,6 +18,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 
 import com.miaokatze.gtit.common.items.infinitycell.InfinityStackTypes;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.mojang.authlib.GameProfile;
 
 import appeng.api.config.AccessRestriction;
@@ -79,8 +83,7 @@ public final class PocketInjectionFailureTest {
         final PocketRuntimeSession session;
 
         Fixture() throws Exception {
-            Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
+            Field field = ReflectTestHelper.field(sun.misc.Unsafe.class, "theUnsafe");
             player = (Player) ((sun.misc.Unsafe) field.get(null)).allocateInstance(Player.class);
             player.profile = new GameProfile(UUID.randomUUID(), "inject-failure");
             player.inventory = new InventoryPlayer(player);
@@ -125,8 +128,7 @@ public final class PocketInjectionFailureTest {
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap
             .enter(PocketInjectionFailureTest.class, args, HeadlessStackBootstrap.class.getName())) return;
-        Field mods = cpw.mods.fml.common.Loader.class.getDeclaredField("namedMods");
-        mods.setAccessible(true);
+        Field mods = ReflectTestHelper.field(cpw.mods.fml.common.Loader.class, "namedMods");
         mods.set(cpw.mods.fml.common.Loader.instance(), new java.util.HashMap<>());
         AEStackTypeRegistry.register(InfinityStackTypes.ITEM_STACK_TYPE);
         AEStackTypeRegistry.register(InfinityStackTypes.FLUID_STACK_TYPE);
@@ -196,13 +198,4 @@ public final class PocketInjectionFailureTest {
         }
     }
 
-    private static void set(Object owner, String name, Object value) throws Exception {
-        Field field = PocketAeChannelOps.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(owner, value);
-    }
-
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

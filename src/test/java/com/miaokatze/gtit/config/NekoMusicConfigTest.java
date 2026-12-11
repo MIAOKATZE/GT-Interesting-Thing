@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.config;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -10,6 +12,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 
 import net.minecraftforge.common.config.Configuration;
+
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 /** 真实 GTNHLib 注册与保存回归，每个阶段使用独立 JVM 验证游戏重启后的偏好。 */
 public final class NekoMusicConfigTest {
@@ -41,10 +45,11 @@ public final class NekoMusicConfigTest {
 
         // 必须在首次引用 ConfigurationManager 或配置类之前指定隔离客户端目录。
         net.minecraft.launchwrapper.Launch.minecraftHome = new File(args[1]);
-        java.lang.reflect.Field homeField = cpw.mods.fml.relauncher.FMLInjectionData.class
-            .getDeclaredField("minecraftHome");
-        homeField.setAccessible(true);
-        homeField.set(null, net.minecraft.launchwrapper.Launch.minecraftHome);
+        ReflectTestHelper.set(
+            cpw.mods.fml.relauncher.FMLInjectionData.class,
+            null,
+            "minecraftHome",
+            net.minecraft.launchwrapper.Launch.minecraftHome);
         boolean expectedMuted = "unmute".equals(args[0]);
         float expectedVolume = "mute".equals(args[0]) || "other-client".equals(args[0]) ? 0.67f : 0.42f;
         check(NekoMusicConfig.music_muted == expectedMuted, "静态注册应读取重启前的静音偏好");
@@ -106,7 +111,4 @@ public final class NekoMusicConfigTest {
             .getBoolean();
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

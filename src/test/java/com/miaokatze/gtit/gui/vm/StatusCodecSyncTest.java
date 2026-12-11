@@ -38,6 +38,7 @@ import com.miaokatze.gtit.client.gui.NekoWalletMode;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeKey;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeStatus;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.trade.NekoPageConfig;
 import com.miaokatze.gtit.trade.NekoPageEntry;
@@ -139,14 +140,8 @@ public final class StatusCodecSyncTest {
             SimpleAssert.that(!clientValue.isAllowC2S(), "wallet source remains S2C only");
 
             // Use the production GUI getter, without constructing an unrelated GregTech machine.
-            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-            Field unsafeField = unsafeClass.getDeclaredField("theUnsafe");
-            unsafeField.setAccessible(true);
-            WalletGui gui = (WalletGui) unsafeClass.getMethod("allocateInstance", Class.class)
-                .invoke(unsafeField.get(null), WalletGui.class);
-            Field codecField = NekoVMGuiV2.class.getDeclaredField("statusCodec");
-            codecField.setAccessible(true);
-            codecField.set(gui, client);
+            WalletGui gui = ReflectTestHelper.allocate(WalletGui.class);
+            ReflectTestHelper.set(NekoVMGuiV2.class, gui, "statusCodec", client);
             for (int i = 0; i < 100; i++) {
                 SimpleAssert.eq(NekoWalletMode.PERSONAL, gui.getWalletMode(), "no local-server team leak before S2C");
                 clientValue.updateCacheFromSource(true);
@@ -284,14 +279,9 @@ public final class StatusCodecSyncTest {
             "each reason has a bounded length");
         receiveRows(manager, Collections.singletonMap(key, null));
         SimpleAssert.eq(null, codec.clientStatus(key), "row removal clears the stale result");
-        Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-        Field unsafeField = unsafeClass.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        Object gui = unsafeClass.getMethod("allocateInstance", Class.class)
-            .invoke(unsafeField.get(null), WalletGui.class);
-        Method message = NekoVMGuiV2.class
-            .getDeclaredMethod("getTradeResultMessage", com.miaokatze.gtit.trade.v2.NekoTradeResult.class);
-        message.setAccessible(true);
+        Object gui = ReflectTestHelper.allocate(WalletGui.class);
+        Method message = ReflectTestHelper
+            .method(NekoVMGuiV2.class, "getTradeResultMessage", com.miaokatze.gtit.trade.v2.NekoTradeResult.class);
         String shortage = "缺少：闪烁猫猫币 × 2";
         SimpleAssert.eq(
             shortage,
@@ -371,8 +361,7 @@ public final class StatusCodecSyncTest {
 
     private static void persistedFavouritesLoadOnRead() throws Exception {
         NekoFavouritesTracker tracker = NekoFavouritesTracker.INSTANCE;
-        Field saveDir = NekoFavouritesTracker.class.getDeclaredField("saveDir");
-        saveDir.setAccessible(true);
+        Field saveDir = ReflectTestHelper.field(NekoFavouritesTracker.class, "saveDir");
         Object previous = saveDir.get(tracker);
         Path directory = Files.createTempDirectory("gtit-favourites-");
         Path file = directory.resolve(PLAYER + ".dat");
@@ -416,8 +405,7 @@ public final class StatusCodecSyncTest {
         codec.registerSyncValues(manager, PLAYER);
         manager.initialize("favourite_receive");
         TradePage tradePage = new TradePage(null);
-        Field scope = TradePage.class.getDeclaredField("tradeScope");
-        scope.setAccessible(true);
+        Field scope = ReflectTestHelper.field(TradePage.class, "tradeScope");
         AtomicReference<Map<NekoTradeCategory, List<NekoTradeItemDisplay>>> received = new AtomicReference<>();
         NekoTradeMainPanel.PanelCallback callback = new NekoTradeMainPanel.PanelCallback() {
 
@@ -515,8 +503,7 @@ public final class StatusCodecSyncTest {
             public void onMainPanelUpdate() {}
         };
         NekoTradeMainPanel panel = new NekoTradeMainPanel("favourite_scope", callback, null, manager);
-        Method incremental = NekoTradeMainPanel.class.getDeclaredMethod("updateTradeInformation", Map.class);
-        incremental.setAccessible(true);
+        Method incremental = ReflectTestHelper.method(NekoTradeMainPanel.class, "updateTradeInformation", Map.class);
         try {
             for (int i = 0; i < entries.length; i++) {
                 entries[i] = new NekoPageEntry();
@@ -542,8 +529,7 @@ public final class StatusCodecSyncTest {
                 "Client uses only its S2C cache");
             NekoFavouritesTracker.INSTANCE.toggleFavourite(PLAYER, groups[1], 0);
             NekoFavouritesTracker.INSTANCE.toggleFavourite(PLAYER, groups[2], 0);
-            Method build = StatusCodec.class.getDeclaredMethod("buildFavouriteStatusString", UUID.class);
-            build.setAccessible(true);
+            Method build = ReflectTestHelper.method(StatusCodec.class, "buildFavouriteStatusString", UUID.class);
             String snapshot = (String) build.invoke(codec, PLAYER);
             NekoFavouritesTracker.INSTANCE.clearAll();
             receive(manager, FAVOURITES_CHANNEL, snapshot);

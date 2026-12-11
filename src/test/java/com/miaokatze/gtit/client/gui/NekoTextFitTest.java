@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.gui;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.function.ToIntFunction;
 
 /** Isolated fitting contract; the widget supplies Minecraft's real font at draw time. */
@@ -38,7 +40,4 @@ public final class NekoTextFitTest {
         return result.toString();
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

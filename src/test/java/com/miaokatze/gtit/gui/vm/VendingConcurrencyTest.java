@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.gui.vm;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -29,6 +32,7 @@ import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeKey;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeStatus;
 import com.miaokatze.gtit.testutil.NativeAeTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.TeamDataProvider;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoHistoryManager;
@@ -41,10 +45,6 @@ import com.miaokatze.gtit.trade.v2.NekoTradeResult;
 
 /** Real MUI2 slot/transfer code and authoritative trade paths, without a running server/client. */
 public final class VendingConcurrencyTest {
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     public static void main(String[] args) throws Exception {
         if (!NativeAeTestBootstrap.enter(VendingConcurrencyTest.class, args)) return;
@@ -60,8 +60,8 @@ public final class VendingConcurrencyTest {
             .setBoolean(com.miaokatze.gtit.trade.NekoWalletManager.INSTANCE, true);
         java.io.File historyDirectory = java.nio.file.Files.createTempDirectory("gtit-vending-history-")
             .toFile();
-        Method bindHistory = NekoHistoryManager.class.getDeclaredMethod("bindSaveDirectory", java.io.File.class);
-        bindHistory.setAccessible(true);
+        Method bindHistory = ReflectTestHelper
+            .method(NekoHistoryManager.class, "bindSaveDirectory", java.io.File.class);
         bindHistory.invoke(NekoHistoryManager.INSTANCE, historyDirectory);
         NekoCurrencyRegistrar.nekoCoinItem = Items.emerald;
         actorDeposits();
@@ -155,8 +155,7 @@ public final class VendingConcurrencyTest {
         MTENekoVendingMachineV2 machine = machine();
         // Only the captured identity matters: no hatch/AE methods may run after disconnection.
         Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-        Field singleton = unsafeClass.getDeclaredField("theUnsafe");
-        singleton.setAccessible(true);
+        Field singleton = ReflectTestHelper.field(unsafeClass, "theUnsafe");
         Field liveHatch = field(machine.getClass(), "uplinkHatch");
         // Resolve the actual production field type without coupling test compilation to a dev-only dependency.
         Object hatch = unsafeClass.getMethod("allocateInstance", Class.class)
@@ -275,8 +274,8 @@ public final class VendingConcurrencyTest {
                     && !NekoTradeDefinition.matches(group.getId(), 0, oldToken),
                 "old clickable display keeps its captured definition after live registry mutation");
             NekoVMGuiV2 gui = new NekoVMGuiV2(machine);
-            Method receive = NekoVMGuiV2.class.getDeclaredMethod("processTradeRequest", String.class, UUID.class);
-            receive.setAccessible(true);
+            Method receive = ReflectTestHelper
+                .method(NekoVMGuiV2.class, "processTradeRequest", String.class, UUID.class);
             machine.inputItems.setStackInSlot(0, new ItemStack(Items.iron_ingot, 2));
             receive.invoke(gui, group.getId() + ":0:" + oldToken, player);
             receive.invoke(gui, group.getId() + ":0", player);
@@ -344,8 +343,8 @@ public final class VendingConcurrencyTest {
             check(checks.size() == 3, "initial sync evaluates every defined row once");
             checks.clear();
 
-            Method receive = NekoVMGuiV2.class.getDeclaredMethod("processTradeRequest", String.class, UUID.class);
-            receive.setAccessible(true);
+            Method receive = ReflectTestHelper
+                .method(NekoVMGuiV2.class, "processTradeRequest", String.class, UUID.class);
             String request = clickedGroup.getId() + ":0:" + NekoTradeDefinition.fingerprint(clickedGroup, clicked);
             receive.invoke(gui, request, player);
             check(checks.equals(Arrays.asList(clickedKey)), "real purchase checks only the clicked display row");
@@ -410,19 +409,6 @@ public final class VendingConcurrencyTest {
         } finally {
             NekoTradeDatabase.INSTANCE.removeTradeGroup(group.getId());
         }
-    }
-
-    private static Field field(Class<?> type, String name) throws Exception {
-        while (type != null) {
-            try {
-                Field result = type.getDeclaredField(name);
-                result.setAccessible(true);
-                return result;
-            } catch (NoSuchFieldException missing) {
-                type = type.getSuperclass();
-            }
-        }
-        throw new NoSuchFieldException(name);
     }
 
     private static final class Transfer extends ModularContainer {

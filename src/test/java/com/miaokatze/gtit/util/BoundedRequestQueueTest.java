@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.util;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -70,7 +72,4 @@ public final class BoundedRequestQueueTest {
             .println("BoundedRequestQueueTest: 13 admission, tick, failure, generation and concurrent cases passed");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

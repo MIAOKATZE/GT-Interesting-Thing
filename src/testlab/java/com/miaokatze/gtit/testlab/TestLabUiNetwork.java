@@ -155,12 +155,16 @@ public final class TestLabUiNetwork {
     }
 
     private static void scrub(Session session) {
-        if (marked(session.player.inventory.getItemStack(), session.runId)) session.player.inventory.setItemStack(null);
-        for (int i = 0; i < session.player.inventory.getSizeInventory(); i++) {
-            ItemStack stack = session.player.inventory.getStackInSlot(i);
-            if (marked(stack, session.runId)) session.player.inventory.setInventorySlotContents(i, null);
+        scrubPlayer(session.player, session.runId);
+    }
+
+    static void scrubPlayer(EntityPlayerMP player, String runId) {
+        if (marked(player.inventory.getItemStack(), runId)) player.inventory.setItemStack(null);
+        for (int i = 0; i < player.inventory.getSizeInventory(); i++) {
+            ItemStack stack = player.inventory.getStackInSlot(i);
+            if (marked(stack, runId)) player.inventory.setInventorySlotContents(i, null);
         }
-        session.player.inventoryContainer.detectAndSendChanges();
+        player.inventoryContainer.detectAndSendChanges();
     }
 
     static void onEntityJoin(net.minecraftforge.event.entity.EntityJoinWorldEvent event) {

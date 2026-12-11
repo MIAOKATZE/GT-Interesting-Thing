@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.util;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import cpw.mods.fml.common.network.ByteBufUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -90,7 +92,4 @@ public final class PacketStringsTest {
         throw new AssertionError(message);
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

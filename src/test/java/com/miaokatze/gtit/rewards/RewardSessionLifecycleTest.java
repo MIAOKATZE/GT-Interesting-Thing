@@ -3,7 +3,9 @@
 
 package com.miaokatze.gtit.rewards;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.get;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +25,7 @@ import com.miaokatze.gtit.mail.MailManager;
 import com.miaokatze.gtit.signin.DailySignInData;
 import com.miaokatze.gtit.signin.DailySignInManager;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.RewardDeliveryTestPlayer;
 
 /** Rewards must remain world-bound across successful stops, failed stops, and explicit retry. */
@@ -218,9 +221,8 @@ public final class RewardSessionLifecycleTest {
             actor.setWorldDirectory(root);
             manager.init(actor.world);
             DailySignInData data = manager.getSignInData(id);
-            java.lang.reflect.Method queue = DailySignInData.class
-                .getDeclaredMethod("queueRewards", java.util.List.class);
-            queue.setAccessible(true);
+            java.lang.reflect.Method queue = ReflectTestHelper
+                .method(DailySignInData.class, "queueRewards", java.util.List.class);
             queue.invoke(data, reward().getAttachments());
             data.recordSignIn(DailySignInManager.getToday(), DailySignInManager.getYesterday(), 1);
             actor.disconnect();
@@ -238,13 +240,6 @@ public final class RewardSessionLifecycleTest {
                 "Disconnected player's pending item obligation survives stop/reload");
             stop(manager);
         }
-    }
-
-    private static Object get(Object target, String name) throws Exception {
-        Field field = target.getClass()
-            .getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(target);
     }
 
     private static void stop(Object manager) throws Exception {
@@ -274,7 +269,4 @@ public final class RewardSessionLifecycleTest {
         throw new AssertionError(message);
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.terminal;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -71,7 +73,4 @@ public final class TerminalClientDataTest {
         System.out.println("TerminalClientDataTest: detached snapshot, immutable list and complete world reset passed");
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

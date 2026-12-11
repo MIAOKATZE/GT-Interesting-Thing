@@ -13,6 +13,7 @@ import java.util.UUID;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.gui.vm.StatusCodec;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.NekoPageConfig;
 import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
@@ -91,9 +92,8 @@ public final class TradePresetRuntimeTest {
                     .getStackSize() == 17,
             "loaded registry hot replacement");
 
-        java.lang.reflect.Method cleanup = com.miaokatze.gtit.trade.api.NekoTradeIntegrationAPI.class
-            .getDeclaredMethod("removeDefaultEntriesByMiaoPrefix");
-        cleanup.setAccessible(true);
+        java.lang.reflect.Method cleanup = ReflectTestHelper
+            .method(com.miaokatze.gtit.trade.api.NekoTradeIntegrationAPI.class, "removeDefaultEntriesByMiaoPrefix");
         cleanup.invoke(null);
         check(
             NekoTradeConfig.load()
@@ -195,20 +195,16 @@ public final class TradePresetRuntimeTest {
         NekoTradeGroup oneTimeGroup = NekoTradeDatabase.INSTANCE
             .getTradeGroup(NekoTradeRegistryV2.parseTradeGroupId(customPresetTrade.getId()));
         oneTimeGroup.setCooldown(-1);
-        java.lang.reflect.Method bindHistory = com.miaokatze.gtit.trade.v2.NekoHistoryManager.class
-            .getDeclaredMethod("bindSaveDirectory", java.io.File.class);
-        bindHistory.setAccessible(true);
+        java.lang.reflect.Method bindHistory = ReflectTestHelper
+            .method(com.miaokatze.gtit.trade.v2.NekoHistoryManager.class, "bindSaveDirectory", java.io.File.class);
         bindHistory
             .invoke(com.miaokatze.gtit.trade.v2.NekoHistoryManager.INSTANCE, new java.io.File("history-fixture"));
         UUID statusPlayer = UUID.randomUUID();
         com.miaokatze.gtit.trade.v2.NekoTradeHistory oneTimeHistory = com.miaokatze.gtit.trade.v2.NekoHistoryManager.INSTANCE
             .getHistory(statusPlayer, oneTimeGroup.getId());
-        java.lang.reflect.Method groupStatus = StatusCodec.class
-            .getDeclaredMethod("groupStatus", UUID.class, NekoTradeGroup.class, int.class);
-        groupStatus.setAccessible(true);
-        java.lang.reflect.Method cooldown = groupStatus.getReturnType()
-            .getDeclaredMethod("cooldown");
-        cooldown.setAccessible(true);
+        java.lang.reflect.Method groupStatus = ReflectTestHelper
+            .method(StatusCodec.class, "groupStatus", UUID.class, NekoTradeGroup.class, int.class);
+        java.lang.reflect.Method cooldown = ReflectTestHelper.method(groupStatus.getReturnType(), "cooldown");
         check(
             ((Long) cooldown.invoke(groupStatus.invoke(codec, statusPlayer, oneTimeGroup, 1))) == 0,
             "unredeemed one-time status is independent of affordability");
@@ -221,8 +217,7 @@ public final class TradePresetRuntimeTest {
             ((Long) cooldown.invoke(groupStatus.invoke(codec, statusPlayer, oneTimeGroup, 1))) == 0,
             "explicit history reset clears the one-time marker");
         NekoTradeDatabase.INSTANCE.clear();
-        java.lang.reflect.Method status = StatusCodec.class.getDeclaredMethod("buildRows", UUID.class);
-        status.setAccessible(true);
+        java.lang.reflect.Method status = ReflectTestHelper.method(StatusCodec.class, "buildRows", UUID.class);
         check(
             ((java.util.Map<?, ?>) status.invoke(codec, statusPlayer)).isEmpty(),
             "the next sync has no obsolete rows after clearing the registry");

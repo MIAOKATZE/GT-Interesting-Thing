@@ -3,93 +3,20 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
-
-import net.minecraft.entity.item.EntityItem;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.init.Items;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.nbt.NBTTagString;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import net.minecraftforge.fluids.FluidRegistry;
-import net.minecraftforge.fluids.FluidStack;
-
-import com.cleanroommc.modularui.api.IPanelHandler;
-import com.cleanroommc.modularui.api.UpOrDown;
-import com.cleanroommc.modularui.api.widget.IWidget;
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
-import com.cleanroommc.modularui.screen.ModularContainer;
-import com.cleanroommc.modularui.screen.ModularPanel;
-import com.cleanroommc.modularui.widget.scroll.ScrollArea;
-import com.cleanroommc.modularui.widget.scroll.VerticalScrollData;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
-import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
-import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
-import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
-import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelDriver;
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
-import com.miaokatze.gtit.common.items.pocket.distill.EssenceGate;
-import com.miaokatze.gtit.common.items.pocket.distill.PocketDistillDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalGate;
-import com.miaokatze.gtit.common.items.pocket.mage.CrystalSink;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketCrystalDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
-import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
-import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
-import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
-import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
-import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
-import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
-import com.miaokatze.gtit.crossmod.taum.TaumCompat;
-import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
-import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoMagnetGhostCell;
-import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
-import com.miaokatze.gtit.gui.pocket.NekoPocketContainer;
-import com.miaokatze.gtit.gui.pocket.NekoPocketEssenceColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketFluidSlot;
-import com.miaokatze.gtit.gui.pocket.NekoPocketLeftColumn;
-import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
-import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
-import com.miaokatze.gtit.gui.pocket.PocketConfigPanel;
-import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
-import com.miaokatze.gtit.gui.pocket.PocketGuiTextureContract;
-import com.miaokatze.gtit.gui.pocket.PocketSlots;
-import com.miaokatze.gtit.testutil.SimpleAssert;
-import com.miaokatze.gtit.testutil.TestRunner;
-import com.mojang.authlib.GameProfile;
-
-import appeng.api.storage.IMEInventoryHandler;
-import appeng.api.storage.ISaveProvider;
-import appeng.api.storage.StorageChannel;
-
 import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+
+import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
+import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
+import com.miaokatze.gtit.gui.pocket.PocketGhostRequest;
+import com.miaokatze.gtit.testutil.SimpleAssert;
+import com.miaokatze.gtit.testutil.TestRunner;
 
 public final class PocketGhostRequestTest {
 
@@ -101,21 +28,35 @@ public final class PocketGhostRequestTest {
         cases.put("ghost_slot_composite_key_roundtrip", PocketGhostRequestTest::ghostSlotCompositeKeyRoundTrip);
         cases.put("ghost_empty_cell_identity_keys", PocketGhostRequestTest::ghostEmptyCellIdentityAndKeyHints);
         cases.put("ghost_request_grammar_and_letters", PocketGhostRequestTest::ghostRequestGrammarAndLetters);
-        cases.put("ghost_clear_carries_kind_no_cross_clobber", PocketGhostRequestTest::ghostClearCarriesKindNoCrossClobber);
+        cases.put(
+            "ghost_clear_carries_kind_no_cross_clobber",
+            PocketGhostRequestTest::ghostClearCarriesKindNoCrossClobber);
         cases.put("ghost_clear_without_kind_rejected", PocketGhostRequestTest::ghostClearWithoutKindIsRejected);
         cases.put("ghost_set_dispatches_kind_from_payload", PocketGhostRequestTest::ghostSetDispatchesKindFromPayload);
         cases.put("ghost_set_region_bounds_rejected", PocketGhostRequestTest::ghostSetRegionBoundsRejected);
-        cases.put("ghost_set_empty_or_foreign_payload_rejected", PocketGhostRequestTest::ghostSetEmptyOrForeignPayloadRejected);
+        cases.put(
+            "ghost_set_empty_or_foreign_payload_rejected",
+            PocketGhostRequestTest::ghostSetEmptyOrForeignPayloadRejected);
         cases.put("ghost_request_repeat_is_unchanged", PocketGhostRequestTest::ghostRequestRepeatIsUnchanged);
         cases.put("ghost_request_malformed_rejected", PocketGhostRequestTest::ghostRequestMalformedRejected);
         cases.put("ghost_applied_survives_blob_roundtrip", PocketGhostRequestTest::ghostAppliedSurvivesBlobRoundTrip);
-        cases.put("fluid_ghost_index_space_is_thirty_tanks_with_zero_still_valid", PocketGhostRequestTest::fluidGhostIndexSpaceSixColumns);
-        cases.put("ghost_fixed_parts_full_stock_updates_and_empty_parts", PocketGhostRequestTest::ghostFixedPartsFullStockUpdatesAndEmptyParts);
+        cases.put(
+            "fluid_ghost_index_space_is_thirty_tanks_with_zero_still_valid",
+            PocketGhostRequestTest::fluidGhostIndexSpaceSixColumns);
+        cases.put(
+            "ghost_fixed_parts_full_stock_updates_and_empty_parts",
+            PocketGhostRequestTest::ghostFixedPartsFullStockUpdatesAndEmptyParts);
         cases.put("ghost_slots_reject_placement_at_open", PocketGhostRequestTest::ghostSlotsRejectPlacementAtOpen);
         cases.put("ghost_blob_budget_stops_tail_byte_identical_prefix", PocketGhostRequestTest::ghostBlobBudgetShape);
-        cases.put("ghost_request_unowned_cell_assigns_idempotent", PocketGhostRequestTest::ghostRequestUnownedCellAssignsIdempotent);
-        cases.put("ghost_placement_intent_survives_temp_null_probe", PocketGhostRequestTest::ghostPlacementIntentSurvivesTempNullProbe);
-        cases.put("ghost_blob_budget_32k_realistic_and_tailstop", PocketGhostRequestTest::ghostBlobBudget32kRealisticAndTailStop);
+        cases.put(
+            "ghost_request_unowned_cell_assigns_idempotent",
+            PocketGhostRequestTest::ghostRequestUnownedCellAssignsIdempotent);
+        cases.put(
+            "ghost_placement_intent_survives_temp_null_probe",
+            PocketGhostRequestTest::ghostPlacementIntentSurvivesTempNullProbe);
+        cases.put(
+            "ghost_blob_budget_32k_realistic_and_tailstop",
+            PocketGhostRequestTest::ghostBlobBudget32kRealisticAndTailStop);
         TestRunner.run(PocketGhostRequestTest.class, cases);
     }
 

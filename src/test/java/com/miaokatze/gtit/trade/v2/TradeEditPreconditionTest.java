@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.Collections;
 import java.util.UUID;
 
@@ -79,7 +81,4 @@ public final class TradeEditPreconditionTest {
         check(!NekoTradeDefinition.matchesEdit(id, 0, expected), "deleted entry rejected");
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

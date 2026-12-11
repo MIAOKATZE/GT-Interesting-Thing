@@ -3,7 +3,8 @@
 
 package com.miaokatze.gtit.gui.pocket;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -13,6 +14,7 @@ import net.minecraft.item.ItemStack;
 
 import com.miaokatze.gtit.common.items.pocket.PocketRuntimeSession;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.mojang.authlib.GameProfile;
 
 /** Exercises the real action handler with a narrow view; no Panel, container allocation or text-position gates. */
@@ -84,9 +86,7 @@ public final class PocketActionRuntimeTest {
 
     public static void runChecks() {
         try {
-            Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            Player player = (Player) ((sun.misc.Unsafe) field.get(null)).allocateInstance(Player.class);
+            Player player = ReflectTestHelper.allocate(Player.class);
             player.profile = new GameProfile(UUID.randomUUID(), "action-runtime");
             player.inventory = new InventoryPlayer(player);
             ItemStack carrier = new ItemStack(new Item());
@@ -134,7 +134,4 @@ public final class PocketActionRuntimeTest {
         }
     }
 
-    private static void check(boolean value, String message) {
-        if (!value) throw new AssertionError(message);
-    }
 }

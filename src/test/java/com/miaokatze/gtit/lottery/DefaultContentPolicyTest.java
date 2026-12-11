@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.lottery;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -176,7 +178,4 @@ public final class DefaultContentPolicyTest {
         }
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

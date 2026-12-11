@@ -3,7 +3,9 @@
 
 package com.miaokatze.gtit.testutil;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
+
 import java.util.ArrayList;
 import java.util.UUID;
 
@@ -98,19 +100,6 @@ public final class RewardDeliveryTestPlayer implements AutoCloseable {
     public void close() throws Exception {
         disconnectChannel();
         set(MinecraftServer.class, null, "mcServer", previous);
-    }
-
-    private static void set(Class<?> type, Object target, String name, Object value) throws Exception {
-        Field field = type.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> T allocate(Class<T> type) throws Exception {
-        Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        return (T) ((sun.misc.Unsafe) field.get(null)).allocateInstance(type);
     }
 
     public static final class DropWorld extends WorldServer {

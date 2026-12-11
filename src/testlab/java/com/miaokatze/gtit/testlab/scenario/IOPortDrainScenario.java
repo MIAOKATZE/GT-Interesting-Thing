@@ -157,18 +157,7 @@ final class IOPortDrainScenario implements ProbeScenario {
     }
 
     private static void place(ProbeContext context, int x, ITileDefinition definition) {
-        final int meta = definition.maybeStack(1)
-            .get()
-            .getItemDamage();
-        if (!context.setBlock(
-            x,
-            3,
-            5,
-            definition.maybeBlock()
-                .get(),
-            meta)) {
-            throw new IllegalStateException("Could not place AE fixture at x=" + x);
-        }
+        NativeFixtures.placeAe(context, x, definition);
     }
 
     private static long[] counts(String uuid, IAEStackType<?>[] types) {

@@ -109,6 +109,18 @@ public final class ProbeContext {
             .placeNative(world, runId(), x(dx), y(dy), z(dz), block, meta, placement);
     }
 
+    public boolean placeGregTechMachine(int dx, int dy, int dz, FakePlayer actor, ItemStack stack) {
+        gregtech.common.blocks.ItemMachines item = (gregtech.common.blocks.ItemMachines) stack.getItem();
+        int metadata = gregtech.api.GregTechAPI.METATILEENTITIES[stack.getItemDamage()].getTileEntityBaseType();
+        return placeNativeBlock(
+            dx,
+            dy,
+            dz,
+            gregtech.api.GregTechAPI.sBlockMachines,
+            metadata,
+            () -> item.placeBlockAt(stack, actor, world, x(dx), y(dy), z(dz), 1, 0.5F, 0.5F, 0.5F, metadata));
+    }
+
     public ItemStack mark(ItemStack stack) {
         if (stack == null) throw new IllegalArgumentException("Null test item");
         if (!stack.hasTagCompound()) stack.setTagCompound(new NBTTagCompound());

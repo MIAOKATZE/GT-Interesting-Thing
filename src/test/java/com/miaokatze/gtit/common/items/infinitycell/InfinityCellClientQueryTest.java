@@ -17,6 +17,7 @@ import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 
 import com.miaokatze.gtit.testutil.NativeAeTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 
 import appeng.api.AEApi;
@@ -66,8 +67,7 @@ public final class InfinityCellClientQueryTest {
     public static void main(String[] args) throws Exception {
         if (!NativeAeTestBootstrap.enter(InfinityCellClientQueryTest.class, args)) return;
         cpw.mods.fml.server.FMLServerHandler.instance();
-        Field instance = StorageManager.class.getDeclaredField("instance");
-        instance.setAccessible(true);
+        Field instance = ReflectTestHelper.field(StorageManager.class, "instance");
         Object previous = instance.get(null);
         String oldThreadName = Thread.currentThread()
             .getName();

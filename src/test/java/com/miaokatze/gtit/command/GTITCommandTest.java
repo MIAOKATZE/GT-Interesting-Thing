@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.command;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -129,10 +131,6 @@ public final class GTITCommandTest {
         check(
             claims.size() == 1 && claims.contains("cmd_manual"),
             "Claim completion must omit automatic and disabled gifts while retaining manual unlock gifts");
-    }
-
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 
     private static final class Sender implements ICommandSender {

@@ -3,7 +3,10 @@
 
 package com.miaokatze.gtit.rewards;
 
-import java.lang.reflect.Field;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.get;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -27,6 +30,7 @@ import com.miaokatze.gtit.mail.MailManager;
 import com.miaokatze.gtit.signin.DailySignInData;
 import com.miaokatze.gtit.signin.DailySignInManager;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 
 /** Native NBT fallbacks must not erase entitlements or reset receipts; team reads must load once. */
 public final class RewardPersistenceBoundaryTest {
@@ -406,24 +410,8 @@ public final class RewardPersistenceBoundaryTest {
             "Pity saturates instead of writing a negative, unreadable record");
     }
 
-    private static Object get(Object owner, String name) throws Exception {
-        Field field = owner.getClass()
-            .getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(owner);
-    }
-
-    private static void set(Object owner, String name, Object value) throws Exception {
-        Field field = owner.getClass()
-            .getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(owner, value);
-    }
-
     private static void invoke(Object owner, String name) throws Exception {
-        Method method = owner.getClass()
-            .getDeclaredMethod(name);
-        method.setAccessible(true);
+        Method method = ReflectTestHelper.method(owner.getClass(), name);
         try {
             method.invoke(owner);
         } catch (InvocationTargetException failure) {
@@ -446,7 +434,4 @@ public final class RewardPersistenceBoundaryTest {
         throw new AssertionError("Expected fail-closed rejection");
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 }

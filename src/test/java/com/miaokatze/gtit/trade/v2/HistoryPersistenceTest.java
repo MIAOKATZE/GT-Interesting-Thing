@@ -23,6 +23,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 import com.miaokatze.gtit.trade.NekoTeamData;
@@ -130,8 +131,7 @@ public final class HistoryPersistenceTest {
     }
 
     private static void bind(NekoHistoryManager manager, File directory) throws Exception {
-        Method bind = NekoHistoryManager.class.getDeclaredMethod("bindSaveDirectory", File.class);
-        bind.setAccessible(true);
+        Method bind = ReflectTestHelper.method(NekoHistoryManager.class, "bindSaveDirectory", File.class);
         try {
             bind.invoke(manager, directory);
         } catch (InvocationTargetException failure) {

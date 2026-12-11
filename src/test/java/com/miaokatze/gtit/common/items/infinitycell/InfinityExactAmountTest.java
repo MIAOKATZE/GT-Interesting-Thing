@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.items.infinitycell;
 
+import static com.miaokatze.gtit.testutil.SimpleAssert.check;
+
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.Random;
@@ -121,10 +123,6 @@ public final class InfinityExactAmountTest {
                 .longValueExact() == actual.visible(),
             "Expected " + expected + " projection");
         check((expected.compareTo(LONG_MAX) > 0) == actual.exceedsLong(), "Expected " + expected + " representation");
-    }
-
-    private static void check(boolean result, String message) {
-        if (!result) throw new AssertionError(message);
     }
 
     private static void expectInvalid(Runnable operation) {

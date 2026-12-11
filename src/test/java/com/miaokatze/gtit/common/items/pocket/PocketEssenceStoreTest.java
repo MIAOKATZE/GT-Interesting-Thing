@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
+import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -14,7 +17,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 
-import com.cleanroommc.modularui.api.widget.Interactable.Result;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.Kind;
 import com.miaokatze.gtit.crossmod.taum.TaumAspectAmounts;
 import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
@@ -22,9 +24,6 @@ import com.miaokatze.gtit.gui.pocket.NekoEssenceGhostCell;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
-
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
-import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 public final class PocketEssenceStoreTest {
 
@@ -34,22 +33,42 @@ public final class PocketEssenceStoreTest {
         PocketTestFixtures.ensurePlainItemRegistered();
         final Map<String, Runnable> cases = new LinkedHashMap<>();
         cases.put("源质表按每格上限封顶", PocketEssenceStoreTest::essenceCapsFollowPerTagCap);
-        cases.put("essence_all_or_nothing_rejects_whole_round", PocketEssenceStoreTest::essenceAllOrNothingRejectsWholeRound);
+        cases.put(
+            "essence_all_or_nothing_rejects_whole_round",
+            PocketEssenceStoreTest::essenceAllOrNothingRejectsWholeRound);
         cases.put("源质表0值不落NBT", PocketEssenceStoreTest::essenceZeroIsNotWritten);
         cases.put("essence_aspects_list_roundtrip_zero_absent", PocketEssenceStoreTest::essenceAspectsListRoundTrip);
         cases.put("essence_cell_tag_match_required", PocketEssenceStoreTest::essenceCellTagMatchRequired);
         cases.put("essence_key_survives_namespaced_typeid", PocketEssenceStoreTest::essenceKeySurvivesNamespacedTypeId);
-        cases.put("essence_cell_content_layer_follows_stock", PocketEssenceStoreTest::essenceCellContentLayerFollowsStock);
-        cases.put("essence_cell_order_is_first_credit_and_persists", PocketEssenceStoreTest::essenceCellOrderIsFirstCreditAndPersists);
-        cases.put("essence_blob_carries_cell_order_round_trip", PocketEssenceStoreTest::essenceBlobCarriesCellOrderRoundTrip);
-        cases.put("essence_cell_is_released_when_drained_and_legacy_hole_folds", PocketEssenceStoreTest::essenceCellReleasedAndLegacyHoleFolds);
-        cases.put("anti_loop_essence_matches_by_tag_not_raw_key", PocketEssenceStoreTest::antiLoopEssenceMatchesByTagNotRawKey);
+        cases.put(
+            "essence_cell_content_layer_follows_stock",
+            PocketEssenceStoreTest::essenceCellContentLayerFollowsStock);
+        cases.put(
+            "essence_cell_order_is_first_credit_and_persists",
+            PocketEssenceStoreTest::essenceCellOrderIsFirstCreditAndPersists);
+        cases.put(
+            "essence_blob_carries_cell_order_round_trip",
+            PocketEssenceStoreTest::essenceBlobCarriesCellOrderRoundTrip);
+        cases.put(
+            "essence_cell_is_released_when_drained_and_legacy_hole_folds",
+            PocketEssenceStoreTest::essenceCellReleasedAndLegacyHoleFolds);
+        cases.put(
+            "anti_loop_essence_matches_by_tag_not_raw_key",
+            PocketEssenceStoreTest::antiLoopEssenceMatchesByTagNotRawKey);
         cases.put("essence_delta_records_and_symmetry", PocketEssenceStoreTest::essenceDeltaRecordsAndSymmetry);
-        cases.put("essence_delta_reconciles_untapped_store_writes", PocketEssenceStoreTest::essenceDeltaReconcilesUntappedStoreWrites);
-        cases.put("essence_delta_clears_at_persistence_boundary", PocketEssenceStoreTest::essenceDeltaClearsAtPersistenceBoundary);
+        cases.put(
+            "essence_delta_reconciles_untapped_store_writes",
+            PocketEssenceStoreTest::essenceDeltaReconcilesUntappedStoreWrites);
+        cases.put(
+            "essence_delta_clears_at_persistence_boundary",
+            PocketEssenceStoreTest::essenceDeltaClearsAtPersistenceBoundary);
         cases.put("drain_marks_dirty", PocketEssenceStoreTest::drainMarksDirty);
-        cases.put("authority_loss_retains_accepted_inventory", PocketEssenceStoreTest::authorityLossRetainsAcceptedInventory);
-        cases.put("essence_intake_crystal_still_consumes_no_shell", PocketEssenceStoreTest::essenceIntakeCrystalStillConsumesNoShell);
+        cases.put(
+            "authority_loss_retains_accepted_inventory",
+            PocketEssenceStoreTest::authorityLossRetainsAcceptedInventory);
+        cases.put(
+            "essence_intake_crystal_still_consumes_no_shell",
+            PocketEssenceStoreTest::essenceIntakeCrystalStillConsumesNoShell);
         cases.put("essence_intake_memory_gate_states", PocketEssenceStoreTest::essenceIntakeMemoryGateStates);
         cases.put("essence_intake_ok_lang_key_per_carrier", PocketEssenceStoreTest::essenceIntakeOkLangKeyPerCarrier);
         cases.put("essence_memory_gate_reads_landing_cell", PocketEssenceStoreTest::essenceMemoryGateReadsLandingCell);
@@ -972,7 +991,9 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.that(cfg.memoryAllowsTag(Kind.ESSENCE, 71, "aer"), "★pending 记忆格（无载荷）⇒ 不拦");
         SimpleAssert.that(cfg.memoryAllowsTag(null, 2, "aer"), "★null 区域 ⇒ 不拦（attrAt 回落 NONE，不得 NPE）");
         // ---- ③ 接线半边：服务端确实把闸接上，且判据不在 handler 里抄第二份 ----
-        final List<String> handler = guiSourceOrNote("NekoPocketServerHandler.java", "读不到 NekoPocketServerHandler.java ⇒「记忆闸接线」的半边【未验】（★不是通过）");
+        final List<String> handler = guiSourceOrNote(
+            "NekoPocketServerHandler.java",
+            "读不到 NekoPocketServerHandler.java ⇒「记忆闸接线」的半边【未验】（★不是通过）");
         if (handler == null) return;
         final int start = methodStart(handler, "void performEssenceIntake(int clickedCell) {");
         SimpleAssert.that(start >= 0, "★入槽执行体必须还能按签名定位");
@@ -984,7 +1005,9 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(0, countRegionCode(handler, start, end, "attrAt("), "★handler 不直接读 attr（判据整条住在位表里）");
         SimpleAssert.that(regionContainsCode(handler, start, end, "intake("), "★四参形态真的是生产入口");
         // 物品支：PocketInventory 的 isItemValid 链
-        final List<String> inventory = sourceOrNote("src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java", "读不到 PocketInventory.java ⇒「L 的物品执法腿」半边【未验】（★不是通过）");
+        final List<String> inventory = sourceOrNote(
+            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java",
+            "读不到 PocketInventory.java ⇒「L 的物品执法腿」半边【未验】（★不是通过）");
         if (inventory != null) {
             SimpleAssert.eq(1, countCodeLinesIn(inventory, "allowsPlayerPlacement("), "★物品支只问那一条单源判据（恰 1 处）");
             SimpleAssert.eq(
