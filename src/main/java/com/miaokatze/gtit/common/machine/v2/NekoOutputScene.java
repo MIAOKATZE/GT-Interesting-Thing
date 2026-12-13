@@ -43,6 +43,8 @@ public final class NekoOutputScene {
     private boolean physicsAllowed = true, lastPublishedActive, lastPublishedAllowed = true;
     private long publishedTick;
     private boolean migrationSettlePending;
+    // Only delivery has an idle gate. Simulation, ME clocks and publication are independent.
+    private boolean deliveryActive;
     public static final int WAIT_DOOR = 0, FEED = 1, RELEASED = 2;
     public static final int DOOR_TICKS = 12, FEED_TICKS = 10;
 
@@ -130,6 +132,7 @@ public final class NekoOutputScene {
 
     private void reconcile() {
         if (lastLedger == ledger.revision()) return;
+        deliveryActive = true;
         ledger.routeWaitingToRear(id -> {
             Delivery d = deliveries.get(id);
             return d == null || d.stage == WAIT_DOOR;
@@ -164,6 +167,7 @@ public final class NekoOutputScene {
     }
 
     private boolean advanceDelivery(long now) {
+        if (!deliveryActive) return false;
         boolean changed = false;
         boolean[] requested = new boolean[3];
         for (Delivery d : deliveries.values()) if (d.stage != RELEASED) requested[d.route] = true;
@@ -201,6 +205,9 @@ public final class NekoOutputScene {
                 } else d.pose = advanceFeed(d.pose);
             }
         }
+        // A non-released delivery, a moving door or a legacy cooldown always reports a change.
+        // The first quiet tick disarms until reconcile or restore, even after the last removal.
+        deliveryActive = changed;
         return changed;
     }
 
@@ -521,6 +528,7 @@ public final class NekoOutputScene {
             simulation.restore(new SceneSnapshot(LAYOUT, n.getLong("revision"), n.getLong("tick"), bodies));
             valid = true;
         } catch (IllegalArgumentException ignored) { /* deterministic settled migration, no replayed emission */ }
+        deliveryActive = true;
         deliveries.clear();
         java.util.Arrays.fill(doorTicks, 0);
         java.util.Arrays.fill(laneCooldown, 0);

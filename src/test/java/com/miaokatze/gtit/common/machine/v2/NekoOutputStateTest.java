@@ -283,6 +283,37 @@ public final class NekoOutputStateTest {
             .getCompoundTagAt(0);
     }
 
+    private static void idleWakeAndTail() {
+        Host h = new Host();
+        NekoOutputScene scene = h.scene = new NekoOutputScene(h.ledger, h::get, h.queue);
+        scene.setPhysicsAllowed(false);
+        check(!scene.tick(1, 50), "Empty room settles");
+        h.deliver(h.enqueue(3), 0);
+        long id = h.dropId(0);
+        scene.frame(-1); // GUI may reconcile before the first server tick.
+        check(scene.tick(2, 100), "Wake after idle and frame reconciliation");
+        for (int i = 3; i <= 13; i++) scene.tick(i, 50L * i);
+        check(scene.isVisible(id), "Full open door exposes the original identity");
+        NBTTagCompound feeding = scene.write();
+        h.set(0, null);
+        for (int i = 14; i <= 25; i++) check(scene.tick(i, 50L * i), "Closing tail survives last removal");
+        check(!scene.tick(26, 1300) && Arrays.equals(scene.write().getIntArray("doors"), new int[3]),
+            "Closing tail stops exactly at zero");
+        Host reopened = new Host();
+        reopened.deliver(reopened.enqueue(3), 0);
+        NekoOutputScene restored = new NekoOutputScene(reopened.ledger, reopened::get, reopened.queue);
+        restored.setPhysicsAllowed(false);
+        restored.restore(new NBTTagCompound());
+        check(!restored.tick(27, 1350), "Settled migration returns to idle");
+        restored.restore(feeding);
+        check(restored.tick(28, 1400), "Restore re-arms a previously idle scene");
+        for (int i = 29; i <= 80; i++) restored.tick(i, 50L * i);
+        NBTTagCompound before = restored.frame(-1);
+        for (int i = 81; i <= 280; i++) check(!restored.tick(i, 50L * i), "Released items initiate no sync");
+        check(before.equals(restored.frame(-1)) && reopened.get(0).stackSize == 3 && reopened.dropId(0) == id,
+            "Dormant frames, slot, item and ownership are unchanged");
+    }
+
     private static void ballisticDelivery() {
         Host h = new Host();
         h.scene = new NekoOutputScene(h.ledger, h::get, h.queue);
@@ -1410,6 +1441,7 @@ public final class NekoOutputStateTest {
     public static void main(String[] args) throws Exception {
         if (!com.miaokatze.gtit.testutil.MinecraftTestBootstrap.enter(NekoOutputStateTest.class, args)) return;
         migration();
+        idleWakeAndTail();
         identityAndSnapshots();
         legacyShapeSettlement();
         nativeBlockShapeMigration();

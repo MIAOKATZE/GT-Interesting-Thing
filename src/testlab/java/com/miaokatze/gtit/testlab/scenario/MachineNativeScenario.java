@@ -16,6 +16,9 @@ import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtit.common.api.enums.GTITItemList;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
+import com.miaokatze.gtit.common.machine.v2.NekoMeTransferQueue;
+import com.miaokatze.gtit.common.machine.v2.NekoOutputLedger;
+import com.miaokatze.gtit.common.machine.v2.NekoOutputScene;
 import com.miaokatze.gtit.testlab.ProbeContext;
 import com.miaokatze.gtit.testlab.ProbeScenario;
 import com.miaokatze.gtit.testlab.ProbeTask;
@@ -41,6 +44,7 @@ final class MachineNativeScenario implements ProbeScenario {
         FakePlayer player = context.player("operator");
         NativeFixtures.ownIdentity(context, player.getUniqueID());
         return () -> {
+            outputClocks(context);
             ItemStack machineStack = context.mark(GTITItemList.NekoVendingMachine.get(1));
             boolean placed = place(context, player, machineStack);
             context.check("native-placement", placed, "Real registered GT5U ItemMachines.placeBlockAt");
@@ -104,6 +108,44 @@ final class MachineNativeScenario implements ProbeScenario {
                 "Controller probe does not build the casing/uplink or simulate a live AE network");
             return true;
         };
+    }
+
+    private static void outputClocks(ProbeContext context) {
+        NekoOutputLedger ledger = new NekoOutputLedger();
+        ItemStack[] slots = new ItemStack[100];
+        NekoMeTransferQueue queue = new NekoMeTransferQueue(null, null, () -> {}, () -> false);
+        NekoOutputScene scene = new NekoOutputScene(ledger, slot -> slots[slot], queue);
+        scene.setPhysicsAllowed(false);
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack stack = context.mark(new ItemStack(Items.iron_ingot));
+            ledger.enqueue(stack, false);
+            slots[i] = stack.copy();
+            ledger.delivered(stack, i);
+        }
+        for (int tick = 1; tick <= 100; tick++) scene.tick(tick, tick * 50L);
+        NBTTagCompound before = scene.frame(-1);
+        boolean quiet = true;
+        for (int tick = 101; tick <= 300; tick++) quiet &= !scene.tick(tick, tick * 50L);
+        context.check("scene-idle-quiet", quiet && before.equals(scene.frame(-1))
+            && before.getTagList("bodies", 10).tagCount() == 100, "100 native stacks: 200 idle ticks, no frame change");
+        slots[0] = null;
+        ledger.changed(0, null);
+        ItemStack stack = context.mark(new ItemStack(Items.paper));
+        ledger.enqueue(stack, true);
+        slots[0] = stack.copy();
+        ledger.delivered(stack, 0);
+        scene.frame(-1);
+        for (int tick = 301; tick <= 312; tick++) scene.tick(tick, tick * 50L);
+        context.check("scene-ledger-wake", scene.isVisible(ledger.slot(0).dropId) && slots[0].getItem() == Items.paper,
+            "Full replacement wakes the rear lane and preserves ownership");
+        for (int slot = 0; slot < slots.length; slot++) {
+            slots[slot] = null;
+            ledger.changed(slot, null);
+        }
+        boolean closing = true;
+        for (int tick = 313; tick <= 324; tick++) closing &= scene.tick(tick, tick * 50L);
+        context.check("scene-door-tail", closing && !scene.tick(325, 16250)
+            && scene.frame(-1).getDouble("doorRear") == 0, "Removal keeps closing clocks until the final frame");
     }
 
     private static boolean place(ProbeContext context, FakePlayer player, ItemStack stack) {
