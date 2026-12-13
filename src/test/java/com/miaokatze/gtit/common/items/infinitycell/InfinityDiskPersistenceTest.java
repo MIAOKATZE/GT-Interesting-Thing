@@ -4,6 +4,7 @@
 package com.miaokatze.gtit.common.items.infinitycell;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,6 +25,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -58,6 +60,7 @@ public final class InfinityDiskPersistenceTest {
         final Path directory = Files.createTempDirectory(Paths.get("."), "snapshot-");
         final String copiedSave = System.getenv("GTIT_LEGACY_WORLD_FIXTURE");
         if (copiedSave != null) verifyExistingSaveCopy(directory, Paths.get(copiedSave));
+        verifyLegacyFluidMigration(Files.createDirectory(directory.resolve("legacy-fluid")));
         verifyIncrementalCommit(directory);
         verifyExactCommit(Files.createDirectory(directory.resolve("exact-count")));
         verifyBackgroundCommit(Files.createDirectory(directory.resolve("background")));
@@ -70,6 +73,73 @@ public final class InfinityDiskPersistenceTest {
             benchmarkSize == null ? 4096 : Integer.parseInt(benchmarkSize));
         System.out.println(
             "InfinityDiskPersistenceTest: automatic migration, dirty UUIDs, interrupted commit and retry passed");
+    }
+
+    /**
+     * Native AE rv3-beta-1095-GTNH writeToNBT, in the GTIT d016bbb WorldSavedData envelope.
+     * Fixture SHA-256: cff6bee47d3b4997bdf3de174d84e805675c6631bc6081ec7043f96eb5e258bf.
+     * AE 1095 discards Forge variant tags at create: amber (4) and indigo (7) already share one key
+     * on disk 3. Req is independent AE metadata, not a fluid variant. Cnt is a signed long.
+     */
+    private static void verifyLegacyFluidMigration(Path root) throws IOException {
+        final Path legacy = root.resolve("GTIT_InfinityCellStorage.dat");
+        try (InputStream input = InfinityDiskPersistenceTest.class.getResourceAsStream("ae1095-fluid.dat")) {
+            if (input == null) throw new AssertionError("missing native AE 1095 fluid fixture");
+            Files.copy(input, legacy);
+        }
+        final StorageManager migrated = StorageManager.open(legacy);
+        verifyLegacyFluidStock(migrated);
+        final Path directory = root.resolve(StorageManager.storageName());
+        SimpleAssert.that(Files.notExists(legacy), "only the new format may serve the reopen");
+        SimpleAssert.eq(
+            2,
+            InfinityDiskFiles.read(directory.resolve("manifest.dat"))
+                .getInteger("format"),
+            "native long counts use the current long format");
+        final Map<UUID, NBTTagCompound> disks = new InfinityDiskFiles(directory).load();
+        SimpleAssert.eq(3, disks.size(), "migrated fluid disk count");
+        for (int id = 1; id <= 3; id++) {
+            final NBTTagCompound disk = disks.get(new UUID(66, id));
+            SimpleAssert.that(
+                disk != null && disk.hasKey("fluid", 9) && !disk.hasKey("item"),
+                "legacy fluid channel must not become an item channel");
+        }
+        verifyLegacyFluidStock(StorageManager.open(legacy));
+        System.out.println("AE 1095 fluid migration: 3 disks, 5 native keys, signed long boundaries and reopen passed");
+    }
+
+    private static void verifyLegacyFluidStock(StorageManager manager) {
+        SimpleAssert.eq(3, manager.bucketCount(), "one fluid bucket per legacy disk");
+        for (int id = 1; id <= 3; id++) {
+            final UUID uuid = new UUID(66, id);
+            final DataStorage storage = manager.getStorage(uuid.toString(), StorageChannel.FLUIDS);
+            SimpleAssert.eq(uuid, storage.getRawUUID(), "legacy fluid disk identity");
+            SimpleAssert.eq(StorageChannel.FLUIDS, storage.getChannel(), "legacy fluid channel");
+            SimpleAssert.that(!storage.hasUnresolvedEntries(), "legacy AE fluid must decode, not remain opaque");
+            SimpleAssert.eq(
+                id == 3 ? 1 : 2,
+                storage.getFluids()
+                    .size(),
+                "native fluid key count");
+            if (id == 1) {
+                verifyLegacyFluid(storage, FluidRegistry.WATER, 1L, 41L);
+                verifyLegacyFluid(storage, FluidRegistry.LAVA, Integer.MAX_VALUE, 0L);
+            } else if (id == 2) {
+                verifyLegacyFluid(storage, FluidRegistry.WATER, 1L + Integer.MAX_VALUE, 42L);
+                verifyLegacyFluid(storage, FluidRegistry.LAVA, Long.MAX_VALUE, 0L);
+            } else {
+                verifyLegacyFluid(storage, FluidRegistry.WATER, 11L, 0L);
+            }
+        }
+    }
+
+    private static void verifyLegacyFluid(DataStorage storage, Fluid fluid, long amount, long requestable) {
+        final IAEFluidStack stack = storage.findAvailable(AEFluidStack.create(new FluidStack(fluid, 1)));
+        SimpleAssert.that(stack != null && stack.getFluid() == fluid, "native fluid identity " + fluid.getName());
+        SimpleAssert.eq(amount, stack.getStackSize(), "legacy AE fluid count " + fluid.getName());
+        SimpleAssert.eq(requestable, stack.getCountRequestable(), "AE requestable count is not stored stock");
+        SimpleAssert.eq(null, stack.getTagCompound(), "no synthetic variant may appear after migration");
+        SimpleAssert.eq(null, storage.overflowAmount(stack), "legacy Cnt is bounded by Long.MAX_VALUE");
     }
 
     private static void verifyExactCommit(Path root) throws Exception {

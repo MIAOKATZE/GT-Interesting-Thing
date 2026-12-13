@@ -17,6 +17,7 @@ public final class TradeEditorDraftContractTest {
 
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(TradeEditorDraftContractTest.class, args)) return;
+        TradeEditorDragBoundary.run();
         TradeEditor editor = new TradeEditor(null, () -> {}, () -> {});
         for (int index = 0; index < 32; index++) {
             ItemStack held = new ItemStack(Items.iron_ingot, index + 1);

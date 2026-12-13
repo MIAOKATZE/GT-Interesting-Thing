@@ -3,20 +3,36 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.get;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
 import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+
+import com.gtnewhorizon.gtnhlib.teams.ITeamData;
+import com.gtnewhorizon.gtnhlib.teams.Team;
+import com.gtnewhorizon.gtnhlib.teams.TeamManager;
+import com.miaokatze.gtit.common.items.NekoCoin;
+import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.trade.NekoTeamData;
+import com.miaokatze.gtit.trade.NekoWallet;
+import com.miaokatze.gtit.trade.NekoWalletManager;
+import com.miaokatze.gtit.trade.TeamDataProvider;
 
 /** Physical output and ME compensation must obey the same durable 64-item slot bound. */
 public final class NekoTradePhysicalOutputTest {
 
-    private static final java.util.UUID TEST_PLAYER = java.util.UUID.randomUUID();
+    private static final UUID TEST_PLAYER = UUID.randomUUID();
 
     private NekoTradePhysicalOutputTest() {}
 
@@ -24,6 +40,7 @@ public final class NekoTradePhysicalOutputTest {
         int previous = Items.iron_ingot.getItemStackLimit();
         try {
             Items.iron_ingot.setMaxStackSize(256);
+            physicalCurrency();
             roundTripSplitStacks();
             capacityBeforePayment();
             compensationBound();
@@ -92,6 +109,8 @@ public final class NekoTradePhysicalOutputTest {
     private static final class Output implements NekoTradeExecutor.OutputSlotAccessor {
 
         final int capacity;
+        boolean rejectAfterFirst;
+        int rolledBack;
         final List<ItemStack> items = new ArrayList<>();
 
         Output(int capacity) {
@@ -103,7 +122,7 @@ public final class NekoTradePhysicalOutputTest {
         }
 
         public boolean hasSpaceFor(ItemStack stack) {
-            return getAvailableSlotCount() > 0;
+            return getAvailableSlotCount() > 0 && (!rejectAfterFirst || items.isEmpty());
         }
 
         public void insertItem(ItemStack stack) {
@@ -111,21 +130,122 @@ public final class NekoTradePhysicalOutputTest {
         }
 
         public void rollback(int count) {
+            rolledBack += count;
             while (count-- > 0) items.remove(items.size() - 1);
         }
     }
 
     private static NekoTradeGroup group(int count) {
+        return group(output(count));
+    }
+
+    private static NekoTradeGroup group(NekoBigItemStack reward) {
         NekoTrade trade = new NekoTrade();
         trade.getFromItems()
             .add(new NekoBigItemStack(new ItemStack(Items.gold_ingot)));
         trade.getToItems()
-            .add(output(count));
+            .add(reward);
         NekoTradeGroup group = new NekoTradeGroup();
         group.getTrades()
             .add(trade);
         NekoTradeDatabase.INSTANCE.addTradeGroup(group);
         return group;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void physicalCurrency() {
+        UUID player = UUID.randomUUID();
+        Item previous = NekoCurrencyRegistrar.nekoCoinItem;
+        Object available = get(TeamDataProvider.class, "available");
+        Team team = new Team("physical-output", UUID.randomUUID(), false);
+        NekoTeamData data = new NekoTeamData();
+        try {
+            NekoCurrencyRegistrar.nekoCoinItem = new NekoCoin();
+            set(TeamDataProvider.class, "available", false);
+            NekoWallet personal = NekoWalletManager.INSTANCE.getWallet(player);
+            verifyCurrencyRoute(player, personal, null);
+
+            ((Map<String, ITeamData>) get(team, "teamData")).put(NekoTeamData.ID, data);
+            ((List<Team>) get(TeamManager.class, "TEAMS")).add(team);
+            ((Map<UUID, Team>) get(TeamManager.class, "TEAM_MAP")).put(team.getTeamId(), team);
+            team.addMember(player);
+            set(TeamDataProvider.class, "available", true);
+            check(TeamDataProvider.getTeam(player) == team, "the native team owns this fixture");
+            verifyCurrencyRoute(player, data.getWallet(), data);
+            check(
+                personal.getExactCount(NekoCurrencyRegistrar.NEKO_ID)
+                    .equals(openingBalance()),
+                "team output cannot credit the frozen personal wallet");
+        } finally {
+            NekoCurrencyRegistrar.nekoCoinItem = previous;
+            set(TeamDataProvider.class, "available", available);
+            ((Map<?, ?>) get(TeamManager.class, "PLAYER_TEAM_CACHE")).remove(player, team);
+            ((List<?>) get(TeamManager.class, "TEAMS")).remove(team);
+            ((Map<?, ?>) get(TeamManager.class, "TEAM_MAP")).remove(team.getTeamId());
+        }
+    }
+
+    private static BigInteger openingBalance() {
+        return BigInteger.valueOf(Integer.MAX_VALUE)
+            .add(BigInteger.ONE);
+    }
+
+    private static void verifyCurrencyRoute(UUID player, NekoWallet wallet, NekoTeamData team) {
+        String currency = NekoCurrencyRegistrar.NEKO_ID;
+        String lane = team == null ? "personal" : "team";
+        check(NekoWalletManager.INSTANCE.getWallet(player) == wallet, lane + " wallet routing");
+        wallet.addCount(currency, Integer.MAX_VALUE);
+        wallet.addCount(currency, 1);
+        ItemStack coin = NekoCurrencyRegistrar.getItemStack(currency, 65);
+        Input input = new Input();
+        check(
+            currency.equals(NekoCurrencyRegistrar.getNekoCurrencyId(coin))
+                && NekoCurrencyRegistrar.getNekoCurrencyId(input.slots[0]) == null,
+            "coin reward only");
+        NekoTradeGroup group = group(new NekoBigItemStack(coin));
+        UUID id = group.getId();
+        try {
+            NekoTradeHistory history = NekoHistoryManager.INSTANCE.getHistory(player, id);
+            if (team != null) check(history == team.getTradeHistory(id), "history routed to same team");
+            // A short failing prefix identifies admission, rollback or final delivery independently.
+            for (int step = 0; step < 3; step++) {
+                String at = lane + " currency output, step " + step;
+                Output output = new Output(step == 0 ? 1 : 2);
+                output.rejectAfterFirst = step == 1;
+                check(
+                    NekoTradeExecutor.INSTANCE.checkTrade(player, id, 0, input, output)
+                        .isSuccess() == (step != 0),
+                    at + " physical preflight");
+                NekoTradeResult result = NekoTradeExecutor.INSTANCE.executeTrade(player, id, 0, input, output);
+                check(
+                    wallet.getExactCount(currency)
+                        .equals(openingBalance()),
+                    at + " exact balance unchanged");
+                check(history.getTradeCount() == (step == 2 ? 1 : 0), at + " history only on success");
+                if (step < 2) {
+                    check(result.getStatus() == NekoTradeResult.Status.OUTPUT_FULL, at + " cause");
+                    check(
+                        ItemStack.areItemStacksEqual(input.slots[0], new ItemStack(Items.gold_ingot))
+                            && input.writes == (step == 0 ? 0 : 2),
+                        at + " original payment retained");
+                    check(output.items.isEmpty() && output.rolledBack == step, at + " no residual coin");
+                } else {
+                    check(result.isSuccess() && input.slots[0] == null, at + " exactly one payment");
+                    check(output.items.size() == 2 && output.rolledBack == 0, at + " two physical stacks");
+                    for (int i = 0; i < 2; i++) {
+                        check(
+                            ItemStack.areItemStacksEqual(
+                                output.items.get(i),
+                                NekoCurrencyRegistrar.getItemStack(currency, i == 0 ? 64 : 1)),
+                            at + " exact coin stack " + i);
+                    }
+                }
+            }
+            System.out.println(
+                "Physical currency " + lane + ": full, rollback, success; 65 items, wallet delta 0, history 1");
+        } finally {
+            NekoTradeDatabase.INSTANCE.removeTradeGroup(id);
+        }
     }
 
     private static void capacityBeforePayment() {

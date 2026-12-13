@@ -263,6 +263,7 @@ tasks.register<JavaExec>("runTradeMatchingTest") {
     description = "Runs multi-option and ore-dictionary trade matching regressions."
     mainClass = "com.miaokatze.gtit.trade.v2.NekoTradeMatchingTest"
     classpath = storeTestRuntimeClasspath
+    classpath += configurations.detachedConfiguration(dependencies.create("it.unimi.dsi:fastutil:8.5.18"))
     val scratchDir = layout.buildDirectory.dir("trade-matching-test")
     workingDir(scratchDir)
     doFirst { scratchDir.get().asFile.mkdirs() }
@@ -356,6 +357,9 @@ mapOf(
         group = "verification"
         mainClass = entryPoint
         classpath = storeTestRuntimeClasspath + sourceSets.getByName("main").compileClasspath + neiTestRuntimeClasspath
+        if (taskName == "runTradeEditorDraftContractTest") {
+            classpath += configurations.getByName("nativeTerminalScreenTestRuntime")
+        }
         classpath += configurations.detachedConfiguration(dependencies.create("it.unimi.dsi:fastutil:8.5.18"))
         classpath += configurations.detachedConfiguration(dependencies.create("org.joml:joml:1.10.8"))
     }
@@ -470,6 +474,7 @@ mapOf(
     "runBqStampFileTest" to "com.miaokatze.gtit.crossmod.bq.BqStampFileTest",
     "runLotteryCostValidationTest" to "com.miaokatze.gtit.lottery.LotteryCostValidationTest",
     "runRewardSessionLifecycleTest" to "com.miaokatze.gtit.rewards.RewardSessionLifecycleTest",
+    "runLoginRewardHistoryTest" to "com.miaokatze.gtit.rewards.LoginRewardHistoryTest",
     "runRewardPersistenceBoundaryTest" to "com.miaokatze.gtit.rewards.RewardPersistenceBoundaryTest",
     "runRewardConfigPersistenceTest" to "com.miaokatze.gtit.rewards.RewardConfigPersistenceTest",
     "runBoundedRequestQueueTest" to "com.miaokatze.gtit.util.BoundedRequestQueueTest",
@@ -506,7 +511,7 @@ mapOf(
         group = "verification"
         mainClass = entryPoint
         classpath = storeTestRuntimeClasspath + contentTestCompileClasspath
-        if (taskName == "runLotteryPersistenceTest" || taskName == "runLotteryCostValidationTest" || taskName == "runRewardSessionLifecycleTest" || taskName == "runRewardPersistenceBoundaryTest" || taskName == "runRewardConfigPersistenceTest") {
+        if (taskName == "runLotteryPersistenceTest" || taskName == "runLotteryCostValidationTest" || taskName == "runRewardSessionLifecycleTest" || taskName == "runLoginRewardHistoryTest" || taskName == "runRewardPersistenceBoundaryTest" || taskName == "runRewardConfigPersistenceTest") {
             systemProperty("gtit.rewards.testScratch", "true")
             val scratchDir = layout.buildDirectory.dir("review-tests/$taskName")
             workingDir(scratchDir)
