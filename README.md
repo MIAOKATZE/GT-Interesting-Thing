@@ -22,7 +22,7 @@
 
 Install or update the bundled ordinary Core 1.0.3+ JAR on both client and server.
 
-本版物品、戒指、插件和售货机的改写提示默认显示常规档；悬停按 **[Alt+V]** 切换常规／简略。物品与流体名称带图标及方括号；对空气操作保留普通目标文字。售货机仍可按住左 Shift 查看结构。礼盒及标为 [OLD] 的元件保留原提示。售货机依赖 VendingMachine 0.4.103 或更高兼容版本。
+本版物品、戒指、插件和售货机的改写提示默认显示常规档；悬停按 **[Alt+V]** 切换常规／简略。物品与流体名称带图标及方括号；对空气操作保留普通目标文字。售货机仍可按住左 Shift 查看结构。礼盒及标为 [OLD] 的元件保留原提示。售货机依赖 VendingMachine 或更高兼容版本。
 
 普通币和闪烁币沿用钓鱼配置。每次亲手收获成熟作物（左键收割或右键采收）按成功钓鱼的 20% 掷奖；亲手击杀敌对生物按 10%。按默认钓鱼配置，实际几率如下；每次至多一枚，背包满时掉到脚边。
 
@@ -266,9 +266,7 @@ Idempotence & version ledger / 幂等与版本记账：each group is recorded in
 
 每个组在 `config/gtit/{trade,lottery}/integrated/<groupId>.json` 记账：版本未变跳过（玩家对 `tab_*.json` / `lottery.json` 的编辑保持权威）；版本变化按记账移除旧内容后重注册；删除记账文件即强制重注册；玩家本地配置占用的池/交易不会被静默覆盖（冲突 WARN 跳过）。
 
-Full schema, ledger semantics walkthrough and the content-author workflow: local working notes `plan/wiki/integration-assets-api.md` (kept out of git per repo convention); durable entries in the MIAO GTNH wiki: `mods/gtit/integration/assets-api.md` and `mods/gtit/lottery/lottery-draw-algorithm.md`.
-
-完整 schema、版本记账语义图解与内容作者工作流见本地工作树文档 `plan/wiki/integration-assets-api.md`（按仓库惯例不入库）；持久版本见 MIAO GTNH wiki 条目 `mods/gtit/integration/assets-api.md` 与 `mods/gtit/lottery/lottery-draw-algorithm.md`。
+[Trade integration / 贸易接入](src/main/java/com/miaokatze/gtit/trade/api/NekoTradeIntegrationAPI.java) · [Lottery integration / 抽奖接入](src/main/java/com/miaokatze/gtit/lottery/api/LotteryIntegrationAPI.java)
 
 
 
@@ -694,9 +692,9 @@ A literal `\n` in mail bodies is converted to a line break. / 邮件正文中字
 
 - Jabel (modern Java syntax, Java 8 bytecode) / Minecraft 1.7.10 / Forge 10.13.4.1614
 - ModularUI / ModularUI2 / StructureLib
-- Dependencies: MIAOKATZE Core, GT5-Unofficial (5.09.54.265), GTNHLib, VisualProspecting, Baubles-Expanded, IC2; VendingMachine 0.4.103 (local release jar; original casings and ME uplinks convert to GTIT's dedicated Neko parts), BetterQuesting 3.8.92 (compileOnly)
+- [Dependencies](dependencies.gradle): MIAOKATZE Core, GT5-Unofficial, GTNHLib, VisualProspecting, Baubles-Expanded, IC2; VendingMachine (local release jar; original casings and ME uplinks convert to GTIT's dedicated Neko parts), BetterQuesting (compileOnlyApi)
 - Jabel（现代 Java 语法，编译为 Java 8 字节码）/ Minecraft 1.7.10 / Forge 10.13.4.1614
-- 依赖：MIAOKATZE Core、GT5-Unofficial（5.09.54.265）、GTNHLib、VisualProspecting、Baubles-Expanded、IC2；VendingMachine 0.4.103（本地发布 jar；原机械方块与 ME 仓可转换为 GTIT 猫猫专用部件）、BetterQuesting 3.8.92（compileOnly）
+- [依赖](dependencies.gradle)：MIAOKATZE Core、GT5-Unofficial、GTNHLib、VisualProspecting、Baubles-Expanded、IC2；VendingMachine（本地发布 jar；原机械方块与 ME 仓可转换为 GTIT 猫猫专用部件）、BetterQuesting（compileOnlyApi）
 
 ***
 

@@ -309,8 +309,9 @@ def self_check(built: dict[str, bytes]) -> list[str]:
         groups = {TONES[ch] for ch in GROUPS}
         assert groups <= used, token + " 灰化三组（深/中/强受光）没有用全（图形没有深浅读法）"
         chars = {ch for ch in "".join(art) if ch != BLANK_CH}
-        assert len(chars) >= MIN_ROLE_CHARS, \
+        assert len(chars) >= MIN_ROLE_CHARS, (
             token + " 角色档只有 %d 个（下限 %d；与物品图标同源的那张至少要 6）" % (len(chars), MIN_ROLE_CHARS)
+        )
         assert P.ACCENT_RGB not in used, token + " 强调色越界（占位图案不是可点物）"
         assert opaque >= 40, token + " 实体像素太少"
         again = pngwrite.encode_png(SIZE, SIZE, flat_of(build_one(token)))

@@ -7,8 +7,7 @@
 /codechicken/nei/
 /com/cleanroommc/modularui/
 /libs/*
-!/libs/vendingmachine-0.4.87.jar
-!/libs/vendingmachine-0.4.100.jar
+!/libs/vendingmachine-0.4.105.jar
 .dsh
 .gradle
 .settings
@@ -57,3 +56,9 @@ layout.json
 /GUIDE.md
 /docs/
 .jqwik-database
+/tools/artgen_catalog/*/out/
+/tools/artgen_catalog/neko_infinity_unit/candidates/
+/tools/artgen_catalog/neko_infinity_unit/output/
+/tools/artgen_catalog/reincarnation_crystal/output/
+__pycache__/
+*.py[cod]
