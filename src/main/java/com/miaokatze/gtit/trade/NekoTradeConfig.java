@@ -607,8 +607,7 @@ public class NekoTradeConfig {
                 0,
                 -1,
                 ""));
-        // 与内置资产 base_trades.json 的 MIAO89 语义一致（原 infinity_cell / infinity_fluid_cell
-        // 两条兜底合并为一条"猫猫无限存储单元"；fromItems 用分号承载两组元件）
+        // 与内置 MIAO89 交易一致：两组原料兑换一枚多通道单元。
         trades.add(
             createDefaultTrade(
                 "549030c9-b3f4-4c9d-9a99-eed53ab851ce",

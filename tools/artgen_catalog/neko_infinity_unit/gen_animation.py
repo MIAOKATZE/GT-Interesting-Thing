@@ -151,7 +151,7 @@ def _mad(a, b):
 def ref_colors() -> set[tuple[int, int, int]]:
     out: set[tuple[int, int, int]] = set()
     for name in REF_TEX:
-        raw = Image.open(ITEMS / name).convert("RGBA").tobytes()
+        raw = Image.open(M.reference_asset(ITEMS, name)).convert("RGBA").tobytes()
         out |= {tuple(raw[i:i + 3]) for i in range(0, len(raw), 4) if raw[i + 3] == 255}
     return out
 
@@ -258,7 +258,8 @@ def check(log: list[str]) -> None:
 
 # ------------------------------------------------------------------ 落地
 def dir_snapshot() -> dict[str, str]:
-    return {p.name: sha(p.read_bytes()) for p in sorted(ITEMS.iterdir()) if p.is_file()}
+    paths = set(ITEMS.iterdir()) | {M.reference_asset(ITEMS, name) for name in REF_TEX}
+    return {p.name: sha(p.read_bytes()) for p in sorted(paths) if p.is_file()}
 
 
 def land(png: bytes, mcmeta: bytes, log: list[str]) -> None:

@@ -46,7 +46,7 @@ def ref_colors() -> set[tuple[int, int, int]]:
     """三张实图里真实出现过的不透明 RGB（调色板派生的唯一合法来源）。"""
     out: set[tuple[int, int, int]] = set()
     for name in REF_TEX:
-        im = Image.open(ITEMS / name).convert("RGBA")
+        im = Image.open(M.reference_asset(ITEMS, name)).convert("RGBA")
         raw = im.tobytes()
         out |= {tuple(raw[i:i + 3]) for i in range(0, len(raw), 4) if raw[i + 3] == 255}
     return out
@@ -230,7 +230,7 @@ def main():
         "本生成器只允许写管线目录，禁止落地 src 材质"
     CAND_DIR.mkdir(exist_ok=True)
 
-    before = {n: sha((ITEMS / n).read_bytes()) for n in (ACTIVE, *REF_TEX)}
+    before = {n: sha((M.reference_asset(ITEMS, n)).read_bytes()) for n in (ACTIVE, *REF_TEX)}
     names = list(CM.CANDIDATES)
 
     blobs, logs = {}, {}
@@ -269,7 +269,7 @@ def main():
         print(f"  {dest}  {len(blobs[n])} B  sha256={sha(blobs[n])}")
     print("  PASS 三张均为 16x16 RGBA / alpha 二值 / 静态单帧无 .png.mcmeta")
 
-    after = {n: sha((ITEMS / n).read_bytes()) for n in (ACTIVE, *REF_TEX)}
+    after = {n: sha((M.reference_asset(ITEMS, n)).read_bytes()) for n in (ACTIVE, *REF_TEX)}
     assert before == after, "src 材质目录字节发生变化（本任务禁止覆写）"
     print("[非目标不变] src 材质目录本次未写入，逐字节核对：")
     for n, h in after.items():

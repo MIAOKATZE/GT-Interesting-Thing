@@ -1,3 +1,13 @@
+from pathlib import Path
+
+
+def reference_asset(items: Path, name: str) -> Path:
+    """Two retired cell sprites remain immutable palette inputs, not runtime items."""
+    if name in ("infinity_cell.png", "infinity_fluid_cell.png"):
+        return Path(__file__).resolve().parents[1] / "reference" / name
+    return items / name
+
+
 SEED = None  # 纯确定性位图清单（无随机）；字节幂等由手写 PNG 直写保证
 
 # --- 基色（只能来自 infinity_cell / infinity_fluid_cell / miao_coin 三张实图）---

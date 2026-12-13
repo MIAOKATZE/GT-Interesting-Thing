@@ -7,9 +7,12 @@ import java.lang.reflect.Field;
 import java.util.regex.Pattern;
 
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
@@ -21,14 +24,21 @@ import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 
 import appeng.api.AEApi;
+import appeng.api.config.AccessRestriction;
 import appeng.api.config.Actionable;
+import appeng.api.config.FuzzyMode;
+import appeng.api.config.Upgrades;
+import appeng.api.implementations.items.IUpgradeModule;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.StorageChannel;
 import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.integration.modules.NEIHelpers.NEICellSearchFilter;
 import appeng.util.Platform;
+import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
+import cpw.mods.fml.common.registry.GameRegistry;
 
 /** Real AE2 registry/NEI calls, without a running world or client window. */
 public final class InfinityCellClientQueryTest {
@@ -80,8 +90,9 @@ public final class InfinityCellClientQueryTest {
                 .registries()
                 .cell()
                 .addCellHandler(new InfinityCellHandler());
-            ItemStack[] cells = { new ItemStack(new ItemInfinityStorageCell()),
-                new ItemStack(new ItemInfinityStorageFluidCell()), new ItemStack(new ItemNekoInfinityStorageUnit()) };
+            ItemStack[] cells = { new ItemStack(new ItemNekoInfinityStorageUnit()),
+                new ItemStack(new RetiredInfinityCell(StorageChannel.ITEMS)),
+                new ItemStack(new RetiredInfinityCell(StorageChannel.FLUIDS)) };
             Thread.currentThread()
                 .setName("NEI Item Filtering");
             SimpleAssert.that(Platform.isClient(), "NEI worker is a logical client even in a physical-server fixture");
@@ -98,25 +109,8 @@ public final class InfinityCellClientQueryTest {
                 .setName("Server thread");
             SimpleAssert.that(Platform.isServer(), "integrated and dedicated server work uses effective side");
             serverRoundTrip(cells[0]);
-            serverRoundTrip(cells[2]);
-            SimpleAssert.that(
-                AEApi.instance()
-                    .registries()
-                    .cell()
-                    .getCellInventory(
-                        cells[1],
-                        null,
-                        InfinityStackTypes.FLUID_STACK_TYPE) instanceof InfinityFluidCellInventoryHandler,
-                "legacy fluid inventory remains available on server");
-            SimpleAssert.that(
-                AEApi.instance()
-                    .registries()
-                    .cell()
-                    .getCellInventory(
-                        cells[2],
-                        null,
-                        InfinityStackTypes.FLUID_STACK_TYPE) instanceof InfinityTypedCellHandler,
-                "new unit retains its independent typed-fluid inventory");
+            verifyRetiredReaders(cells, storage);
+            verifyWorkbench();
             SimpleAssert.that(storage.queries > 0, "server requests still reach real storage");
             int serverQueries = storage.queries;
             Thread.currentThread()
@@ -136,7 +130,7 @@ public final class InfinityCellClientQueryTest {
                 "unready server storage remains unavailable");
             SimpleAssert.eq(1, warnings.count, "real server lifecycle failure retains its warning");
             System.out.println(
-                "InfinityCellClientQueryTest: 4 cases passed (native NEI, isolation, server storage, diagnostics)");
+                "InfinityCellClientQueryTest: 6 cases passed (native NEI, isolation, server storage, diagnostics, retired readers, workbench)");
         } finally {
             instance.set(null, previous);
             Thread.currentThread()
@@ -144,6 +138,124 @@ public final class InfinityCellClientQueryTest {
             log.removeAppender(warnings);
             warnings.stop();
         }
+    }
+
+    private static void verifyRetiredReaders(ItemStack[] cells, Storage storage) {
+        final String uuid = cells[0].getTagCompound()
+            .getString(InfinityCellConstants.DISKUUID);
+        for (int i = 1; i <= 2; i++) {
+            StorageChannel channel = i == 1 ? StorageChannel.ITEMS : StorageChannel.FLUIDS;
+            SimpleAssert.eq(
+                null,
+                AEApi.instance()
+                    .registries()
+                    .cell()
+                    .getCellInventory(cells[i], null, channel),
+                "unused carrier has no inventory");
+            SimpleAssert.that(!cells[i].hasTagCompound(), "unused carrier does not allocate an identity");
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setString(InfinityCellConstants.DISKUUID, uuid);
+            cells[i].setTagCompound(tag);
+        }
+        // Both carriers deliberately share one UUID. Only the original channel may be read from each.
+        verifyReader(
+            cells[0],
+            cells[1],
+            cells[2],
+            StorageChannel.ITEMS,
+            AEItemStack.create(new ItemStack(Items.iron_ingot, 61)),
+            storage);
+        verifyReader(
+            cells[0],
+            cells[2],
+            cells[1],
+            StorageChannel.FLUIDS,
+            AEFluidStack.create(new FluidStack(FluidRegistry.WATER, 1600)),
+            storage);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends IAEStack<T>> void verifyReader(ItemStack unit, ItemStack carrier, ItemStack other,
+        StorageChannel channel, T stack, Storage storage) {
+        final var cells = AEApi.instance()
+            .registries()
+            .cell();
+        final IAEStackType<T> type = (IAEStackType<T>) InfinityStackTypes.of(channel);
+        final IMEInventoryHandler<T> live = cells.getCellInventory(unit, null, type);
+        SimpleAssert.eq(null, live.injectItems(stack, Actionable.MODULATE, null), "new unit accepts stock");
+        SimpleAssert.eq(null, cells.getCellInventory(other, null, type), "no other typed channel");
+        SimpleAssert.eq(null, cells.getCellInventory(other, null, channel), "no other legacy channel");
+        SimpleAssert.eq(null, storage.getStorage(other, type), "no cross-channel bucket");
+        final IMEInventoryHandler<T> reader = cells.getCellInventory(carrier, null, type);
+        final IMEInventoryHandler<T> legacy = cells.getCellInventory(carrier, null, channel);
+        SimpleAssert.eq(AccessRestriction.READ, reader.getAccess(), "read-out only");
+        SimpleAssert.that(!reader.canAccept(stack), "drive must not advertise a writable destination");
+        storage.setDirty(false);
+        SimpleAssert.that(reader.injectItems(stack, Actionable.SIMULATE, null) == stack, "simulation rejects writes");
+        SimpleAssert.that(legacy.injectItems(stack, Actionable.MODULATE, null) == stack, "real writes rejected");
+        SimpleAssert.eq(
+            stack.getStackSize(),
+            reader.extractItems(stack, Actionable.SIMULATE, null)
+                .getStackSize(),
+            "stock visible");
+        SimpleAssert.that(!storage.isDirty(), "simulations and rejected writes are inert");
+        SimpleAssert.eq(
+            stack.getStackSize(),
+            legacy.extractItems(stack, Actionable.MODULATE, null)
+                .getStackSize(),
+            "stock can be drained");
+        SimpleAssert.that(storage.isDirty(), "drain must persist");
+        SimpleAssert.eq(null, reader.extractItems(stack, Actionable.MODULATE, null), "no double withdrawal");
+        SimpleAssert.eq(null, live.extractItems(stack, Actionable.SIMULATE, null), "same UUID has only one bucket");
+    }
+
+    private static final class FuzzyCard extends Item implements IUpgradeModule {
+
+        @Override
+        public Upgrades getType(ItemStack stack) {
+            return Upgrades.FUZZY;
+        }
+    }
+
+    private static void verifyWorkbench() {
+        final ItemNekoInfinityStorageUnit unit = new ItemNekoInfinityStorageUnit();
+        final ItemStack cell = new ItemStack(unit);
+        final Item card = new FuzzyCard();
+        GameRegistry.registerItem(card, "gtit_test_fuzzy_card");
+        unit.getConfigInventory(cell)
+            .setInventorySlotContents(0, new ItemStack(Items.iron_ingot));
+        unit.getUpgradesInventory(cell)
+            .setInventorySlotContents(1, new ItemStack(card));
+        unit.setFuzzyMode(cell, FuzzyMode.PERCENT_50);
+        final InfinityCellInventoryHandler handler = (InfinityCellInventoryHandler) AEApi.instance()
+            .registries()
+            .cell()
+            .getCellInventory(cell, null, StorageChannel.ITEMS);
+        SimpleAssert.that(handler.isPreformatted() && handler.isFuzzy(), "native partition and fuzzy upgrade");
+        SimpleAssert.eq(FuzzyMode.PERCENT_50, unit.getFuzzyMode(cell), "mode persisted");
+        final RetiredInfinityCell old = new RetiredInfinityCell(StorageChannel.ITEMS);
+        final ItemStack saved = new ItemStack(old);
+        saved.setTagCompound(
+            (NBTTagCompound) cell.getTagCompound()
+                .copy());
+        SimpleAssert.that(old.isEditable(saved), "old upgrade can be recovered");
+        SimpleAssert.eq(
+            Items.iron_ingot,
+            old.getConfigInventory(saved)
+                .getStackInSlot(0)
+                .getItem(),
+            "partition retained");
+        SimpleAssert.eq(
+            card,
+            old.getUpgradesInventory(saved)
+                .decrStackSize(1, 1)
+                .getItem(),
+            "old upgrade returned");
+        SimpleAssert.eq(
+            null,
+            old.getUpgradesInventory(saved)
+                .getStackInSlot(1),
+            "upgrade returned only once");
     }
 
     private static void clientQueries(ItemStack[] cells) {

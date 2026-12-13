@@ -5,6 +5,7 @@ package com.miaokatze.gtit.register;
 
 import static com.miaokatze.gtit.common.api.enums.GTITItemList.*;
 
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.apache.logging.log4j.LogManager;
@@ -16,9 +17,8 @@ import com.miaokatze.gtit.common.items.NekoCoin;
 import com.miaokatze.gtit.common.items.ReincarnationCrystal;
 import com.miaokatze.gtit.common.items.ShimmeringNekoCoin;
 import com.miaokatze.gtit.common.items.TelekinesisOreScannerCore;
-import com.miaokatze.gtit.common.items.infinitycell.ItemInfinityStorageCell;
-import com.miaokatze.gtit.common.items.infinitycell.ItemInfinityStorageFluidCell;
 import com.miaokatze.gtit.common.items.infinitycell.ItemNekoInfinityStorageUnit;
+import com.miaokatze.gtit.common.items.infinitycell.RetiredInfinityCell;
 import com.miaokatze.gtit.common.items.pocket.ItemNekoDimensionPocket;
 import com.miaokatze.gtit.common.items.pocket.ItemPocketUpgrade;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgradeType;
@@ -81,8 +81,8 @@ public class ItemRegistrar {
         registerReincarnationCrystal();
 
         // Infinity Cell 系列
-        registerInfinityCell();
-        registerInfinityFluidCell();
+        // Keep the two Forge names for loaded old disks, not as obtainable items.
+        for (Item cell : RetiredInfinityCell.register()) hideShadowFromNEI(cell);
         registerNekoInfinityStorageUnit();
 
         // 猫猫次元口袋
@@ -171,14 +171,6 @@ public class ItemRegistrar {
 
     // ========== Infinity Cell 注册 ==========
 
-    private static void registerInfinityCell() {
-        InfinityCell.setAndRegister(ItemInfinityStorageCell::new);
-    }
-
-    private static void registerInfinityFluidCell() {
-        InfinityFluidCell.setAndRegister(ItemInfinityStorageFluidCell::new);
-    }
-
     private static void registerNekoInfinityStorageUnit() {
         NekoInfinityStorageUnit.setAndRegister(ItemNekoInfinityStorageUnit::new);
     }
@@ -235,7 +227,7 @@ public class ItemRegistrar {
      * 影子件从 NEI 物品面板隐藏。★NEI 是 {@code compileOnlyApi}（运行期在场与否由整合包定）⇒
      * 必须先 {@code isModLoaded} 守卫，守卫为假时永不解析 {@code API} 符号，无 NEI 环境不炸。
      */
-    private static void hideShadowFromNEI(ItemPocketUpgrade shadow) {
+    private static void hideShadowFromNEI(Item shadow) {
         if (Loader.isModLoaded("NotEnoughItems")) {
             API.hideItem(new ItemStack(shadow));
         }

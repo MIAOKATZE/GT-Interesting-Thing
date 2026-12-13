@@ -392,8 +392,6 @@ A long-range ore and fluid prospecting tool that integrates with JourneyMap via 
 
 <p align="center"><img src="README/Neko%20Infinity%20Unit.png" width="128" alt="猫猫无限存储单元 / Neko Infinity Storage Unit"><br><em>猫猫无限存储单元 / Neko Infinity Storage Unit（动画材质首帧）</em></p>
 
-<p align="center"><img src="README/Infinity%20Cell.png" width="128" alt="[OLD] ME 无限存储元件 / [OLD] ME Infinity Cell"><br><em>[OLD] 移植版两枚 / the two AE2Things-derived legacy cells (still usable, deprecated)</em></p>
-
 把猫猫无限存储单元装进 ME 驱动器，一个槽位就能同时存物品、流体和整合包支持的源质等资源。照常用 ME 终端存取即可。
 
 Install the Neko Infinity Storage Unit in an ME Drive to store items, fluids and any extra channels your pack supports, such as essentia, in one slot. Use your ME terminal as usual to deposit or take resources.
@@ -402,8 +400,10 @@ Install the Neko Infinity Storage Unit in an ME Drive to store items, fluids and
    The ME terminal shows up to about 9.22E of a single item. You can still deposit and withdraw at that reading.
 2. **空闲功耗 / Idle drain**。1 AE/tick（多通道只计一次）/ 1 AE per tick for the whole cell.
 3. **升级卡槽 / Upgrade slots**。2 个（物品通道支持分区、模糊、分类卡）/ Two slots. The item channel supports partitioning, fuzzy and ore dictionary cards.
-4. **迁移 / Migration**。先通过 ME-IO 端口转空物品版和流体版两枚 `[OLD]` 元件，再放进工作台无序合成 1 枚新单元。旧元件每 10 分钟向归属玩家播报所在容器坐标。
-   Empty both `[OLD]` cells at an ME IO Port, then combine the item and fluid cells in a shapeless crafting recipe. Every 10 minutes, old cells tell their owners where to find them.
+4. **获取 / Obtain**。在猫猫售货机兑换猫猫无限存储单元。默认价格为 512 枚闪烁猫猫币、4 个 16384k-ME 存储元件和 4 个 16384k-ME 多重流体存储元件。
+   The default Neko Vending Machine trade costs 512 Shimmering Neko Coins, four 16384k ME Storage Cells and four 16384k ME Multi-Fluid Storage Cells.
+5. **旧盘取货 / Recover old stock**。旧物品盘和流体盘只可取出原通道的库存。通过 ME-IO 端口把库存转回网络；两枚旧盘不再合成新单元。
+   Old item and fluid cells allow withdrawals from their original channel only. Transfer their contents to the network with an ME IO Port. Combining two old cells no longer crafts a unit.
 
 ### Neko Dimensional Pocket / 猫猫次元口袋
 
@@ -715,7 +715,7 @@ This arrangement applies from **v2.1.11**. The two licenses cover different mate
 ## Acknowledgments / 致谢
 
 1. **[AE2Things](https://github.com/asdflj/AE2Things)** — The Infinity Cell implementation is adapted from AE2Things' storage cell code (GTNH 2.8.4 version), rewritten for the GTNH 2.9.0 AE2 API.
-   无限存储元件的最初实现移植自 AE2Things 的存储元件代码（GTNH 2.8.4 版本），为 GTNH 2.9.0 AE2 API 重写；v1.8.22 起已被 GTIT 自有的多通道「猫猫无限存储单元」取代，移植版两枚降级为 `[OLD]` 保留。
+   无限存储元件的最初实现移植自 AE2Things 的存储元件代码（GTNH 2.8.4 版本），为 GTNH 2.9.0 AE2 API 重写；v1.8.22 起已被 GTIT 自有的多通道「猫猫无限存储单元」取代，两枚旧盘只保留原通道的取出功能。
 2. **[GTNH ECO](https://github.com/Yang120231/GTNH-ECO-1.7.10)** inspired the Neko Infinity Storage Unit's exact counting for very large amounts.
    猫猫无限存储单元的超大数量精确计数机制参考了 GTNH ECO。
 3. **[VendingMachine](https://github.com/GTNewHorizons/VendingMachine)** — The Neko Vending Machine originated on top of the VendingMachine framework, with custom currency, GUI, and trade logic, before being rebuilt as the independent V2 multiblock on GT5U.

@@ -17,6 +17,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from manifest import reference_asset
+
 # ---------------------------------------------------------------- 源与字节钉
 
 ITEM_DIR = Path("src/main/resources/assets/gtit/textures/items")
@@ -45,11 +47,18 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def source_path(root: Path, name: str) -> Path:
+    # R6 compares to v1.8.23 (b68cbb3), not to the later winner shipped today.
+    if name in ("neko_infinity_unit.png", "neko_infinity_unit.png.mcmeta"):
+        return Path(__file__).resolve().parents[1] / "reference" / "v1.8.23" / name
+    return reference_asset(root, name)
+
+
 def check_sources(root: Path) -> list[str]:
     """三张基准图 + 现役图与 mcmeta 字节必须与钉值一致（本任务全程只读）。"""
     bad = []
     for name, want in REF_SHA.items():
-        p = root / name
+        p = source_path(root, name)
         got = sha256(p) if p.exists() else "<missing>"
         if got != want:
             bad.append(f"{name}: {got[:12]} != {want[:12]}")
@@ -57,7 +66,7 @@ def check_sources(root: Path) -> list[str]:
 
 
 def load_base(root: Path) -> list[list[tuple[int, int, int, int]]]:
-    im = Image.open(root / CELL).convert("RGBA")
+    im = Image.open(reference_asset(root, CELL)).convert("RGBA")
     assert im.size == (16, 16), im.size
     return [[im.getpixel((x, y)) for x in range(16)] for y in range(16)]
 
@@ -119,7 +128,7 @@ def load_palette(root: Path) -> dict:
     pal: dict = {}
     for name, (src, want) in REF_POINTS.items():
         if src not in present:
-            im = Image.open(root / src).convert("RGB")
+            im = Image.open(reference_asset(root, src)).convert("RGB")
             present[src] = set(im.getdata())
         if want not in present[src]:
             raise AssertionError(f"钉点 {name} {want} 不存在于 {src}")

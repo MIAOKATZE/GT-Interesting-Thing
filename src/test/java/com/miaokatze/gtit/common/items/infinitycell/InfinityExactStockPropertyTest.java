@@ -276,7 +276,6 @@ public final class InfinityExactStockPropertyTest {
                 Actionable.MODULATE,
                 Long.MAX_VALUE,
                 cell.storage,
-                true,
                 changed -> cell.saves++);
             assertNull(remainder);
             expected = expected.add(LONG_MAX);
@@ -295,7 +294,6 @@ public final class InfinityExactStockPropertyTest {
                     Actionable.SIMULATE,
                     Long.MAX_VALUE,
                     cell.storage,
-                    true,
                     changed -> cell.saves++);
                 assertEquals(savesBefore, cell.saves);
                 assertEquals(expected, cell.exactStock());
@@ -306,7 +304,6 @@ public final class InfinityExactStockPropertyTest {
                     Actionable.MODULATE,
                     Long.MAX_VALUE,
                     cell.storage,
-                    true,
                     changed -> cell.saves++);
                 final long simRemSize = simRem == null ? 0L : simRem.getStackSize();
                 final long modRemSize = modRem == null ? 0L : modRem.getStackSize();
@@ -368,44 +365,6 @@ public final class InfinityExactStockPropertyTest {
                             .signum() >= 0);
                 }
             }
-        }
-    }
-
-    @Property(tries = 200)
-    void transferLegacyModeCapsAtLongMaxWithoutSignedOverflow(
-        @ForAll @LongRange(min = 1L, max = Long.MAX_VALUE) long first,
-        @ForAll @LongRange(min = 1L, max = Long.MAX_VALUE) long second,
-        @ForAll @LongRange(min = 1L, max = Long.MAX_VALUE) long capacity) {
-        final ExactCellHarness cell = new ExactCellHarness();
-
-        final StubStack rem1 = InfinityCellTransfer.inject(
-            cell.list,
-            stubStack("legacy", first),
-            Actionable.MODULATE,
-            capacity,
-            cell.storage,
-            false,
-            changed -> cell.saves++);
-        final long accepted1 = Math.min(first, capacity);
-        assertEquals(first - accepted1, rem1 == null ? 0L : rem1.getStackSize());
-        assertEquals(accepted1, cell.visibleStock());
-
-        final int savesBeforeSecond = cell.saves;
-        final StubStack rem2 = InfinityCellTransfer.inject(
-            cell.list,
-            stubStack("legacy", second),
-            Actionable.MODULATE,
-            capacity,
-            cell.storage,
-            false,
-            changed -> cell.saves++);
-        final long headroom = Long.MAX_VALUE - accepted1;
-        final long accepted2 = Math.min(Math.min(second, capacity), headroom);
-        assertEquals(second - accepted2, rem2 == null ? 0L : rem2.getStackSize());
-        assertEquals(accepted1 + accepted2, cell.visibleStock());
-        assertTrue(cell.visibleStock() >= 0L);
-        if (accepted2 == 0L) {
-            assertEquals(savesBeforeSecond, cell.saves);
         }
     }
 

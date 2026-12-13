@@ -147,14 +147,14 @@ def luma(rgb) -> float:
 def ref_colors() -> set:
     out: set = set()
     for name in P.REF_SHA:
-        im = Image.open(ITEMS / name).convert("RGBA")
+        im = Image.open(P.reference_asset(ITEMS, name)).convert("RGBA")
         out |= {px[:3] for px in im.getdata() if px[3] == 255}
     return out
 
 
 def load_ref_octagon() -> list[str]:
     """把 infinity_cell.png 读成字符网格（只读，供 F1 轮廓继承判据）。"""
-    im = Image.open(ITEMS / "infinity_cell.png").convert("RGBA")
+    im = Image.open(P.reference_asset(ITEMS, "infinity_cell.png")).convert("RGBA")
     want = {c: PAL[PM.INK[c]] for c in ("S", "H", "C", "B", "y", "#", "L", "P", "p", "G", "T", "K")}
     inv = {v: k for k, v in want.items()}
     return ["".join("." if im.getpixel((x, y))[3] == 0 else inv.get(im.getpixel((x, y))[:3], "#")
@@ -643,6 +643,7 @@ def main() -> int:
     print(f"[双跑 SHA256] {len(rows)} 张帧带 + 同数 mcmeta（每张均已就地重算并断言字节相等）：")
     for name, s, info in rows:
         print(f"  {name:44s} {s}  {info}")
+    assert not P.check_sources(ITEMS), "reference asset changed"
     diff = sum(1 for k in set(before_all) | set(after) if before_all.get(k) != after.get(k))
     print(f"[非目标不变] src/.../items {len(before_all)} 文件，本次变化数 = {diff}")
     print("PASS 只读资产（infinity_cell / infinity_fluid_cell / miao_coin / neko_infinity_unit / "

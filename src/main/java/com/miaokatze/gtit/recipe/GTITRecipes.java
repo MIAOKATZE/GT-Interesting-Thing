@@ -31,7 +31,6 @@ public class GTITRecipes {
         addNekoVendingCasingRecipe();
         addNekoVendingUplinkHatchRecipe();
         addNekoVendingTerminalRecipe();
-        addNekoInfinityStorageUnitRecipe();
         addReincarnationCrystalRecipe();
         addNekoDimensionPocketRecipe();
     }
@@ -47,10 +46,7 @@ public class GTITRecipes {
      * LLL     L = 皮革（袋身）
      * </pre>
      * 
-     * 元件取 {@code getWildcard(1)} ⇒ 只看物品与元数据，<b>不看元件内已存内容</b>（与
-     * {@link #addNekoInfinityStorageUnitRecipe()} 同口径）。⚠ 已知代价：元件内容外置在存档里按
-     * {@code diskuuid} 定位，被合成消耗后那份桶即成孤儿 ⇒ 与既有迁移配方同族风险，已回报主代理，
-     * 收口时在 README/tooltip 侧提示"先转空再入配方"。
+     * 工作台不核对单元 NBT。合成会消耗带 UUID 的单元，必须先转空其中全部库存。
      */
     private static void addNekoDimensionPocketRecipe() {
         if (GTITItemList.NekoDimensionPocket.get(1) == null) return;
@@ -71,22 +67,6 @@ public class GTITRecipes {
             Items.leather,
             'C',
             storageUnit);
-    }
-
-    /**
-     * 猫猫无限存储单元合成配方（无序合成，迁移用）
-     * 输入：1 旧无限物品元件 + 1 旧无限流体元件 → 1 猫猫无限存储单元
-     * 无序 + 通配元数据让配方只看物品种类，元件内已存内容不参与匹配；
-     * 旧元件内容外置在存档里按 UUID 定位，随合成一起丢弃（Tooltip 已提示先转空）。
-     */
-    private static void addNekoInfinityStorageUnitRecipe() {
-        if (GTITItemList.NekoInfinityStorageUnit.get(1) == null) return;
-
-        ItemStack legacyItemCell = GTITItemList.InfinityCell.getWildcard(1);
-        ItemStack legacyFluidCell = GTITItemList.InfinityFluidCell.getWildcard(1);
-        if (legacyItemCell == null || legacyFluidCell == null) return;
-
-        GameRegistry.addShapelessRecipe(GTITItemList.NekoInfinityStorageUnit.get(1), legacyItemCell, legacyFluidCell);
     }
 
     private static void addFloatCoreRecipe() {

@@ -85,8 +85,8 @@ def cell_row(board, d, y, cells, scale, bg, notes=None, seam_after=None, lab="")
 def ref_row(board, d, y):
     items = [("neko 第 0 帧（动画首帧）", Image.open(STRIP).convert("RGBA").crop((0, 0, SZ, SZ)), 4),
              ("neko 峰值帧 f02（物品格）", Image.open(STRIP).convert("RGBA").crop((0, 2 * SZ, SZ, 3 * SZ)), 4),
-             ("infinity_cell.png", Image.open(ITEMS / "infinity_cell.png").convert("RGBA"), 4),
-             ("infinity_fluid_cell.png", Image.open(ITEMS / "infinity_fluid_cell.png").convert("RGBA"), 4),
+             ("infinity_cell.png", Image.open(M.reference_asset(ITEMS, "infinity_cell.png")).convert("RGBA"), 4),
+             ("infinity_fluid_cell.png", Image.open(M.reference_asset(ITEMS, "infinity_fluid_cell.png")).convert("RGBA"), 4),
              ("miao_coin.png 首帧(32px)", Image.open(ITEMS / "miao_coin.png").convert("RGBA")
               .crop((0, 0, 32, 32)), 2)]
     d.rectangle([0, y, board.width, y + 64 + 22], fill=BG)

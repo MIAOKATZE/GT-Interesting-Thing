@@ -88,18 +88,8 @@ item.shimmering_neko_coin.tooltip.1=§b来源 §8· §f亲手钓鱼、收获成�
 # 轮回水晶
 item.reincarnation_crystal.name=轮回水晶
 
-# Infinity Cell 系列 (适配自 AE2Things)
-item.gtit.infinity_cell.name=[OLD] ME无限存储元件
-item.gtit.infinity_fluid_cell.name=[OLD] ME无限流体存储元件
-item.gtit.infinity_cell.tooltip.1=§b无限存储 §7- 无限种类/无限数量
-item.gtit.infinity_cell.tooltip.2=§7空闲功耗: %s AE/t
-item.gtit.infinity_fluid_cell.tooltip.1=§b无限流体存储 §7- 无限种类/无限数量
-item.gtit.infinity_fluid_cell.tooltip.2=§7空闲功耗: %s AE/t
-# 旧无限元件共用的废弃提示（两枚元件 Tooltip 同一段，Java 侧按 notice.N 递增探测）
-item.gtit.old_cell.notice.1=§c[OLD] 已废弃：请改用「猫猫无限存储单元」
-item.gtit.old_cell.notice.2=§7元件内内容请用 §bME-IO 端口§7（方向：元件 → 网络）转回 ME 网络
-item.gtit.old_cell.notice.3=§7两枚旧元件（本物品 + 另一通道版本）可在工作台直接合成新单元，无视内部存量
-item.gtit.old_cell.notice.4=§7合成前请先转空，否则元件内存量将随合成丢弃
+item.gtit.infinity_cell.name=ME 物品存储元件（只可取出）
+item.gtit.infinity_fluid_cell.name=ME 流体存储元件（只可取出）
 # 猫猫无限存储单元（自有，同一槽位同时贡献多通道）
 item.gtit.neko_infinity_unit.name=猫猫无限存储单元
 item.gtit.neko_infinity_unit.tooltip.channel=§b三通道合一 §7- 物品 / 流体 / 源质按整合包已注册通道各自独立存放
@@ -189,10 +179,10 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIg.name=拉上队友共用团队钱包
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIg.desc=几个人一起开荒，想合用一张钱包攒币抽奖？输入§6/gtnhteam gui§r 打开 GTNH 组队界面，队长或官员在这里发邀请，队友也在这里点接受。%n%n单人队并入别队时，原余额会自动汇进§2团队钱包§r，花大钱前先和队友商量好；之后若离开队伍，§c币会留在原队§r。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIw.name=§4§l轮回会删当前存档§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIw.desc=§4§l二次确认会直接删除当前世界存档！§r%n新周目只带走物品本身，§c容器里的东西、附魔与自定义名称都会永久丢失。§r%n%n等以后通关或真想带着关键纪念品重开新周目时，按三步谨慎操作：%n§6§l1. 进界面§r：在未开放局域网的单人档里，手持§3轮回水晶§r§6§l右击§r。%n§6§l2. 解锁寄存§r：每列投入§516 个§r同档机械外壳解锁储物格；先倒空容器，每格存一件且至少寄存一件。%n§6§l3. 二次确认§r：点「确认轮回」后按钮会亮起警告，再按一次会消耗§51 枚水晶§r，随后飞升、死亡并删档。%n%n§o合成配方：§54 枚闪烁猫猫币§r§o + §54 枚猫猫币§r§o + §51 颗钻石§r§o。§r
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.name=清空两枚旧元件再合并
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=§4§l带货合成会直接销毁元件里的全部库存！§r%n%n迈向猫猫无限存储前，务必先把旧的 ME 无限存储元件和旧 ME 无限流体存储元件放进§3ME-IO端口§r，切到§6「传输数据到网络中」§r，亲眼确认两枚都彻底空了，再一起无序合成。%n%n合出的§3猫猫无限存储单元§r只占 1 个 ME 驱动器槽，就能同时装§2物品和流体§r；装了源质通道还能另存源质。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.name=一格装下物品和流体
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=去猫猫售货机兑换§3猫猫无限存储单元§r。默认交易要 512 枚§2闪烁猫猫币§r、4 个 16384k-ME 存储元件和 4 个 16384k-ME 多重流体存储元件。%n%n把单元放进§3ME 驱动器§r，同一个槽就能同时存取物品和流体。装有源质通道时，源质也能一起存。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.name=把仓库做成次元口袋
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=§4§l带货合成会永久丢掉单元里的全部库存！§r%n%n合出§3猫猫无限存储单元§r后，再往前一步就能把仓库穿在身上：务必先把单元里的物品、流体和源质全转空，再用空单元加§52 颗末影珍珠、1 只末影之眼和 5 张皮革§r合成§3猫猫次元口袋§r。%n%n戴进饰品槽后按默认§6§lB§r 打开§2135 格物品区§r（另带流体与源质区；B 优先开穿戴着的口袋，手里拿着也能右击或按 B 开）。戴好口袋空手§6Alt + 右击§r GT 机器还能直接抽液。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=§4§l带货合成会丢掉单元里的全部库存！§r%n%n先把换来的猫猫无限存储单元放进 ME-IO 端口，选§6从单元转到网络§r。确认物品、流体和源质都已转空，再用空单元、2 颗末影珍珠、1 只末影之眼和 5 张皮革合成猫猫次元口袋。%n%n戴进饰品槽，按 §6B§r（默认）就能用 135 格物品区，还有流体和源质区。手持口袋也能右击打开；戴着口袋空手按住 Alt 右击 GT 机器，就能直接抽液。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.name=把猫猫售货机揣兜里逛
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.desc=在外头探矿建分厂，想买物资不想专门跑回家？用电脑屏幕覆盖板加§51 枚闪烁猫猫币§r无序合成§3猫猫贸易机便携终端§r。%n%n拿它§6右击§r你有权使用的售货机完成绑定，之后随时对空右击就能远程开柜台——只要机器所在区块保持加载，跨维度照样买；想换店直接§6右击新机器§r重绑。
 # BQ quests [pack=gtit] END

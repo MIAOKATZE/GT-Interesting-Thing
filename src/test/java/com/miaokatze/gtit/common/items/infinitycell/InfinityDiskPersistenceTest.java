@@ -148,7 +148,7 @@ public final class InfinityDiskPersistenceTest {
         StorageManager manager = StorageManager.open(legacy);
         final Path directory = root.resolve(StorageManager.storageName());
         final Path manifest = directory.resolve("manifest.dat");
-        final ItemStack cell = itemCarrier(A, new ItemNekoInfinityStorageUnit());
+        final ItemStack cell = itemCarrier(A);
         var inventory = new InfinityItemStorageCellInventory(cell, null, null);
         final IAEItemStack request = iron(1);
         SimpleAssert.eq(
@@ -274,7 +274,7 @@ public final class InfinityDiskPersistenceTest {
         storage.load(legacy, false, false, new LinkedHashMap<>());
         SimpleAssert.that(storage.hasUnresolvedEntries(), "overflowing old duplicate was retained");
         InfinityCellTransfer
-            .inject(storage.getItems(), sample, Actionable.MODULATE, Long.MAX_VALUE, storage, true, changed -> {});
+            .inject(storage.getItems(), sample, Actionable.MODULATE, Long.MAX_VALUE, storage, changed -> {});
         final NBTTagList rewritten = new NBTTagList();
         storage.snapshotAll()
             .values()
@@ -733,11 +733,7 @@ public final class InfinityDiskPersistenceTest {
     }
 
     private static ItemStack itemCarrier(UUID uuid) {
-        return itemCarrier(uuid, new ItemInfinityStorageCell());
-    }
-
-    private static ItemStack itemCarrier(UUID uuid, ItemInfinityStorageCell item) {
-        final ItemStack cell = new ItemStack(item);
+        final ItemStack cell = new ItemStack(new ItemNekoInfinityStorageUnit());
         final NBTTagCompound tag = new NBTTagCompound();
         tag.setString("diskuuid", uuid.toString());
         cell.setTagCompound(tag);

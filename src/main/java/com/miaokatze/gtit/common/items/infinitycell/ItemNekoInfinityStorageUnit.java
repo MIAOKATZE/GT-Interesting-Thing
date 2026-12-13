@@ -3,32 +3,199 @@
 
 package com.miaokatze.gtit.common.items.infinitycell;
 
+import static appeng.util.item.AEItemStackType.ITEM_STACK_TYPE;
+
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
 
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtit.common.util.AuthoredTooltips;
+import com.miaokatze.gtit.common.util.GTITUtils;
 import com.miaokatze.gtit.main.GTInterestingThing;
 
+import appeng.api.AEApi;
+import appeng.api.config.FuzzyMode;
+import appeng.api.config.IncludeExclude;
 import appeng.api.exceptions.AppEngException;
+import appeng.api.implementations.items.IItemGroup;
+import appeng.api.implementations.items.IStorageCell;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.ISaveProvider;
+import appeng.api.storage.StorageChannel;
+import appeng.api.storage.data.IAEItemStack;
+import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
+import appeng.core.localization.GuiText;
+import appeng.items.contents.CellConfig;
+import appeng.items.contents.CellConfigLegacy;
+import appeng.items.contents.CellUpgrades;
+import appeng.util.Platform;
 
-/**
- * 猫猫无限存储单元：GTIT 自有的多通道无限元件，取代从 AE2Things 移植来的两枚旧元件。
- * 同一枚元件在同一个驱动器槽位里同时向物品、流体以及整合包已注册的第三方通道（源质等）贡献无限容量，
- * 各通道内容按 (uuid, 通道) 分桶，互不影响。
- */
-public class ItemNekoInfinityStorageUnit extends ItemInfinityStorageCell {
+public class ItemNekoInfinityStorageUnit extends Item implements IInfinityCellItem, IStorageCell, IItemGroup {
+
+    private final int perType = 1;
+    private final double idleDrain = 1D;
 
     public ItemNekoInfinityStorageUnit() {
-        super();
+        this.setMaxStackSize(1);
         this.setUnlocalizedName("gtit.neko_infinity_unit");
         this.setTextureName(GTInterestingThing.MODID + ":neko_infinity_unit");
+    }
+
+    @Override
+    public String getUnlocalizedGroupName(Set<ItemStack> otherItems, ItemStack is) {
+        return GuiText.StorageCells.getUnlocalized();
+    }
+
+    @Override
+    public void addInformation(final ItemStack stack, final EntityPlayer player, final List<String> lines,
+        final boolean displayMoreInfo) {
+        if (AuthoredTooltips.append(
+            stack,
+            lines,
+            "gtit:gtit.neko_infinity_unit",
+            (binding, page) -> { if ("cell".equals(binding)) appendCellState(stack, page::line); })) return;
+        lines.add(StatCollector.translateToLocal("item.gtit.neko_infinity_unit.tooltip.channel"));
+        appendCellState(stack, lines::add);
+        lines.add(GTITUtils.getAddedByLine());
+    }
+
+    private void appendCellState(ItemStack stack, Consumer<String> line) {
+        final IMEInventoryHandler<?> inventory = AEApi.instance()
+            .registries()
+            .cell()
+            .getCellInventory(stack, null, StorageChannel.ITEMS);
+
+        if (inventory instanceof InfinityCellInventoryHandler handler) {
+            final ITCellInventory cellInventory = handler.getCellInv();
+            if (cellInventory != null) {
+                String uid = cellInventory.getUUID();
+                if (!uid.isEmpty()) line.accept(uid);
+                if (handler.isPreformatted()) {
+                    String filter = cellInventory.getOreFilter();
+                    if (filter.isEmpty()) {
+                        final String list = (handler.getIncludeExcludeMode() == IncludeExclude.WHITELIST
+                            ? GuiText.Included
+                            : GuiText.Excluded).getLocal();
+                        if (handler.isFuzzy()) {
+                            line.accept(GuiText.Partitioned.getLocal() + " - " + list + ' ' + GuiText.Fuzzy.getLocal());
+                        } else {
+                            line.accept(
+                                GuiText.Partitioned.getLocal() + " - " + list + ' ' + GuiText.Precise.getLocal());
+                        }
+                        if (GuiScreen.isShiftKeyDown()) {
+                            line.accept(GuiText.Filter.getLocal() + ": ");
+                            for (int i = 0; i < cellInventory.getConfigInventory()
+                                .getSizeInventory(); ++i) {
+                                ItemStack s = cellInventory.getConfigInventory()
+                                    .getStackInSlot(i);
+                                if (s != null) line.accept(s.getDisplayName());
+                            }
+                        }
+                    } else {
+                        line.accept(GuiText.PartitionedOre.getLocal() + " : " + filter);
+                    }
+                    if (handler.getSticky()) {
+                        line.accept(GuiText.Sticky.getLocal());
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public int getBytes(ItemStack cellItem) {
+        return Integer.MAX_VALUE;
+    }
+
+    @Override
+    public long getBytesLong(final ItemStack cellItem) {
+        return Integer.MAX_VALUE;
+    }
+
+    @Override
+    public int BytePerType(ItemStack cellItem) {
+        return this.perType;
+    }
+
+    @Override
+    public int getBytesPerType(ItemStack cellItem) {
+        return this.perType;
+    }
+
+    @Override
+    public int getTotalTypes(ItemStack cellItem) {
+        return Integer.MAX_VALUE;
+    }
+
+    @Override
+    public boolean isBlackListed(ItemStack cellItem, IAEItemStack requestedAddition) {
+        return false;
+    }
+
+    @Override
+    public boolean storableInStorageCell() {
+        return false;
+    }
+
+    @Override
+    public boolean isStorageCell(ItemStack i) {
+        return false;
+    }
+
+    @Override
+    public double getIdleDrain() {
+        return this.idleDrain;
+    }
+
+    @Override
+    public boolean isEditable(ItemStack is) {
+        return true;
+    }
+
+    @Override
+    public IInventory getUpgradesInventory(ItemStack is) {
+        return new CellUpgrades(is, 2);
+    }
+
+    @Override
+    public IInventory getConfigInventory(ItemStack is) {
+        return new CellConfigLegacy(new CellConfig(is), ITEM_STACK_TYPE);
+    }
+
+    @Override
+    public FuzzyMode getFuzzyMode(ItemStack is) {
+        return FuzzyMode.fromItemStack(is);
+    }
+
+    @Override
+    public void setFuzzyMode(ItemStack is, FuzzyMode fzMode) {
+        Platform.openNbtData(is)
+            .setString("FuzzyMode", fzMode.name());
+    }
+
+    public String getOreFilter(ItemStack is) {
+        return Platform.openNbtData(is)
+            .getString("OreFilter");
+    }
+
+    @Override
+    public StorageChannel getChannel() {
+        return StorageChannel.ITEMS;
+    }
+
+    @Override
+    public IMEInventoryHandler<IAEItemStack> getInventoryHandler(ItemStack o, ISaveProvider container,
+        EntityPlayer player) throws AppEngException {
+        return new InfinityCellInventoryHandler(new InfinityItemStorageCellInventory(o, container, player));
     }
 
     @Override
@@ -40,42 +207,15 @@ public class ItemNekoInfinityStorageUnit extends ItemInfinityStorageCell {
     public IMEInventoryHandler<?> getInventoryHandler(ItemStack o, ISaveProvider container, EntityPlayer player,
         IAEStackType<?> type) throws AppEngException {
         if (type == InfinityStackTypes.ITEM_STACK_TYPE) {
-            // 物品通道沿用父类实现，分区卡/升级卡/模糊过滤行为与旧元件保持一致
             return this.getInventoryHandler(o, container, player);
         }
         return this.createTypedHandler(o, container, type);
     }
 
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    private IMEInventoryHandler<?> createTypedHandler(ItemStack o, ISaveProvider container, IAEStackType type)
-        throws AppEngException {
-        final InfinityTypedCellInventory inventory = new InfinityTypedCellInventory(
-            o,
-            container,
-            type,
-            this.getBytesPerType(o),
-            this.getIdleDrain());
-        return new InfinityTypedCellHandler(inventory, type);
-    }
-
-    @Override
-    protected void appendDeprecationNotices(final List<String> lines) {
-        // 本单元是替代品，不是被废弃件：父类那段 [OLD] 提示对继承者不成立
-    }
-
-    @Override
-    public void addInformation(final ItemStack stack, final EntityPlayer player, final List<String> lines,
-        final boolean displayMoreInfo) {
-        if (AuthoredTooltips.append(stack, lines, "gtit:gtit.neko_infinity_unit", (binding, page) -> {
-            if ("cell".equals(binding)) {
-                List<String> inherited = new java.util.ArrayList<>();
-                super.addInformation(stack, player, inherited, displayMoreInfo);
-                // The parent owns two static description lines and its final brand; the middle is live AE state.
-                for (String line : inherited.subList(2, inherited.size() - 1)) page.line(line);
-            }
-        })) return;
-
-        lines.add(StatCollector.translateToLocal("item.gtit.neko_infinity_unit.tooltip.channel"));
-        super.addInformation(stack, player, lines, displayMoreInfo);
+    private <T extends IAEStack<T>> IMEInventoryHandler<T> createTypedHandler(ItemStack stack, ISaveProvider host,
+        IAEStackType<T> type) throws AppEngException {
+        return new InfinityTypedCellHandler<>(
+            new InfinityTypedCellInventory<>(stack, host, type, getBytesPerType(stack), getIdleDrain()),
+            type);
     }
 }

@@ -4,7 +4,6 @@
 package com.miaokatze.gtit.common.items.infinitycell;
 
 import java.util.LinkedHashSet;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -41,7 +40,7 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
     private static final String ITEM_TYPE_TAG = "it";
     private static final String ITEM_COUNT_TAG = "ic";
     protected final ItemStack cellItem;
-    protected ItemInfinityStorageCell cellType;
+    protected ItemNekoInfinityStorageUnit cellType;
     protected final ISaveProvider container;
     protected final EntityPlayer player;
     protected IItemList<IAEItemStack> cellItems = null;
@@ -59,7 +58,7 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
         container = c;
         player = p;
         this.drive = c instanceof IChestOrDrive ? (IChestOrDrive) c : null;
-        this.cellType = (ItemInfinityStorageCell) this.cellItem.getItem();
+        this.cellType = (ItemNekoInfinityStorageUnit) this.cellItem.getItem();
         this.data = Platform.openNbtData(this.cellItem);
         this.storedItemTypes = data.getLong(ITEM_TYPE_TAG);
         this.storedItemCount = data.getLong(ITEM_COUNT_TAG);
@@ -333,14 +332,7 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
         }
         final long capacity = newType ? Math.max(0L, this.getRemainingItemCount() - this.getBytesPerType() * 8L)
             : this.getRemainingItemCount();
-        return InfinityCellTransfer.inject(
-            this.getCellItems(),
-            input,
-            mode,
-            capacity,
-            this.storage,
-            this.cellType instanceof ItemNekoInfinityStorageUnit,
-            this::saveChanges);
+        return InfinityCellTransfer.inject(this.getCellItems(), input, mode, capacity, this.storage, this::saveChanges);
     }
 
     @Override
@@ -380,6 +372,6 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
 
     @Override
     public StorageChannel getChannel() {
-        return ((IInfinityCellItem) Objects.requireNonNull(this.cellItem.getItem())).getChannel();
+        return StorageChannel.ITEMS;
     }
 }

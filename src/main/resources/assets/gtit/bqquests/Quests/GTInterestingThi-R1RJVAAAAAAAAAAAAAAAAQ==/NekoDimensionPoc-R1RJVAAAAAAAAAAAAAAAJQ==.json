@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lCrafting with a loaded unit permanently erases everything inside!§r\n\nTurn your §3Neko Infinity Storage Unit§r into wearable storage: empty every item, fluid, and essentia first, then craft the empty unit with §52 ender pearls, 1 eye of ender, and 5 leather§r for the §3Neko Dimension Pocket§r.\n\nEquip it and press default §6§lB§r for §2135 item slots§r plus fluid and essentia storage (B prioritizes the worn pocket; held ones also open via right-click or B). While wearing it, §6Alt + right-click§r a GT machine empty-handed to draw fluid.",
+      "desc:8": "§4§lCrafting with a loaded unit destroys its contents!§r\n\nPut the unit you traded for in an ME IO Port and transfer its contents §6to the network§r. Check that all items, fluids and essentia are out. Craft the empty unit with 2 ender pearls, 1 eye of ender and 5 leather to make a Neko Dimension Pocket.\n\nEquip it in a Baubles slot and press §6B§r (default) for 135 item slots plus fluid and essentia storage. You can also right-click with it in hand. While wearing it, Alt + right-click a GT machine with an empty hand to draw fluid.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -114,8 +114,7 @@ public interface PocketChannelOps {
      * 或 {@code getCellArray(type)} 全空）。
      * <p>
      * 「无法判定」与「确定没了」都返回 true 语义上不等价：区块未加载时实现方应返回
-     * {@code false}（保留绑定、本轮不传输），与 {@code LegacyCellReminderScheduler.stillPresent:153-170}
-     * 的 {@code chunkExists} 守卫分工一致。
+     * {@code false}（保留绑定、本轮不传输）。
      */
     boolean isCellLost(String diskuuid);
 

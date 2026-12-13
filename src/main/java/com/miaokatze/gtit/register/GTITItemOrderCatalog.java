@@ -33,7 +33,7 @@ public final class GTITItemOrderCatalog {
             GTITItemList.NekoPocketUpgradeMagnet, GTITItemList.NekoPocketUpgradeChannelPersist,
             GTITItemList.NekoPocketUpgradeMage },
         // AE storage cells, legacy cells before the replacement unit.
-        { GTITItemList.InfinityCell, GTITItemList.InfinityFluidCell, GTITItemList.NekoInfinityStorageUnit },
+        { GTITItemList.NekoInfinityStorageUnit },
         // Machine controllers (the shared GregTech item is identified by exact metadata).
         { GTITItemList.NekoVendingMachine, GTITItemList.NekoVendingCasing, GTITItemList.NekoVendingUplinkHatch,
             GTITItemList.NekoVendingTerminal },

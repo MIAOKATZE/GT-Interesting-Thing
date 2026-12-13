@@ -29,8 +29,8 @@ def font(sz):
 def cell_images():
     return [
         Image.open(OUT).convert("RGBA"),
-        Image.open(ITEMS / "infinity_cell.png").convert("RGBA"),
-        Image.open(ITEMS / "infinity_fluid_cell.png").convert("RGBA"),
+        Image.open(M.reference_asset(ITEMS, "infinity_cell.png")).convert("RGBA"),
+        Image.open(M.reference_asset(ITEMS, "infinity_fluid_cell.png")).convert("RGBA"),
         Image.open(ITEMS / "miao_coin.png").convert("RGBA").crop((0, 0, 32, 32)),
     ]
 

@@ -19,7 +19,7 @@ final class InfinityCellTransfer {
     }
 
     static <T extends IAEStack<T>> T inject(IItemList<T> contents, T input, Actionable mode, long capacity,
-        DataStorage storage, boolean exactCounts, Consumer<T> save) {
+        DataStorage storage, Consumer<T> save) {
         if (input == null || input.getStackSize() <= 0) {
             return input;
         }
@@ -28,13 +28,9 @@ final class InfinityCellTransfer {
         long accepted = Math.min(input.getStackSize(), Math.max(0L, capacity));
         InfinityExactAmount exact = null;
         if (accepted > Long.MAX_VALUE - current) {
-            if (exactCounts) {
-                final InfinityExactAmount previous = storage.overflowAmount(stored);
-                exact = previous == null ? InfinityExactAmount.of(current) : previous;
-                accepted = Math.min(accepted, exact.remainingPersistableCapacity());
-            } else {
-                accepted = Long.MAX_VALUE - current;
-            }
+            final InfinityExactAmount previous = storage.overflowAmount(stored);
+            exact = previous == null ? InfinityExactAmount.of(current) : previous;
+            accepted = Math.min(accepted, exact.remainingPersistableCapacity());
         }
         if (accepted <= 0) {
             return input;

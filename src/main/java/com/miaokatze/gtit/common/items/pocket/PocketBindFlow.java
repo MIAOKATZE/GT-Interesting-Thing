@@ -14,7 +14,7 @@ package com.miaokatze.gtit.common.items.pocket;
  * 就<b>可枚举、可断言</b>；MC 那一跳由 {@link Identity} 注进来，本类不碰。
  * <p>
  * <b>本类不知道也不该知道"元件"长什么样</b>：{@code candidateIsCell} 由调用方给（生产实现 =
- * {@code stack.getItem() instanceof IInfinityCellItem}），{@link Identity} 由调用方给（生产实现 =
+ * {@code PocketCellProbe.isCell(stack)}），{@link Identity} 由调用方给（生产实现 =
  * 读 {@code PocketCellProbe.cellUuid} / 服务端调 {@code StorageManager.getStorage(ItemStack)}）。
  * <p>
  * ★四态各回<b>一个不同的 lang 键</b>（见 {@link #langKeyOf}）——"同身份重绑"在修复前是<b>完全静默</b>

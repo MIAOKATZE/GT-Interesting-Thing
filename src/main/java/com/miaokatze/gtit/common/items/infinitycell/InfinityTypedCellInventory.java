@@ -49,13 +49,14 @@ public class InfinityTypedCellInventory<T extends IAEStack<T>> implements IMEInv
         this.stackType = Objects.requireNonNull(type, "type");
         this.perType = perType;
         this.idleDrain = idleDrain;
-        this.data = Platform.openNbtData(o);
         // 防护：StorageManager 在 serverStarted 才初始化，客户端 tooltip 路径下为 null。
         final StorageManager manager = StorageManager.getInstance();
         if (manager == null) {
             throw new AppEngException("StorageManager 未初始化（服务器未完全启动或客户端 tooltip 路径）");
         }
         this.storage = manager.getStorage(this.cellItem, this.stackType);
+        if (storage == null) throw new AppEngException("No matching infinity cell channel");
+        this.data = Platform.openNbtData(o);
     }
 
     private IItemList<T> getContents() {
@@ -98,17 +99,10 @@ public class InfinityTypedCellInventory<T extends IAEStack<T>> implements IMEInv
 
     @Override
     public T injectItems(T input, Actionable mode, BaseActionSource src) {
-        if (input == null || input.getStackSize() <= 0) {
+        if (cellItem.getItem() instanceof RetiredInfinityCell || input == null || input.getStackSize() <= 0) {
             return input;
         }
-        return InfinityCellTransfer.inject(
-            getContents(),
-            input,
-            mode,
-            Long.MAX_VALUE,
-            this.storage,
-            this.cellItem.getItem() instanceof ItemNekoInfinityStorageUnit,
-            this::saveChanges);
+        return InfinityCellTransfer.inject(getContents(), input, mode, Long.MAX_VALUE, this.storage, this::saveChanges);
     }
 
     @Override

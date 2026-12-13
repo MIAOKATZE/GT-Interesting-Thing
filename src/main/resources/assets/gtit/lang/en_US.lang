@@ -88,18 +88,8 @@ item.shimmering_neko_coin.tooltip.1=§bSources §8· §fRare bonus from fishing,
 # Reincarnation Crystal
 item.reincarnation_crystal.name=Reincarnation Crystal
 
-# Infinity Cell series (adapted from AE2Things)
-item.gtit.infinity_cell.name=[OLD] ME Infinity Cell
-item.gtit.infinity_fluid_cell.name=[OLD] ME Infinity Fluid Cell
-item.gtit.infinity_cell.tooltip.1=§bInfinity Storage §7- unlimited types / unlimited amounts
-item.gtit.infinity_cell.tooltip.2=§7Idle draw: %s AE/t
-item.gtit.infinity_fluid_cell.tooltip.1=§bInfinity Fluid Storage §7- unlimited types / unlimited amounts
-item.gtit.infinity_fluid_cell.tooltip.2=§7Idle draw: %s AE/t
-# Deprecation notice shared by both legacy infinity cells (probed as notice.N until a key is missing)
-item.gtit.old_cell.notice.1=§c[OLD] Deprecated — switch to the Neko Infinity Storage Unit
-item.gtit.old_cell.notice.2=§7Send this cell's contents back to the ME network with a §bME-IO Port§7 (cell → network direction)
-item.gtit.old_cell.notice.3=§7Craft the two legacy cells (this one and its other-channel twin) in a crafting grid to get the new unit, no matter how much they still hold
-item.gtit.old_cell.notice.4=§7Empty them before crafting — anything left inside is destroyed with them
+item.gtit.infinity_cell.name=ME Item Cell (withdraw only)
+item.gtit.infinity_fluid_cell.name=ME Fluid Cell (withdraw only)
 # Neko Infinity Storage Unit (own cell, serves every registered channel from one slot)
 item.gtit.neko_infinity_unit.name=Neko Infinity Storage Unit
 item.gtit.neko_infinity_unit.tooltip.channel=§bThree channels in one §7- items / fluids / essentia, each kept separate per registered channel
@@ -189,10 +179,10 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIg.name=Share a Team Wallet
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIg.desc=Pooling coins with friends? Run §6/gtnhteam gui§r to open the GTNH team screen—leaders and officers send invites there, and teammates accept in the same menu.%n%nJoining another team from a solo team merges your balance into the §2shared wallet§r, so agree on big purchases first; leaving later §cleaves those coins with the team§r.
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIw.name=§4§lRebirth Deletes This World Save§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIw.desc=§4§lSecond confirmation permanently deletes this world save!§r%nOnly the bare item carries into a new run—§ccontainer contents, enchantments, and custom names are lost.§r%n%nWhen you're truly ready to start a fresh playthrough with keepsakes, follow three careful steps:%n§6§l1. Open UI§r: In single-player with LAN closed, §6§lright-click§r a §3Reincarnation Crystal§r.%n§6§l2. Unlock & store§r: Spend §516 machine hulls§r of matching tier per column; empty all containers and store at least one item (one per slot).%n§6§l3. Confirm twice§r: Click Confirm Reincarnation once to show the warning on the button, then click again to spend §51 crystal§r, ascend, die, and delete the world.%n%n§oRecipe: §54 Shimmering Neko Coins§r§o + §54 Neko Coins§r§o + §51 diamond§r§o.§r
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.name=Empty Both Old Cells
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=§4§lCrafting with items or fluids inside destroys all stored contents!§r%n%nBefore upgrading, put your old ME Infinity Cell and ME Infinity Fluid Cell into an §3ME IO Port§r set to §6Transfer data to network§r. Confirm both are completely empty, then shapeless-craft them together.%n%nThe new §3Neko Infinity Storage Unit§r takes just one ME Drive slot for §2both items and fluids§r—plus essentia once an essentia channel is installed.
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.name=One Slot for Items and Fluids
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=Trade for a §3Neko Infinity Storage Unit§r at the Neko Vending Machine. The default trade costs 512 §2Shimmering Neko Coins§r, four 16384k ME Storage Cells and four 16384k ME Multi-Fluid Storage Cells.%n%nPut the unit in an §3ME Drive§r to store items and fluids in one slot. It also holds essentia if that channel is installed.
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.name=Wear a Dimension Pocket
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=§4§lCrafting with a loaded unit permanently erases everything inside!§r%n%nTurn your §3Neko Infinity Storage Unit§r into wearable storage: empty every item, fluid, and essentia first, then craft the empty unit with §52 ender pearls, 1 eye of ender, and 5 leather§r for the §3Neko Dimension Pocket§r.%n%nEquip it and press default §6§lB§r for §2135 item slots§r plus fluid and essentia storage (B prioritizes the worn pocket; held ones also open via right-click or B). While wearing it, §6Alt + right-click§r a GT machine empty-handed to draw fluid.
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=§4§lCrafting with a loaded unit destroys its contents!§r%n%nPut the unit you traded for in an ME IO Port and transfer its contents §6to the network§r. Check that all items, fluids and essentia are out. Craft the empty unit with 2 ender pearls, 1 eye of ender and 5 leather to make a Neko Dimension Pocket.%n%nEquip it in a Baubles slot and press §6B§r (default) for 135 item slots plus fluid and essentia storage. You can also right-click with it in hand. While wearing it, Alt + right-click a GT machine with an empty hand to draw fluid.
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.name=Carry Your Neko Shop Anywhere
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.desc=Need supplies while building a remote outpost? Shapeless-craft a Computer Monitor Cover with §51 Shimmering Neko Coin§r for the §3Neko Trading Machine Portable Terminal§r.%n%n§6Right-click§r any vending machine you can use to bind it, then right-click the air to shop from anywhere—even across dimensions while its chunk stays loaded. §6Right-click§r another shop anytime to rebind.
 # BQ quests [pack=gtit] END

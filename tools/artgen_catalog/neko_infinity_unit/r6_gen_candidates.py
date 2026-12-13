@@ -219,7 +219,7 @@ def generate(check_only: bool):
     assert contour4 <= contour8
 
     from PIL import Image
-    v2 = Image.open(root / "neko_infinity_unit.png").convert("RGBA")
+    v2 = Image.open(M.source_path(root, "neko_infinity_unit.png")).convert("RGBA")
     assert v2.size[0] == 16
     shipped = [[v2.getpixel((x, y)) for x in range(16)] for y in range(16)]
 

@@ -18,6 +18,7 @@ import org.apache.logging.log4j.Logger;
 
 import com.miaokatze.gtit.common.items.infinitycell.IInfinityCellItem;
 import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
+import com.miaokatze.gtit.common.items.infinitycell.ItemNekoInfinityStorageUnit;
 import com.miaokatze.gtit.common.items.infinitycell.StorageManager;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -28,14 +29,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
  * <p>
  * <b>接线点</b>：{@code common/items/infinitycell/InfinityCellHandler} 的两个
  * {@code getCellInventory} 重载里各一行 {@code PocketCellProbe.INSTANCE.observe(is, container, …)}，
- * 与既有 {@code LegacyCellReminderScheduler.INSTANCE.observe} <b>并排</b>存在（后者是旧元件迁移提醒，
- * 语义不同，不得合并、不得删除）。AE2 每次刷新都会重报 ⇒ 本表<b>自愈</b>，不需要任何扫描。
- * <p>
- * <b>为什么不复用 {@code LegacyCellReminderScheduler}</b>：该类 {@code cellUuid():215-223} 显式
- * {@code item instanceof ItemNekoInfinityStorageUnit → return null}，且只认 {@code IInfinityCellItem}
- * 的旧两枚，对新单元 {@code locations} 表恒空；放宽它的过滤器会让「旧元件迁移提醒」开始播报新单元坐标，
- * 属行为回退。因此这里<b>另建</b>探针，只照抄其 {@code stillPresent():153-170} 的判定结构：
- * {@code chunkExists} 守卫 → {@code getTileEntity} → {@code instanceof IInventory} → 逐槽比身份。
+ * AE2 刷新时重报；按区块加载状态、实际宿主和槽位中的身份复验，不定时扫描。
  * <p>
  * <b>三态口径</b>：区块未加载 ⇒ {@link Presence#UNKNOWN}（"无法判定"，算仍在，不删绑定、不判丢失），
  * 只有确认容器换了 / 槽位空了 / 身份不符才是 {@link Presence#GONE}。元件被销毁不需要 GC：
@@ -190,8 +184,7 @@ public final class PocketCellProbe {
 
     /**
      * 二次校验：坐标处仍是容器、且槽内仍是同一 {@code diskuuid} 的元件
-     * （防区块卸载/元件已迁走后的陈旧记录）。判定结构逐段照
-     * {@code LegacyCellReminderScheduler.stillPresent():153-170}。
+     * （防区块卸载或元件已迁走后的陈旧记录）。
      * <p>
      * 三态收敛成两态：{@link Presence#UNKNOWN}（区块未加载、槽号未知）算 <b>true</b>，
      * 即"无法判定就不删绑定"；只有 {@link Presence#GONE} 才是 false。
@@ -291,9 +284,7 @@ public final class PocketCellProbe {
     }
 
     /**
-     * 元件身份读取：任何 {@link IInfinityCellItem}（含新单元）的 {@code diskuuid}。
-     * <p>
-     * 这里<b>必须</b>与旧提醒类的过滤器不同——后者故意排除新单元，本探针恰恰要认新单元。
+     * 查找既有绑定时，保留只读单通道盘原有的身份。
      */
     public static String cellUuid(ItemStack stack) {
         if (stack == null || !(stack.getItem() instanceof IInfinityCellItem)) {
@@ -308,14 +299,10 @@ public final class PocketCellProbe {
     }
 
     /**
-     * 格内的栈<b>是不是一枚元件</b>（★R81① 四态里的第一判）。
-     * <p>
-     * 修复前没有这个方法：{@link #cellUuid} 返回 null 同时代表"空格子/非元件"和"元件还没拿到身份"
-     * 两件事，于是两支共用一条 {@code bind.slot_hint}（「把元件放入此格，再按绑定键」）——
-     * 后者格子里明明躺着元件，玩家照字面做就永远绑不上，观感即"只能绑一个"。
+     * 新绑定只接受现役单元，避免给退役盘分配新身份。
      */
     public static boolean isCell(ItemStack stack) {
-        return stack != null && stack.getItem() instanceof IInfinityCellItem;
+        return stack != null && stack.getItem() instanceof ItemNekoInfinityStorageUnit;
     }
 
     /**

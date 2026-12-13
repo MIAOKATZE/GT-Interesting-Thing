@@ -195,7 +195,7 @@ def main():
     print("  PASS 静态单帧 16x16（正方形，无 .png.mcmeta）")
 
     if args.land:
-        refs = {n: sha((REPO_ITEM_DIR / n).read_bytes()) for n in REF_TEX}
+        refs = {n: sha((M.reference_asset(REPO_ITEM_DIR, n)).read_bytes()) for n in REF_TEX}
         dest = REPO_ITEM_DIR / ASSET
         if dest.exists():
             cur = sha(dest.read_bytes())
@@ -204,7 +204,7 @@ def main():
         else:
             dest.write_bytes(blob1)
             print(f"[落位] 写盘 {dest}")
-        after = {n: sha((REPO_ITEM_DIR / n).read_bytes()) for n in REF_TEX}
+        after = {n: sha((M.reference_asset(REPO_ITEM_DIR, n)).read_bytes()) for n in REF_TEX}
         assert refs == after, "参考贴图字节发生变化（非目标未保持不变）"
         assert sha(dest.read_bytes()) == sha(blob1)
         print("  PASS 落位 sha256 == output/ 产物")

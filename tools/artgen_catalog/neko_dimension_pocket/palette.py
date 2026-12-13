@@ -18,6 +18,14 @@ from PIL import Image
 
 # ---------------------------------------------------------------- 来源与字节钉
 
+
+def reference_asset(items: Path, name: str) -> Path:
+    """Two retired cell sprites remain immutable palette inputs, not runtime items."""
+    if name in ("infinity_cell.png", "infinity_fluid_cell.png"):
+        return Path(__file__).resolve().parents[1] / "reference" / name
+    return items / name
+
+
 ITEM_DIR = Path("src/main/resources/assets/gtit/textures/items")
 
 REF_SHA = {
@@ -154,7 +162,7 @@ def load_ref_colors(root: Path) -> dict[str, set]:
     """读来源实图（只读），返回 文件名 -> 不透明 RGB 全集。"""
     out: dict[str, set] = {}
     for src in {s for _, (s, _) in REF_POINTS.items()}:
-        im = Image.open(root / src).convert("RGBA")
+        im = Image.open(reference_asset(root, src)).convert("RGBA")
         out[src] = {px[:3] for px in im.getdata() if px[3] == 255}
     return out
 
@@ -187,7 +195,7 @@ def check_sources(root: Path) -> list[str]:
     """来源贴图字节必须与钉值一致（本任务全程只读，任何漂移都属越界）。"""
     bad = []
     for name, want in REF_SHA.items():
-        p = root / name
+        p = reference_asset(root, name)
         got = sha256(p) if p.exists() else "<missing>"
         if got != want:
             bad.append(f"{name}: {got[:12]} != {want[:12]}")

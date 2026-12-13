@@ -25,7 +25,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  * 再摘通道条目与蒸馏时钟。<b>不</b>在离线时清 {@code PocketCellProbe} 的坐标表——那张表是
  * 元件↔容器 的全局观测，与单个玩家无关，且元件可能还在原地（重登即自愈）。</li>
  * <li><b>停服/换档</b>（由 {@code CommonProxy.serverStopping} 转发，{@code FMLServerStoppingEvent}
- * 在本映射下不投递给总线监听器，与 {@code LegacyCellReminderScheduler}/{@code HardcoreEnforcer}
+ * 在本映射下不投递给总线监听器，与 {@code HardcoreEnforcer}
  * 同一处理形态）：全部会话落盘 + 通道表与蒸馏时钟复位，防单机连续开新世界时把上一档的
  * 30 秒通道与进度带进新档。</li>
  * </ol>

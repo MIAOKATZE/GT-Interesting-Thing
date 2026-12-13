@@ -24,8 +24,8 @@ BG, SLOT = (24, 24, 26, 255), (139, 139, 139, 255)
 CAND_ORDER = list(CM.CANDIDATES)
 COLS = [(n, CAND_DIR / f"{n}.png") for n in CAND_ORDER] + [
     ("[现役] neko_infinity_unit", ITEMS / "neko_infinity_unit.png"),
-    ("infinity_cell (参照)", ITEMS / "infinity_cell.png"),
-    ("infinity_fluid_cell (参照)", ITEMS / "infinity_fluid_cell.png"),
+    ("infinity_cell (参照)", M.reference_asset(ITEMS, "infinity_cell.png")),
+    ("infinity_fluid_cell (参照)", M.reference_asset(ITEMS, "infinity_fluid_cell.png")),
     ("miao_coin 首帧 (参照)", ITEMS / "miao_coin.png"),
 ]
 ROWS = [("1x / GUI 槽灰底", 1, SLOT), ("1x / 深色底", 1, BG),

@@ -24,7 +24,7 @@ public interface IInfinityCellItem {
 
     /**
      * 本元件能应答的通道集合。AE2 驱动器/箱子会逐通道询问，默认按 getChannel() 派生单通道，
-     * 使旧两枚元件零改动继续只在自身通道生效。
+     * 退役的单通道载体只允许取出原通道。
      */
     default Collection<IAEStackType<?>> getSupportedStackTypes() {
         return Collections.singleton(InfinityStackTypes.of(getChannel()));
@@ -32,6 +32,6 @@ public interface IInfinityCellItem {
 
     default IMEInventoryHandler<?> getInventoryHandler(ItemStack o, ISaveProvider container, EntityPlayer player,
         IAEStackType<?> type) throws AppEngException {
-        return getInventoryHandler(o, container, player);
+        return type == InfinityStackTypes.of(getChannel()) ? getInventoryHandler(o, container, player) : null;
     }
 }

@@ -422,6 +422,12 @@ public class StorageManager extends WorldSavedData {
     }
 
     public DataStorage getStorage(ItemStack item, IAEStackType<?> type) {
+        if (item.getItem() instanceof RetiredInfinityCell retired) {
+            if (type != retired.getStackType() || !item.hasTagCompound()) return null;
+            String uuid = item.getTagCompound()
+                .getString(InfinityCellConstants.DISKUUID);
+            return uuid.isEmpty() ? null : getStorage(uuid, type);
+        }
         if (item.getItem() instanceof IInfinityCellItem) {
             return this.getStorage(allocateOrReadUuid(Platform.openNbtData(item), Platform.isServer()), type);
         }

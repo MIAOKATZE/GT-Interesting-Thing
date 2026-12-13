@@ -338,7 +338,7 @@ final class IOPortDrainScenario implements ProbeScenario {
                         "explicit-flush-commits-remainder",
                         flushed && Arrays.equals(stock, saved),
                         "items/fluid/essentia=" + Arrays.toString(saved));
-                    final ItemStack receiver = fluidLast ? GTITItemList.InfinityFluidCell.get(1)
+                    final ItemStack receiver = fluidLast ? fluidReceiver()
                         : GTITItemList.NekoInfinityStorageUnit.get(1);
                     drive.setInventorySlotContents(2, receiver);
                     phase = 3;
@@ -355,10 +355,27 @@ final class IOPortDrainScenario implements ProbeScenario {
             return false;
         }
 
+        private ItemStack fluidReceiver() {
+            // AE2FC's basic cell can be disabled by pack config. Its multi-fluid variant is still fluid-only.
+            ItemStack cell = GameRegistry.findItemStack("ae2fc", "fluid_storage1", 1);
+            if (cell == null) cell = GameRegistry.findItemStack("ae2fc", "multi_fluid_storage1", 1);
+            if (cell == null) throw new IllegalStateException("Native AE2FC fluid cell is unavailable");
+            for (IAEStackType<?> type : types) {
+                final boolean available = AEApi.instance()
+                    .registries()
+                    .cell()
+                    .getCellInventory(cell, null, type) != null;
+                if (available != (type == InfinityStackTypes.FLUID_STACK_TYPE)) {
+                    throw new IllegalStateException("Expected fluid-only receiver, mismatched " + type.getId());
+                }
+            }
+            return cell;
+        }
+
         private void connectSecondReceiver() {
             final ItemStack receiver = fluidLast
                 ? GameRegistry.findItemStack("thaumicenergistics", "storage.essentia", 1)
-                : GTITItemList.InfinityFluidCell.get(1);
+                : fluidReceiver();
             if (receiver == null) throw new IllegalStateException("Native essentia cell is unavailable");
             drive.setInventorySlotContents(1, receiver);
             phase = 2;
