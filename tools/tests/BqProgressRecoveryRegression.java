@@ -41,7 +41,6 @@ public final class BqProgressRecoveryRegression {
 
     private static final long HIGH = 5139813699862659072L;
     private static final String ROOT = "assets/gtit/bqquests/";
-    private static final String MIAO_ROOT = ROOT + "miao/";
     private static final UUID MIAO_QUEST = new UUID(5569054221778550784L, 1);
     private static final UUID QUEST = new UUID(HIGH, 1);
     private static final String CURRENT_STAMP = "{\"version\":\"test-same\",\"definitionRevision\":1}";
@@ -79,12 +78,7 @@ public final class BqProgressRecoveryRegression {
             unrelated(FOREIGN, false);
             unrelated(FOREIGN, true);
             prunedOwned();
-            unknownRoot();
-            twoPackPass(false, false);
-            twoPackPass(false, true);
-            twoPackPass(true, false);
-            twoPackPass(true, true);
-            emptyMiaoPass();
+            mixedOwnershipRestart();
             missingStampRetained();
             malformedStampRetained();
             failedStampNonfatal();
@@ -96,7 +90,7 @@ public final class BqProgressRecoveryRegression {
             partialOnly("checkbox");
             partialOnly("retrieval");
             partialOnly("crafting");
-            check("server-start injection never broadcasts, including skip and empty MIAO passes",
+            check("server-start injection never broadcasts",
                 betterquesting.network.handlers.NetSettingSync.sends == 0
                     && betterquesting.network.handlers.NetQuestSync.sends == 0
                     && betterquesting.network.handlers.NetChapterSync.sends == 0);
@@ -120,13 +114,13 @@ public final class BqProgressRecoveryRegression {
         nativeDefaultReload(false);
         check(name + " definition really absent during defaults window", QuestDatabase.INSTANCE.get(QUEST) == null);
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " recovered completion and serialized claim", completeAndClaimed(current()));
         check(name + " recovered native checkbox progress", checkbox(current()).isComplete(PLAYER));
         check(name + " same-version stamp and all progress bytes unchanged", diskEquals(disk));
         QuestInstance same = current();
         same.resetUser(PLAYER, true);
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " second inject keeps same definition and newer live reset", current() == same && !same.isComplete(PLAYER));
         check(name + " second inject does not rewrite saved files", diskEquals(disk));
     }
@@ -142,7 +136,7 @@ public final class BqProgressRecoveryRegression {
         check("native per-player precedence " + perPlayerClaimed, claimed(current()) == perPlayerClaimed);
         nativeDefaultReload(false);
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check("recovery matches native per-player precedence " + perPlayerClaimed,
             current().isComplete(PLAYER) && claimed(current()) == perPlayerClaimed);
         check("precedence preserves saved files " + perPlayerClaimed, diskEquals(disk));
@@ -163,7 +157,7 @@ public final class BqProgressRecoveryRegression {
         if (refresh) writeWorld("gtit-injected.json", "{\"gtit\":\"older\",\"miao\":\"test-same\"}");
         Map<Path, byte[]> disk = snapshotProgressDisk();
         check(name + " native reload retained latest memory state", reset ? !live.isComplete(PLAYER) : claimed(live));
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " inject preserves exact live progress and identity",
             current() == live && before.equals(live.writeProgressToNBT(new NBTTagCompound(), null)));
         check(name + " progress files unchanged", diskEquals(disk));
@@ -186,7 +180,7 @@ public final class BqProgressRecoveryRegression {
         other = (QuestInstance) QuestDatabase.INSTANCE.get(id);
         NBTTagCompound before = other.writeProgressToNBT(new NBTTagCompound(), null);
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " owned recovery still works", completeAndClaimed(current()));
         check(name + " unrelated definition and live progress unchanged",
             QuestDatabase.INSTANCE.get(id) == other && before.equals(other.writeProgressToNBT(new NBTTagCompound(), null)));
@@ -202,7 +196,7 @@ public final class BqProgressRecoveryRegression {
         writeWorld("QuestProgress/ignore.txt", "untouched non-JSON file");
         writeWorld("QuestProgress/broken.json", "not valid JSON");
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check("valid per-player progress survives malformed sibling", completeAndClaimed(current()));
         check("foreign saved record does not create a definition", QuestDatabase.INSTANCE.get(FOREIGN) == null);
         check("malformed and unknown files are not rewritten or deleted", diskEquals(disk));
@@ -238,7 +232,7 @@ public final class BqProgressRecoveryRegression {
         NBTTagCompound before = retained.writeProgressToNBT(new NBTTagCompound(), null);
         if (refresh) writeWorld("gtit-injected.json", "{\"gtit\":\"older\",\"miao\":\"test-same\"}");
         Map<Path, byte[]> disk = snapshotProgressDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " missing listed quest is recovered", completeAndClaimed(current()));
         check(name + " different retained listed owned quest keeps exact live state", QuestDatabase.INSTANCE.get(retainedId) == retained
             && before.equals(retained.writeProgressToNBT(new NBTTagCompound(), null)));
@@ -254,82 +248,62 @@ public final class BqProgressRecoveryRegression {
         nativeLoadProgress();
         nativeDefaultReload(false);
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check("listed owned quest recovers while unlisted-owned quest is pruned", completeAndClaimed(current())
             && QuestDatabase.INSTANCE.get(UNLISTED) == null);
         check("pruning does not rewrite original progress files", diskEquals(disk));
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check("repeat pass never resurrects pruned owned progress", QuestDatabase.INSTANCE.get(UNLISTED) == null);
     }
 
-    private static void unknownRoot() throws Exception {
-        reset("unknown-root-no-recovery");
+    private static void mixedOwnershipRestart() throws Exception {
+        reset("mixed-ownership");
         seed(QUEST, true);
-        writeProgress(playerFile());
-        QuestDatabase.INSTANCE.clear();
-        write(work.resolve("resources/custom/index.json"),
-            new String(Files.readAllBytes(work.resolve("resources/" + ROOT + "index.json")), StandardCharsets.UTF_8));
-        Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject("custom/");
-        check("unknown root get-or-create is retained without broad fallback replay", current() != null
-            && !current().isComplete(PLAYER) && !checkbox(current()).isComplete(PLAYER));
-        check("unknown root neither stamps nor mutates progress files", diskEquals(disk));
-    }
-
-    /** Synthetic second pack proves each pass's newly-created allowlist is separate, in both orders. */
-    private static void twoPackPass(boolean miaoFirst, boolean resetFirst) throws Exception {
-        String name = "two-packs-miao-first-" + miaoFirst + "-reset-first-" + resetFirst;
-        reset(name);
-        writePackResources(MIAO_ROOT, MIAO_QUEST, "miao-");
-        seed(QUEST, false);
-        seed(MIAO_QUEST, false);
-        writeProgress("QuestProgress.json");
-        seed(QUEST, true);
+        seed(UNLISTED, true);
         seed(MIAO_QUEST, true);
+        seed(FOREIGN, true);
+        for (UUID id : new UUID[] { UNLISTED, MIAO_QUEST, FOREIGN }) {
+            QuestLine chapter = new QuestLine();
+            chapter.setProperty(NativeProps.NAME, "preserve " + id);
+            chapter.put(id, new QuestLineEntry(1, 1, 24, 24));
+            QuestLineDatabase.INSTANCE.put(id, chapter);
+        }
         writeProgress(playerFile());
-        QuestDatabase.INSTANCE.clear();
-        writeWorld("gtit-injected.json", "{\"gtit\":\"older\",\"miao\":\"older\",\"metadata\":{\"keep\":7}}");
-        Map<Path, byte[]> disk = snapshotProgressDisk();
-        String firstRoot = miaoFirst ? MIAO_ROOT : ROOT;
-        String secondRoot = miaoFirst ? ROOT : MIAO_ROOT;
-        UUID firstId = miaoFirst ? MIAO_QUEST : QUEST;
-        UUID secondId = miaoFirst ? QUEST : MIAO_QUEST;
-        BqQuestInjector.inject(firstRoot);
-        QuestInstance first = (QuestInstance) QuestDatabase.INSTANCE.get(firstId);
-        check(name + " first pack recovers and cannot create other pack", completeAndClaimed(first)
-            && QuestDatabase.INSTANCE.get(secondId) == null);
-        if (resetFirst) first.resetUser(PLAYER, true);
-        else first.setClaimed(PLAYER, 987); // Different native completion record from disk, not only a boolean.
-        NBTTagCompound latest = first.writeProgressToNBT(new NBTTagCompound(), null);
-        BqQuestInjector.inject(secondRoot);
-        check(name + " second pack recovers its own progress", completeAndClaimed((QuestInstance) QuestDatabase.INSTANCE.get(secondId)));
-        check(name + " second pass cannot overwrite first pack's latest memory", QuestDatabase.INSTANCE.get(firstId) == first
-            && latest.equals(first.writeProgressToNBT(new NBTTagCompound(), null)));
-        check(name + " all saved progress bytes unchanged", diskEquals(disk));
+        writeWorld("gtit-injected.json", "{\"gtit\":\"older\",\"miao\":\"retained\",\"metadata\":{\"keep\":7}}");
+        nativeSaveDefinitions();
+        BqQuestInjector.inject();
+        BqQuestInjector.verifyCommit();
+        check("mixed world cannot commit stale disk definitions", !stampCurrent());
+        check("mixed world removes only withdrawn GTIT quest and chapter",
+            QuestDatabase.INSTANCE.get(UNLISTED) == null && QuestLineDatabase.INSTANCE.get(UNLISTED) == null);
+        check("mixed world keeps current GTIT claim", completeAndClaimed(current()));
+        for (UUID id : new UUID[] { MIAO_QUEST, FOREIGN }) {
+            check("mixed world retains external claim and chapter " + id,
+                completeAndClaimed((QuestInstance) QuestDatabase.INSTANCE.get(id)) && QuestLineDatabase.INSTANCE.get(id) != null);
+        }
         saveDefinitionsAndVerify();
-        JsonObject stamp = readStamp();
-        check(name + " both keys and unknown metadata survive", stampCurrent()
-            && stamp.get("miao").getAsString().equals("test-same") && stamp.getAsJsonObject("metadata").get("keep").getAsInt() == 7);
-        writeResources();
-    }
-
-    private static void emptyMiaoPass() throws Exception {
-        reset("empty-miao");
-        seed(QUEST, false);
-        seed(MIAO_QUEST, true);
-        seed(FOREIGN, false);
-        writeProgress(playerFile());
-        current().setClaimed(PLAYER, 987);
-        QuestInstance foreign = (QuestInstance) QuestDatabase.INSTANCE.get(FOREIGN);
-        foreign.resetUser(PLAYER, true);
-        NBTTagCompound before = current().writeProgressToNBT(new NBTTagCompound(), null);
+        check("mixed world updates only verified GTIT key", stampCurrent()
+            && "retained".equals(readStamp().get("miao").getAsString())
+            && readStamp().getAsJsonObject("metadata").get("keep").getAsInt() == 7);
+        QuestDatabase.INSTANCE.clear();
+        QuestLineDatabase.INSTANCE.clear();
+        SaveLoadHandler.INSTANCE = new SaveLoadHandler();
+        String saved = new String(Files.readAllBytes(BQ_Settings.curWorldDir.toPath().resolve("QuestDatabase.json")),
+            StandardCharsets.UTF_8);
+        NBTTagCompound definitions = NBTConverter.JSONtoNBT_Object(
+            new com.google.gson.JsonParser().parse(saved).getAsJsonObject(), new NBTTagCompound(), true);
+        QuestDatabase.INSTANCE.readFromNBT(definitions.getTagList("questDatabase", 10), false);
+        QuestLineDatabase.INSTANCE.readFromNBT(definitions.getTagList("questLines", 10), false);
+        nativeLoadProgress();
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(MIAO_ROOT);
-        check("empty miao keeps newer GTIT claim and foreign reset", before.equals(current().writeProgressToNBT(new NBTTagCompound(), null))
-            && !foreign.isComplete(PLAYER));
-        check("empty miao still prunes only its own namespace", QuestDatabase.INSTANCE.get(MIAO_QUEST) == null
-            && QuestDatabase.INSTANCE.get(FOREIGN) == foreign);
-        check("empty miao does not rewrite progress or sibling stamp", diskEquals(disk));
+        BqQuestInjector.inject();
+        check("mixed restart preserves claim and cannot recreate withdrawn GTIT quest",
+            completeAndClaimed(current()) && QuestDatabase.INSTANCE.get(UNLISTED) == null);
+        for (UUID id : new UUID[] { MIAO_QUEST, FOREIGN }) {
+            check("mixed restart retains external claim and chapter " + id,
+                completeAndClaimed((QuestInstance) QuestDatabase.INSTANCE.get(id)) && QuestLineDatabase.INSTANCE.get(id) != null);
+        }
+        check("mixed restart does not rewrite stamps or progress", diskEquals(disk));
     }
 
     private static void missingStampRetained() throws Exception {
@@ -349,7 +323,7 @@ public final class BqProgressRecoveryRegression {
         if (stamp == null) Files.delete(BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json"));
         else writeWorld("gtit-injected.json", stamp);
         Map<Path, byte[]> disk = snapshotProgressDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " refresh keeps exact retained completion/claim/task state", latest.equals(current().writeProgressToNBT(new NBTTagCompound(), null)));
         check(name + " injection leaves saved progress unchanged", diskEquals(disk));
         saveDefinitionsAndVerify();
@@ -363,7 +337,7 @@ public final class BqProgressRecoveryRegression {
         Path stamp = BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json");
         Files.delete(stamp);
         write(stamp.resolve("keep.txt"), "preserve existing destination");
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check("failed stamp publication does not prevent quest injection", current() != null);
         nativeSaveDefinitions();
         Map<Path, byte[]> disk = snapshotDisk();
@@ -386,7 +360,7 @@ public final class BqProgressRecoveryRegression {
             QuestLineDatabase.INSTANCE.put(QUEST, line);
             nativeSaveDefinitions();
 
-            BqQuestInjector.inject(ROOT);
+            BqQuestInjector.inject();
             check(name + " legacy same-release string refreshes task, chapter copy and coordinates",
                 current() == live && "progress fixture".equals(live.getProperty(NativeProps.NAME))
                     && "fixture chapter".equals(line.getProperty(NativeProps.NAME))
@@ -420,7 +394,7 @@ public final class BqProgressRecoveryRegression {
             QuestDatabase.INSTANCE.readFromNBT(saved.getTagList("questDatabase", 10), false);
             QuestLineDatabase.INSTANCE.readFromNBT(saved.getTagList("questLines", 10), false);
             QuestLineDatabase.INSTANCE.get(QUEST).setProperty(NativeProps.DESC, "local editor intro");
-            BqQuestInjector.inject(ROOT);
+            BqQuestInjector.inject();
             check(name + " same revision after native reload keeps local chapter edits",
                 "local editor intro".equals(QuestLineDatabase.INSTANCE.get(QUEST).getProperty(NativeProps.DESC)));
         }
@@ -435,7 +409,7 @@ public final class BqProgressRecoveryRegression {
         reset("fresh");
         Files.delete(BQ_Settings.curWorldDir.toPath().resolve("gtit-injected.json"));
         Files.delete(BQ_Settings.curWorldDir.toPath()); // Actual missing BQ parent on a fresh world.
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check("fresh no-progress world creates quest without completion", current() != null && !current().isComplete(PLAYER));
         check("fresh no-progress world has no premature stamp", !stampCurrent());
         saveDefinitionsAndVerify();
@@ -485,7 +459,7 @@ public final class BqProgressRecoveryRegression {
         handler.addDirtyPlayers(alreadyDirty);
         nativeDefaultReload(false);
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " pre-existing dirty user remains queued", dirtyUsers.contains(alreadyDirty));
         check(name + " injection restores exact partial state without completing quest", partialState(family));
         check(name + " recovered partial-only user queued by known native envelope", dirtyUsers.contains(PLAYER));
@@ -526,7 +500,7 @@ public final class BqProgressRecoveryRegression {
         handler.addDirtyPlayers(alreadyDirty);
         nativeDefaultReload(false);
         Map<Path, byte[]> disk = snapshotDisk();
-        BqQuestInjector.inject(ROOT);
+        BqQuestInjector.inject();
         check(name + " completion and claim restored before save", completeAndClaimed(current()));
         check(name + " recovered user queued without replacing existing dirty set",
             dirtyUsers.contains(PLAYER) && dirtyUsers.contains(alreadyDirty));
@@ -685,33 +659,29 @@ public final class BqProgressRecoveryRegression {
     }
 
     private static void writeResources() throws Exception {
-        writePackResources(ROOT, QUEST, "");
-        write(work.resolve("resources/" + MIAO_ROOT + "index.json"), "{\"questLines\":[]}");
-    }
-
-    private static void writePackResources(String root, UUID questId, String prefix) throws Exception {
+        UUID questId = QUEST;
         Path resources = work.resolve("resources");
         long high = questId.getMostSignificantBits(), low = questId.getLeastSignificantBits();
         NBTTagCompound quest = definition().writeToNBT(new NBTTagCompound());
         NBTConverter.UuidValueType.QUEST.writeId(questId, quest);
-        write(resources.resolve(prefix + "quest.json"), NBTConverter.NBTtoJSON_Compound(quest, new JsonObject(), true).toString());
-        write(resources.resolve(prefix + "entry.json"), "{\"questIDHigh:4\":" + high + ",\"questIDLow:4\":" + low + "}");
+        write(resources.resolve("quest.json"), NBTConverter.NBTtoJSON_Compound(quest, new JsonObject(), true).toString());
+        write(resources.resolve("entry.json"), "{\"questIDHigh:4\":" + high + ",\"questIDLow:4\":" + low + "}");
         QuestLine chapter = new QuestLine();
         chapter.setProperty(NativeProps.NAME, "fixture chapter");
         chapter.setProperty(NativeProps.DESC, "fixture intro");
         NBTTagCompound chapterTag = chapter.writeToNBT(new NBTTagCompound());
         NBTConverter.UuidValueType.QUEST_LINE.writeId(new UUID(high, 1), chapterTag);
-        write(resources.resolve(prefix + "line.json"), NBTConverter.NBTtoJSON_Compound(chapterTag, new JsonObject(), true).toString());
+        write(resources.resolve("line.json"), NBTConverter.NBTtoJSON_Compound(chapterTag, new JsonObject(), true).toString());
         JsonObject entry = new JsonObject();
-        entry.addProperty("questFile", prefix + "quest.json");
-        entry.addProperty("entryFile", prefix + "entry.json");
+        entry.addProperty("questFile", "quest.json");
+        entry.addProperty("entryFile", "entry.json");
         JsonArray entries = new JsonArray(); entries.add(entry);
         JsonObject line = new JsonObject();
         line.addProperty("idHigh", high); line.addProperty("idLow", 1); line.addProperty("orderIndex", 900);
-        line.addProperty("lineFile", prefix + "line.json"); line.add("entries", entries);
+        line.addProperty("lineFile", "line.json"); line.add("entries", entries);
         JsonArray lines = new JsonArray(); lines.add(line);
         JsonObject index = new JsonObject(); index.add("questLines", lines);
-        write(resources.resolve(root + "index.json"), index.toString());
+        write(resources.resolve(ROOT + "index.json"), index.toString());
     }
 
     private static void check(String name, boolean passed) {

@@ -14,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,7 +31,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 import com.miaokatze.gtit.Tags;
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.miaokatzecore.api.bq.QuestDefinitionPreflight;
@@ -55,59 +53,23 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /**
- * BetterQuesting 运行时任务注入器（E4a，自 GTSWN 同名范本移植；T1 增补版本感知刷新与剪枝）。
- * <p>
- * 本 mod 内全部 betterquesting 类型引用都收敛在这一个类中，
- * 且只在 {@link BqCompat#isBqLoaded()} 为 true 时才会被类加载
- * （BQ 缺席环境下本类永不加载，无需 @Optional 字节码剥离）。
- * <p>
- * 挂载点：CommonProxy.serverStarted（FMLServerStartedEvent）。整波 ServerStarting——含 BQ default load
- * 与任何第三方（如 dreamcraft "Modpack has been updated"）整库重载——结束后、tick 循环与任何玩家登录
- * 之前执行；BQ 全源码零 FMLServerStartedEvent 订阅，该时点无清库者（规范.md §6 条款 1/11）。
- * 
- * @Mod after:betterquesting 仅保留纯排序语义。
- *      <p>
- *      与 GTSWN 范本的差异：资产根目录参数化（{@link #inject(String)}），
- *      支持 GTIT 自身包与 MIAO-GTNH 综合包两个资产根；世界侧版本戳为
- *      单文件双键（{@value #STAMP_FILE_NAME} 的 "gtit"/"miao" 键）按包独立对账；
- *      剪枝从线内范围放宽为按包 questIDHigh 常量的数据库级范围，任务线本体同口径剪枝
- *      （removeQuest 只摘条目不移线，BQ 3.8.72 已核）；
- *      index.json 缺失或资产不存在时 info 日志 + 静默返回
- *      （并行内容编辑尚未就位资源时零报错降级）。
- *      <p>
- *      流程（照抄 BQ 官方装载路径 QuestCommandDefaults.load 的同构形状）：
- *      <ol>
- *      <li>读 &lt;assetRoot&gt;/index.json 清单（规避 1.7.10 jar 目录枚举）</li>
- *      <li>逐文件 Gson 解析 → NBTConverter.JSONtoNBT_Object(format=true)</li>
- *      <li>任务与任务线幂等 get-or-create 装载（get(id)==null 才 new + readFromNBT；
- *      已存在且本包版本戳对账失败时走定义刷新：进度快照 → 重读定义整体替换 →
- *      merge 回填，完成/领取状态保留，挂线坐标用新条目覆盖）</li>
- *      <li>QuestLineEntry 挂线（未挂才 put）与 QuestLineDatabase.setOrderIndex</li>
- *      <li>前排有序：按 gtsr→gtswn→gtit 常量表对库内存在线依序 setOrderIndex（幂等收敛，禁 setOrderedEntries）</li>
- *      <li>剪枝（无条件执行，与版本无关）：任务数据库中属于该包（questIDHigh == 包常量）
- *      但不在 index.json 清单内的任务，摘线并移出数据库——删除自动传播到所有世界</li>
- *      <li>进度回填：只回填本次实际重建的已识别包内任务；保留已有任务的权威内存进度，
- *      旧版汇总先 merge=false、逐玩家后 merge=true，并合并原生 dirty-player 集合</li>
- *      <li>版本戳按包写回（原生 BQ 保存并验证自有定义后）；失败保留待确认状态</li>
- *      <li>标记定义需要保存；远程玩家由 BQ 原生登录同步接收定义与进度</li>
- *      </ol>
+ * Inject only GTIT definitions after BQ and any other ServerStarting database reloads.
+ * Restore progress only for reconstructed quests; a live quest is authoritative.
+ * Commit the GTIT stamp after native BQ save, without broadcasting the whole book.
  */
 public final class BqQuestInjector {
 
-    /** GTIT 自身包身份（questIdHigh 与 assets/gtit/bqquests/index.json 的 questLines[].idHigh 一致） */
-    private static final PackSpec PACK_GTIT = new PackSpec("gtit", 5139813699862659072L);
-
-    /** MIAO-GTNH 综合包身份（questIdHigh 与 assets/gtit/bqquests/miao/index.json 的 questLines[].idHigh 一致） */
-    private static final PackSpec PACK_MIAO = new PackSpec("miao", 5569054221778550784L);
+    private static final String ASSET_ROOT = "assets/gtit/bqquests/";
+    private static final long QUEST_HIGH = 5139813699862659072L;
+    private static final String STAMP_KEY = "gtit";
 
     /** 前排有序表（规范.md §6 条款 10，2026-09-07 拍板）：gtsr→gtswn→gtit 依序占据任务书前排槽位 */
     private static final long[] FRONT_ROW_LINE_HIGH = { 0x4754535200000000L, 0x4754574E00000000L, 0x4754495400000000L };
 
-    /** 世界侧版本戳文件名（位于 BQ_Settings.curWorldDir 下），双键 {"gtit":...,"miao":...} 各包独立对账 */
     private static final String STAMP_FILE_NAME = "gtit-injected.json";
     private static final int DEFINITION_REVISION = 1;
 
-    private static final Map<PackSpec, ExpectedDefinitions> PENDING_STAMPS = new HashMap<>();
+    private static ExpectedDefinitions pending;
     private static File pendingWorld;
     private static boolean verifierRegistered;
 
@@ -129,7 +91,7 @@ public final class BqQuestInjector {
     }
 
     static void verifyCommit() {
-        if (PENDING_STAMPS.isEmpty() || pendingWorld == null || !pendingWorld.equals(BQ_Settings.curWorldDir)) return;
+        if (pending == null || pendingWorld == null || !pendingWorld.equals(BQ_Settings.curWorldDir)) return;
         File database = new File(pendingWorld, "QuestDatabase.json");
         try (Reader reader = Files.newBufferedReader(database.toPath(), StandardCharsets.UTF_8)) {
             NBTTagCompound disk = NBTConverter.JSONtoNBT_Object(
@@ -143,17 +105,11 @@ public final class BqQuestInjector {
             }
             NBTTagList liveQuests = QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
             NBTTagList liveLines = QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
-            Iterator<Map.Entry<PackSpec, ExpectedDefinitions>> pending = PENDING_STAMPS.entrySet()
-                .iterator();
-            while (pending.hasNext()) {
-                Map.Entry<PackSpec, ExpectedDefinitions> entry = pending.next();
-                PackSpec pack = entry.getKey();
-                if (matchesDefinitions(disk, liveQuests, liveLines, pack, entry.getValue())) {
-                    if (writeStamp(pack)) pending.remove();
-                } else {
-                    SaveLoadHandler.INSTANCE.markDirty();
-                    GTInterestingThing.LOG.warn("[GTIT-BQ] 定义尚未落盘，下次保存继续核对: {}", pack.stampKey);
-                }
+            if (matchesDefinitions(disk, liveQuests, liveLines, pending)) {
+                if (writeStamp()) pending = null;
+            } else {
+                SaveLoadHandler.INSTANCE.markDirty();
+                GTInterestingThing.LOG.warn("[GTIT-BQ] 定义尚未落盘，下次保存继续核对");
             }
         } catch (Exception failure) {
             SaveLoadHandler.INSTANCE.markDirty();
@@ -162,58 +118,41 @@ public final class BqQuestInjector {
     }
 
     private static boolean matchesDefinitions(NBTTagCompound disk, NBTTagList liveQuests, NBTTagList liveLines,
-        PackSpec pack, ExpectedDefinitions expected) {
+        ExpectedDefinitions expected) {
         NBTConverter.UuidValueType quest = NBTConverter.UuidValueType.QUEST;
         NBTConverter.UuidValueType line = NBTConverter.UuidValueType.QUEST_LINE;
-        Map<UUID, NBTTagCompound> quests = ownedDefinitions(liveQuests, quest, pack);
-        Map<UUID, NBTTagCompound> lines = ownedDefinitions(liveLines, line, pack);
+        Map<UUID, NBTTagCompound> quests = ownedDefinitions(liveQuests, quest);
+        Map<UUID, NBTTagCompound> lines = ownedDefinitions(liveLines, line);
         return expected.quests.equals(quests.keySet()) && expected.lines.equals(lines.keySet())
-            && quests.equals(ownedDefinitions((NBTTagList) disk.getTag("questDatabase"), quest, pack))
-            && lines.equals(ownedDefinitions((NBTTagList) disk.getTag("questLines"), line, pack));
+            && quests.equals(ownedDefinitions((NBTTagList) disk.getTag("questDatabase"), quest))
+            && lines.equals(ownedDefinitions((NBTTagList) disk.getTag("questLines"), line));
     }
 
-    private static Map<UUID, NBTTagCompound> ownedDefinitions(NBTTagList tags, NBTConverter.UuidValueType type,
-        PackSpec pack) {
+    private static Map<UUID, NBTTagCompound> ownedDefinitions(NBTTagList tags, NBTConverter.UuidValueType type) {
         Map<UUID, NBTTagCompound> definitions = new HashMap<>();
         for (int i = 0; i < tags.tagCount(); i++) {
             NBTTagCompound tag = tags.getCompoundTagAt(i);
             UUID id = type.tryReadId(tag)
                 .orElseThrow(() -> new IllegalStateException("Missing native BQ UUID"));
-            if (id.getMostSignificantBits() == pack.questIdHigh && definitions.put(id, tag) != null) {
+            if (id.getMostSignificantBits() == QUEST_HIGH && definitions.put(id, tag) != null) {
                 throw new IllegalStateException("Duplicate native BQ definition: " + id);
             }
         }
         return definitions;
     }
 
-    /**
-     * 任务注入入口（serverStarted，整波 ServerStarting 结束后）。
-     * <p>
-     * 双哨兵加固：BqCompat 探测标志 + Loader.isModLoaded 二次确认；
-     * {@code BQ_Settings.curWorldDir != null} 表示 BQ 已完成世界装载流程，
-     * 任何一项不满足即静默返回（BQ 缺席环境零副作用）。
-     * 整体 try-catch 兜底：注入失败不影响 GTIT 主功能。
-     *
-     * @param assetRoot jar 内资产根目录（必须以 / 结尾，如 {@code assets/gtit/bqquests/}），
-     *                  其下需存在 index.json 清单；须与 {@link #resolvePack(String)} 可识别的根一致，
-     *                  否则版本戳/定义刷新/剪枝降级跳过（仅保留 get-or-create 装载）
-     */
-    public static void inject(String assetRoot) {
+    static void inject() {
         if (!BqCompat.isBqLoaded() || !Loader.isModLoaded("betterquesting")) {
             return;
         }
         if (BQ_Settings.curWorldDir == null) {
-            GTInterestingThing.LOG.warn("[GTIT-BQ] curWorldDir 未就绪（BQ 世界装载未完成），跳过本次任务注入: {}", assetRoot);
+            GTInterestingThing.LOG.warn("[GTIT-BQ] curWorldDir 未就绪（BQ 世界装载未完成），跳过本次任务注入: {}", ASSET_ROOT);
             return;
         }
-        if (!BQ_Settings.curWorldDir.equals(pendingWorld)) {
-            PENDING_STAMPS.clear();
-            pendingWorld = BQ_Settings.curWorldDir;
-        }
-        PackSpec pack = resolvePack(assetRoot);
-        if (pack != null) PENDING_STAMPS.remove(pack);
+        pendingWorld = BQ_Settings.curWorldDir;
+        pending = null;
         try {
-            String indexResource = assetRoot + "index.json";
+            String indexResource = ASSET_ROOT + "index.json";
             JsonObject index = readJsonResource(indexResource);
             if (index == null) {
                 // 资产尚未由内容编辑就位（或包未随版本发布）——info 级静默降级，不算错误
@@ -227,15 +166,8 @@ public final class BqQuestInjector {
             }
             // Missing/corrupt resources are not deletions. Validate the entire pack before replacing
             // any live definitions, pruning owned quests, or writing a successful version stamp.
-            Map<String, NBTTagCompound> resources = prepareResources(
-                lines,
-                BqQuestInjector::readNbtResource,
-                pack == null ? null : pack.questIdHigh);
-            if (pack == null) {
-                GTInterestingThing.LOG.warn("[GTIT-BQ] 无法识别任务包身份，版本戳/定义刷新/剪枝本次跳过: {}", assetRoot);
-            }
-            // 版本戳对账（按包）：该包戳缺失或版本不一致（含老世界无戳）→ 刷新全部已存在任务的定义与挂线坐标
-            boolean refresh = pack != null && isDefinitionRefreshNeeded(pack);
+            Map<String, NBTTagCompound> resources = prepareResources(lines, BqQuestInjector::readNbtResource);
+            boolean refresh = isDefinitionRefreshNeeded();
             int questCount = 0;
             int refreshedCount = 0;
             int skippedCount = 0;
@@ -250,24 +182,18 @@ public final class BqQuestInjector {
                     expected,
                     expectedLines,
                     resources,
-                    pack,
                     recreatedOwnedQuests);
                 questCount += r[0];
                 refreshedCount += r[1];
                 skippedCount += r[2];
             }
-            int prunedCount = 0;
-            int prunedLineCount = 0;
-            if (pack != null) {
-                // 剪枝（无条件执行，与版本无关）：属于该包但清单中已删除的任务，摘线并移出任务数据库
-                prunedCount = pruneDeletedQuests(pack, expected);
-                prunedLineCount = pruneDeletedQuestLines(pack, expectedLines);
-            }
+            int prunedCount = pruneDeletedQuests(expected);
+            int prunedLineCount = pruneDeletedQuestLines(expectedLines);
             QuestProgressRecovery.Summary recovery = QuestProgressRecovery
                 .restore(BQ_Settings.curWorldDir, recreatedOwnedQuests);
             GTInterestingThing.LOG.info("[BQ] Progress recovery: {}", recovery);
             int orderFixedCount = applyFrontRowOrdering();
-            if (refresh) PENDING_STAMPS.put(pack, new ExpectedDefinitions(expected, expectedLines));
+            if (refresh) pending = new ExpectedDefinitions(expected, expectedLines);
             // 启动时不排队广播：迟到的全书定义包会清空单机共享任务库的进度。
             // 本机直接共享数据库，远程玩家由 BQ 原生登录同步接收定义与进度。
             SaveLoadHandler.INSTANCE.markDirty();
@@ -281,29 +207,24 @@ public final class BqQuestInjector {
                 prunedCount,
                 prunedLineCount,
                 orderFixedCount,
-                assetRoot);
+                ASSET_ROOT);
         } catch (Throwable t) {
-            GTInterestingThing.LOG.error("[GTIT-BQ] 任务注入失败（不影响 GTIT 主功能）: " + assetRoot, t);
+            GTInterestingThing.LOG.error("[GTIT-BQ] 任务注入失败（不影响 GTIT 主功能）: " + ASSET_ROOT, t);
         }
     }
 
-    /** Read once before mutation; an explicitly empty manifest remains a valid pack-removal request. */
     static Map<String, NBTTagCompound> prepareResources(JsonArray lines, Function<String, NBTTagCompound> reader) {
-        return prepareResources(lines, reader, null);
-    }
-
-    static Map<String, NBTTagCompound> prepareResources(JsonArray lines, Function<String, NBTTagCompound> reader,
-        Long ownedHigh) {
+        if (lines.size() == 0) throw new IllegalStateException("GTIT quest manifest must not be empty");
         // Pack ownership belongs to GTIT, while syntax and detached native parsing are shared.
         for (JsonElement element : lines) {
             JsonObject line = element.getAsJsonObject();
-            requireOwned(new UUID(requireLong(line, "idHigh"), requireLong(line, "idLow")), ownedHigh);
+            requireOwned(new UUID(requireLong(line, "idHigh"), requireLong(line, "idLow")));
         }
         return QuestPackPreflight.prepareResources(lines, path -> {
             NBTTagCompound tag = reader.apply(path);
             if (tag != null) {
-                if (tag.hasKey("questIDHigh")) requireOwned(requireId(tag, "questID"), ownedHigh);
-                if (tag.hasKey("questLineIDHigh")) requireOwned(requireId(tag, "questLineID"), ownedHigh);
+                if (tag.hasKey("questIDHigh")) requireOwned(requireId(tag, "questID"));
+                if (tag.hasKey("questLineIDHigh")) requireOwned(requireId(tag, "questLineID"));
             }
             return tag;
         });
@@ -330,14 +251,14 @@ public final class BqQuestInjector {
         return new UUID(tag.getLong(prefix + "High"), tag.getLong(prefix + "Low"));
     }
 
-    private static void requireOwned(UUID id, Long ownedHigh) {
-        if (ownedHigh != null && id.getMostSignificantBits() != ownedHigh.longValue()) {
+    private static void requireOwned(UUID id) {
+        if (id.getMostSignificantBits() != QUEST_HIGH) {
             throw new IllegalStateException("BQ pack references a foreign definition: " + id);
         }
     }
 
     private static int[] loadQuestLine(JsonObject lineSpec, boolean refresh, Set<UUID> expected,
-        Set<UUID> expectedLines, Map<String, NBTTagCompound> resources, PackSpec pack, Set<UUID> recreatedOwnedQuests) {
+        Set<UUID> expectedLines, Map<String, NBTTagCompound> resources, Set<UUID> recreatedOwnedQuests) {
         UUID lineId = new UUID(
             lineSpec.get("idHigh")
                 .getAsLong(),
@@ -384,10 +305,7 @@ public final class BqQuestInjector {
                 IQuest quest = new QuestInstance();
                 quest.readFromNBT(questTag);
                 QuestDatabase.INSTANCE.put(questId, quest);
-                // Unknown roots remain get-or-create only: never replay disk into an unowned namespace.
-                if (pack != null && questId.getMostSignificantBits() == pack.questIdHigh) {
-                    recreatedOwnedQuests.add(questId);
-                }
+                recreatedOwnedQuests.add(questId);
                 created++;
             } else if (refresh) {
                 // 版本升级：重读定义（名称/描述/前置/奖励/任务整体替换），玩家进度按快照回填保留
@@ -441,21 +359,21 @@ public final class BqQuestInjector {
      * 再移出任务数据库（进度文件残留无害，进度回放只更新库内任务）。
      * <p>
      * 与 GTSWN 范本的差异：GTSWN 为线内剪枝（只处理本线已挂条目），此处放宽为
-     * 按 {@link PackSpec#questIdHigh} 的数据库级剪枝，可覆盖未挂线/挂错线的遗留任务。
+     * 按 {@link #QUEST_HIGH} 的数据库级剪枝，可覆盖未挂线/挂错线的遗留任务。
      *
      * @return 本次剪枝删除的任务数
      */
-    private static int pruneDeletedQuests(PackSpec pack, Set<UUID> expected) {
+    private static int pruneDeletedQuests(Set<UUID> expected) {
         List<UUID> stale = QuestDatabase.INSTANCE.orderedEntries()
             .map(Map.Entry::getKey)
-            .filter(id -> id.getMostSignificantBits() == pack.questIdHigh && !expected.contains(id))
+            .filter(id -> id.getMostSignificantBits() == QUEST_HIGH && !expected.contains(id))
             .collect(Collectors.toList());
         for (UUID id : stale) {
             QuestLineDatabase.INSTANCE.removeQuest(id);
             QuestDatabase.INSTANCE.remove(id);
         }
         if (!stale.isEmpty()) {
-            GTInterestingThing.LOG.info("[GTIT-BQ] 包 {} 清理已删除任务 {} 个: {}", pack.stampKey, stale.size(), stale);
+            GTInterestingThing.LOG.info("[GTIT-BQ] 包 {} 清理已删除任务 {} 个: {}", STAMP_KEY, stale.size(), stale);
         }
         return stale.size();
     }
@@ -466,17 +384,16 @@ public final class BqQuestInjector {
      *
      * @return 本次剪枝删除的任务线数量
      */
-    private static int pruneDeletedQuestLines(PackSpec pack, Set<UUID> expectedLines) {
+    private static int pruneDeletedQuestLines(Set<UUID> expectedLines) {
         List<UUID> staleLines = QuestLineDatabase.INSTANCE.orderedEntries()
             .map(Map.Entry::getKey)
-            .filter(id -> id.getMostSignificantBits() == pack.questIdHigh && !expectedLines.contains(id))
+            .filter(id -> id.getMostSignificantBits() == QUEST_HIGH && !expectedLines.contains(id))
             .collect(Collectors.toList());
         for (UUID lineId : staleLines) {
             QuestLineDatabase.INSTANCE.remove(lineId);
         }
         if (!staleLines.isEmpty()) {
-            GTInterestingThing.LOG
-                .info("[GTIT-BQ] 包 {} 清理已删除任务线 {} 条: {}", pack.stampKey, staleLines.size(), staleLines);
+            GTInterestingThing.LOG.info("[GTIT-BQ] 包 {} 清理已删除任务线 {} 条: {}", STAMP_KEY, staleLines.size(), staleLines);
         }
         return staleLines.size();
     }
@@ -510,30 +427,11 @@ public final class BqQuestInjector {
         return applied;
     }
 
-    /**
-     * 按资产根解析包身份（世界侧版本戳键 + 剪枝用 questIDHigh 常量）。
-     * 取值与 {@code MiaoGtnhHost.GTIT_PACK_ROOT}/{@code MIAO_PACK_ROOT} 对齐；
-     * 未知资产根返回 null——调用方按 get-or-create 降级并跳过戳/刷新/剪枝（warn 可见）。
-     */
-    private static PackSpec resolvePack(String assetRoot) {
-        if ("assets/gtit/bqquests/miao/".equals(assetRoot)) {
-            return PACK_MIAO;
-        }
-        if ("assets/gtit/bqquests/".equals(assetRoot)) {
-            return PACK_GTIT;
-        }
-        return null;
-    }
-
-    /**
-     * 版本戳判定（按包）：世界目录缺少版本戳文件、缺该包键或键值与当前构建
-     * {@link Tags#VERSION} 不同时返回 true。GTIT 还核对定义修订，历史字符串待升级一次。
-     */
-    private static boolean isDefinitionRefreshNeeded(PackSpec pack) {
+    /** Historical string stamps lack a definition revision and require one refresh. */
+    private static boolean isDefinitionRefreshNeeded() {
         JsonObject root = readStampFile();
-        JsonElement stamp = root == null ? null : root.get(pack.stampKey);
+        JsonElement stamp = root == null ? null : root.get(STAMP_KEY);
         if (stamp == null) return true;
-        if (pack != PACK_GTIT) return !currentVersion(stamp);
         if (!stamp.isJsonObject()) return true;
         JsonObject gtit = stamp.getAsJsonObject();
         JsonElement revision = gtit.get("definitionRevision");
@@ -572,21 +470,14 @@ public final class BqQuestInjector {
         }
     }
 
-    /**
-     * 写入世界侧版本戳（双键读改写：只更新本包键，保留另一包键）。
-     * 失败仅告警不阻断；旧戳不截断，下次启动重试定义刷新。
-     */
-    private static boolean writeStamp(PackSpec pack) {
+    /** Preserve all keys outside GTIT, even if they are not recognized by this version. */
+    private static boolean writeStamp() {
         File f = new File(pendingWorld, STAMP_FILE_NAME);
         try {
-            JsonElement version = new JsonPrimitive(Tags.VERSION);
-            if (pack == PACK_GTIT) {
-                JsonObject stamp = new JsonObject();
-                stamp.add("version", version);
-                stamp.addProperty("definitionRevision", DEFINITION_REVISION);
-                version = stamp;
-            }
-            BqStampFile.update(f, pack.stampKey, version);
+            JsonObject stamp = new JsonObject();
+            stamp.addProperty("version", Tags.VERSION);
+            stamp.addProperty("definitionRevision", DEFINITION_REVISION);
+            BqStampFile.update(f, STAMP_KEY, stamp);
             return true;
         } catch (Exception e) {
             GTInterestingThing.LOG.warn("[GTIT-BQ] 版本戳写入失败（下次启动可能重复刷新一次定义）", e);
@@ -635,21 +526,6 @@ public final class BqQuestInjector {
         } catch (Exception e) {
             GTInterestingThing.LOG.error("[GTIT-BQ] 资源 JSON 解析失败: {}", path, e);
             return null;
-        }
-    }
-
-    /**
-     * 单包身份：世界侧版本戳键名 + 该包全部任务共用的 questIDHigh 常量（剪枝判据，
-     * 即 index.json questLines[].idHigh——任务 UUID 与任务线 UUID 共用同一 high 位）。
-     */
-    private static final class PackSpec {
-
-        final String stampKey;
-        final long questIdHigh;
-
-        PackSpec(String stampKey, long questIdHigh) {
-            this.stampKey = stampKey;
-            this.questIdHigh = questIdHigh;
         }
     }
 

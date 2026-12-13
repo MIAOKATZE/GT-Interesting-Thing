@@ -53,7 +53,9 @@ public final class BqQuestPackTest {
         cases.put("missing quest fails closed", () -> missing("quest"));
         cases.put("missing entry fails closed", () -> missing("entry"));
         cases.put("invalid later manifest entry fails closed", BqQuestPackTest::invalidEntry);
-        cases.put("explicit empty pack remains valid", BqQuestPackTest::emptyPack);
+        cases.put(
+            "empty GTIT manifest cannot prune the entire pack",
+            () -> rejected(() -> BqQuestInjector.prepareResources(new JsonArray(), path -> tag())));
         cases.put(
             "missing quest identity cannot silently become zero",
             () -> invalidNbt("quest", n -> n.removeTag("questIDLow")));
@@ -75,10 +77,7 @@ public final class BqQuestPackTest {
         cases.put(
             "fractional and overflowing JSON resource IDs are rejected before NBT conversion",
             BqQuestPackTest::invalidResourceNumber);
-        cases.put(
-            "all shipped pack identities and intentional empty pack pass preflight",
-            BqQuestPackTest::shippedPacks);
-        cases.put("unrecognized pack roots retain arbitrary UUID namespaces", BqQuestPackTest::customPack);
+        cases.put("shipped GTIT identities pass preflight", BqQuestPackTest::shippedPack);
         cases.put("nested malformed prerequisite rejected before live refresh", BqQuestPackTest::invalidPrerequisite);
         cases.put(
             "nested JSON UUID type aliases rejected before NBT conversion",
@@ -193,22 +192,12 @@ public final class BqQuestPackTest {
         require(rejected, "malformed later manifest entry must not reach live definition replacement");
     }
 
-    private static void emptyPack() {
-        require(
-            BqQuestInjector
-                .prepareResources(
-                    new JsonArray(),
-                    path -> { throw new AssertionError("empty pack must not request resources"); })
-                .isEmpty(),
-            "empty manifest is the intentional removal sentinel");
-    }
-
     private static void invalidNbt(String target, Consumer<NBTTagCompound> corrupt) {
         rejected(() -> BqQuestInjector.prepareResources(lines(), path -> {
             NBTTagCompound tag = tag();
             if (target.equals(path)) corrupt.accept(tag);
             return tag;
-        }, 0x4754495400000000L));
+        }));
     }
 
     private static void duplicateQuest() {
@@ -250,17 +239,15 @@ public final class BqQuestPackTest {
                 .getAsJsonObject());
     }
 
-    private static void shippedPacks() {
-        for (String root : Arrays.asList("assets/gtit/bqquests/", "assets/gtit/bqquests/miao/")) {
-            JsonObject index = resource(root + "index.json");
-            Map<String, NBTTagCompound> prepared = BqQuestInjector
-                .prepareResources(index.getAsJsonArray("questLines"), path -> {
-                    JsonObject json = resource(path);
-                    BqQuestInjector.validateResourceIds(json);
-                    return NBTConverter.JSONtoNBT_Object(json, new NBTTagCompound(), true);
-                }, root.contains("/miao/") ? 5569054221778550784L : 5139813699862659072L);
-            require(prepared.isEmpty() == root.contains("/miao/"), "shipped nonempty/empty pack contract changed");
-        }
+    private static void shippedPack() {
+        JsonObject index = resource("assets/gtit/bqquests/index.json");
+        Map<String, NBTTagCompound> prepared = BqQuestInjector
+            .prepareResources(index.getAsJsonArray("questLines"), path -> {
+                JsonObject json = resource(path);
+                BqQuestInjector.validateResourceIds(json);
+                return NBTConverter.JSONtoNBT_Object(json, new NBTTagCompound(), true);
+            });
+        require(!prepared.isEmpty(), "missing shipped GTIT definitions");
     }
 
     private static JsonObject resource(String path) {
@@ -273,15 +260,6 @@ public final class BqQuestPackTest {
         } catch (Exception e) {
             throw new AssertionError(path, e);
         }
-    }
-
-    private static void customPack() {
-        require(BqQuestInjector.prepareResources(lines(), path -> {
-            NBTTagCompound tag = tag();
-            if (!"line".equals(path)) tag.setLong("questIDHigh", 12345);
-            return tag;
-        })
-            .size() == 3, "unknown pack roots must not inherit GTIT/MIAO ownership restrictions");
     }
 
     private static void rejected(Runnable action) {

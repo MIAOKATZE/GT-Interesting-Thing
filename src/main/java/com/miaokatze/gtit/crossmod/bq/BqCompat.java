@@ -8,7 +8,7 @@ import com.miaokatze.gtit.main.GTInterestingThing;
 /**
  * BetterQuesting 可选集成探测类（E4a 任务注入）。
  * <p>
- * 仅负责 preInit 阶段的 BQ 存在性探测与标志位维护。
+ * preInit 探测 BQ；在其默认任务装载完成后注入 GTIT。
  * 本类不得 import 或以任何形式静态引用 betterquesting 类型：
  * BQ 缺席时本类必须能安全加载（探测走 {@link Class#forName} 反射），
  * 所有 BQ 类型引用一律收敛到 {@link BqQuestInjector}，且只在
@@ -45,5 +45,11 @@ public final class BqCompat {
      */
     public static boolean isBqLoaded() {
         return bqLoaded;
+    }
+
+    public static void onServerStarted() {
+        if (!isBqLoaded()) return;
+        BqQuestInjector.registerCommitVerifier();
+        BqQuestInjector.inject();
     }
 }
