@@ -32,9 +32,14 @@ public class NekoTradeHistory {
     private boolean notificationQueued = false;
 
     private Runnable notificationChanged;
+    private Runnable persistenceChanged;
     private long revision;
 
     public NekoTradeHistory() {}
+
+    synchronized void observePersistence(Runnable listener) {
+        persistenceChanged = listener;
+    }
 
     synchronized void observeNotification(Runnable listener) {
         notificationChanged = listener;
@@ -59,6 +64,7 @@ public class NekoTradeHistory {
 
     private void changed(boolean previouslyQueued) {
         revision++;
+        if (persistenceChanged != null) persistenceChanged.run();
         if ((previouslyQueued || notificationQueued) && notificationChanged != null) notificationChanged.run();
     }
 
@@ -138,6 +144,7 @@ public class NekoTradeHistory {
             successor.reset();
             return;
         }
+        if (lastTradeTime == -1 && tradeCount == 0 && cooldownTradeCount == 0 && !notificationQueued) return;
         lastTradeTime = -1;
         tradeCount = 0;
         cooldownTradeCount = 0;
@@ -177,6 +184,9 @@ public class NekoTradeHistory {
                 successor.copyFrom(snapshot);
                 return;
             }
+            if (lastTradeTime == snapshot.lastTradeTime && tradeCount == snapshot.tradeCount
+                && cooldownTradeCount == snapshot.cooldownTradeCount
+                && notificationQueued == snapshot.notificationQueued) return;
             lastTradeTime = snapshot.lastTradeTime;
             tradeCount = snapshot.tradeCount;
             cooldownTradeCount = snapshot.cooldownTradeCount;
@@ -221,6 +231,7 @@ public class NekoTradeHistory {
                     successor = target;
                     changed(true);
                     notificationChanged = null;
+                    persistenceChanged = null;
                 }
             }
         }
@@ -280,6 +291,9 @@ public class NekoTradeHistory {
         if (nbt.hasKey("notificationQueued") && !nbt.hasKey("notificationQueued", 1)) {
             throw new IllegalArgumentException("Invalid history notification marker");
         }
+        if (lastTradeTime == time && tradeCount == count
+            && cooldownTradeCount == cooldownCount
+            && notificationQueued == nbt.getBoolean("notificationQueued")) return;
         lastTradeTime = time;
         tradeCount = count;
         cooldownTradeCount = cooldownCount;
@@ -313,6 +327,14 @@ public class NekoTradeHistory {
     public synchronized void setNotificationQueued(boolean queued) {
         if (successor != null) {
             successor.setNotificationQueued(queued);
+            return;
+        }
+        if (notificationQueued == queued) {
+            // A callback can renew the marker while an older delivery is in progress.
+            if (queued) {
+                revision++;
+                if (notificationChanged != null) notificationChanged.run();
+            }
             return;
         }
         boolean previous = notificationQueued;

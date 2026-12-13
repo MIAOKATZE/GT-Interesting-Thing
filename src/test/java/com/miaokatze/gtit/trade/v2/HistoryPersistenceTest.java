@@ -108,6 +108,11 @@ public final class HistoryPersistenceTest {
         cases.put("repeatedMovementNeverReopensOnce", HistoryPersistenceTest::repeatedMovementNeverReopensOnce);
         cases.put("historyCountersNeverWrap", HistoryPersistenceTest::historyCountersNeverWrap);
         cases.put("teamLoadIsTransactional", HistoryPersistenceTest::teamLoadIsTransactional);
+        cases.put("periodicChangedOwners", () -> isolated(HistoryPersistenceTest::periodicChangedOwners));
+        cases.put("periodicRetryAndIsolation", () -> isolated(HistoryPersistenceTest::periodicRetryAndIsolation));
+        cases.put(
+            "snapshotCannotClearNewerWrite",
+            () -> isolated(HistoryPersistenceTest::snapshotCannotClearNewerWrite));
         TestRunner.run(HistoryPersistenceTest.class, cases);
     }
 
@@ -599,6 +604,148 @@ public final class HistoryPersistenceTest {
             captured.writeToNBT()
                 .getLong("tradeCount"),
             "consumed source serializes no duplicated history");
+    }
+
+    private static void periodicChangedOwners(NekoHistoryManager manager, File directory, UUID player, UUID group)
+        throws Exception {
+        UUID cleanPlayer = UUID.randomUUID();
+        File current = file(directory, player), clean = file(directory, cleanPlayer);
+        NekoTradeHistory history = manager.getHistory(player, group);
+        manager.getHistory(cleanPlayer, group);
+        manager.saveDirty();
+        SimpleAssert.that(!current.exists() && !clean.exists(), "reads create no periodic work");
+        history.recordTrade(0);
+        history.setNotificationQueued(true);
+        manager.saveDirty();
+        SimpleAssert.that(
+            manager(directory).getHistory(player, group)
+                .isNotificationQueued(),
+            "direct write wakes");
+        Files.setLastModifiedTime(current.toPath(), java.nio.file.attribute.FileTime.fromMillis(946684800000L));
+        long stamp = current.lastModified();
+        manager.saveDirty();
+        manager.saveDirty();
+        SimpleAssert.that(current.lastModified() == stamp && !clean.exists(), "two idle periods leave files intact");
+        history.reset();
+        manager.saveDirty();
+        SimpleAssert.eq(
+            0L,
+            manager(directory).getHistory(player, group)
+                .getTradeCount(),
+            "direct reset persists");
+        NekoTradeHistory other = new NekoTradeHistory();
+        other.recordTrade(0);
+        history.copyFrom(other);
+        manager.saveDirty();
+        SimpleAssert.eq(
+            1L,
+            manager(directory).getHistory(player, group)
+                .getTradeCount(),
+            "copy persists");
+        history.mergeFrom(other);
+        manager.saveDirty();
+        SimpleAssert.eq(
+            2L,
+            manager(directory).getHistory(player, group)
+                .getTradeCount(),
+            "merge persists");
+        history.loadFromNBT(other.writeToNBT());
+        manager.saveDirty();
+        SimpleAssert.eq(
+            1L,
+            manager(directory).getHistory(player, group)
+                .getTradeCount(),
+            "reload persists");
+        File next = new File(directory, "next");
+        bind(manager, next);
+        manager.getHistory(player, group);
+        history.recordTrade(0);
+        manager.saveDirty();
+        SimpleAssert.that(!file(next, player).exists(), "old callbacks cannot dirty the next world");
+    }
+
+    private static void periodicRetryAndIsolation(NekoHistoryManager manager, File directory, UUID player, UUID group)
+        throws Exception {
+        UUID peer = UUID.randomUUID();
+        NekoTradeHistory late = manager.getHistory(player, group);
+        late.recordTrade(10);
+        late.setNotificationQueued(true);
+        block(file(directory, player));
+        manager.markDirty(player);
+        late.setNotificationQueued(false);
+        manager.getHistory(peer, group)
+            .recordTrade(0);
+        manager.saveDirty();
+        SimpleAssert.eq(
+            1L,
+            manager(directory).getHistory(peer, group)
+                .getTradeCount(),
+            "peer survives failed batch");
+        manager.saveDirty();
+        delete(file(directory, player));
+        manager.saveDirty();
+        NekoTradeHistory read = manager(directory).getHistory(player, group);
+        SimpleAssert.that(read.getTradeCount() == 1 && !read.isNotificationQueued(), "autonomous retry after failures");
+        block(file(directory, player));
+        NekoTeamData team = new NekoTeamData();
+        migrate(manager, UUID.randomUUID(), player, team);
+        delete(file(directory, player));
+        manager.saveDirty();
+        SimpleAssert.that(
+            CompressedStreamTools.read(file(directory, player))
+                .getBoolean("legacyHistoryConsumed"),
+            "failed migration marker retried without a further membership query");
+        late.recordTrade(0);
+        manager.saveDirty();
+        SimpleAssert.eq(
+            2L,
+            team.getTradeHistory(group)
+                .getTradeCount(),
+            "late completion belongs to survivor");
+        SimpleAssert.eq(
+            0L,
+            manager(directory).getHistory(player, group)
+                .getTradeCount(),
+            "personal file stays frozen");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void snapshotCannotClearNewerWrite(NekoHistoryManager manager, File directory, UUID player,
+        UUID group) throws Exception {
+        NekoTradeHistory changing = new NekoTradeHistory() {
+
+            boolean once = true;
+
+            @Override
+            public synchronized NekoTradeHistory copy() {
+                NekoTradeHistory snapshot = super.copy();
+                if (once) {
+                    once = false;
+                    recordTrade(0);
+                }
+                return snapshot;
+            }
+        };
+        manager.getHistory(player, group);
+        Map<UUID, Map<UUID, NekoTradeHistory>> owners = (Map<UUID, Map<UUID, NekoTradeHistory>>) ReflectTestHelper
+            .get(manager, "histories");
+        ReflectTestHelper.method(NekoHistoryManager.class, "attach", UUID.class, UUID.class, NekoTradeHistory.class)
+            .invoke(manager, player, group, changing);
+        owners.get(player)
+            .put(group, changing);
+        changing.recordTrade(0);
+        manager.saveDirty();
+        SimpleAssert.eq(
+            1L,
+            manager(directory).getHistory(player, group)
+                .getTradeCount(),
+            "published original snapshot");
+        manager.saveDirty();
+        SimpleAssert.eq(
+            2L,
+            manager(directory).getHistory(player, group)
+                .getTradeCount(),
+            "retained intervening change");
     }
 
     private static void saveAndCompletionLockOrder(NekoHistoryManager manager, File directory, UUID player, UUID group)

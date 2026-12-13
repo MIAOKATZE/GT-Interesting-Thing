@@ -39,6 +39,8 @@ public class NekoHistoryManager {
     /** Durable, immutable migration intents, retained so a lagging team save can be replayed. */
     private final Map<UUID, LegacyMigration> migrations = new HashMap<>();
     private final Set<UUID> pendingMigrationMarkers = new HashSet<>();
+    /** Each mutation publishes a different token. Callbacks never re-enter the manager from a history monitor. */
+    private ConcurrentHashMap<UUID, Object> dirtyHistories = new ConcurrentHashMap<>();
     private File saveDir;
     private volatile NotificationQueue notifications;
     private boolean acceptingHistories;
@@ -79,6 +81,8 @@ public class NekoHistoryManager {
     }
 
     private NekoTradeHistory attach(UUID player, UUID group, NekoTradeHistory history) {
+        ConcurrentHashMap<UUID, Object> world = dirtyHistories;
+        history.observePersistence(() -> world.put(player, new Object()));
         notifications.watch(player, group, false, history);
         return history;
     }
@@ -114,7 +118,9 @@ public class NekoHistoryManager {
             File target = directory.getCanonicalFile();
             Files.createDirectories(target.toPath());
             Map<UUID, LegacyMigration> loaded = readMigrations(new File(target, JOURNAL_NAME));
+            if (!dirtyHistories.isEmpty()) throw new IllegalStateException("History changed during world transition");
             histories.clear();
+            dirtyHistories = new ConcurrentHashMap<>();
             pendingMigrationMarkers.clear();
             legacyHistoryConsumed.clear();
             migrations.clear();
@@ -163,7 +169,7 @@ public class NekoHistoryManager {
             TeamDataProvider.markTeamDirty(team);
         } else {
             for (NekoTradeHistory history : getPersonalHistoryMap(playerId).values()) history.reset();
-            saveHistory(playerId);
+            if (dirtyHistories.containsKey(playerId)) saveHistory(playerId);
         }
     }
 
@@ -173,13 +179,19 @@ public class NekoHistoryManager {
             Team team = TeamDataProvider.getTeam(playerId);
             if (TeamDataProvider.getData(team) != null) TeamDataProvider.markTeamDirty(team);
         }
-        // Also retain/save frozen personal fallback records after a membership change.
-        saveHistory(playerId);
+        // A team action must not rewrite a clean frozen fallback; a late personal change still needs its save.
+        if (dirtyHistories.containsKey(playerId)) saveHistory(playerId);
     }
 
     /** Keep canonical references until the world ends, including on a failed logout save. */
     public synchronized void unloadPlayer(UUID playerId) {
         markDirty(playerId);
+    }
+
+    /** Periodic path only. Snapshot keys so a failure cannot starve its peers or loop in this window. */
+    public synchronized void saveDirty() {
+        if (dirtyHistories.isEmpty()) return;
+        for (UUID playerId : new HashSet<>(dirtyHistories.keySet())) saveHistory(playerId);
     }
 
     public synchronized void saveAll() {
@@ -189,13 +201,14 @@ public class NekoHistoryManager {
     private boolean saveAllInternal() {
         boolean success = true;
         for (UUID playerId : histories.keySet()) success &= saveHistory(playerId);
-        return success;
+        return success && dirtyHistories.isEmpty();
     }
 
     /** Save before eviction; never erase the only copy of an unsuccessful write. */
     public synchronized void clearAll() {
         if (!saveAllInternal()) throw new IllegalStateException("Cannot clear unsaved trade histories");
         histories.clear();
+        dirtyHistories = new ConcurrentHashMap<>();
         pendingMigrationMarkers.clear();
         legacyHistoryConsumed.clear();
         retireNotifications();
@@ -211,6 +224,7 @@ public class NekoHistoryManager {
             return;
         }
         histories.clear();
+        dirtyHistories = new ConcurrentHashMap<>();
         pendingMigrationMarkers.clear();
         legacyHistoryConsumed.clear();
         migrations.clear();
@@ -263,7 +277,7 @@ public class NekoHistoryManager {
                 if (data.consumeLegacyHistory(playerId, entry.getValue())) markDirty.run();
                 histories.put(playerId, new ConcurrentHashMap<>());
                 legacyHistoryConsumed.put(playerId, Boolean.TRUE);
-                pendingMigrationMarkers.add(playerId);
+                queueMarker(playerId);
             }
         }
 
@@ -297,9 +311,15 @@ public class NekoHistoryManager {
         return result;
     }
 
+    private void queueMarker(UUID playerId) {
+        pendingMigrationMarkers.add(playerId);
+        dirtyHistories.put(playerId, new Object());
+    }
+
     private boolean saveHistory(UUID playerId) {
         Map<UUID, NekoTradeHistory> current = histories.get(playerId);
         if (current == null) return true;
+        Object snapshot = dirtyHistories.computeIfAbsent(playerId, ignored -> new Object());
         if (saveDir == null) return false;
         try {
             NBTTagCompound root = new NBTTagCompound();
@@ -307,6 +327,8 @@ public class NekoHistoryManager {
             root.setTag("histories", writeHistoryList(copyHistories(current)));
             root.setBoolean(LEGACY_CONSUMED_KEY, legacyHistoryConsumed.containsKey(playerId));
             AtomicNbtFile.write(root, new File(saveDir, playerId + ".dat"));
+            // Never clear a newer change, even if it raced with a successful atomic replacement.
+            if (!dirtyHistories.remove(playerId, snapshot)) return false;
             pendingMigrationMarkers.remove(playerId);
             return true;
         } catch (Exception failure) {
@@ -321,7 +343,7 @@ public class NekoHistoryManager {
         if (Files.notExists(file.toPath())) {
             if (migrations.containsKey(playerId)) {
                 legacyHistoryConsumed.put(playerId, Boolean.TRUE);
-                pendingMigrationMarkers.add(playerId);
+                queueMarker(playerId);
             }
             return new ConcurrentHashMap<>();
         }
@@ -339,7 +361,7 @@ public class NekoHistoryManager {
             ConcurrentHashMap<UUID, NekoTradeHistory> loaded = readHistoryList(root, "histories");
             boolean consumed = root.getBoolean(LEGACY_CONSUMED_KEY);
             if (consumed || migrations.containsKey(playerId)) legacyHistoryConsumed.put(playerId, Boolean.TRUE);
-            if (migrations.containsKey(playerId) && (!versioned || !consumed)) pendingMigrationMarkers.add(playerId);
+            if (migrations.containsKey(playerId) && (!versioned || !consumed)) queueMarker(playerId);
             // Old consumed records are archival input, not fresh fallback activity. A journal also
             // supersedes an old/unmarked source if the crash occurred before its marker was installed.
             if ((!versioned && consumed) || (!consumed && migrations.containsKey(playerId))) loaded.clear();

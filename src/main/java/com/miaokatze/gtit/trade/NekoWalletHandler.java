@@ -96,7 +96,7 @@ public class NekoWalletHandler {
                 LOG.error("猫猫币钱包周期保存失败", t);
             }
             try {
-                com.miaokatze.gtit.trade.v2.NekoHistoryManager.INSTANCE.saveAll();
+                com.miaokatze.gtit.trade.v2.NekoHistoryManager.INSTANCE.saveDirty();
             } catch (Throwable t) {
                 LOG.error("交易历史周期保存失败", t);
             }
