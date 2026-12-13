@@ -6,10 +6,9 @@ package com.miaokatze.gtit.common.items.pocket.magnet;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.item.ItemStack;
@@ -78,12 +77,10 @@ public final class PocketMagnetClaims {
 
     private static final Map<UUID, Owner> OWNERS = new HashMap<>();
 
-    /** 全局实体 id 索引（跨玩家／跨口袋挡住"同一件被两枚口袋同时认领"）。 */
-    private static final Set<Integer> LIVE_IDS = new HashSet<>();
-
-    // Equality, not ordering: consecutive END ticks wrap naturally. No stale nodes after release.
-    private static final Map<Integer, Set<Claim>> EXPIRY = new HashMap<>();
+    // Fixed lifetime: insertion order is expiry order. Cancellation also unlinks the deadline.
+    private static final Map<Integer, Claim> LIVE = new LinkedHashMap<>();
     private static int tick;
+    private static int nextExpiry;
 
     private PocketMagnetClaims() {}
 
@@ -96,7 +93,7 @@ public final class PocketMagnetClaims {
         if (owner == null || carrier == null) {
             return false;
         }
-        if (LIVE_IDS.contains(entityId)) {
+        if (LIVE.containsKey(entityId)) {
             return false;
         }
         Owner target = OWNERS.get(owner);
@@ -109,46 +106,43 @@ public final class PocketMagnetClaims {
         }
         Claim claim = new Claim(owner, entityId, carrier, hoverTicks);
         target.claims.put(entityId, claim);
-        EXPIRY.computeIfAbsent(claim.expires, ignored -> new HashSet<>())
-            .add(claim);
-        LIVE_IDS.add(entityId);
+        if (LIVE.isEmpty()) nextExpiry = claim.expires;
+        LIVE.put(entityId, claim);
         return true;
     }
 
     /** 该实体是否已在飞（全局判据，与归属无关）。 */
     public static boolean isClaimed(int entityId) {
-        return LIVE_IDS.contains(entityId);
+        return LIVE.containsKey(entityId);
     }
 
     /** Server END tick owns expiry, including when no carrier is ticking. No entity/NBT is touched. */
     public static void advanceTick() {
-        Set<Claim> due = EXPIRY.remove(++tick);
-        if (due == null) return;
-        for (Claim claim : due) {
-            Owner owner = OWNERS.get(claim.owner);
-            if (owner != null && owner.claims.remove(claim.entityId, claim)) {
-                LIVE_IDS.remove(claim.entityId);
-                pruneIfIdle(claim.owner, owner);
+        if (++tick != nextExpiry || LIVE.isEmpty()) return;
+        Iterator<Claim> due = LIVE.values().iterator();
+        while (due.hasNext()) {
+            Claim claim = due.next();
+            if (claim.expires != tick) {
+                // The earliest claim may have been cancelled. Only inspect the next surviving deadline.
+                nextExpiry = claim.expires;
+                break;
             }
+            due.remove();
+            Owner owner = OWNERS.get(claim.owner);
+            if (owner != null && owner.claims.remove(claim.entityId, claim)) pruneIfIdle(claim.owner, owner);
         }
-    }
-
-    private static void cancel(Claim claim) {
-        LIVE_IDS.remove(claim.entityId);
-        Set<Claim> bucket = EXPIRY.get(claim.expires);
-        if (bucket != null && bucket.remove(claim) && bucket.isEmpty()) EXPIRY.remove(claim.expires);
     }
 
     /** Runtime claims own no items. Releasing an owner leaves every dropped entity unchanged. */
     public static void forget(UUID owner) {
         Owner removed = OWNERS.remove(owner);
-        if (removed != null) for (Claim claim : removed.claims.values()) cancel(claim);
+        if (removed != null) for (Claim claim : removed.claims.values()) LIVE.remove(claim.entityId, claim);
     }
 
     public static void reset() {
         OWNERS.clear();
-        LIVE_IDS.clear();
-        EXPIRY.clear();
+        LIVE.clear();
+        nextExpiry = 0;
         tick = 0;
     }
 
@@ -198,7 +192,7 @@ public final class PocketMagnetClaims {
         final Owner entry = OWNERS.get(owner);
         if (entry != null) {
             Claim claim = entry.claims.remove(entityId);
-            if (claim != null) cancel(claim);
+            if (claim != null) LIVE.remove(claim.entityId, claim);
             pruneIfIdle(owner, entry);
         }
     }
@@ -255,7 +249,7 @@ public final class PocketMagnetClaims {
 
     /** 全表当前认领条数（观测与用例用）。 */
     public static int liveClaimCount() {
-        return LIVE_IDS.size();
+        return LIVE.size();
     }
 
     /** 某玩家的退避还剩几次扫描（观测与用例用）。 */

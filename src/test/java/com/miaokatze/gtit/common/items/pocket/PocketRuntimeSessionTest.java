@@ -352,6 +352,22 @@ public final class PocketRuntimeSessionTest {
             "previous deadline cannot remove a newer owner's claim");
         PocketMagnetClaims.advanceTick();
         check(!PocketMagnetClaims.isClaimed(id), "second claim expires without carrier activity");
+
+        // Cancel an entire leading deadline while two later cohorts remain live.
+        check(PocketMagnetClaims.claim(first, id, a, 2), "leading deadline");
+        PocketMagnetClaims.advanceTick();
+        check(PocketMagnetClaims.claim(second, id + 1, b, 2), "middle deadline");
+        PocketMagnetClaims.advanceTick();
+        check(PocketMagnetClaims.claim(second, id + 2, b, 2), "last deadline");
+        PocketMagnetClaims.forget(first);
+        for (int i = 2; i < PocketMagnetClaims.CLAIM_STALE_TICKS; i++) PocketMagnetClaims.advanceTick();
+        check(PocketMagnetClaims.liveClaimCount() == 2, "cancelled deadline cannot expire later claims");
+        PocketMagnetClaims.advanceTick();
+        check(!PocketMagnetClaims.isClaimed(id + 1) && PocketMagnetClaims.isClaimed(id + 2),
+            "wake exactly the next surviving cohort");
+        PocketMagnetClaims.advanceTick();
+        check(PocketMagnetClaims.liveClaimCount() == 0, "last deadline must remain armed");
+
         for (int i = 0; i < 128; i++) {
             check(PocketMagnetClaims.claim(first, id, a, 1), "cancel and rearm");
             PocketMagnetClaims.forget(first);
