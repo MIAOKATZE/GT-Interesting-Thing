@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 import org.gradle.api.tasks.bundling.Jar
 
 val legalFiles = listOf(
@@ -19,16 +21,19 @@ val ordinaryJar = tasks.named<Jar>("jar")
 val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
     group = "verification"
     description = "Verify exact project license bytes and asset designations in the ordinary JAR."
-    dependsOn(ordinaryJar)
-    inputs.files(legalFiles.map { rootProject.file(it) })
-    inputs.dir(rootProject.file("LICENSES"))
+    val root = rootProject.layout.projectDirectory
+    val sources = legalFiles.map { root.file(it) }
+    val designations = root.dir("LICENSES")
+    val packaged = ordinaryJar.flatMap { it.archiveFile }
+    inputs.files(sources).withPropertyName("projectLicenses")
+    inputs.dir(designations).withPropertyName("assetLicenses")
+    inputs.file(packaged).withPropertyName("ordinaryJar")
     doLast {
-        val expected = legalFiles.map { rootProject.file(it) } +
-            rootProject.fileTree("LICENSES").files.sortedBy { it.path }
-        java.util.zip.ZipFile(ordinaryJar.get().archiveFile.get().asFile).use { archive ->
+        val expected = sources.map { it.asFile } + designations.asFileTree.files.sortedBy { it.path }
+        ZipFile(packaged.get().asFile).use { archive ->
             expected.forEach { source ->
                 check(source.isFile) { "Missing license source: $source" }
-                val name = source.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+                val name = source.relativeTo(root.asFile).invariantSeparatorsPath
                 val entry = archive.getEntry(name) ?: error("Missing packaged license: $name")
                 val actual = archive.getInputStream(entry).use { it.readBytes() }
                 check(actual.contentEquals(source.readBytes())) { "Stale packaged license: $name" }
