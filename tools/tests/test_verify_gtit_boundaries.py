@@ -28,7 +28,7 @@ def _make_minimal_repo(root: Path, *, core_deps: str = "1.0.3", core_mod: str = 
     mod_dir = root / "src/main/java/com/miaokatze/gtit/main"
     mod_dir.mkdir(parents=True, exist_ok=True)
     (mod_dir / "GTInterestingThing.java").write_text(
-        f'@Mod(modid = "gtit", dependencies = "required-after:miaokatzecore@[{core_mod},)")\npublic class GTInterestingThing {{}}\n',
+        f'@Mod(modid = "gtit", dependencies = "required-after:miaokatzecore@[{core_mod},);required-before:gregtech")\npublic class GTInterestingThing {{}}\n',
         encoding="utf-8",
     )
     (root / "README.md").write_text(f"Requires Core {core_readme}+.\n", encoding="utf-8")
@@ -53,6 +53,15 @@ class VerifyGtitBoundariesTests(unittest.TestCase):
             _make_minimal_repo(root)
             findings = vgb.verify_gtit_repo(root, allow_artgen_chronicles=True)
             self.assertEqual(findings, [])
+
+    def test_detects_missing_gregtech_order(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_minimal_repo(root)
+            mod = root / "src/main/java/com/miaokatze/gtit/main/GTInterestingThing.java"
+            mod.write_text(mod.read_text(encoding="utf-8").replace(";required-before:gregtech", ""), encoding="utf-8")
+            findings = vgb.verify_gtit_repo(root, allow_artgen_chronicles=True)
+            self.assertEqual([f.rule for f in findings], ["mod_annotation.missing_gregtech_order"])
 
     def test_detects_core_version_drift_in_mod_and_readme(self) -> None:
         with tempfile.TemporaryDirectory() as td:
