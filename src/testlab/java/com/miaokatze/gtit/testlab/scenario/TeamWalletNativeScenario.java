@@ -5,10 +5,15 @@ package com.miaokatze.gtit.testlab.scenario;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import com.gtnewhorizon.gtnhlib.teams.Team;
 import com.gtnewhorizon.gtnhlib.teams.TeamDataSaver;
@@ -20,6 +25,9 @@ import com.miaokatze.gtit.testlab.ProbeTask;
 import com.miaokatze.gtit.trade.NekoWallet;
 import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.trade.TeamDataProvider;
+import com.miaokatze.gtit.trade.v2.NekoHistoryManager;
+import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
+import com.miaokatze.gtit.trade.v2.NekoTradeHistory;
 
 final class TeamWalletNativeScenario implements ProbeScenario {
 
@@ -57,7 +65,7 @@ final class TeamWalletNativeScenario implements ProbeScenario {
                 context.check("team-data-registered", false, "Real TeamManager.createTeam lacks GTIT NekoTeamData");
                 return true;
             }
-            team.addMember(member);
+            checkHistoryJoin(context, team, owner, member);
             NekoWallet shared = manager.getWallet(owner);
             context.check(
                 "join-routes-shared",
@@ -140,6 +148,116 @@ final class TeamWalletNativeScenario implements ProbeScenario {
                 "Team invite UI, permission packets and real player connections require client probes");
             return true;
         };
+    }
+
+    /** Only the existing synthetic team is touched. Neither manager is the world singleton. */
+    private static void checkHistoryJoin(ProbeContext context, Team team, UUID owner, UUID member) throws Exception {
+        if (!team.isOwner(owner) || team.getMembers()
+            .size() != 1 || TeamManager.getTeamByPlayer(member) != null)
+            throw new IllegalStateException("History fixture requires one isolated team and an unteamed member");
+        Object live = NativeFixtures.field(NekoHistoryManager.INSTANCE, "notifications");
+        context.check(
+            "native-create-wakes-owner",
+            ((Set<?>) NativeFixtures.field(live, "refresh")).contains(owner),
+            "Real Forge team creation schedules the synthetic owner, without advancing the global scheduler");
+        Path dir = Files.createTempDirectory("gtit-team-history-");
+        try {
+            // Reuse a configured cooldown if available. Never install a test group into the live database.
+            UUID group = NekoTradeDatabase.INSTANCE.getAllTradeGroups()
+                .entrySet()
+                .stream()
+                .filter(
+                    e -> e.getValue()
+                        .getCooldown() > 0)
+                .map(Map.Entry::getKey)
+                .findFirst()
+                .orElseGet(UUID::randomUUID);
+            NekoHistoryManager writer = openHistory(dir);
+            NekoTradeHistory saved;
+            try {
+                saved = writer.getHistory(member, group);
+                saved.recordTrade(60);
+                saved.setNotificationQueued(true);
+                writer.markDirty(member);
+            } finally {
+                writer.unloadAll();
+            }
+            NekoHistoryManager reader = openHistory(dir);
+            try {
+                NekoTradeHistory reopened = reader.getHistory(member, group);
+                context.check(
+                    "native-history-manager-reopen",
+                    reopened != saved && reopened.getTradeCount() == 1
+                        && reopened.isNotificationQueued()
+                        && reopened.getLastTradeTime() == saved.getLastTradeTime(),
+                    "Fresh manager reopens the isolated personal file with count, timestamp and pending marker");
+                Object queue = NativeFixtures.field(reader, "notifications");
+                var dispatch = queue.getClass()
+                    .getDeclaredMethod("dispatch", long.class, Consumer.class);
+                dispatch.setAccessible(true);
+                List<Object> due = new ArrayList<>();
+                Consumer<Object> capture = due::add;
+                dispatch.invoke(queue, Long.MIN_VALUE, capture);
+                Map<?, ?> pending = (Map<?, ?>) NativeFixtures.field(queue, "pending");
+                context.check(
+                    "native-personal-pending-before-join",
+                    due.isEmpty() && pending.size() == 1 && noticeMatches(pending.get(reopened), member, group, false),
+                    "Reload alone rebuilds the personal notification hint before any team routing");
+                team.addMember(member);
+                var refresh = NekoHistoryManager.class.getDeclaredMethod("refreshNotifications", UUID.class, Set.class);
+                refresh.setAccessible(true);
+                Set<UUID> seen = new HashSet<>();
+                refresh.invoke(reader, member, seen);
+                refresh.invoke(reader, owner, seen);
+                dispatch.invoke(queue, Long.MIN_VALUE, capture);
+                NekoTradeHistory shared = TeamDataProvider.getData(team)
+                    .getTradeHistory(group);
+                context.check(
+                    "native-team-pending-after-join",
+                    seen.size() == 1 && seen.contains(team.getTeamId())
+                        && pending.size() == 1
+                        && noticeMatches(pending.get(shared), team.getTeamId(), group, true)
+                        && shared.getTradeCount() == 1
+                        && shared.isNotificationQueued()
+                        && due.isEmpty(),
+                    "Two member refreshes replace the personal hint with one pending team history");
+                if (NekoTradeDatabase.INSTANCE.getTradeGroup(group) != null) {
+                    dispatch.invoke(queue, Long.MAX_VALUE, capture);
+                    dispatch.invoke(queue, Long.MAX_VALUE, capture);
+                    context.check(
+                        "native-team-due-once",
+                        due.size() == 1 && noticeMatches(due.get(0), team.getTeamId(), group, true),
+                        "Isolated queue emits one team callback at expiry; no client delivery is inferred");
+                } else {
+                    context.skip("native-team-due-once", "No active cooldown group; retained pending owner checked");
+                }
+            } finally {
+                reader.unloadAll();
+            }
+        } finally {
+            Files.deleteIfExists(dir.resolve(member + ".dat"));
+            Files.deleteIfExists(dir.resolve(owner + ".dat"));
+            Files.deleteIfExists(dir.resolve("legacy-migrations.dat"));
+            Files.delete(dir);
+        }
+    }
+
+    private static NekoHistoryManager openHistory(Path dir) throws ReflectiveOperationException {
+        var constructor = NekoHistoryManager.class.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        NekoHistoryManager manager = constructor.newInstance();
+        var bind = NekoHistoryManager.class.getDeclaredMethod("bindSaveDirectory", File.class);
+        bind.setAccessible(true);
+        bind.invoke(manager, dir.toFile());
+        return manager;
+    }
+
+    private static boolean noticeMatches(Object notice, UUID owner, UUID group, boolean team)
+        throws ReflectiveOperationException {
+        return notice != null && owner.equals(NativeFixtures.field(notice, "owner"))
+            && group.equals(NativeFixtures.field(notice, "group"))
+            && Boolean.valueOf(team)
+                .equals(NativeFixtures.field(notice, "team"));
     }
 
     /** GTNHLib has no public remove-team API. Resolve its exact containers before creating a temporary team. */

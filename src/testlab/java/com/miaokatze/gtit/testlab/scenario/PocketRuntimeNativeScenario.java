@@ -3,6 +3,9 @@
 
 package com.miaokatze.gtit.testlab.scenario;
 
+import java.util.Map;
+import java.util.UUID;
+
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.FakePlayer;
@@ -26,9 +29,83 @@ final class PocketRuntimeNativeScenario implements ProbeScenario {
     }
 
     @Override
-    public ProbeTask start(ProbeContext context) {
+    public ProbeTask start(ProbeContext context) throws ReflectiveOperationException {
+        FakePlayer actor = context.player("retry");
+        UUID id = actor.getUniqueID();
+        Map<?, ?> deferred = (Map<?, ?>) NativeFixtures.field(PocketSessions.class, "DEFERRED");
+        if (PocketSessions.peek(id) != null || deferred.containsKey(id)
+            || ((Map<?, ?>) NativeFixtures.field(PocketSessions.class, "ready")).containsKey(id))
+            throw new IllegalStateException("Synthetic retry identity already in use");
+        ItemStack original = context.mark(GTITItemList.NekoDimensionPocket.get(1));
+        actor.inventory.mainInventory[0] = original;
+        PocketRuntimeSession retry = new PocketRuntimeSession(
+            () -> actor,
+            () -> actor.inventory.mainInventory[0],
+            0,
+            original,
+            false,
+            false,
+            null);
+        ItemStack restored = original.copy();
+        context.onCleanup(() -> {
+            if (PocketSessions.peek(id) == retry) {
+                // A timeout/cancel may occur before the carrier returns. Only restore this disconnected actor.
+                actor.inventory.mainInventory[0] = null;
+                actor.inventory.mainInventory[1] = restored;
+                PocketSessions.forget(id);
+            }
+            context.check(
+                "cleanup-retry-session",
+                PocketSessions.peek(id) == null && !deferred.containsKey(id),
+                "Synthetic runtime and its delayed retry have been removed");
+        });
+        PocketSessions.register(retry);
+        retry.inventory()
+            .fillOwnTankL(0, FluidRegistry.WATER, 750);
+        actor.inventory.mainInventory[0] = null;
+        // Wait for the registered END handler. No extra global tick, sleeps, forced deadlines or manual persist.
+        return new ProbeTask() {
+
+            private Long deadline;
+
+            @Override
+            public boolean tick() throws Exception {
+                if (PocketSessions.peek(id) != retry) throw new IllegalStateException("Lost synthetic runtime");
+                if (deadline == null) {
+                    deadline = (Long) deferred.get(id);
+                    if (deadline == null) return false;
+                    context.check(
+                        "native-end-missing-carrier",
+                        retry.inventory()
+                            .isDirty()
+                            && retry.inventory()
+                                .tankTruthAt(0) == 750
+                            && PocketInventory.readFrom(original.getTagCompound())
+                                .tankTruthAt(0) == 0,
+                        "Unhosted dirty fluid survives a real END attempt without updating the detached stack");
+                    actor.inventory.mainInventory[1] = restored;
+                    return false;
+                }
+                if (retry.inventory()
+                    .isDirty()) return false;
+                context.check(
+                    "native-end-recovers-unique-copy",
+                    System.nanoTime() - deadline >= 0 && !deferred.containsKey(id)
+                        && retry.knownCarrier() == restored
+                        && PocketInventory.readFrom(restored.getTagCompound())
+                            .tankTruthAt(0) == 750
+                        && PocketInventory.readFrom(original.getTagCompound())
+                            .tankTruthAt(0) == 0,
+                    "Without another edit, the due END retry writes 750 L only to the matching relocated copy");
+                return existingChecks(context).tick();
+            }
+        };
+    }
+
+    private static ProbeTask existingChecks(ProbeContext context) {
         FakePlayer player = context.player("runtime");
-        context.onCleanup(() -> PocketSessions.forget(player.getUniqueID()));
+        if (PocketSessions.peek(player.getUniqueID()) != null)
+            throw new IllegalStateException("Synthetic runtime identity already in use");
         return () -> {
             PocketInjectionChecks.run(
                 context.player("injection-contract"),
@@ -53,6 +130,11 @@ final class PocketRuntimeNativeScenario implements ProbeScenario {
                 0,
                 carrier,
                 false);
+            context.onCleanup(
+                () -> {
+                    if (PocketSessions.peek(player.getUniqueID()) == session)
+                        PocketSessions.forget(player.getUniqueID());
+                });
             PocketSessions.register(session);
             PocketInventory inventory = session.inventory();
             inventory.essence()

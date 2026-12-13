@@ -62,11 +62,17 @@ final class NativeFixtures {
             .stream()
             .anyMatch(team -> team.isMember(id)))
             throw new IllegalStateException("Synthetic UUID already belongs to a team: " + id);
+        Object queue = field(NekoHistoryManager.INSTANCE, "notifications");
+        if (queue == null) throw new IllegalStateException("History world not ready");
+        Collection<?> refresh = (Collection<?>) field(queue, "refresh");
+        if (refresh.contains(id)) throw new IllegalStateException("Synthetic UUID already awaiting refresh: " + id);
+        tracked.add(refresh);
+        undo.add(() -> refresh.remove(id));
         Object[] managers = { NekoWalletManager.INSTANCE, DailySignInManager.INSTANCE, MailManager.INSTANCE,
             LotteryManager.INSTANCE, NekoHistoryManager.INSTANCE };
         String[][] keys = { { "personalWallets", "dirtyPersonalWallets", "dirtyBalanceKeys" }, { "signInDataMap" },
             { "mailDataMap" }, { "pityCounters" },
-            { "histories", "legacyHistoryConsumed", "migrations", "pendingMigrationMarkers" } };
+            { "histories", "legacyHistoryConsumed", "migrations", "pendingMigrationMarkers", "dirtyHistories" } };
         for (int i = 0; i < managers.length; i++) {
             Object manager = managers[i];
             File directory = (File) field(manager, "saveDir");
