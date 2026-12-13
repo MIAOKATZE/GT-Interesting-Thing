@@ -46,7 +46,10 @@ import com.miaokatze.gtit.util.AtomicNbtFile;
 public final class PocketSessions {
 
     private static final Map<UUID, PocketSession> LIVE = new LinkedHashMap<>();
+    // Every retry has the same delay. Remove before renewal to keep insertion order = deadline order.
     private static final Map<UUID, Long> DEFERRED = new LinkedHashMap<>();
+
+    private static Map<UUID, PocketSession> ready = new LinkedHashMap<>();
 
     private PocketSessions() {}
 
@@ -60,8 +63,22 @@ public final class PocketSessions {
             previous.persistFinal();
             requireFlushed(previous);
         }
-        LIVE.put(session.playerId(), session);
-        DEFERRED.remove(session.playerId());
+        UUID id = session.playerId();
+        unschedule(id, previous);
+        LIVE.put(id, session);
+        if (session instanceof PocketRuntimeSession runtime) {
+            runtime.inventory()
+                .onDirty(() -> { if (LIVE.get(id) == runtime && !DEFERRED.containsKey(id)) ready.put(id, runtime); });
+            if (runtime.inventory()
+                .isDirty() || runtime.hasKnownRefund()) ready.put(id, runtime);
+        }
+    }
+
+    private static void unschedule(UUID id, PocketSession session) {
+        if (session instanceof PocketRuntimeSession runtime) runtime.inventory()
+            .onDirty(null);
+        ready.remove(id);
+        DEFERRED.remove(id);
     }
 
     /** Call before capturing a new carrier token, so an unresolved old writer cannot be silently revoked. */
@@ -92,7 +109,10 @@ public final class PocketSessions {
     }
 
     private static void reportDeferred(UUID player, RuntimeException exception) {
-        if (DEFERRED.put(player, System.nanoTime() + TimeUnit.SECONDS.toNanos(1)) != null) return;
+        ready.remove(player);
+        Long previous = DEFERRED.remove(player);
+        DEFERRED.put(player, System.nanoTime() + TimeUnit.SECONDS.toNanos(1));
+        if (previous != null) return;
         final String message = "[pocket] Player " + player + " has an unsaved pocket session; retained for retry";
         if (exception == null) GTInterestingThing.LOG.warn(message);
         else GTInterestingThing.LOG.error(message, exception);
@@ -100,14 +120,29 @@ public final class PocketSessions {
 
     private static boolean tryFlush(UUID player, PocketSession session) {
         try {
+            PocketRuntimeSession runtime = session instanceof PocketRuntimeSession r ? r : null;
+            long before = runtime == null ? 0
+                : runtime.inventory()
+                    .publishedRevision();
             session.persistFinal();
+            if (LIVE.get(player) != session) return false;
             if (!hasUnsavedState(session)) {
                 DEFERRED.remove(player);
+                ready.remove(player);
+                // Restocking space need not dirty the inventory. Only outstanding refunds keep polling.
+                if (runtime != null && runtime.hasKnownRefund()) ready.put(player, session);
                 return true;
+            }
+            if (runtime != null && runtime.inventory()
+                .publishedRevision() != before) {
+                // A root was published, but another change arrived after its snapshot.
+                DEFERRED.remove(player);
+                ready.put(player, session);
+                return false;
             }
             reportDeferred(player, null);
         } catch (RuntimeException failure) {
-            reportDeferred(player, failure);
+            if (LIVE.get(player) == session) reportDeferred(player, failure);
         }
         return false;
     }
@@ -115,7 +150,7 @@ public final class PocketSessions {
     static void onLogout(UUID uuid, EntityPlayerMP player) {
         final PocketSession session = LIVE.get(uuid);
         if (session != null && session.player() == player && flushForDeparture(uuid, session)) {
-            LIVE.remove(uuid, session);
+            if (LIVE.remove(uuid, session)) unschedule(uuid, session);
         }
     }
 
@@ -144,8 +179,7 @@ public final class PocketSessions {
             }
             if (hasUnsavedState(runtime)) runtime.retryAfterLogin(player);
             if (!hasUnsavedState(runtime)) {
-                LIVE.remove(uuid, runtime);
-                DEFERRED.remove(uuid);
+                if (LIVE.remove(uuid, runtime)) unschedule(uuid, runtime);
             } else {
                 reportDeferred(uuid, null);
             }
@@ -239,9 +273,28 @@ public final class PocketSessions {
     }
 
     static void flushTick() {
-        for (Map.Entry<UUID, PocketSession> entry : new ArrayList<>(LIVE.entrySet())) {
-            Long retryAt = DEFERRED.get(entry.getKey());
-            if (retryAt == null || System.nanoTime() - retryAt >= 0) tryFlush(entry.getKey(), entry.getValue());
+        if (!DEFERRED.isEmpty()) {
+            long now = System.nanoTime();
+            for (Map.Entry<UUID, Long> retry : DEFERRED.entrySet()) {
+                if (now - retry.getValue() < 0) break;
+                UUID id = retry.getKey();
+                ready.put(id, LIVE.get(id));
+            }
+        }
+        if (ready.isEmpty()) return;
+        // Detach only due work. Writes during publication belong to the next END.
+        Map<UUID, PocketSession> batch = ready;
+        ready = new LinkedHashMap<>();
+        for (Map.Entry<UUID, PocketSession> entry : batch.entrySet()) {
+            UUID id = entry.getKey();
+            PocketSession session = entry.getValue();
+            if (session == null || LIVE.get(id) != session) continue;
+            if (session instanceof PocketRuntimeSession runtime && !runtime.inventory()
+                .isDirty() && !runtime.hasKnownRefund()) {
+                DEFERRED.remove(id);
+                continue;
+            }
+            tryFlush(id, session);
         }
     }
 
@@ -254,8 +307,7 @@ public final class PocketSessions {
         if (removed != null) {
             removed.persistFinal();
             requireFlushed(removed);
-            LIVE.remove(player);
-            DEFERRED.remove(player);
+            if (LIVE.remove(player, removed)) unschedule(player, removed);
         }
     }
 
@@ -265,18 +317,19 @@ public final class PocketSessions {
             session.persistFinal();
             requireFlushed(session);
         }
+        LIVE.forEach(PocketSessions::unschedule);
         LIVE.clear();
-        DEFERRED.clear();
     }
 
     static void flushBeforeStop() {
         // A pending player must not prevent other sessions from being saved.
         LIVE.entrySet()
-            .removeIf(
-                entry -> flushForDeparture(entry.getKey(), entry.getValue())
-                    || retainRecovery(entry.getKey(), entry.getValue()));
-        DEFERRED.keySet()
-            .retainAll(LIVE.keySet());
+            .removeIf(entry -> {
+                if (!flushForDeparture(entry.getKey(), entry.getValue())
+                    && !retainRecovery(entry.getKey(), entry.getValue())) return false;
+                unschedule(entry.getKey(), entry.getValue());
+                return true;
+            });
         if (!LIVE.isEmpty()) {
             GTInterestingThing.LOG.error("[pocket] Unresolved pocket sessions at stop: {}", LIVE.keySet());
         }
@@ -297,7 +350,7 @@ public final class PocketSessions {
         }
         final Long retryAt = DEFERRED.get(player);
         if (retryAt != null && System.nanoTime() - retryAt < 0) return;
-        if (tryFlush(player, session)) LIVE.remove(player, session);
+        if (tryFlush(player, session) && LIVE.remove(player, session)) unschedule(player, session);
     }
 
     /**
@@ -326,6 +379,7 @@ public final class PocketSessions {
                 continue;
             }
             if (!tryFlush(entry.getKey(), session)) continue;
+            unschedule(entry.getKey(), session);
             it.remove();
             reaped++;
         }

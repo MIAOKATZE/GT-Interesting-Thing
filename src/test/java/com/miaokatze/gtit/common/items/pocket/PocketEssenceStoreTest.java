@@ -688,7 +688,7 @@ public final class PocketEssenceStoreTest {
             inv.essenceDeltas()
                 .get("aer"),
             "Detached encoding retains the uncommitted journal");
-        inv.committedTo(root);
+        inv.committedTo(root, inv.revision());
         SimpleAssert.that(
             inv.essenceDeltas()
                 .isEmpty(),
@@ -712,7 +712,7 @@ public final class PocketEssenceStoreTest {
                 .get("ignis"),
             "新会话的变更照常入日志");
         final NBTTagCompound again = writeNbt(reopened::writeTo);
-        reopened.committedTo(again);
+        reopened.committedTo(again, reopened.revision());
         SimpleAssert.that(
             reopened.essenceDeltas()
                 .isEmpty(),

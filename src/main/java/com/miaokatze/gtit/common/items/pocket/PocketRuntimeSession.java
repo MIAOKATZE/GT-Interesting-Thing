@@ -237,6 +237,7 @@ public final class PocketRuntimeSession implements PocketSession {
             }
         }
         // Prepare detached NBT first: a serialization failure must leave the accepted carrier baseline intact.
+        long encodedRevision = inventory.revision();
         NBTTagCompound root = PocketInventory.prepareRoot(stack.getTagCompound());
         inventory.writeTo(root);
         if (pendingOutgoing == null) root.removeTag(PocketTransferReservation.NBT_KEY);
@@ -245,7 +246,7 @@ public final class PocketRuntimeSession implements PocketSession {
             root.setTag("gtitPocketOutgoingTransferLastResolution", lastTransferResolution.copy());
         stack.setTagCompound(root);
         carrier = stack;
-        inventory.committedTo(root);
+        inventory.committedTo(root, encodedRevision);
     }
 
     MinecraftServer recoveryServer() {
@@ -372,8 +373,12 @@ public final class PocketRuntimeSession implements PocketSession {
         }
     }
 
+    boolean hasKnownRefund() {
+        return outgoing != null && "refund".equals(outgoing.record.getString("state"));
+    }
+
     private void settleKnownRefund() {
-        if (outgoing == null || !"refund".equals(outgoing.record.getString("state"))) return;
+        if (!hasKnownRefund()) return;
         long amount = outgoing.record.getLong("amount"), refunded = 0;
         if (amount > 0 && outgoing.item != null) {
             ItemStack rest = outgoing.item.copy();

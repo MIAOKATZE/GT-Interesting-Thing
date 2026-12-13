@@ -87,6 +87,12 @@ public final class PocketEssenceStore {
      * 一起加，宁可多算不可漏算）。
      */
     private long contentVersion;
+    private Runnable onChange;
+
+    void onChange(Runnable listener) {
+        onChange = listener;
+    }
+
     /**
      * 格位归属表：下标 = 显示格号 {@code 0…ESSENCE_DISPLAY_GRID−1}，值 = 该格归属的 tag
      * （{@code null} = 该格从未被占过）。★长度<b>恒定</b>（R32 双端同树的前提），
@@ -293,6 +299,7 @@ public final class PocketEssenceStore {
     /** ★每一次会改变"点数 / 格位归属 / 有货无格位 tag 数"的写入都要过这里（漏一次 = 陈旧显示）。 */
     private void bumpVersion() {
         contentVersion++;
+        if (onChange != null) onChange.run();
     }
 
     /** 某 tag 当前点数，缺席为 0。 */

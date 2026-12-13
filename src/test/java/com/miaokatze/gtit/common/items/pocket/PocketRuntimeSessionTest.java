@@ -15,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.mojang.authlib.GameProfile;
@@ -159,6 +160,10 @@ public final class PocketRuntimeSessionTest {
                 .essence()
                 .get("aer") == 100,
             "ambiguous token never chooses or overwrites either carrier");
+        verifyDirtyWakeups();
+        verifyRetryRenewal();
+        verifyCleanRefundWakeup();
+        verifyClaimDeadlines();
         verifyCommitBoundaries();
         verifyCorruptInput();
         verifyPartialRefundReload();
@@ -169,6 +174,198 @@ public final class PocketRuntimeSessionTest {
         verifyFailedSerializationOnLogout();
         System.out.println(
             "PocketRuntimeSessionTest: PASS (persistence, carrier authority, compensation, logout, reconnect, shutdown)");
+    }
+
+    private static void verifyDirtyWakeups() throws Exception {
+        Fixture fixture = new Fixture();
+        PocketRuntimeSession session = fixture.session;
+        UUID id = session.playerId();
+        PocketInventory inventory = session.inventory();
+        inventory.storage()
+            .setStackInSlot(0, new ItemStack(Items.gold_ingot, 3));
+        PocketSessions.register(session);
+        PocketSessions.flushTick();
+        check(read(fixture).storageStack(0).stackSize == 3, "registration must notice earlier writes");
+
+        inventory.essence()
+            .add("aer", 2);
+        PocketSessions.flushTick();
+        check(
+            read(fixture).essence()
+                .get("aer") == 102,
+            "direct essence change wakes a clean session");
+        inventory.fillOwnTank(
+            0,
+            new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.WATER, 1000));
+        inventory.drainOwnTank(0, 100);
+        PocketSessions.flushTick();
+        check(read(fixture).tankTruthAt(0) == 900, "multiple fluid writes publish their final truth");
+        inventory.storage()
+            .setStackInSlot(0, new ItemStack(Items.gold_ingot, 6));
+        inventory.storage()
+            .extractItem(0, 1, false);
+        PocketSessions.flushTick();
+        check(read(fixture).storageStack(0).stackSize == 5, "direct handler callbacks wake at END");
+
+        Field pending = ReflectTestHelper.field(PocketRuntimeSession.class, "pendingOutgoing");
+        pending.set(session, new NBTTagCompound() {
+
+            @Override
+            public NBTBase copy() {
+                session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 13));
+                return super.copy();
+            }
+        });
+        session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 7));
+        PocketSessions.flushTick();
+        check(
+            inventory.isDirty() && read(fixture).storageStack(0).stackSize == 7,
+            "a mutation after encoding is not acknowledged by that commit");
+        pending.set(session, null);
+        PocketSessions.flushTick();
+        check(
+            !inventory.isDirty() && read(fixture).storageStack(0).stackSize == 13,
+            "a mutation during publication wakes the following END");
+
+        fixture.player.inventory.mainInventory[0] = null;
+        session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 14));
+        PocketSessions.flushTick();
+        check(inventory.isDirty(), "detached carrier cannot acknowledge inventory");
+        fixture.player.inventory.mainInventory[0] = fixture.carrier;
+        PocketSessions.flushBeforeReplacement(id);
+        PocketRuntimeSession replacement = new PocketRuntimeSession(
+            () -> fixture.player,
+            () -> null,
+            -1,
+            fixture.carrier,
+            false,
+            false,
+            read(fixture));
+        PocketSessions.register(replacement);
+        session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 15));
+        replacement.inventory()
+            .storage()
+            .setStackInSlot(0, new ItemStack(Items.gold_ingot, 16));
+        PocketSessions.flushTick();
+        check(
+            PocketSessions.peek(id) == replacement && read(fixture).storageStack(0).stackSize == 16
+                && !replacement.inventory()
+                    .isDirty()
+                && inventory.isDirty(),
+            "old retries cannot delay a headless replacement");
+        PocketSessions.forget(id);
+    }
+
+    private static PocketInventory read(Fixture fixture) {
+        return PocketInventory.readFrom(fixture.carrier.getTagCompound());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyRetryRenewal() throws Exception {
+        Fixture a = new Fixture();
+        Fixture b = new Fixture();
+        Fixture[] sessions = { a, b };
+        for (Fixture f : sessions) {
+            PocketSessions.register(f.session);
+            f.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 17));
+            f.player.inventory.mainInventory[0] = null;
+        }
+        PocketSessions.flushTick();
+        java.util.Map<UUID, Long> retries = (java.util.Map<UUID, Long>) ReflectTestHelper
+            .field(PocketSessions.class, "DEFERRED")
+            .get(null);
+        UUID first = a.session.playerId();
+        UUID second = b.session.playerId();
+        check(retries.size() == 2, "both unavailable carriers retain work");
+        // Advance only the first deadline. Its second failure must not block the earlier peer.
+        retries.put(first, System.nanoTime() - 1);
+        PocketSessions.flushTick();
+        check(retries.get(first) - retries.get(second) >= 0, "retry renewed");
+        b.player.inventory.mainInventory[0] = b.carrier;
+        retries.put(second, System.nanoTime() - 1);
+        PocketSessions.flushTick();
+        check(
+            read(b).storageStack(0).stackSize == 17 && !retries.containsKey(second) && retries.containsKey(first),
+            "renewal cannot hide an earlier peer");
+        a.player.inventory.mainInventory[0] = a.carrier;
+        a.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 18));
+        retries.put(first, System.nanoTime() - 1);
+        PocketSessions.flushTick();
+        check(read(a).storageStack(0).stackSize == 18 && retries.isEmpty(), "retry captures later writes");
+        for (Fixture f : sessions) PocketSessions.forget(f.session.playerId());
+    }
+
+    private static void verifyCleanRefundWakeup() throws Exception {
+        Fixture fixture = new Fixture();
+        PocketRuntimeSession session = fixture.session;
+        for (int i = 1; i < session.storageSlots(); i++)
+            session.setStorageStackAt(i, new ItemStack(Items.iron_ingot, 64));
+        session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 64));
+        PocketTransferReservation ticket = session.reserveOutgoingItem(0, session.storageStackAt(0), 10, "end-test");
+        session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 64));
+        session.completeOutgoing(ticket, 10);
+        PocketRuntimeSession reopened = new PocketRuntimeSession(
+            () -> fixture.player,
+            () -> fixture.player.inventory.mainInventory[0],
+            0,
+            fixture.carrier,
+            false);
+        PocketSessions.register(reopened);
+        PocketSessions.flushTick();
+        check(
+            !reopened.inventory()
+                .isDirty() && reopened.hasPendingOutgoingTransfer(),
+            "a full clean carrier retains its receipt");
+        for (int i = 1; i <= 2; i++) {
+            reopened.storageStackAt(0).stackSize -= 5;
+            check(
+                !reopened.inventory()
+                    .isDirty(),
+                "capacity became available without a dirty callback");
+            PocketSessions.flushTick();
+            check(
+                reopened.storageStackAt(0).stackSize == 64 && read(fixture).storageStack(0).stackSize == 64
+                    && fixture.carrier.getTagCompound()
+                        .getCompoundTag(PocketTransferReservation.NBT_KEY)
+                        .getLong("amount") == (2 - i) * 5L,
+                "END settles just the available part of a clean pending refund");
+        }
+        check(!reopened.hasPendingOutgoingTransfer(), "refund receipt consumed once");
+        PocketSessions.forget(reopened.playerId());
+    }
+
+    private static void verifyClaimDeadlines() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        ItemStack a = new ItemStack(Items.stick);
+        ItemStack b = a.copy();
+        int id = 776;
+        check(PocketMagnetClaims.claim(first, id, a, 2), "initial claim");
+        PocketMagnetClaims.advanceTick();
+        PocketMagnetClaims.release(first, id);
+        check(PocketMagnetClaims.claim(second, id, b, 2), "entity may be reclaimed");
+        PocketMagnetClaims.release(first, id);
+        check(PocketMagnetClaims.isClaimed(id), "stale release cannot drop another owner's reservation");
+        for (int i = 1; i < PocketMagnetClaims.CLAIM_STALE_TICKS; i++) PocketMagnetClaims.advanceTick();
+        check(
+            PocketMagnetClaims.isClaimed(id) && !PocketMagnetClaims.claim(first, id, a, 1),
+            "previous deadline cannot remove a newer owner's claim");
+        PocketMagnetClaims.advanceTick();
+        check(!PocketMagnetClaims.isClaimed(id), "second claim expires without carrier activity");
+        for (int i = 0; i < 128; i++) {
+            check(PocketMagnetClaims.claim(first, id, a, 1), "cancel and rearm");
+            PocketMagnetClaims.forget(first);
+        }
+        PocketMagnetClaims.noteScanBackoff(first, 2);
+        for (int i = 0; i < 200; i++) PocketMagnetClaims.advanceTick();
+        check(
+            PocketMagnetClaims.scanBackoffLeft(first) == 2 && PocketMagnetClaims.isScanCooling(first)
+                && PocketMagnetClaims.isScanCooling(first)
+                && !PocketMagnetClaims.isScanCooling(first),
+            "only carrier scans spend backoff");
+        check(PocketMagnetClaims.claim(first, id, a, 1), "stop cleanup");
+        PocketLifecycleHandler.onServerStopping();
+        check(PocketMagnetClaims.liveClaimCount() == 0 && PocketSessions.liveSessions() == 0, "stop releases work");
     }
 
     private static void verifyCommitBoundaries() throws Exception {

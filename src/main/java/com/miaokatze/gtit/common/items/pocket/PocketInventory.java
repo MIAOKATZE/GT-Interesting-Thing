@@ -109,6 +109,9 @@ public final class PocketInventory {
 
     /** 脏标记：只有内容真的变过才序列化（R53c 第 1 条）。 */
     private boolean dirty;
+    private long revision;
+    private long publishedRevision;
+    private Runnable onDirty;
     /**
      * ★★<b>R96 S4b：内部「整体搬运」挂起中栏按件收口的那道闩</b>（{@code false} = 收口在位）。
      * <p>
@@ -291,6 +294,7 @@ public final class PocketInventory {
             };
         }
         this.essence = PocketEssenceStore.readFrom(new NBTTagCompound());
+        this.essence.onChange(this::markDirty);
         // ★R96 S9a：无根可接 ⇒ 接到一枚空档（一切读数 0、一切写落在这枚空 compound 上，等若 no-op），
         // 与上面两条同一姿势；readFrom 会用<b>真根</b>换上来的实例覆盖它。
         this.elements = PocketElementStore.attach(new NBTTagCompound());
@@ -318,7 +322,7 @@ public final class PocketInventory {
         tankTruth[tank] = Math.max(0L, before + (incoming - headAmountOf(before)));
         this.tankFluid[tank] = incoming <= 0L ? null : fluid;
         syncHead(tank);
-        this.dirty = true;
+        markDirty();
     }
 
     /**
@@ -412,6 +416,7 @@ public final class PocketInventory {
             tag -> PocketEssenceIntake.isDeclaredEssenceTag(inventory.filters, tag),
             () -> PocketConstants
                 .essenceCapPerTag(PocketUpgrades.hasUpgrade(inventory.carrierRoot, PocketUpgradeType.STACK)));
+        inventory.essence.onChange(inventory::markDirty);
         inventory.bindings = PocketCellBindings.readFrom(root);
         if (readList(root, PocketConstants.BOUND_CELLS, LIB_TAG_COMPOUND).tagCount() != inventory.bindings.entries()
             .size()) throw new IllegalStateException("Unresolved pocket bindings; original NBT retained");
@@ -473,8 +478,10 @@ public final class PocketInventory {
     }
 
     /** A detached encoding is acknowledged only after the complete carrier root has been installed. */
-    void committedTo(NBTTagCompound root) {
+    void committedTo(NBTTagCompound root, long encodedRevision) {
         attachCarrierRoot(root);
+        publishedRevision = encodedRevision;
+        if (revision != encodedRevision) return;
         clearEssenceDeltas();
         markClean();
     }
@@ -487,10 +494,11 @@ public final class PocketInventory {
     /** Publish one-shot operations through the same detached encoding used by runtime sessions. */
     public void persistTo(ItemStack carrier) {
         if (carrier == null) throw new IllegalArgumentException("Missing pocket carrier");
+        long encodedRevision = revision;
         NBTTagCompound root = prepareRoot(carrier.getTagCompound());
         writeTo(root);
         carrier.setTagCompound(root);
-        committedTo(root);
+        committedTo(root, encodedRevision);
     }
 
     /** Inventory components are replaced in full, so copying their old payload only duplicates work. */
@@ -705,7 +713,7 @@ public final class PocketInventory {
 
             @Override
             protected void onContentsChanged(int slot) {
-                PocketInventory.this.dirty = true;
+                PocketInventory.this.markDirty();
             }
         };
     }
@@ -734,7 +742,7 @@ public final class PocketInventory {
 
             @Override
             protected void onContentsChanged(int slot) {
-                PocketInventory.this.dirty = true;
+                PocketInventory.this.markDirty();
                 // ★★R92-④（D4）：记忆档（L）的<b>空格</b>被放进东西 ⇒ 以那一件的实际内容为本格建档。
                 // ★判据一条都不在这里重写：attr 走单源 accessor、写入走 PocketFilterConfig#declare。
                 PocketInventory.this.declareMemoryFromPlacement(slot);
@@ -1049,7 +1057,7 @@ public final class PocketInventory {
 
             @Override
             protected void onContentsChanged(int slot) {
-                PocketInventory.this.dirty = true;
+                PocketInventory.this.markDirty();
             }
 
             @Override
@@ -1163,8 +1171,22 @@ public final class PocketInventory {
         return dirty;
     }
 
+    void onDirty(Runnable listener) {
+        onDirty = listener;
+    }
+
+    long revision() {
+        return revision;
+    }
+
+    long publishedRevision() {
+        return publishedRevision;
+    }
+
     public void markDirty() {
-        this.dirty = true;
+        dirty = true;
+        revision++;
+        if (onDirty != null) onDirty.run();
     }
 
     public void markClean() {
@@ -1335,8 +1357,10 @@ public final class PocketInventory {
      * 面板/通道持有着"的两处真相）。本方法保留给"整表导入/导出"一类外部操作，当前零调用方。
      */
     public void replaceEssence(PocketEssenceStore store) {
+        this.essence.onChange(null);
         this.essence = store == null ? PocketEssenceStore.readFrom(new NBTTagCompound()) : store;
-        this.dirty = true;
+        this.essence.onChange(this::markDirty);
+        markDirty();
         // ★R90 S1：整表换实例 ⇒ 旧表的增量与新表不可通约，基线跟着新表重置
         clearEssenceDeltas();
         // ★R95 S5：新实例要把动态每格上限探针重新接上（setCapPerTag 是实例级的）
@@ -1346,13 +1370,13 @@ public final class PocketInventory {
     /** 绑定表换实例（S6 的绑定/解绑动作写完后放回；{@code null} 视为空表）。 */
     public void replaceBindings(PocketCellBindings table) {
         this.bindings = table == null ? PocketCellBindings.readFrom(new NBTTagCompound()) : table;
-        this.dirty = true;
+        markDirty();
     }
 
     /** ghost 配置换实例（S5 的就地转换写入；{@code null} 视为空表）。 */
     public void replaceFilters(PocketFilterConfig config) {
         this.filters = config == null ? PocketFilterConfig.readFrom(new NBTTagCompound()) : config;
-        this.dirty = true;
+        markDirty();
     }
 
     /** 中栏指定格当前内容（可能为 {@code null}）。 */
@@ -1505,7 +1529,7 @@ public final class PocketInventory {
         }
         final int moved = stack.stackSize - left;
         if (moved > 0) {
-            dirty = true;
+            markDirty();
         }
         return moved;
     }
@@ -1648,7 +1672,7 @@ public final class PocketInventory {
             tankFluid[tank] = emptyHeadFactory.get();
         }
         syncHead(tank);
-        dirty = true;
+        markDirty();
         return moved;
     }
 
@@ -1667,7 +1691,7 @@ public final class PocketInventory {
         }
         tankTruth[tank] = Math.max(0L, tankTruth[tank]) - moved;
         syncHead(tank);
-        dirty = true;
+        markDirty();
         return moved;
     }
 

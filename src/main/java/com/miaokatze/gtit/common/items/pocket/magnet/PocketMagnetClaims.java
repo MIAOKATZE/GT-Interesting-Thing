@@ -4,9 +4,10 @@
 package com.miaokatze.gtit.common.items.pocket.magnet;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -34,13 +35,15 @@ public final class PocketMagnetClaims {
         private final int entityId;
         private final ItemStack carrier;
         private int hoverLeft;
-        private int staleLeft;
+        private final UUID owner;
+        private final int expires;
 
-        Claim(int entityId, ItemStack carrier, int hoverTicks) {
+        Claim(UUID owner, int entityId, ItemStack carrier, int hoverTicks) {
+            this.owner = owner;
             this.entityId = entityId;
             this.carrier = carrier;
             this.hoverLeft = hoverTicks;
-            this.staleLeft = CLAIM_STALE_TICKS;
+            this.expires = tick + CLAIM_STALE_TICKS;
         }
 
         /** 被认领的实体 id（收口时用它 {@code world.getEntityByID}，<b>不</b>再扫 AABB）。 */
@@ -68,7 +71,7 @@ public final class PocketMagnetClaims {
 
     private static final class Owner {
 
-        private final ArrayList<Claim> claims = new ArrayList<>();
+        private final Map<Integer, Claim> claims = new LinkedHashMap<>();
         /** 满载退避：还剩几次扫描整轮不做位移（★P-11「满载不吸」，只在扫描拍递减）。 */
         private int backoffScans;
     }
@@ -77,6 +80,10 @@ public final class PocketMagnetClaims {
 
     /** 全局实体 id 索引（跨玩家／跨口袋挡住"同一件被两枚口袋同时认领"）。 */
     private static final Set<Integer> LIVE_IDS = new HashSet<>();
+
+    // Equality, not ordering: consecutive END ticks wrap naturally. No stale nodes after release.
+    private static final Map<Integer, Set<Claim>> EXPIRY = new HashMap<>();
+    private static int tick;
 
     private PocketMagnetClaims() {}
 
@@ -100,7 +107,10 @@ public final class PocketMagnetClaims {
         if (target.claims.size() >= MAX_CLAIMS_PER_OWNER) {
             return false;
         }
-        target.claims.add(new Claim(entityId, carrier, hoverTicks));
+        Claim claim = new Claim(owner, entityId, carrier, hoverTicks);
+        target.claims.put(entityId, claim);
+        EXPIRY.computeIfAbsent(claim.expires, ignored -> new HashSet<>())
+            .add(claim);
         LIVE_IDS.add(entityId);
         return true;
     }
@@ -112,36 +122,39 @@ public final class PocketMagnetClaims {
 
     /** Server END tick owns expiry, including when no carrier is ticking. No entity/NBT is touched. */
     public static void advanceTick() {
-        Iterator<Map.Entry<UUID, Owner>> owners = OWNERS.entrySet()
-            .iterator();
-        while (owners.hasNext()) {
-            Owner owner = owners.next()
-                .getValue();
-            for (int i = owner.claims.size() - 1; i >= 0; i--) {
-                Claim claim = owner.claims.get(i);
-                if (--claim.staleLeft <= 0) {
-                    owner.claims.remove(i);
-                    LIVE_IDS.remove(claim.entityId);
-                }
+        Set<Claim> due = EXPIRY.remove(++tick);
+        if (due == null) return;
+        for (Claim claim : due) {
+            Owner owner = OWNERS.get(claim.owner);
+            if (owner != null && owner.claims.remove(claim.entityId, claim)) {
+                LIVE_IDS.remove(claim.entityId);
+                pruneIfIdle(claim.owner, owner);
             }
-            if (owner.claims.isEmpty() && owner.backoffScans <= 0) owners.remove();
         }
+    }
+
+    private static void cancel(Claim claim) {
+        LIVE_IDS.remove(claim.entityId);
+        Set<Claim> bucket = EXPIRY.get(claim.expires);
+        if (bucket != null && bucket.remove(claim) && bucket.isEmpty()) EXPIRY.remove(claim.expires);
     }
 
     /** Runtime claims own no items. Releasing an owner leaves every dropped entity unchanged. */
     public static void forget(UUID owner) {
         Owner removed = OWNERS.remove(owner);
-        if (removed != null) for (Claim claim : removed.claims) LIVE_IDS.remove(claim.entityId);
+        if (removed != null) for (Claim claim : removed.claims.values()) cancel(claim);
     }
 
     public static void reset() {
         OWNERS.clear();
         LIVE_IDS.clear();
+        EXPIRY.clear();
+        tick = 0;
     }
 
     /**
      * 推进这枚载体的悬停，把<b>本拍该收口</b>且<b>归属这枚载体栈</b>的条目
-     * 追加进 {@code out}（★追加而非返回新表：调用方复用一份缓冲，热路径零分配）。
+     * 追加进 {@code out}（★追加而非返回新表：调用方复用一份缓冲，不另建结果表）。
      * <p>
      * 寿命由 {@link #advanceTick()} 在服务端 END 推进，载体停止 tick 仍会过期。
      * 另一枚口袋既不能收取，也不能加速本载体的悬停。
@@ -161,8 +174,8 @@ public final class PocketMagnetClaims {
             pruneIfIdle(owner, entry);
             return 0;
         }
-        for (int i = entry.claims.size() - 1; i >= 0; i--) {
-            final Claim claim = entry.claims.get(i);
+        int first = out.size();
+        for (Claim claim : entry.claims.values()) {
             if (claim.carrier != carrier) {
                 continue;
             }
@@ -171,6 +184,8 @@ public final class PocketMagnetClaims {
                 out.add(claim);
             }
         }
+        // The original reverse scan settles newest claims first, without reordering previous results.
+        for (int last = out.size() - 1; first < last; first++, last--) Collections.swap(out, first, last);
         pruneIfIdle(owner, entry);
         return out.size();
     }
@@ -182,15 +197,10 @@ public final class PocketMagnetClaims {
         }
         final Owner entry = OWNERS.get(owner);
         if (entry != null) {
-            for (int i = 0; i < entry.claims.size(); i++) {
-                if (entry.claims.get(i).entityId == entityId) {
-                    entry.claims.remove(i);
-                    break;
-                }
-            }
+            Claim claim = entry.claims.remove(entityId);
+            if (claim != null) cancel(claim);
             pruneIfIdle(owner, entry);
         }
-        LIVE_IDS.remove(entityId);
     }
 
     /**
@@ -233,6 +243,7 @@ public final class PocketMagnetClaims {
         final Owner entry = OWNERS.get(owner);
         if (entry != null) {
             entry.backoffScans = 0;
+            pruneIfIdle(owner, entry);
         }
     }
 
