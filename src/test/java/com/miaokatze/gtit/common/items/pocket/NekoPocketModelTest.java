@@ -34,6 +34,6 @@ public class NekoPocketModelTest {
         PocketSlotMathTest.runAll();
         PocketStorageAndStackLimitTest.runAll();
         PocketUpgradeSwitchTest.runAll();
-        System.out.println("[com.miaokatze.gtit.common.items.pocket.NekoPocketModelTest] 269/269 通过");
+        System.out.println("[com.miaokatze.gtit.common.items.pocket.NekoPocketModelTest] 全部子套件通过");
     }
 }

@@ -420,101 +420,68 @@ public final class PocketUpgradeSwitchTest {
             "无位根读档 ⇒ 256（旧档逐字不变）");
     }
 
-    /**
-     * ★R95 升级槽交互：准入判据单源（第 N 格只收第 N 型；对型入 / 错型拒 / 非插件拒 / 越界拒），
-     * 以及"放入即固化 ⇒ 不可取出"的 accessibility 形状（{@code accessibility(true, false)} +
-     * {@code canDragInto(false)}），与"全仓没有清升级位的口"（固化不可逆的位图侧）。
-     */
     private static void upgradeCellAcceptsSingleSourceTypeOnly() {
         final PocketUpgradeType[] all = PocketUpgradeType.values();
-        SimpleAssert.eq(PocketConstants.UPGRADE_SLOTS, all.length, "★格数 = 型数（槽号 = 位图位 = ordinal 三空间同下标）");
-        // ---- 行为半边：真实插件物品（本 JVM 造得出就判真值表，造不出退源码半边 + NOTE）----
-        ItemPocketUpgrade[] cells = null;
-        try {
-            cells = new ItemPocketUpgrade[all.length];
-            for (final PocketUpgradeType t : all) {
-                cells[t.ordinal()] = new ItemPocketUpgrade(t);
+        SimpleAssert.eq(PocketConstants.UPGRADE_SLOTS, all.length, "one slot per upgrade type");
+        final ItemPocketUpgrade[] cells = new ItemPocketUpgrade[all.length];
+        for (PocketUpgradeType type : all) cells[type.ordinal()] = new ItemPocketUpgrade(type);
+        for (PocketUpgradeType type : all) {
+            final int index = type.ordinal();
+            final PocketInventory inventory = PocketInventory.readFrom(null);
+            final ModularSlot slot = new PocketSlots().upgradeCell(inventory, index);
+            for (final Item cell : cells) {
+                final ItemStack stack = new ItemStack(cell);
+                final boolean accepted = cell == cells[index];
+                SimpleAssert.eq(accepted, PocketInventory.acceptsUpgradeCell(index, stack), "upgrade predicate " + type);
+                SimpleAssert.eq(accepted, inventory.upgradeGroup().isItemValid(index, stack), "upgrade handler " + type);
+                SimpleAssert.eq(accepted, slot.isItemValid(stack), "upgrade GUI " + type);
             }
-        } catch (Throwable constructionFailure) {
-            cells = null;
+            final ItemStack plain = new ItemStack(FakePlainItem.INSTANCE);
+            SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(index, null), "reject null");
+            SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(index, plain) && !inventory.upgradeGroup().isItemValid(index, plain)
+                && !slot.isItemValid(plain), "reject non-upgrades");
+            SimpleAssert.that(!slot.canTakeStack(null) && !slot.canDragIntoSlot(), "installed modules stay put");
+            inventory.markClean();
+            final int[] published = { 0 };
+            inventory.onDirty(() -> {
+                SimpleAssert.that(inventory.isDirty() && slot.getStack() != null
+                    && slot.getStack().getItem() == cells[index], "upgrade callback before slot update");
+                published[0]++;
+            });
+            inventory.upgradeGroup().setStackInSlot(index, new ItemStack(cells[index]));
+            SimpleAssert.eq(1, published[0], "one publication per upgrade change");
         }
-        if (cells == null) {
-            System.out.println("[NOTE] 本 JVM 造不出 ItemPocketUpgrade（注册表/创造页静态链）⇒ 真值表半边【未验】，只走源码半边");
-        } else {
-            for (int slot = 0; slot < PocketConstants.UPGRADE_SLOTS; slot++) {
-                for (final PocketUpgradeType t : all) {
-                    SimpleAssert.eq(
-                        t.ordinal() == slot,
-                        PocketInventory.acceptsUpgradeCell(slot, new ItemStack(cells[t.ordinal()], 1, 0)),
-                        "★格 " + slot + " 对 " + t + " 的判定必须等于「ordinal == slot」（多一格少一格都红）");
-                }
-                SimpleAssert.that(
-                    !PocketInventory.acceptsUpgradeCell(slot, new ItemStack(FakePlainItem.INSTANCE, 1, 0)),
-                    "格 " + slot + " 拒非插件物品（元件/流体/源质都进不来）");
-                SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(slot, null), "格 " + slot + " 对 null ⇒ false");
+        SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(-1, new ItemStack(cells[0], 1, 0)), "负槽越界拒");
+        SimpleAssert.that(
+            !PocketInventory.acceptsUpgradeCell(PocketConstants.UPGRADE_SLOTS, new ItemStack(cells[0], 1, 0)),
+            "上界越界拒（格号空间 0…4）");
+        SimpleAssert.eq(64, new ItemStack(cells[0], 64, 0).getMaxStackSize(), "CAPACITY natural max64");
+        SimpleAssert.eq(
+            64,
+            new ItemStack(cells[PocketUpgradeType.STACK.ordinal()]).getMaxStackSize(),
+            "STACK natural max64");
+        SimpleAssert.eq(
+            1,
+            new ItemStack(cells[PocketUpgradeType.MAGE.ordinal()]).getMaxStackSize(),
+            "other modules remain natural max1");
+        // Installation is monotonic, even for saves containing bits unknown to this version.
+        for (int mask = 0; mask <= 255; mask++) {
+            for (PocketUpgradeType type : all) {
+                NBTTagCompound root = new NBTTagCompound();
+                root.setByte(PocketConstants.UPGRADES_KEY, (byte) mask);
+                PocketUpgrades.install(root, type);
+                SimpleAssert.eq((byte) (mask | (1 << type.ordinal())), root.getByte(PocketConstants.UPGRADES_KEY),
+                    "install must preserve other bits");
             }
-            SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(-1, new ItemStack(cells[0], 1, 0)), "负槽越界拒");
-            SimpleAssert.that(
-                !PocketInventory.acceptsUpgradeCell(PocketConstants.UPGRADE_SLOTS, new ItemStack(cells[0], 1, 0)),
-                "上界越界拒（格号空间 0…4）");
-            SimpleAssert.eq(64, new ItemStack(cells[0], 64, 0).getMaxStackSize(), "CAPACITY natural max64");
-            SimpleAssert.eq(
-                64,
-                new ItemStack(cells[PocketUpgradeType.STACK.ordinal()]).getMaxStackSize(),
-                "STACK natural max64");
-            SimpleAssert.eq(
-                1,
-                new ItemStack(cells[PocketUpgradeType.MAGE.ordinal()]).getMaxStackSize(),
-                "other modules remain natural max1");
         }
-        // ---- 源码半边①：GUI 侧只经单源判据，且形状是"可放不可取 + 不可拖入"----
-        final java.util.List<String> slots = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/PocketSlots.java");
-        final java.util.List<String> inventory = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java");
-        if (slots == null || inventory == null) {
-            System.out.println("[NOTE] 读不到 PocketSlots / PocketInventory ⇒ 「固化不可取出」的源码半边【未验】（★不是通过）");
+        // Keep a repo-wide check for independent removal paths outside the install operation.
+        final int references = countMainJavaCodeLinesMatching("UPGRADES_KEY");
+        if (references < 0) {
+            System.out.println("[NOTE] 读不到 src/main/java：全仓清升级位检查未验");
         } else {
-            final int cell = methodStart(slots, "public ModularSlot upgradeCell(PocketInventory inv, int index) {");
-            final int cellEnd = methodEnd(slots, cell);
-            SimpleAssert.that(cell >= 0, "★必须按签名定位 upgradeCell 装配口");
-            SimpleAssert.that(
-                regionContainsCode(slots, cell, cellEnd, "PocketInventory.acceptsUpgradeCell(index, stack)"),
-                "filter 只经单源判据（不含第二份 instanceof/ordinal）");
-            SimpleAssert.that(
-                regionContainsCode(slots, cell, cellEnd, "accessibility(true, false)"),
-                "★可放不可取 = 固化的 accessibility 形状（取出那一条在装配层就没有口）");
-            SimpleAssert.that(regionContainsCode(slots, cell, cellEnd, "canDragInto(false)"), "不许中间按钮拖入（绕过单手势的路）");
-            final int accepts = methodStart(
-                inventory,
-                "public static boolean acceptsUpgradeCell(int slot, ItemStack stack) {");
-            final int acceptsEnd = methodEnd(inventory, accepts);
-            SimpleAssert.that(accepts >= 0, "定位 acceptsUpgradeCell（准入单源）");
-            SimpleAssert.eq(
-                1,
-                countRegionCode(inventory, accepts, acceptsEnd, "type.ordinal() == slot"),
-                "★槽号 = 位序这条判据在单源里恰一处");
-            SimpleAssert.eq(
-                0,
-                countRegionCode(inventory, accepts, acceptsEnd, "instanceof"),
-                "判据不自己 instanceof（型由 ItemPocketUpgrade.getType 反解，仍是单源）");
-            final int group = methodStart(inventory, "private ItemStackHandler newUpgradeGroup(final int size) {");
-            final int groupEnd = methodEnd(inventory, group);
-            SimpleAssert.that(
-                regionContainsCode(inventory, group, groupEnd, "acceptsUpgradeCell(slot, stack)"),
-                "★执法落在 handler 的 isItemValid（开屏即生效，不靠 GUI 体验层）");
-            SimpleAssert.that(
-                regionContainsCode(inventory, group, groupEnd, "PocketInventory.this.markDirty();"),
-                "落格即置脏（固化跟着档走）");
-        }
-        // ---- 源码半边②：位图只置不清（全仓没有卸升级的口）----
-        final int orFormula = countMainJavaCodeLinesMatching("\\| \\(1 << type\\.ordinal\\(\\)\\)\\)");
-        final int clearSite = countMainJavaCodeLinesMatching("removeTag\\((PocketConstants\\.)?UPGRADES_KEY\\)");
-        if (orFormula < 0 || clearSite < 0) {
-            System.out.println("[NOTE] 读不到 src/main/java ⇒ 「只置不清」的两条计数【未验】（★不是通过）");
-        } else {
-            SimpleAssert.that(orFormula >= 1, "SELFTEST-HIT 同位判据：置位算式（| 1<<ordinal）在场 ⇒ 下面那条 0 不是空转");
-            SimpleAssert.eq(0, clearSite, "★全仓零个清升级位的口（install 只置不清 = 固化不可逆）");
+            SimpleAssert.that(references > 0, "upgrade key references must be discoverable");
+            SimpleAssert.eq(0, countMainJavaCodeLinesMatching("removeTag\\((PocketConstants\\.)?UPGRADES_KEY\\)"),
+                "no separate upgrade removal path");
         }
     }
 
@@ -826,32 +793,28 @@ public final class PocketUpgradeSwitchTest {
             SimpleAssert
                 .eq(0, countRegionCode(mag, mtick, mtickEnd, "PocketUpgrades.hasUpgrade("), "★阳性对照：MAGNET 不再享有直读豁免");
         }
-        // ================= 读点⑦：NekoPocketPanel 三处 + NekoPocketBottomBand 两处 =================
+        // Installed but disabled must appear as OFF, not ABSENT. Effects must respect the switch.
+        String panelClass = "gui/pocket/NekoPocketPanel";
+        String installed = "PocketUpgrades.hasUpgrade";
+        for (String method : new String[] { "liveUpgradeInstalledBits", "upgradeInstalledNow" }) {
+            SimpleAssert.that(compiledCalls(panelClass, method).contains(installed), method + " needs installed state");
+        }
+        for (String method : new String[] { "channelPersistActive", "capacityUpgradeActiveNow", "storageStackUpgraded",
+            "upgradeSwitchStateNow" }) {
+            List<String> calls = compiledCalls(panelClass, method);
+            SimpleAssert.that(calls.contains("PocketUpgradeSwitches.isActive") && !calls.contains(installed),
+                method + " must respect disabled upgrades");
+        }
+        SimpleAssert.eq(2, java.util.Collections.frequency(compiledCalls(panelClass, null), installed),
+            "only the two installed-state readers may bypass the switch");
         final java.util.List<String> band = sourceLinesOrNull(
             "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketBottomBand.java");
-        final java.util.List<String> panel = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketPanel.java");
-        if (band == null || panel == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketPanel / NekoPocketBottomBand ⇒ GUI 侧两个读点组【未验】");
+        if (band == null) {
+            System.out.println("[NOTE] 读不到 NekoPocketBottomBand，底栏提示接线未验");
         } else {
-            SimpleAssert.eq(
-                1,
-                countCodeLinesIn(band, "ui.channelPersistActive()"),
+            SimpleAssert.eq(1, countCodeLinesIn(band, "ui.channelPersistActive()"),
                 "live state is a tooltip note, not a click blocker");
-            SimpleAssert.eq(
-                0,
-                countCodeLinesIn(band, "PocketUpgrades.hasUpgrade("),
-                "★Band 不直读位图 ⇒ 面板那一处改成 isActive 之后这两处<b>不需要各自再改</b>、也不会留下第二处真相");
-            final int directPanel = countCodeLinesIn(panel, "PocketUpgrades.hasUpgrade(");
-            if (directPanel > 0) {
-                System.out.println(
-                    "[NOTE] ★R96-S1 越界未验：NekoPocketPanel 仍有 " + directPanel
-                        + " 处直读位图（channelPersistActive / capacityUpgradeActiveNow / storageStackUpgraded 三个读口"
-                        + " + setUpgradeProbes 注入的两条 lambda）⇒ 面板会话内的开关会被注入侧旁路。"
-                        + "这两组读点的授权在 R96-S2（NekoPocketPanel.java 不在本切片允许清单内），"
-                        + "注入侧应照 PocketInventory#setUpgradeProbes 的 javadoc 换成 isActive。");
-            }
-            SimpleAssert.that(directPanel <= 5, "★棘轮：面板类内直读位图的处数不得长出第 6 处（S2 落地后这 5 处应归零，那时改本判据的期望值）");
+            SimpleAssert.eq(0, countCodeLinesIn(band, "PocketUpgrades.hasUpgrade("), "底栏不得绕过生效判断");
         }
         // ================= 全仓直调位图的净读数（八条读点的总闸 = 阳性对照）=================
         int reads = 0;

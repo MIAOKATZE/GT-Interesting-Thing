@@ -355,60 +355,41 @@ public final class PocketFluidOpsTest {
         SimpleAssert.eq(0, PocketFluidExtraction.tankRoom(cap, cap + 5, true), "超装读数 ⇒ 0（不出现负余量）");
     }
 
-    /**
-     * ★S6 口袋侧灌入原语 {@code PocketInventory#fillOwnTank}：实收 &gt;0 ⇒ 置脏（世界侧没有关屏钩子
-     * 可依赖）、异流体拒返 0 且不置脏、★R96 S3 的 20M 夹取、null/非正量/越界防御；{@code depositFluidIntoBar}
-     * 委托它（同语义单源）。
-     * <p>
-     * 行为半边需要真实 {@code FluidStack}/{@code FluidRegistry}（先例：十八 tank NBT 用例），
-     * 按 {@link #fluidsUsable()} 探针走；不可用时退纯算术半边并显式声明真实灌入属实机项。
-     * 源码半边（fill 守卫与置脏的行序 + 委托关系）无条件机检。
-     */
+    // The model JVM may lack Forge fluids. The native session gate must exercise both branches.
+    static void verifyFluidPublication() {
+        SimpleAssert.that(fluidsUsable(), "native session gate requires registered fluids");
+        final PocketInventory inv = PocketInventory.readFrom(null);
+        final java.util.List<Long> published = new java.util.ArrayList<>();
+        inv.onDirty(() -> {
+            SimpleAssert.that(inv.isDirty(), "dirty listener must see the dirty flag");
+            SimpleAssert.eq(inv.tankTruthAt(0), (long) inv.tankAt(0).getFluidAmount(), "fluid callback before head sync");
+            published.add(inv.tankTruthAt(0));
+        });
+        final FluidStack water = new FluidStack(FluidRegistry.getFluid("water"), 7);
+        SimpleAssert.eq(7, inv.fillOwnTank(0, water), "first fill");
+        SimpleAssert.eq(7, inv.depositFluidIntoBar(0, water), "GUI merge");
+        SimpleAssert.eq(7, inv.tankAt(0).fill(water, true), "native merge");
+        inv.markClean();
+        SimpleAssert.eq(7, inv.tankAt(0).fill(water, false), "simulated fill");
+        SimpleAssert.eq(3, inv.tankAt(0).drain(3, false).amount, "simulated drain");
+        SimpleAssert.that(!inv.isDirty() && inv.tankTruthAt(0) == 21L, "simulation cannot publish");
+        SimpleAssert.eq(3, inv.tankAt(0).drain(3, true).amount, "partial drain");
+        final NBTTagCompound saved = new NBTTagCompound();
+        inv.writeTo(saved);
+        SimpleAssert.eq(18L, PocketInventory.readFrom(saved).tankTruthAt(0), "native fill and drain survive reopen");
+        SimpleAssert.eq(18, inv.tankAt(0).drain(99, true).amount, "drain remainder");
+        SimpleAssert.eq(java.util.Arrays.asList(7L, 14L, 21L, 18L, 0L), published, "one publication per fluid change");
+        fillOwnTankMarksDirty();
+        fluidHeadTruthSingleSyncEnforcement();
+    }
+
     private static void fillOwnTankMarksDirty() {
-        // ---- 源码半边：灌入原语的守卫与置脏（无条件）----
-        final java.util.List<String> inventory = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java");
-        if (inventory == null) {
-            System.out.println("[NOTE] 读不到 PocketInventory.java ⇒ 「fillOwnTank 置脏」的源码半边【未验】（★不是通过）");
-        } else {
-            final int fillStart = methodStart(inventory, "public int fillOwnTank(int tank, FluidStack fluid) {");
-            final int fillEnd = methodStart(inventory, "public FluidStack ownTankFluid(int tank) {");
-            SimpleAssert.that(fillStart >= 0 && fillEnd > fillStart, "★必须能按签名定位 fillOwnTank（改名/挪动即红）");
-            // ★★R95-W1（审查修复）形状变更：头类 FluidStackTank.fill 的「非空同流体合并」与 drain 的
-            // 「部分抽出」两支直改头 amount 不触发 setter 钩子（字节码实证）⇒ 真值不动，saveTanks 写前
-            // 钳回 = 入侧蒸发 / 出侧复制。原语因此改走真值域单式 advanceTruthFill（与 long 档同源）。
-            SimpleAssert.that(
-                regionContainsCode(inventory, fillStart, fillEnd, "advanceTruthFill(tank, fluid.amount"),
-                "★R95-W1：灌入原语走真值域单式（int/long 档同源，不再经头类 fill）");
-            SimpleAssert
-                .that(!regionContainsCode(inventory, fillStart, fillEnd, "tanks[tank].fill"), "★头类 fill 的增量旁路不得在原语里复活");
-            final int coreStart = methodStart(
-                inventory,
-                "private long advanceTruthFill(int tank, long amount, java.util.function.Supplier<FluidStack> emptyHeadFactory) {");
-            final int coreEnd = methodStart(inventory, "private long advanceTruthDrain(int tank, long amount) {");
-            SimpleAssert.that(coreStart >= 0 && coreEnd > coreStart, "★必须能按签名定位 advanceTruthFill（改名即红）");
-            SimpleAssert.that(regionContainsCode(inventory, coreStart, coreEnd, "if (moved <= 0L)"), "实收守卫（≤0 双轨全不碰）");
-            SimpleAssert
-                .that(regionContainsCode(inventory, coreStart, coreEnd, "syncHead(tank);"), "★真值写完立即 syncHead 回同步头");
-            final int syncAt = firstCodeLineWith(inventory, coreStart, coreEnd, "syncHead(tank);");
-            final int dirtyAt = firstCodeLineWith(inventory, coreStart, coreEnd, "markDirty();");
-            SimpleAssert.that(syncAt >= 0 && dirtyAt > syncAt, "★实收>0 ⇒ 先 syncHead 再置脏（0 实收不置脏；脏标记世界侧灌入点自含的口径不变）");
-            final int depositStart = methodStart(
-                inventory,
-                "public int depositFluidIntoBar(int tank, FluidStack fluid) {");
-            SimpleAssert
-                .that(depositStart >= 0 && depositStart < fillStart, "定位 depositFluidIntoBar（在 fillOwnTank 之前）");
-            SimpleAssert.that(
-                regionContainsCode(inventory, depositStart, fillStart, "return fillOwnTank(tank, fluid);"),
-                "★depositFluidIntoBar 委托 fillOwnTank（同语义单源，不抄第二份 fill 逻辑）");
-        }
-        // ---- 行为半边：真实 FluidStackTank（本 JVM 可构造时）----
         if (!fluidsUsable()) {
             final int cap = PocketConstants.FLUID_BAR_CAPACITY_ML;
             SimpleAssert.eq(cap, PocketInventory.barRoom(cap, 0, true), "空槽余量 = 容量（灌入前的夹取上界）");
             SimpleAssert.eq(0, PocketInventory.barRoom(cap, cap, true), "满槽 ⇒ 0（夹取上界归零）");
             SimpleAssert.eq(0, PocketInventory.barRoom(cap, 500, false), "异流体 ⇒ 0（拒收读数）");
-            System.out.println("[NOTE] 本 JVM 不可构造真实流体 ⇒ fillOwnTank 的真实灌入半边【实机项】（源码半边照验）");
+            System.out.println("[NOTE] fillOwnTank 真实灌入由 runPocketRuntimeSessionTest 强制验证");
             return;
         }
         final PocketInventory inv = PocketInventory.readFrom(null);
@@ -453,7 +434,8 @@ public final class PocketFluidOpsTest {
         SimpleAssert.eq(0, clamp.fillOwnTank(5, new FluidStack(FluidRegistry.getFluid("water"), 0)), "非正量 ⇒ 0");
         SimpleAssert.eq(0, clamp.fillOwnTank(-1, new FluidStack(FluidRegistry.getFluid("water"), 100)), "负 tank 号 ⇒ 0");
         SimpleAssert
-            .eq(0, clamp.fillOwnTank(18, new FluidStack(FluidRegistry.getFluid("water"), 100)), "tank=18 越界（0…17）⇒ 0");
+            .eq(0, clamp.fillOwnTank(PocketConstants.FLUID_TANK_TOTAL, new FluidStack(FluidRegistry.getFluid("water"), 100)), "reject upper bound");
+        SimpleAssert.eq(100, clamp.fillOwnTank(PocketConstants.FLUID_TANK_TOTAL - 1, new FluidStack(FluidRegistry.getFluid("water"), 100)), "accept last tank");
         // 委托等价：depositFluidIntoBar 与 fillOwnTank 同语义（既有 GUI/通道调用方零行为变化）
         final PocketInventory delegated = PocketInventory.readFrom(null);
         SimpleAssert.eq(
@@ -467,65 +449,8 @@ public final class PocketFluidOpsTest {
             "落点同一 tank");
     }
 
-    /**
-     * ★★<b>R95-W1（审查修复的回归钉）：双轨的头轨不充当存储轨，一切头写点走「改真值 → syncHead 单点回同步」</b>。
-     * <p>
-     * 缺陷本体（reviewer 字节码实证，MUI2 2.3.91 {@code FluidStackTank}）：{@code fill} 的非空同流体
-     * 合并支与 {@code drain} 的部分抽出支直改 getter 返回栈的 amount、<b>不触发 setter 钩子</b> ⇒
-     * 入侧真值不动被 saveTanks 钳回（<b>差额蒸发</b>，源容器已耗），出侧头减量无真值反证（<b>流体复制</b>）。
-     * <p>
-     * 静态/反射半边<b>无条件跑</b>（纯 JVM 可达）：①原语不再经头类 fill/drain；②头 amount 的落点恒 3 处
-     * （syncHead 运行时单点 + loadTanks 读钳 + saveTanks 写前防御钳）；③构造期把 fill/drain 覆写为原语
-     * 转发（外部头轨调用者——GUI {@code FluidSlotSyncHandler} 点击灌排、{@code PocketFluidTransfer}
-     * 经 {@code tankAt} 的容器搬运——自动走执法入口）；④:222 注释如实改口；⑤反射实证覆写装在当前实例上；
-     * ⑥空槽守卫面在本 JVM 真驱动（不触 FluidStack 构造）。
-     * 守恒行为半边（堵蒸发 / 堵复制 / 连点 20 次 / 未升级档回归）需要真实 {@code FluidStack}——
-     * Forge 的构造子必触 {@code FluidRegistry}（实测 {@code ExceptionInInitializerError}，与本 JVM 的
-     * fluidsUsable 探针同一事实），不可构造时显式声明<b>实机项</b>。
-     */
+    // Native merge and partial drain must update the long balance, not just the visible head.
     private static void fluidHeadTruthSingleSyncEnforcement() {
-        // ---- 静态半边（读不到源 ⇒ NOTE，不算通过）----
-        final java.util.List<String> inventory = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java");
-        if (inventory == null) {
-            System.out.println("[NOTE] 读不到 PocketInventory.java ⇒ W1 静态半边【未验】（★不是通过）");
-        } else {
-            // ② 头 amount 的直接落点恒 3 处：syncHead（唯一运行时回同步）+ loadTanks + saveTanks 防御钳
-            int headWrites = 0;
-            for (final String line : inventory) {
-                if (!isCommentLine(line) && line.contains(".amount = headAmountOf")) {
-                    headWrites++;
-                }
-            }
-            SimpleAssert
-                .eq(3, headWrites, "★头 amount 落点恒 3（syncHead/loadTanks/saveTanks；原语与 applyHeadWrite 一律经 syncHead）");
-            // ③ 构造期覆写：两条头类变更方法都在，且各自转发到原语
-            SimpleAssert.that(
-                methodStart(inventory, "public int fill(FluidStack resource, boolean doFill) {") >= 0
-                    && regionContainsCode(inventory, 0, inventory.size(), "return fillOwnTank(tank, resource);"),
-                "★头类 fill 被覆写为 fillOwnTank 转发（GUI 点击 / 容器搬运的增量旁路进执法入口）");
-            SimpleAssert.that(
-                methodStart(inventory, "public FluidStack drain(int maxDrain, boolean doDrain) {") >= 0
-                    && regionContainsCode(
-                        inventory,
-                        0,
-                        inventory.size(),
-                        "final int moved = drainOwnTank(tank, maxDrain);"),
-                "★头类 drain 被覆写为 drainOwnTank 转发（出侧防复制）");
-            // ④ 注释改口（:222 的旧承诺不成立，就不许留在源码里当下一次旁路的邀请函）
-            boolean honestDoc = false;
-            boolean oldClaimGone = true;
-            for (final String line : inventory) {
-                if (line.contains("只捕获「整替换」写")) {
-                    honestDoc = true;
-                }
-                if (line.contains("所有头写入的唯一进口")) {
-                    oldClaimGone = false;
-                }
-            }
-            SimpleAssert.that(honestDoc, "★applyHeadWrite 注释如实改口：setter 钩子只捕获「整替换」写");
-            SimpleAssert.that(oldClaimGone, "「所有头写入的唯一进口」旧话不得复活");
-        }
         // ---- 反射半边（不需要流体，恒跑）：当前实例的 fill/drain 不是头类原实现 ----
         final PocketInventory probe = PocketInventory.readFrom(null);
         try {
@@ -581,11 +506,8 @@ public final class PocketFluidOpsTest {
                 .tankAt(0)
                 .getCapacity(),
             "★R96 S3：升级头容量 = min(2G, int 顶) = 2G（16G 时代这里读到的是 int 顶，换档后收口侧变成容量本身）");
-        // ---- 行为半边：需要真实 FluidStack ⇒ fluidsUsable 探针，不可用显式声明实机项 ----
         if (!fluidsUsable()) {
-            System.out.println(
-                "[NOTE] 本 JVM 不可构造 FluidStack（构造子必触 FluidRegistry，实测 ExceptionInInitializerError）"
-                    + " ⇒ 堵蒸发/堵复制/连点守恒/未升级回归四条属实机项（静态+反射+守卫半边已机检）");
+            System.out.println("[NOTE] 真实流体守恒与回读由 runPocketRuntimeSessionTest 强制验证");
             return;
         }
         final net.minecraftforge.fluids.Fluid water = FluidRegistry.getFluid("water");

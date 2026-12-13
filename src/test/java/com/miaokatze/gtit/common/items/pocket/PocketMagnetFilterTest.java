@@ -27,9 +27,24 @@ public final class PocketMagnetFilterTest {
 
     private PocketMagnetFilterTest() {}
 
+    private static void magnetFilterPublication() {
+        String handler = "gui/pocket/NekoPocketServerHandler";
+        List<String> commit = compiledCalls(handler, "commitMagnetFilter");
+        String save = "PocketMagnetFilter.writeTo";
+        String invalidate = "NekoPocketActionView.magnetChanged";
+        int write = commit.indexOf(save);
+        int refresh = commit.indexOf(invalidate);
+        SimpleAssert.that(write >= 0 && write < refresh && refresh < commit.indexOf("PocketRuntimeSession.markDirty"),
+            "magnet must save, invalidate, then publish");
+        List<String> all = compiledCalls(handler, null);
+        SimpleAssert.eq(1, java.util.Collections.frequency(all, save), "single filter write");
+        SimpleAssert.eq(1, java.util.Collections.frequency(all, invalidate), "single filter invalidation");
+    }
+
     public static void runAll() {
         PocketTestFixtures.ensurePlainItemRegistered();
         final Map<String, Runnable> cases = new LinkedHashMap<>();
+        cases.put("magnet_filter_publication", PocketMagnetFilterTest::magnetFilterPublication);
         cases.put("magnet_filter_three_state_enforcement", PocketMagnetFilterTest::magnetFilterEnforcementThreeStates);
         cases.put("magnet_filter_one_scan_gate_per_scan", PocketMagnetFilterTest::magnetFilterOneScanGatePerScan);
         cases.put("magnet_filter_cycle_keeps_entries", PocketMagnetFilterTest::magnetFilterCycleKeepsEntries);
@@ -624,20 +639,6 @@ public final class PocketMagnetFilterTest {
         SimpleAssert.that(
             regionContainsCode(sheet, perfAdd, perfAddEnd, "view.report(magnetAddRefusalKey(filter, key), 0);"),
             "跳⑥：三种「加不进去」各有各的回执（重复 ≠ 已满 ≠ 键不认识）");
-        // ---- 跳⑦：落档 + 让快照失效 + 置脏 ----
-        final int commitBody = methodStart(sheet, "private void commitMagnetFilter(PocketMagnetFilter filter) {");
-        SimpleAssert.that(commitBody >= 0, "★定位 commitMagnetFilter（名单唯一的落档后段）");
-        final int commitEnd = methodEnd(sheet, commitBody);
-        assertCodeOrder(
-            sheet,
-            commitBody,
-            commitEnd,
-            "★跳⑦：writeTo → 快照失效 → markDirty 三件事齐备且判序如此（★漏中间那一件 = 服务端写了档但客户端盘面永远念旧名单 = 本片验收 1 要防的「画了控件没接线」）",
-            "filter.writeTo(root);",
-            "view.magnetChanged();",
-            "markDirty();");
-        SimpleAssert.eq(1, countCodeLinesIn(sheet, "filter.writeTo(root);"), "全 handler 落档恰一处（第二处 = 第二份真相）");
-        SimpleAssert.eq(1, countCodeLinesIn(sheet, "view.magnetChanged();"), "作废快照恰一处（就在落档之后）");
         // ---- 跳⑧：读数回到格件（同步 getter 重算 → 客户端镜像 → 原位刷格）----
         final int compose = methodStart(panel, "private String composeMagnetBlob() {");
         final int composeEnd = methodEnd(panel, compose);

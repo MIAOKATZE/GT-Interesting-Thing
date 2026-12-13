@@ -83,6 +83,7 @@ public final class PocketRuntimeSessionTest {
 
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(PocketRuntimeSessionTest.class, args)) return;
+        PocketFluidOpsTest.verifyFluidPublication();
         Fixture clean = new Fixture();
         clean.session.drainEssence("aer", 16);
         clean.session.persistIdle();

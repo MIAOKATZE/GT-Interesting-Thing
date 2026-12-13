@@ -3,11 +3,46 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+
 import com.miaokatze.gtit.testutil.SimpleAssert;
 
 final class PocketSourceAuditSupport {
 
     private PocketSourceAuditSupport() {}
+
+    // Read calls without loading optional game classes. A null method selects the whole class.
+    static List<String> compiledCalls(String owner, String method) {
+        ClassNode node = new ClassNode();
+        try (InputStream in = PocketSourceAuditSupport.class.getResourceAsStream("/com/miaokatze/gtit/" + owner + ".class")) {
+            if (in == null) throw new AssertionError("Missing class: " + owner);
+            new ClassReader(in).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        } catch (IOException e) {
+            throw new AssertionError(owner, e);
+        }
+        List<String> calls = new ArrayList<>();
+        int matches = 0;
+        for (MethodNode body : node.methods) {
+            if (method != null && !method.equals(body.name)) continue;
+            matches++;
+            for (AbstractInsnNode instruction : body.instructions.toArray()) {
+                if (instruction instanceof MethodInsnNode call) {
+                    calls.add(call.owner.substring(call.owner.lastIndexOf('/') + 1) + "." + call.name);
+                }
+            }
+        }
+        if (method != null) SimpleAssert.eq(1, matches, owner + "." + method);
+        return calls;
+    }
 
     /**
      * 数 pocket 两个源码目录下匹配某正则的<b>行</b>数（注释行除外）。
