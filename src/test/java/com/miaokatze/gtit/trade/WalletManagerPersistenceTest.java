@@ -22,9 +22,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
+import com.miaokatze.gtit.gui.vm.CoinOpsController;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
@@ -62,6 +65,12 @@ public final class WalletManagerPersistenceTest {
         cases.put(
             "failedOldWorldSaveCannotContaminateNewWorld",
             () -> isolated(WalletManagerPersistenceTest::failedOldWorldSaveCannotContaminateNewWorld));
+        cases.put(
+            "committedPartialImportSurvivesReward",
+            () -> isolated(WalletManagerPersistenceTest::committedPartialImportSurvivesReward));
+        cases.put(
+            "failedLogoutThenLateRefund",
+            () -> isolated(WalletManagerPersistenceTest::failedLogoutThenLateRefund));
         TestRunner.run(WalletManagerPersistenceTest.class, cases);
     }
 
@@ -168,6 +177,76 @@ public final class WalletManagerPersistenceTest {
         field("saveDir").set(manager, directory);
         SimpleAssert.eq(1, manager.saveDirtyWallets(), "failed save remains dirty for retry");
         SimpleAssert.eq(83, disk(id, directory).getCount(COIN), "retry writes original ledger");
+    }
+
+    private static void committedPartialImportSurvivesReward(NekoWalletManager manager, UUID id, File directory)
+        throws Exception {
+        NekoWallet wallet = manager.getWallet(id);
+        wallet.addCount(COIN, Integer.MAX_VALUE - 10);
+        int[] requests = { 0 }, updates = { 0 };
+        MTENekoVendingMachineV2 machine = new MTENekoVendingMachineV2("receipt_test") {
+
+            @Override
+            public boolean hasUplink() {
+                return true;
+            }
+
+            @Override
+            public int getUplinkCurrencyAmount(String currencyId) {
+                return 50;
+            }
+
+            @Override
+            public int extractFromUplink(ItemStack stack) {
+                requests[0] += stack.stackSize;
+                wallet.addCount(COIN, 10); // Room disappeared after quoting, before delivering the receipt.
+                return 3;
+            }
+        };
+        CoinOpsController controller = new CoinOpsController(
+            machine,
+            null,
+            () -> false,
+            () -> id,
+            ignored -> {},
+            ignored -> {},
+            Collections.emptyMap(),
+            Collections.emptyMap(),
+            () -> updates[0]++,
+            () -> null,
+            Runnable::run);
+        ReflectTestHelper.method(CoinOpsController.class, "doNekoImportMeCoin", String.class)
+            .invoke(controller, COIN);
+        SimpleAssert.eq(10, requests[0], "uplink request uses headroom, not the full stock");
+        SimpleAssert.eq(1, updates[0], "one partial import refresh");
+        SimpleAssert.eq(1, manager.saveDirtyWallets(), "receipt schedules a save");
+        BigInteger expected = BigInteger.valueOf(Integer.MAX_VALUE + 7L);
+        SimpleAssert.eq(expected, disk(id, directory).getExactCount(COIN), "ten requested minus three unfulfilled");
+    }
+
+    private static void failedLogoutThenLateRefund(NekoWalletManager manager, UUID id, File directory)
+        throws Exception {
+        NekoWallet wallet = manager.getWallet(id);
+        wallet.addCount(COIN, Integer.MAX_VALUE);
+        manager.saveWallet(id);
+        File saved = new File(directory, id + ".dat"), blocked = new File(directory, "blocked");
+        byte[] original = Files.readAllBytes(saved.toPath());
+        Files.write(blocked.toPath(), new byte[] { 1 });
+        SimpleAssert.that(wallet.tryDeduct(COIN, 7), "reserved cost");
+        field("saveDir").set(manager, blocked);
+        manager.unloadWallet(id);
+        SimpleAssert.that(wallet == manager.getWallet(id), "failed logout keeps the original owner");
+        SimpleAssert.that(((Set<?>) field("dirtyPersonalWallets").get(manager)).contains(id), "failed save retained");
+        wallet.addCount(COIN, 11);
+        wallet.addCount(COIN, 7); // Late refund after a reward already pushed the balance above INT_MAX.
+        SimpleAssert.eq(0, manager.saveDirtyWallets(), "retry blocked");
+        SimpleAssert.that(((Set<?>) field("dirtyPersonalWallets").get(manager)).contains(id), "pending retry");
+        SimpleAssert.that(Arrays.equals(original, Files.readAllBytes(saved.toPath())), "old file intact");
+        field("saveDir").set(manager, directory);
+        SimpleAssert.eq(1, manager.saveDirtyWallets(), "exactly one recovered write");
+        SimpleAssert.eq(0, manager.saveDirtyWallets(), "no duplicate write");
+        BigInteger expected = BigInteger.valueOf(Integer.MAX_VALUE + 11L);
+        SimpleAssert.eq(expected, disk(id, directory).getExactCount(COIN), "reward and refund both persisted");
     }
 
     private static void corruptFileCannotBeOverwritten(NekoWalletManager manager, UUID id, File directory)

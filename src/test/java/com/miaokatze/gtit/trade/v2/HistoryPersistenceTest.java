@@ -86,6 +86,13 @@ public final class HistoryPersistenceTest {
         cases.put(
             "markerFailureReplaysDurableIntent",
             () -> isolated(HistoryPersistenceTest::markerFailureReplaysDurableIntent));
+        for (boolean saved : new boolean[] { false, true }) {
+            cases.put(
+                "stalePersonalFileAfterIntent_teamSaved=" + saved,
+                () -> isolated(
+                    (manager, directory, player,
+                        group) -> stalePersonalFileAfterIntent(manager, directory, player, group, saved)));
+        }
         cases.put(
             "newMemberMigrationIsNotSkipped",
             () -> isolated(HistoryPersistenceTest::newMemberMigrationIsNotSkipped));
@@ -428,6 +435,66 @@ public final class HistoryPersistenceTest {
             recovered.getHistory(player, group)
                 .getTradeCount(),
             "original legacy source is not resurrected personally");
+    }
+
+    private static void stalePersonalFileAfterIntent(NekoHistoryManager manager, File directory, UUID player,
+        UUID group, boolean teamWasSaved) throws Exception {
+        File personal = file(directory, player), teamFile = new File(directory, "team.dat");
+        UUID teamId = UUID.randomUUID();
+        AtomicNbtFile.write(record(group, 2, false), personal);
+        byte[] original = Files.readAllBytes(personal.toPath());
+        SimpleAssert.eq(
+            2L,
+            manager.getHistory(player, group)
+                .getTradeCount(),
+            "load stale migration source");
+        NekoTeamData team = new NekoTeamData();
+        team.getTradeHistory(group)
+            .recordTrade(0);
+        NBTTagCompound saved = new NBTTagCompound();
+        team.writeToNBT(saved);
+        block(personal);
+        migrate(manager, teamId, player, team);
+        if (teamWasSaved) team.writeToNBT(saved);
+        AtomicNbtFile.write(saved, teamFile);
+        // Crash after journal commit. The old unmarked file survived the failed replacement.
+        delete(personal);
+        Files.write(personal.toPath(), original);
+        File journal = new File(directory, "legacy-migrations.dat");
+        byte[] intent = Files.readAllBytes(journal.toPath());
+        for (int restart = 0; restart < 2; restart++) {
+            NekoHistoryManager recovered = manager(directory);
+            NekoTeamData current = new NekoTeamData();
+            current.readFromNBT(CompressedStreamTools.read(teamFile));
+            SimpleAssert.eq(
+                0L,
+                recovered.getHistory(player, group)
+                    .getTradeCount(),
+                "journal owns legacy count");
+            migrate(recovered, teamId, player, current);
+            migrate(recovered, teamId, player, current);
+            SimpleAssert.eq(
+                3L,
+                current.getTradeHistory(group)
+                    .getTradeCount(),
+                "one existing + two migrated");
+            SimpleAssert.that(
+                !current.getTradeHistory(group)
+                    .canTrade(-1, 1, -1),
+                "no one-time reopening");
+            NBTTagCompound snapshot = new NBTTagCompound();
+            current.writeToNBT(snapshot);
+            SimpleAssert.that(
+                snapshot.getCompoundTag("legacyHistoryReceipts")
+                    .getBoolean(player.toString()),
+                "receipt accompanies migrated history");
+            SimpleAssert.that(
+                CompressedStreamTools.read(personal)
+                    .getBoolean("legacyHistoryConsumed"),
+                "marker restored");
+            SimpleAssert.that(Arrays.equals(intent, Files.readAllBytes(journal.toPath())), "immutable intent");
+            AtomicNbtFile.write(snapshot, teamFile);
+        }
     }
 
     private static void newMemberMigrationIsNotSkipped(NekoHistoryManager manager, File directory, UUID player,
