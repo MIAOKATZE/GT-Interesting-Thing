@@ -18,12 +18,17 @@ import java.util.UUID;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.storage.ISaveHandler;
+import net.minecraft.world.storage.MapStorage;
 
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.config.GiftConfig;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.v2.NekoBqQuestIdParser;
+
+import gregtech.common.misc.GlobalEnergyWorldSavedData;
+import gregtech.common.misc.GlobalVariableStorage;
 
 /** Real Gson/NBT/registry persistence and GT energy-map transaction regression coverage. */
 public final class GiftSystemTest {
@@ -39,6 +44,7 @@ public final class GiftSystemTest {
         shellBindingMigration(root);
         malformedAndFailedWrites(root);
         itemAndEnergyTransactions();
+        wirelessPersistence(root);
         mixedDefaultPolicies();
         capacityBoundaries(root);
         nbtBoundaries(root);
@@ -522,6 +528,68 @@ public final class GiftSystemTest {
         Files.move(backup, file);
     }
 
+    private static void wirelessPersistence(Path root) throws Exception {
+        UUID target = UUID.randomUUID();
+        String token = UUID.randomUUID().toString();
+        GiftWirelessEU grant = new GiftWirelessEU(token, target, BigInteger.TEN);
+        java.io.File file = root.resolve("wireless.dat").toFile();
+        ISaveHandler handler = (ISaveHandler) java.lang.reflect.Proxy
+            .newProxyInstance(
+                GiftSystemTest.class.getClassLoader(),
+                new Class<?>[] { ISaveHandler.class },
+                (proxy, method, args) -> "idcounts".equals(args[0]) ? null : file);
+        GlobalEnergyWorldSavedData previous = GlobalEnergyWorldSavedData.INSTANCE;
+        java.util.HashMap<UUID, BigInteger> original = GlobalVariableStorage.GlobalEnergy;
+        try {
+            GiftWirelessEU.bind(handler);
+            GlobalVariableStorage.GlobalEnergy = new java.util.HashMap<>();
+            Map<UUID, BigInteger> energy = GlobalVariableStorage.GlobalEnergy;
+            GlobalEnergyWorldSavedData.INSTANCE = null;
+            new GiftWirelessEU(token, target, BigInteger.ZERO).credit();
+            expectFailure(grant::credit, "Unavailable wireless service must defer payment");
+            check(energy.isEmpty(), "Zero and unavailable grants have no side effects");
+            GlobalEnergyWorldSavedData data = new GlobalEnergyWorldSavedData();
+            GlobalEnergyWorldSavedData.INSTANCE = data;
+            // Existing, readable pre-credit file with an anomalous future timestamp is not an acknowledgement.
+            MapStorage storage = new MapStorage(handler);
+            storage.setData(data.mapName, data);
+            data.markDirty();
+            storage.saveAllData();
+            check(file.setLastModified(System.currentTimeMillis() + 20000), "Fixture future timestamp");
+            grant.credit();
+            check(data.isDirty() && BigInteger.TEN.equals(energy.get(target)), "First actual credit schedules saving");
+            data.setDirty(false);
+            grant.credit();
+            check(!data.isDirty() && energy.size() == 2, "Receipt replay leaves clean native storage clean");
+            GiftWirelessEU.afterSave();
+            check(data.isDirty(), "An unchanged native file must re-arm saving");
+            Files.delete(file.toPath());
+            data.setDirty(false);
+            GiftWirelessEU.afterSave();
+            check(data.isDirty(), "Missing native file after dirty was cleared re-arms save");
+            Files.write(file.toPath(), new byte[] { 1, 2, 3 });
+            check(file.setLastModified(System.currentTimeMillis() + 2000), "Fixture timestamp");
+            data.setDirty(false);
+            GiftWirelessEU.afterSave();
+            check(data.isDirty(), "Truncated native file re-arms save");
+            storage.saveAllData();
+            check(!data.isDirty() && file.isFile(), "Native save completed");
+            GiftWirelessEU.afterSave();
+            check(!data.isDirty(), "Successful save does not reschedule itself");
+            energy.clear();
+            GlobalEnergyWorldSavedData loaded = (GlobalEnergyWorldSavedData)
+                new MapStorage(handler).loadData(data.getClass(), data.mapName);
+            check(loaded != null && energy.size() == 2 && BigInteger.TEN.equals(energy.get(target))
+                && BigInteger.ZERO.equals(energy.get(GiftWirelessEU.receiptKey(token))), "Balance and receipt reopen together");
+            grant.credit();
+            check(!data.isDirty() && BigInteger.TEN.equals(energy.get(target)), "Persisted replay has no write or credit");
+        } finally {
+            GiftWirelessEU.bind(null);
+            GlobalEnergyWorldSavedData.INSTANCE = previous;
+            GlobalVariableStorage.GlobalEnergy = original;
+        }
+    }
+
     private static void itemAndEnergyTransactions() {
         String token = UUID.randomUUID()
             .toString();
@@ -529,20 +597,19 @@ public final class GiftSystemTest {
         BigInteger amount = new BigInteger("1234567890123456789012345678901234567890");
         Map<UUID, BigInteger> map = new LinkedHashMap<>();
         map.put(target, BigInteger.TEN);
-        check(GiftWirelessEU.apply(map, token, target, amount), "First wireless transaction applies");
+        check(new GiftWirelessEU(token, target, amount).apply(map), "First wireless transaction applies");
         check(
             map.get(target)
                 .equals(amount.add(BigInteger.TEN)),
             "Wireless amount never narrows to long");
         Map<UUID, BigInteger> reloaded = new LinkedHashMap<>(map);
-        check(!GiftWirelessEU.apply(reloaded, token, target, amount), "Serialized-map replay is idempotent");
+        check(!new GiftWirelessEU(token, target, amount).apply(reloaded), "Serialized-map replay is idempotent");
         UUID otherTeam = UUID.randomUUID();
         check(
-            !GiftWirelessEU.apply(reloaded, token, otherTeam, amount) && !reloaded.containsKey(otherTeam),
+            !new GiftWirelessEU(token, otherTeam, amount).apply(reloaded) && !reloaded.containsKey(otherTeam),
             "Team changes cannot replay a token");
         expectFailure(
-            () -> GiftWirelessEU.apply(
-                map,
+            () -> new GiftWirelessEU(
                 UUID.randomUUID()
                     .toString(),
                 target,

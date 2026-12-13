@@ -384,6 +384,7 @@ public class CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(com.miaokatze.gtit.gift.GiftService.INSTANCE);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(com.miaokatze.gtit.gift.GiftService.INSTANCE);
         // 确保 Baubles 戒指栏扩展（防止被 BaublesConfig 覆盖）
         ensureBaublesRingSlots();
 

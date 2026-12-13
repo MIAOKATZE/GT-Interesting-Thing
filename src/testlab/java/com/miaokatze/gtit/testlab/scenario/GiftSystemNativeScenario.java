@@ -224,7 +224,27 @@ final class GiftSystemNativeScenario implements ProbeScenario {
                 .equals(new BigInteger(definition.wirelessEU))
                 && GlobalVariableStorage.GlobalEnergy.containsKey(receipt),
             "Actual GT GlobalEnergy delta=" + after.subtract(before) + "; durable-map receipt present");
-        service.onLogin(owner); // Real deliver branch replays energy transaction from opened player receipt.
+        GlobalEnergyWorldSavedData data = GlobalEnergyWorldSavedData.INSTANCE;
+        boolean wasDirty = data.isDirty();
+        try {
+            data.setDirty(false);
+            service.onLogin(owner);
+            context.check(
+                "settled-wireless-replay-clean",
+                wasDirty && !data.isDirty() && after.equals(GlobalVariableStorage.GlobalEnergy.get(owner.getUniqueID())),
+                "An opened gift with its GT receipt does not reschedule the global map");
+            // Only this scenario's owned keys, simulating player.dat saved before the energy map.
+            GlobalVariableStorage.GlobalEnergy.remove(receipt);
+            GlobalVariableStorage.GlobalEnergy.put(owner.getUniqueID(), before);
+            service.onLogin(owner);
+            context.check(
+                "opened-missing-wireless-recovery",
+                data.isDirty() && after.equals(GlobalVariableStorage.GlobalEnergy.get(owner.getUniqueID()))
+                    && GlobalVariableStorage.GlobalEnergy.containsKey(receipt),
+                "Login restores the uncommitted credit exactly once and schedules the GT map");
+        } finally {
+            data.setDirty(wasDirty || data.isDirty());
+        }
         owner.inventory.currentItem = 8;
         owner.inventory.setInventorySlotContents(8, replay);
         boolean reopened = service.open(owner, replay);

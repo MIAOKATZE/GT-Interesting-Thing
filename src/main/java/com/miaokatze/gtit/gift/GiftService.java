@@ -20,6 +20,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
+import net.minecraftforge.event.world.WorldEvent;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -68,6 +69,15 @@ public final class GiftService {
         public List<ItemEntry> items = new ArrayList<>();
         public boolean requested;
         public boolean legacy;
+        private transient GiftWirelessEU wireless;
+
+        void credit() {
+            // Only the immutable grant is parsed once. Always consult the live GT map, including
+            // when player.dat already says opened but an earlier energy save was lost.
+            if (wireless == null)
+                wireless = new GiftWirelessEU(token, UUID.fromString(target), new BigInteger(definition.wirelessEU));
+            wireless.credit();
+        }
     }
 
     private Path directory;
@@ -78,6 +88,7 @@ public final class GiftService {
 
     public void init(World world) throws IOException {
         unload();
+        GiftWirelessEU.bind(world.getSaveHandler());
         directory = world.getSaveHandler()
             .getWorldDirectory()
             .toPath()
@@ -88,6 +99,7 @@ public final class GiftService {
     public void unload() {
         directory = null;
         ledgers.clear();
+        GiftWirelessEU.bind(null);
         ticks = 0;
     }
 
@@ -228,10 +240,7 @@ public final class GiftService {
                 return false;
             }
             // If player.dat was saved before GT's world data, replay this same transaction at login.
-            if (withdrawal.complete) {
-                GiftWirelessEU
-                    .credit(grant.token, UUID.fromString(grant.target), new BigInteger(grant.definition.wirelessEU));
-            }
+            if (withdrawal.complete) grant.credit();
             try {
                 System
                     .arraycopy(withdrawal.inventory, 0, player.inventory.mainInventory, 0, withdrawal.inventory.length);
@@ -271,6 +280,12 @@ public final class GiftService {
     }
 
     @SubscribeEvent
+    public void onWorldSave(WorldEvent.Save event) {
+        if (!event.world.isRemote && event.world.provider.dimensionId == 0)
+            GiftWirelessEU.afterSave();
+    }
+
+    @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !isReady() || ++ticks % 100 != 0) return;
         com.miaokatze.gtit.util.PlayerLookup.forEachOnlinePlayer(this::deliverSafely);
@@ -286,11 +301,10 @@ public final class GiftService {
 
     private void deliver(EntityPlayerMP player) {
         Ledger ledger = ledger(player.getUniqueID());
+        NBTTagCompound receipt = receipts(player);
         for (Grant grant : ledger.grants.values()) {
-            NBTTagCompound receipt = receipts(player);
             if (receipt.getBoolean(grant.token + ":opened")) {
-                GiftWirelessEU
-                    .credit(grant.token, UUID.fromString(grant.target), new BigInteger(grant.definition.wirelessEU));
+                grant.credit();
                 continue;
             }
             if (!grant.requested || grant.legacy || receipt.getBoolean(grant.token + ":issued")) continue;
