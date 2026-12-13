@@ -16,6 +16,7 @@ import com.miaokatze.gtit.common.items.pocket.PocketCarrierIdentity;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
 import com.miaokatze.gtit.common.items.pocket.PocketRuntimeSession;
 import com.miaokatze.gtit.common.items.pocket.PocketSessions;
+import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.testlab.ProbeContext;
 import com.miaokatze.gtit.testlab.ProbeScenario;
 import com.miaokatze.gtit.testlab.ProbeTask;
@@ -63,14 +64,26 @@ final class PocketRuntimeNativeScenario implements ProbeScenario {
         retry.inventory()
             .fillOwnTankL(0, FluidRegistry.WATER, 750);
         actor.inventory.mainInventory[0] = null;
+        // Reserve the disconnected actor's own id; no dropped item, network traffic or global clock advance.
+        int entity = actor.getEntityId();
+        if (!PocketMagnetClaims.claim(id, entity, original, 0))
+            throw new IllegalStateException("Synthetic claim identity already in use");
+        context.onCleanup(() -> PocketMagnetClaims.release(id, entity));
         // Wait for the registered END handler. No extra global tick, sleeps, forced deadlines or manual persist.
         return new ProbeTask() {
 
             private Long deadline;
+            private int ticks;
+            private boolean held = true;
 
             @Override
             public boolean tick() throws Exception {
                 if (PocketSessions.peek(id) != retry) throw new IllegalStateException("Lost synthetic runtime");
+                if (++ticks < 100) held &= PocketMagnetClaims.isClaimed(entity);
+                else if (ticks == 100) context.check(
+                    "native-claim-deadline",
+                    held && !PocketMagnetClaims.isClaimed(entity),
+                    "A disconnected actor remains claimed for 99 registered ENDs and expires on the 100th");
                 if (deadline == null) {
                     deadline = (Long) deferred.get(id);
                     if (deadline == null) return false;
@@ -86,7 +99,7 @@ final class PocketRuntimeNativeScenario implements ProbeScenario {
                     actor.inventory.mainInventory[1] = restored;
                     return false;
                 }
-                if (retry.inventory()
+                if (ticks < 100 || retry.inventory()
                     .isDirty()) return false;
                 context.check(
                     "native-end-recovers-unique-copy",
