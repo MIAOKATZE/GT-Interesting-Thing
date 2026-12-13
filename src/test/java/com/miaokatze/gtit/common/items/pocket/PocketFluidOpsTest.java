@@ -391,7 +391,7 @@ public final class PocketFluidOpsTest {
             SimpleAssert
                 .that(regionContainsCode(inventory, coreStart, coreEnd, "syncHead(tank);"), "★真值写完立即 syncHead 回同步头");
             final int syncAt = firstCodeLineWith(inventory, coreStart, coreEnd, "syncHead(tank);");
-            final int dirtyAt = firstCodeLineWith(inventory, coreStart, coreEnd, "dirty = true;");
+            final int dirtyAt = firstCodeLineWith(inventory, coreStart, coreEnd, "markDirty();");
             SimpleAssert.that(syncAt >= 0 && dirtyAt > syncAt, "★实收>0 ⇒ 先 syncHead 再置脏（0 实收不置脏；脏标记世界侧灌入点自含的口径不变）");
             final int depositStart = methodStart(
                 inventory,

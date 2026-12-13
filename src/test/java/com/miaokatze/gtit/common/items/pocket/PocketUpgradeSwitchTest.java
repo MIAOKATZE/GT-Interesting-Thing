@@ -503,7 +503,9 @@ public final class PocketUpgradeSwitchTest {
             SimpleAssert.that(
                 regionContainsCode(inventory, group, groupEnd, "acceptsUpgradeCell(slot, stack)"),
                 "★执法落在 handler 的 isItemValid（开屏即生效，不靠 GUI 体验层）");
-            SimpleAssert.that(regionContainsCode(inventory, group, groupEnd, "dirty = true"), "落格即置脏（固化跟着档走）");
+            SimpleAssert.that(
+                regionContainsCode(inventory, group, groupEnd, "PocketInventory.this.markDirty();"),
+                "落格即置脏（固化跟着档走）");
         }
         // ---- 源码半边②：位图只置不清（全仓没有卸升级的口）----
         final int orFormula = countMainJavaCodeLinesMatching("\\| \\(1 << type\\.ordinal\\(\\)\\)\\)");
