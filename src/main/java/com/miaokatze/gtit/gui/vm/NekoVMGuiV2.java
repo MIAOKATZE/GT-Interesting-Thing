@@ -1257,18 +1257,6 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     }
 
     /**
-     * 打开指定类型的编辑覆盖层（v1.7.7 G2①）
-     * <p>
-     * 覆盖层作为主面板的直接 child，统一坐标系；
-     * 打开时底层透明拦截层会吞掉对主内容的点击。
-     *
-     * @param type 要打开的编辑覆盖层类型
-     */
-    private void openEditOverlay(EditOverlayType type) {
-        editOverlayController.open(type);
-    }
-
-    /**
      * 检查当前是否有编辑覆盖层处于打开状态（v1.7.27）
      *
      * @return true 表示任意编辑器面板正在显示

@@ -47,7 +47,7 @@ public final class GtmbProjectorCompatibilityTest {
         if (!Boolean.getBoolean("gtit.projector.testScratch")) throw new IllegalStateException("scratch required");
         if (!MinecraftTestBootstrap.enter(GtmbProjectorCompatibilityTest.class, args)) return;
         projector = new Item();
-        NekoTradeConfig.setDefaultTradesSuppressed(true);
+        BundledTradeGroups.prepareDefaultSuppression();
         NekoCurrencyRegistrar.nekoCoinItem = Items.gold_nugget;
         NekoCurrencyRegistrar.shimmeringNekoCoinItem = Items.emerald;
         setPresence(false);
@@ -99,6 +99,7 @@ public final class GtmbProjectorCompatibilityTest {
         unrelated.tradeIds.add(CUSTOM_ID);
         unrelated.save();
         byte[] unrelatedRecord = Files.readAllBytes(unrelated.path());
+        retiredBridgeRemainsQuiescent();
         BundledTradeGroups.applyBundledGroups();
         check(find(TRADE_ID) == null && find(CUSTOM_ID) != null, "without GTMB removes only retired managed exchange");
         check(
@@ -136,6 +137,27 @@ public final class GtmbProjectorCompatibilityTest {
         GtmbProjectorCompat.remapMissingItems(event(reverse));
         check(reverse.getAction() == FMLMissingMappingsEvent.Action.DEFAULT, "no reverse GTMB to GTIT mapping");
         System.out.println("GtmbProjectorCompatibilityTest passed");
+    }
+
+    private static void retiredBridgeRemainsQuiescent() throws Exception {
+        String id = BundledTradeGroups.BASE_GROUP_ID;
+        NekoTradeIntegrationAPI.GroupRecord record = new NekoTradeIntegrationAPI.GroupRecord(id, 1);
+        record.handledUpdateTag = "1.0.0";
+        record.tradeIds.add("MIAO1");
+        record.save();
+        try {
+            byte[] before = Files.readAllBytes(record.path());
+            BundledTradeGroups.applyBundledGroups();
+            BundledTradeGroups.dismissDefaultGroupUpdate();
+            check(BundledTradeGroups.PROMPT_NONE.equals(BundledTradeGroups.getPromptState())
+                && java.util.Arrays.equals(before, Files.readAllBytes(record.path())),
+                "Startup and dismissal never reinstall a legacy base group or advance its receipt");
+            BundledTradeGroups.markUpdateTagHandled();
+            check(BundledTradeGroups.UPDATE_TAG.equals(NekoTradeIntegrationAPI.GroupRecord.load(id).handledUpdateTag),
+                "Explicit acknowledgement still persists to the legacy receipt");
+        } finally {
+            record.delete();
+        }
     }
 
     private static void applyAssetQueue() {

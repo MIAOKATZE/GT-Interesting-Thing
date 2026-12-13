@@ -9,13 +9,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.google.gson.Gson;
+import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.NekoTradeEntry.ItemEntry;
 
@@ -450,37 +450,7 @@ public final class NekoTradeMatchingTest {
     }
 
     public static void main(String[] args) throws Exception {
-        if (!(NekoTradeMatchingTest.class.getClassLoader() instanceof net.minecraft.launchwrapper.LaunchClassLoader)) {
-            String[] paths = System.getProperty("java.class.path")
-                .split(java.io.File.pathSeparator);
-            java.net.URL[] urls = new java.net.URL[paths.length];
-            for (int i = 0; i < paths.length; i++) urls[i] = new java.io.File(paths[i]).toURI()
-                .toURL();
-            net.minecraft.launchwrapper.LaunchClassLoader loader = new net.minecraft.launchwrapper.LaunchClassLoader(
-                urls);
-            net.minecraft.launchwrapper.Launch.classLoader = loader;
-            net.minecraft.launchwrapper.Launch.minecraftHome = new java.io.File(".");
-            Thread.currentThread()
-                .setContextClassLoader(loader);
-            Class<?> injection = loader.loadClass("cpw.mods.fml.relauncher.FMLInjectionData");
-            java.lang.reflect.Method build = ReflectTestHelper
-                .method(injection, "build", java.io.File.class, net.minecraft.launchwrapper.LaunchClassLoader.class);
-            build.invoke(null, new java.io.File("."), loader);
-            Class<?> fmlLoader = loader.loadClass("cpw.mods.fml.common.Loader");
-            Object[] data = (Object[]) injection.getMethod("data")
-                .invoke(null);
-            fmlLoader.getMethod("injectData", Object[].class)
-                .invoke(null, new Object[] { data });
-            loader.loadClass(NekoTradeMatchingTest.class.getName())
-                .getMethod("main", String[].class)
-                .invoke(null, new Object[] { args });
-            return;
-        }
-        java.lang.reflect.Field side = ReflectTestHelper.field(cpw.mods.fml.relauncher.FMLRelaunchLog.class, "side");
-        side.set(null, cpw.mods.fml.relauncher.Side.SERVER);
-        ReflectTestHelper
-            .set(cpw.mods.fml.relauncher.FMLRelaunchLog.class, null, "minecraftHome", new java.io.File("."));
-        Bootstrap.func_151354_b();
+        if (!MinecraftTestBootstrap.enter(NekoTradeMatchingTest.class, args)) return;
         java.lang.reflect.Field teamAvailability = ReflectTestHelper
             .field(com.miaokatze.gtit.trade.TeamDataProvider.class, "available");
         Object previousTeamAvailability = teamAvailability.get(null);

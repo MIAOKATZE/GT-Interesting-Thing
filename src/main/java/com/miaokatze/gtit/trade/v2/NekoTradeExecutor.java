@@ -252,7 +252,7 @@ public class NekoTradeExecutor {
         // 5. 检查历史/冷却
         NekoTradeHistory history = resolvedHistory != null ? resolvedHistory
             : NekoHistoryManager.INSTANCE.getHistory(playerId, groupId);
-        int maxTradesInCooldown = getMaxTradesInCooldown(playerId);
+        int maxTradesInCooldown = getTeamMaxTrades(playerId);
         if (!history.canTrade(group.getCooldown(), maxTradesInCooldown, group.getMaxTrades())) {
             if (group.getCooldown() == -1 && history.getTradeCount() > 0) {
                 return NekoTradeResult.fail(NekoTradeResult.Status.ONE_TIME_REDEEMED, "已兑换（仅限一次）");
@@ -460,26 +460,6 @@ public class NekoTradeExecutor {
     }
 
     /**
-     * 模拟扣减（操作副本，不修改原数组）
-     * <p>
-     * 复制输入数组后在副本上执行扣减逻辑，返回未满足的物品列表。
-     *
-     * @param slots     输入槽物品数组
-     * @param required  需要的物品列表
-     * @param recordNBT v1.7.6 G3⑤：true = 物品+NBT 精确匹配；false = 仅按物品匹配
-     * @return 未满足的物品列表（空列表表示全部满足）
-     */
-    private List<NekoBigItemStack> simulateRemoveItems(ItemStack[] slots, List<NekoBigItemStack> required,
-        boolean recordNBT) {
-        // 深拷贝输入数组，避免修改原数组
-        ItemStack[] copy = new ItemStack[slots.length];
-        for (int i = 0; i < slots.length; i++) {
-            copy[i] = slots[i] != null ? slots[i].copy() : null;
-        }
-        return removeItems(copy, required, recordNBT);
-    }
-
-    /**
      * 实际扣减（直接修改 slots 数组），返回未满足的物品列表
      * <p>
      * 等价于 {@link #removeItems(ItemStack[], List, boolean)} 且 recordNBT=true（保留旧行为，
@@ -547,42 +527,12 @@ public class NekoTradeExecutor {
         }
     }
 
-    /**
-     * 获取冷却周期内最大交易次数
-     * <p>
-     * 对接 GTNHLib Teams API 获取团队成员数，团队成员可共享更高的冷却内交易次数上限。
-     * 若玩家无团队或 GTNHLib 不可用，则回退到个人限制（返回 1）。
-     *
-     * @param playerId 玩家 UUID
-     * @return 冷却周期内最大交易次数（团队成员数，至少为 1）
-     */
-    private int getMaxTradesInCooldown(UUID playerId) {
+    /** Server only: count all team members, not just online members. The GUI receives the synced limit. */
+    public static int getTeamMaxTrades(UUID playerId) {
         if (playerId == null) return 1;
-        // O2-04：Teams 探测/降级统一走 TeamDataProvider 门面（不可用/无团队 → null → 回退 1）
         com.gtnewhorizon.gtnhlib.teams.Team team = TeamDataProvider.getTeam(playerId);
         if (team == null) return 1;
-        int memberCount = team.getMembers()
-            .size();
-        return Math.max(1, memberCount);
-    }
-
-    /**
-     * 查询指定玩家在冷却周期内的最大交易次数（团队缩放值）
-     * <p>
-     * 静态方法，供 GUI 层（如 NekoVMGuiV2 构建同步值时）查询团队缩放信息。
-     * 内部委托给单例实例的 {@link #getMaxTradesInCooldown} 方法。
-     * <p>
-     * <b>调用方注意事项</b>：
-     * <ul>
-     * <li>此方法只能在服务端调用（GTNHLib Teams API 是服务端专属）</li>
-     * <li>客户端需要通过同步值获取该值，不能直接调用此方法</li>
-     * <li>经 TeamDataProvider 门面（含可用性探测），GTNHLib 不可用时安全降级返回 1</li>
-     * </ul>
-     *
-     * @param playerId 玩家 UUID，为 null 时返回 1（个人限制）
-     * @return 冷却周期内最大交易次数（团队成员数，至少为 1）
-     */
-    public static int getTeamMaxTrades(UUID playerId) {
-        return INSTANCE.getMaxTradesInCooldown(playerId);
+        return Math.max(1, team.getMembers()
+            .size());
     }
 }
