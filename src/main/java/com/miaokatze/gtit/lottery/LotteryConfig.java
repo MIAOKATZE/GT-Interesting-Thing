@@ -25,7 +25,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSerializer;
-import com.miaokatze.gtit.config.ConfigMigrationUtil;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
@@ -37,9 +36,6 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * 抽奖配置加载（JSON；v1.7.7 G4 存储结构重构）
  * <p>
  * 配置文件路径：{@code config/gtit/lottery/lottery.json}。
- * <p>
- * 兼容：加载时若新路径缺失且旧文件 {@code config/gtit/lottery.json} 存在，
- * 则整体迁移到新路径，旧文件重命名为 {@code .bak} 保留。
  * 首启写入默认配置（双卡池：猫猫币池 + 闪烁猫猫币池），支持 reload 热重载。
  * <p>
  * 配置结构（Gson 序列化，参照 {@link com.miaokatze.gtit.signin.DailySignInConfig} 模式）：
@@ -59,8 +55,6 @@ public class LotteryConfig {
 
     /** 新配置文件路径（相对游戏根目录） */
     private static final String CONFIG_PATH = "config/gtit/lottery/lottery.json";
-    /** 旧配置文件路径（v1.7.7 G4 兼容迁移用） */
-    private static final String LEGACY_CONFIG_PATH = "config/gtit/lottery.json";
     /** Gson 实例（rarity 枚举大小写不敏感适配器 + NekoBigItemStack 物品适配器） */
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .disableHtmlEscaping()
@@ -184,27 +178,11 @@ public class LotteryConfig {
 
     /**
      * 加载配置文件；仅首次运行写入默认配置，已有文件解析失败时保留原文件并暂停载入。
-     * <p>
-     * v1.7.7 G4：优先读取新路径；新路径缺失且旧路径存在时，迁移旧文件到新路径，
-     * 旧文件重命名为 {@code .bak} 保留。
      *
      * @return 配置数据（永不为 null，失败时返回空池列表）
      */
     public static LotteryConfigData load() {
         Path path = Paths.get(CONFIG_PATH);
-        if (!Files.exists(path)) {
-            Path legacy = Paths.get(LEGACY_CONFIG_PATH);
-            if (Files.exists(legacy)) {
-                try {
-                    migrateFromLegacy(legacy, path);
-                    // 迁移后继续从新路径读取
-                } catch (Exception e) {
-                    LOG.error("抽奖配置迁移失败，保留原文件并暂停载入；请修正后 reload", e);
-                    return failedLoad();
-                }
-            }
-        }
-
         if (Files.exists(path)) {
             try {
                 String json = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
@@ -237,26 +215,6 @@ public class LotteryConfig {
         LotteryConfigData data = getDefaultConfig();
         save(data);
         return data;
-    }
-
-    /**
-     * 从旧路径迁移配置到新路径（v1.7.7 G4）
-     *
-     * @param legacyPath 旧配置文件路径
-     * @param newPath    新配置文件路径
-     */
-    private static void migrateFromLegacy(Path legacyPath, Path newPath) throws Exception {
-        Files.createDirectories(newPath.getParent());
-        String json = new String(Files.readAllBytes(legacyPath), StandardCharsets.UTF_8);
-        LotteryConfigData data = parseConfig(json);
-        if (data != null) {
-            Files.write(
-                newPath,
-                GSON.toJson(data)
-                    .getBytes(StandardCharsets.UTF_8));
-        }
-        // O2-14: 旧文件退役收尾收编 ConfigMigrationUtil.retireLegacyAsBak（语义与日志格式不变）
-        ConfigMigrationUtil.retireLegacyAsBak(legacyPath, newPath, "抽奖配置", "抽奖配置文件");
     }
 
     /**

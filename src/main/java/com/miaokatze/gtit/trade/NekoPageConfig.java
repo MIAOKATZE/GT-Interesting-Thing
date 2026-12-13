@@ -18,14 +18,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.miaokatze.gtit.config.ConfigMigrationUtil;
 import com.miaokatze.gtit.trade.preset.TradePresetLayout;
 
 /**
  * 猫猫售货机标签页配置管理（v1.7.7 G4 存储结构重构）
  * <p>
- * 新路径：{@code config/gtit/trade/pages.json}；旧路径 {@code config/gtit/nekovm_pages.json}
- * 存在时自动迁移，旧文件重命名为 {@code .bak} 保留。
+ * 标签页配置：{@code config/gtit/trade/pages.json}。
  */
 public class NekoPageConfig {
 
@@ -34,8 +32,6 @@ public class NekoPageConfig {
 
     /** 新路径 */
     private static final String CONFIG_PATH = "config/gtit/trade/pages.json";
-    /** 旧路径（兼容迁移用） */
-    private static final String LEGACY_CONFIG_PATH = "config/gtit/nekovm_pages.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .serializeNulls()
         .disableHtmlEscaping()
@@ -68,20 +64,15 @@ public class NekoPageConfig {
     // --- 核心方法 ---
 
     /**
-     * 初始化配置：新路径缺失时优先迁移旧文件，否则生成默认配置
+     * 初始化配置：配置缺失时合并预设页生成默认文件
      */
     public static synchronized void init() {
         try {
             Path path = getConfigPath();
             if (!Files.exists(path)) {
-                Path legacy = TradeConfigPaths.resolve(LEGACY_CONFIG_PATH);
-                if (Files.exists(legacy)) {
-                    load(); // load 内部完成迁移
-                } else {
-                    Files.createDirectories(path.getParent());
-                    save(withPresetPages(getDefaultPages()));
-                    LOG.info("猫猫售货机标签页配置已生成默认文件: {}", path);
-                }
+                Files.createDirectories(path.getParent());
+                save(withPresetPages(getDefaultPages()));
+                LOG.info("猫猫售货机标签页配置已生成默认文件: {}", path);
             }
         } catch (Exception e) {
             LOG.error("猫猫售货机标签页配置初始化失败", e);
@@ -89,7 +80,7 @@ public class NekoPageConfig {
     }
 
     /**
-     * 从文件加载标签页数据，文件不存在时尝试迁移旧文件，均失败返回默认数据
+     * 从文件加载标签页数据，缺失时合并默认页与预设页
      */
     public static synchronized NekoPageData load() {
         try {
@@ -104,23 +95,6 @@ public class NekoPageConfig {
         }
         Path path = getConfigPath();
         if (!Files.exists(path)) {
-            Path legacy = TradeConfigPaths.resolve(LEGACY_CONFIG_PATH);
-            if (Files.exists(legacy)) {
-                try {
-                    String json = new String(Files.readAllBytes(legacy), StandardCharsets.UTF_8);
-                    NekoPageData data = GSON.fromJson(json, NekoPageData.class);
-                    if (data != null && data.getPages() != null
-                        && !data.getPages()
-                            .isEmpty()) {
-                        data = withPresetPages(data);
-                        save(data);
-                        ConfigMigrationUtil.retireLegacyAsBak(legacy, path, "猫猫售货机标签页配置", "标签页配置文件");
-                        return data;
-                    }
-                } catch (Exception e) {
-                    LOG.error("猫猫售货机标签页配置迁移失败，回退默认数据", e);
-                }
-            }
             LOG.info("猫猫售货机标签页配置文件不存在，返回默认数据");
             return withPresetPagesSafely(getDefaultPages());
         }

@@ -20,7 +20,6 @@ import org.apache.logging.log4j.Logger;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.miaokatze.gtit.config.ConfigMigrationUtil;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.trade.preset.DefaultTradeSources;
 import com.miaokatze.gtit.trade.preset.PresetFileTransaction;
@@ -32,9 +31,6 @@ import com.miaokatze.gtit.trade.preset.TradePresetLayout;
  * 新存储：{@code config/gtit/trade/trades/tab_<id>.json}，每文件单 tab，
  * 根结构 {@code {version:1, tabId, trades:[...]}}；加载时扫描目录合并；
  * 保存时按 tabId 分组写回。
- * <p>
- * 兼容：启动时若新目录无 tab 文件且旧文件 {@code config/gtit/nekovm_trades.json}
- * 存在，则整体迁移并按新结构拆分，旧文件重命名为 {@code .bak} 保留。
  */
 public class NekoTradeConfig {
 
@@ -43,8 +39,6 @@ public class NekoTradeConfig {
 
     /** 交易 tab 文件存放目录（相对游戏根目录） */
     private static final String TRADES_DIR = "config/gtit/trade/trades";
-    /** 旧版单文件路径，用于兼容迁移 */
-    private static final String LEGACY_TRADES_PATH = "config/gtit/nekovm_trades.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .serializeNulls()
         .disableHtmlEscaping()
@@ -160,7 +154,7 @@ public class NekoTradeConfig {
     // --- 核心方法 ---
 
     /**
-     * 初始化配置目录，无 tab 文件时生成默认配置或迁移旧文件
+     * 初始化配置目录，无 tab 文件时按默认组策略初始化
      */
     public static synchronized void init() {
         try {
@@ -170,10 +164,7 @@ public class NekoTradeConfig {
                 Files.createDirectories(dir);
             }
             if (!hasAnyTabFile()) {
-                Path legacy = TradeConfigPaths.resolve(LEGACY_TRADES_PATH);
-                if (Files.exists(legacy)) {
-                    migrateFromLegacy(legacy);
-                } else if (defaultTradesSuppressed || !DefaultContentConfig.loadDefaultTradeGroups()) {
+                if (defaultTradesSuppressed || !DefaultContentConfig.loadDefaultTradeGroups()) {
                     // E4a: 内置基础贸易组就绪，旧 42 条默认不落盘——
                     // 默认内容由 DefaultTradeSources 在加载阶段直接装配。
                     LOG.info("猫猫售货机交易配置：内置基础贸易组抑制旧默认交易生成，目录: {}", dir);
@@ -192,7 +183,7 @@ public class NekoTradeConfig {
     /**
      * 从 tab 文件目录加载并合并交易数据
      * <p>
-     * 新目录无 tab 文件时，优先迁移旧单文件；仍缺失则返回默认数据。
+     * 缺少分片时按默认组策略返回数据。
      */
     public static synchronized NekoTradeData load() {
         try {
@@ -202,16 +193,10 @@ public class NekoTradeConfig {
                 Files.createDirectories(dir);
             }
             if (!hasAnyTabFile()) {
-                Path legacy = TradeConfigPaths.resolve(LEGACY_TRADES_PATH);
-                if (Files.exists(legacy)) {
-                    migrateFromLegacy(legacy);
-                    // 迁移完成后重新扫描新目录
-                } else {
-                    LOG.info("猫猫售货机交易配置不存在，返回{}", defaultTradesSuppressed ? "空数据（旧默认已被内置组抑制）" : "默认数据");
-                    NekoTradeData fallback = suppressedFallback();
-                    loadPresetTrades(fallback.getTrades());
-                    return fallback;
-                }
+                LOG.info("猫猫售货机交易配置不存在，返回{}", defaultTradesSuppressed ? "空数据（旧默认已被内置组抑制）" : "默认数据");
+                NekoTradeData fallback = suppressedFallback();
+                loadPresetTrades(fallback.getTrades());
+                return fallback;
             }
 
             NekoTradeData data = new NekoTradeData();
@@ -1179,7 +1164,7 @@ public class NekoTradeConfig {
     /**
      * E4a: 默认数据兜底分流——抑制生效时返回空数据（由内置组接管），
      * 否则返回旧 42 条默认。仅用于 load/init 的"无配置可用"分支，
-     * 不影响 {@link #fromJson} 的客户端同步回退与 legacy 迁移路径。
+     * 不影响 {@link #fromJson} 的客户端同步回退。
      */
     private static NekoTradeData suppressedFallback() {
         return defaultTradesSuppressed || !DefaultContentConfig.loadDefaultTradeGroups() ? new NekoTradeData()
@@ -1243,28 +1228,6 @@ public class NekoTradeConfig {
             return Integer.parseInt(fileName.substring(4, fileName.length() - 5));
         } catch (NumberFormatException e) {
             return -1;
-        }
-    }
-
-    /**
-     * 从旧版单文件迁移到新的 tab 拆分结构
-     * <p>
-     * 读旧文件 → 按 tabId 拆分保存 → 旧文件重命名为 {@code .bak}。
-     */
-    private static void migrateFromLegacy(Path legacyPath) {
-        try {
-            String json = new String(Files.readAllBytes(legacyPath), StandardCharsets.UTF_8);
-            NekoTradeJson.validateDepth(json);
-            NekoTradeData data = GSON.fromJson(json, NekoTradeData.class);
-            if (data == null || data.getTrades() == null) {
-                // 内置组抑制开启时不再落盘旧 42 条默认，避免极端场景（损坏 legacy 文件）
-                // 出现"旧默认 + 内置组"并存
-                data = suppressedFallback();
-            }
-            save(data);
-            ConfigMigrationUtil.retireLegacyAsBak(legacyPath, getTradeDirPath(), "猫猫售货机交易配置", "交易配置文件");
-        } catch (Exception e) {
-            LOG.error("猫猫售货机交易配置从旧文件迁移失败", e);
         }
     }
 }

@@ -33,6 +33,18 @@ public final class TradePresetRuntimeTest {
         }
         flags(true);
         NekoTradeConfig.setDefaultTradesSuppressed(true);
+        Path retired = Paths.get("config/gtit/nekovm_trades.json");
+        Files.createDirectories(retired.getParent());
+        byte[] before = "{\"trades\":[{\"tabId\":1,\"id\":\"retired\"}]}".getBytes(StandardCharsets.UTF_8);
+        Files.write(retired, before);
+        NekoTradeConfig.init();
+        check(
+            NekoTradeConfig.load()
+                .getTrades()
+                .stream()
+                .noneMatch(t -> "retired".equals(t.getId())) && Arrays.equals(before, Files.readAllBytes(retired))
+                && !Files.exists(retired.resolveSibling("nekovm_trades.json.bak")),
+            "Retired single-file trades ignored");
         int pageId = TradePresetLayout.pageId("gtit-base", 1);
         NekoPageConfig.NekoPageData pages = new NekoPageConfig.NekoPageData();
         NekoPageEntry userPage = new NekoPageEntry(1000, "user", "minecraft:stone", 0, false);
@@ -160,7 +172,16 @@ public final class TradePresetRuntimeTest {
                 .getPages()
                 .stream()
                 .anyMatch(value -> value.getId() == pageId),
-            "legacy page migration merges presets");
+            "managed pages still merge without importing retired pages");
+        NekoPageConfig.init();
+        check(
+            NekoPageConfig.load()
+                .getPages()
+                .stream()
+                .noneMatch(page -> page.getId() == 123)
+                && "{\"pages\":[{\"id\":123,\"name\":\"legacy\"}]}".equals(read(legacy.toString()))
+                && !Files.exists(legacy.resolveSibling("nekovm_pages.json.bak")),
+            "Retired page source remains untouched");
 
         NekoPageConfig.NekoPageData customPages = NekoPageConfig.load();
         NekoPageEntry customPresetPage = new NekoPageEntry(
@@ -223,7 +244,7 @@ public final class TradePresetRuntimeTest {
             "the next sync has no obsolete rows after clearing the registry");
         com.miaokatze.gtit.gui.vm.TradeWidgetEditModeTest.run();
         com.miaokatze.gtit.trade.v2.NekoHistoryManager.INSTANCE.unloadAll();
-        System.out.println("TradePresetRuntimeTest: 22 checks passed");
+        System.out.println("TradePresetRuntimeTest passed");
     }
 
     private static NekoTradeEntry entry(String id, int page, boolean defaults) {

@@ -34,7 +34,7 @@ public final class DefaultTradeSources {
 
     static TradePresetDefinition bundled(String id) throws IOException {
         if (!BASE_ID.equals(id)) return TradePresetStore.GSON.fromJson(
-            new String(TradePresetStore.bundledBytes(id, false), StandardCharsets.UTF_8),
+            new String(TradePresetStore.bundledBytes(id), StandardCharsets.UTF_8),
             TradePresetDefinition.class);
         TradePresetDefinition definition = new TradePresetDefinition();
         definition.id = BASE_ID;

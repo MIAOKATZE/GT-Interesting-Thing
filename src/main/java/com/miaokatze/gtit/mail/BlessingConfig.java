@@ -19,7 +19,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
-import com.miaokatze.gtit.config.ConfigMigrationUtil;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.util.RewardConfigFile;
 
@@ -30,9 +29,6 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <p>
  * 管理节日祝福表与生日祝福模板的加载、保存与查询，
  * 配置文件路径: {@code config/gtit/mail/blessing_config.json}。
- * <p>
- * 兼容：加载时若新路径缺失且旧文件 {@code config/gtit/blessing_config.json} 存在，
- * 则整体迁移到新路径，旧文件重命名为 {@code .bak} 保留。
  * 结构参照 {@link com.miaokatze.gtit.signin.OnlineTimeConfig}（Gson 序列化，缺省生成默认配置）：
  * <ul>
  * <li>{@code festivals}：节日祝福表（名称 / MM-dd 固定日期 / 邮件标题 / 正文 / 附件物品列表 / 猫猫币 ID+数量）</li>
@@ -64,8 +60,6 @@ public class BlessingConfig {
 
     /** 新配置文件路径（相对游戏根目录） */
     private static final String CONFIG_PATH = "config/gtit/mail/blessing_config.json";
-    /** 旧配置文件路径（v1.7.7 G4 兼容迁移用） */
-    private static final String LEGACY_CONFIG_PATH = "config/gtit/blessing_config.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .disableHtmlEscaping()
         .create();
@@ -249,17 +243,10 @@ public class BlessingConfig {
 
     /**
      * 加载配置文件；仅文件不存在时生成默认配置，已有文件读取失败则停用并保留原文
-     * <p>
-     * v1.7.7 G4：优先读取新路径；新路径缺失且旧路径存在时，迁移旧文件到新路径，
-     * 旧文件重命名为 {@code .bak} 保留。
      */
     public static void loadConfig() {
         Path path = Paths.get(CONFIG_PATH);
         try {
-            if (!Files.exists(path)) {
-                Path legacy = Paths.get(LEGACY_CONFIG_PATH);
-                if (Files.exists(legacy)) migrateFromLegacy(legacy, path);
-            }
             if (Files.exists(path)) {
                 JsonObject root = RewardConfigFile.readObject(path);
                 if (root.has("festivals") && !root.get("festivals")
@@ -282,19 +269,6 @@ public class BlessingConfig {
                 "Unable to load blessing reward configuration; existing files are preserved",
                 failure);
         }
-    }
-
-    /**
-     * 从旧路径迁移配置到新路径（v1.7.7 G4）
-     *
-     * @param legacyPath 旧配置文件路径
-     * @param newPath    新配置文件路径
-     */
-    private static void migrateFromLegacy(Path legacyPath, Path newPath) throws Exception {
-        Files.createDirectories(newPath.getParent());
-        JsonObject root = RewardConfigFile.readObject(legacyPath);
-        RewardConfigFile.write(newPath, root.toString());
-        ConfigMigrationUtil.retireLegacyAsBak(legacyPath, newPath, "祝福邮件配置", "祝福邮件配置文件");
     }
 
     /**

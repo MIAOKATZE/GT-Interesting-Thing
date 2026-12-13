@@ -20,6 +20,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
 
 import com.miaokatze.gtit.common.api.enums.GTITItemList;
 import com.miaokatze.gtit.reincarnation.ReincarnationConfirmHook;
@@ -188,21 +189,14 @@ public class ReincarnationContainer extends Container {
             if (player.openContainer instanceof ReincarnationContainer) {
                 ((ReincarnationContainer) player.openContainer).flushAcceptedInventoryActions();
             }
-            // 服务端：全局许可仓库 + 每存档进度（D1 拆分）。
-            // ① 每存档载体就绪 → ② 旧全局 v1 字段一次性 consume-once 迁移进当档 →
-            // ③ 读全局许可（指纹/投胎信箱，最后仁慈兜底空记录）→ ④ 每存档进度合并进模型
             this.store = new ReincarnationStore(new File("."));
-            this.worldData = ReincarnationWorldData.get(
-                MinecraftServer.getServer()
-                    .getEntityWorld());
-            ReincarnationMigration.migrateOnce(
-                this.store,
-                this.worldData,
-                player.getUniqueID()
-                    .toString());
-            this.cycle = this.store.load(
-                player.getUniqueID()
-                    .toString());
+            World overworld = MinecraftServer.getServer()
+                .getEntityWorld();
+            this.worldData = ReincarnationWorldData.get(overworld);
+            String uuid = player.getUniqueID()
+                .toString();
+            ReincarnationMigration.migrateOnce(this.store, this.worldData, uuid, overworld);
+            this.cycle = this.store.load(uuid);
             this.worldData.applyTo(this.cycle);
         } else {
             this.store = null;

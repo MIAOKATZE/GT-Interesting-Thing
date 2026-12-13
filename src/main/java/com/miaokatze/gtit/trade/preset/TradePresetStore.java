@@ -661,11 +661,6 @@ final class TradePresetStore {
         State next = GSON.fromJson(GSON.toJson(state), State.class);
         Map<String, byte[]> changes = new LinkedHashMap<>();
         JsonObject user = readPageFile("config/gtit/trade/pages.json");
-        if (!Files.exists(files.checked("config/gtit/trade/pages.json"))
-            && Files.exists(files.checked("config/gtit/nekovm_pages.json"))) {
-            user = readPageFile("config/gtit/nekovm_pages.json");
-            changes.put("config/gtit/nekovm_pages.json", null);
-        }
         JsonObject managed = readPageFile(TradePresetLayout.PAGES_PATH);
         JsonArray pages = user.getAsJsonArray("pages");
         for (JsonElement page : managed.getAsJsonArray("pages")) pages.add(page);
@@ -692,7 +687,6 @@ final class TradePresetStore {
             }
         }
         Set<Integer> nonemptyUserTabs = new HashSet<>();
-        migrateLegacyTrades(changes, nonemptyUserTabs);
         for (String directory : Arrays.asList("config/gtit/trade/trades", TradePresetLayout.TRADES_PATH)) {
             Path folder = files.root()
                 .resolve(directory);
@@ -917,48 +911,8 @@ final class TradePresetStore {
         return data;
     }
 
-    private void migrateLegacyTrades(Map<String, byte[]> changes, Set<Integer> userTabs) throws IOException {
-        Path legacy = files.checked("config/gtit/nekovm_trades.json");
-        if (!Files.exists(legacy)) return;
-        Path directory = files.root()
-            .resolve("config/gtit/trade/trades");
-        if (Files.exists(directory))
-            try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "tab_*.json")) {
-                if (stream.iterator()
-                    .hasNext()) {
-                    // Split files stay authoritative. Retire the inactive legacy entry as an exact backup,
-                    // otherwise clearing pure-default split files would make the old loader re-import it.
-                    changes.put("config/gtit/nekovm_trades.json", null);
-                    return;
-                }
-            }
-        JsonObject old = new JsonParser().parse(read(legacy))
-            .getAsJsonObject();
-        JsonArray entries = old.getAsJsonArray("trades");
-        if (entries == null) throw new IOException("迁移停止，旧版贸易文件损坏");
-        Map<Integer, JsonArray> groups = new LinkedHashMap<>();
-        for (JsonElement raw : entries) {
-            NekoTradeEntry entry = GSON.fromJson(raw, NekoTradeEntry.class);
-            if (entry == null) continue;
-            if (NekoTradeConfig.isHistoricalDefaultId(entry.getId()) || entry.isDefaultEntry()
-                || entry.isPresetBuiltin()) continue;
-            if (entry.getTabId() <= 0) throw new IOException("迁移停止，旧版自定义贸易页签无效");
-            groups.computeIfAbsent(entry.getTabId(), ignored -> new JsonArray())
-                .add(raw);
-        }
-        for (Map.Entry<Integer, JsonArray> group : groups.entrySet()) {
-            JsonObject tab = new JsonObject();
-            tab.addProperty("version", 1);
-            tab.addProperty("tabId", group.getKey());
-            tab.add("trades", group.getValue());
-            changes.put(tabPath(group.getKey()), bytes(tab));
-            userTabs.add(group.getKey());
-        }
-        changes.put("config/gtit/nekovm_trades.json", null);
-    }
-
-    static byte[] bundledBytes(String id, boolean legacyEmpty) throws IOException {
-        String resource = "assets/gtit/trade_presets/" + (legacyEmpty ? "legacy_empty/" : "") + id + ".json";
+    static byte[] bundledBytes(String id) throws IOException {
+        String resource = "assets/gtit/trade_presets/" + id + ".json";
         try (InputStream stream = TradePresetStore.class.getClassLoader()
             .getResourceAsStream(resource)) {
             if (stream == null) throw new IOException("缺失内置预设模板: " + resource);

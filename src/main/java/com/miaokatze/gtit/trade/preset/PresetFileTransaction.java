@@ -36,6 +36,11 @@ public final class PresetFileTransaction {
     }
 
     Path checked(String relative) throws IOException {
+        return checked(relative, false);
+    }
+
+    // A 2.1.x journal can still own a before-image of a retired path. Never add new writes there.
+    private Path checked(String relative, boolean recovering) throws IOException {
         if (!(relative.matches("MiaoTrade/[a-z0-9_-]{1,64}\\.json") || relative.equals("config/gtit/trade/pages.json")
             || relative.matches(
                 "MiaoTrade/builtin_updates/[0-9a-f]{8}-[0-9a-f]{4}-3[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/(gtit-ae-basic|gtit-ae-advanced|gtit-base-decoration)\\.json")
@@ -44,8 +49,8 @@ public final class PresetFileTransaction {
             || relative.matches("config/gtit/trade/integrated/[a-z0-9][a-z0-9.-]{0,63}\\.json")
                 && !relative.contains("..")
             || relative.equals("config/gtit/trade/default_storage_v3.json")
-            || relative.equals("config/gtit/nekovm_trades.json")
-            || relative.equals("config/gtit/nekovm_pages.json")
+            || recovering && (relative.equals("config/gtit/nekovm_trades.json")
+                || relative.equals("config/gtit/nekovm_pages.json"))
             || relative.matches(
                 "config/gtit/trade/default_overrides/(gtit-ae-basic|gtit-ae-advanced|gtit-base-decoration|gtit-base)\\.json")
             || relative.matches("config/gtit/trade/default_migration_backup/[a-zA-Z0-9_.-]+\\.json")
@@ -86,7 +91,7 @@ public final class PresetFileTransaction {
         for (String path : data.before.keySet()) {
             if (path == null) throw new IOException("Null journal path");
             if (path.equals(JOURNAL)) throw new IOException("预设事务日志不能修改自身");
-            checked(path);
+            checked(path, true);
             String value = data.before.get(path);
             if (value != null) {
                 try {
@@ -162,7 +167,7 @@ public final class PresetFileTransaction {
             Map.Entry<String, String> entry = entries.get(i);
             try {
                 replace(
-                    checked(entry.getKey()),
+                    checked(entry.getKey(), true),
                     entry.getValue() == null ? null
                         : Base64.getDecoder()
                             .decode(entry.getValue()));

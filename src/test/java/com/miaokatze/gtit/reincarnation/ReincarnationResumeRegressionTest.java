@@ -61,7 +61,8 @@ public final class ReincarnationResumeRegressionTest {
         cases.put("disconnectBeforeDelayRetainsEligibility", () -> checked(() -> disconnectResume()));
         cases.put("deathBeforeDelayResumesOnRespawn", () -> checked(() -> deathResume()));
         cases.put("ordinaryRespawnDoesNotCreateEligibility", () -> checked(() -> ordinaryRespawn()));
-        cases.put("legacyLoginMigratesBeforeGrantWrites", () -> checked(() -> legacyLogin()));
+        cases.put("reservedLoginRecoversBeforeGrantWrites", () -> checked(() -> reservedLogin()));
+        cases.put("unreservedLoginCannotScheduleGrant", () -> checked(() -> unreservedLogin()));
         cases.put("closeFlushesAcceptedDepositExactlyOnce", () -> checked(() -> depositClose()));
         cases.put("closeFlushesAcceptedWithdrawalExactlyOnce", () -> checked(() -> withdrawClose()));
         cases.put("shutdownFlushesAcceptedTransferAfterSchedulerClear", () -> checked(() -> stopFlush()));
@@ -133,9 +134,35 @@ public final class ReincarnationResumeRegressionTest {
         });
     }
 
-    private static void legacyLogin() throws Exception {
+    private static void unreservedLogin() throws Exception {
         withSession(s -> {
-            ReincarnationDurabilityRegressionTest.legacy(s.base, true);
+            ReincarnationStoreTest.fixture(s.base, "unreserved");
+            byte[] before = Files.readAllBytes(
+                s.store.getFile()
+                    .toPath());
+            s.handler.onPlayerLoggedIn(new PlayerEvent.PlayerLoggedInEvent(s.player));
+            SimpleAssert.that(
+                s.actions()
+                    .isEmpty(),
+                "unreserved source cannot schedule a grant");
+            SimpleAssert.that(
+                !ReincarnationWorldData.get(s.world)
+                    .isGrantStarted(),
+                "no admission");
+            SimpleAssert.that(
+                java.util.Arrays.equals(
+                    before,
+                    Files.readAllBytes(
+                        s.store.getFile()
+                            .toPath())),
+                "unreserved source remains unchanged");
+        });
+    }
+
+    private static void reservedLogin() throws Exception {
+        withSession(s -> {
+            ReincarnationStoreTest.fixture(s.base, "executed");
+            ReincarnationDurabilityRegressionTest.seedReceiver(ReincarnationWorldData.get(s.world), s.world);
             s.handler.onPlayerLoggedIn(new PlayerEvent.PlayerLoggedInEvent(s.player));
             SimpleAssert.eq(
                 null,
@@ -145,7 +172,18 @@ public final class ReincarnationResumeRegressionTest {
                 9,
                 ReincarnationWorldData.get(s.world)
                     .getHullProgress()[0],
-                "legacy progress survives login");
+                "reserved progress survives login");
+            ReincarnationCycle license = s.store.load(ReincarnationDurabilityRegressionTest.ID);
+            SimpleAssert.that(license.hasFingerprint("floor-transaction"), "executed fingerprint retained");
+            SimpleAssert.eq(
+                Collections.singletonList(new ReincarnationCycle.ItemRef("minecraft:diamond", 0)),
+                license.getPendingItems(),
+                "executed items retained in mailbox");
+            SimpleAssert.eq(
+                1,
+                s.actions()
+                    .size(),
+                "grant admitted once after recovery");
         });
     }
 
@@ -235,8 +273,7 @@ public final class ReincarnationResumeRegressionTest {
 
     private static void admissionFailure() throws Exception {
         withSession(s -> {
-            ReincarnationWorldData data = ReincarnationWorldData.get(s.world);
-            data.setMigrated(true); // Isolate the admission write, not the preceding migration checkpoint.
+            ReincarnationWorldData.get(s.world);
             Files.createDirectory(
                 s.world.getSaveHandler()
                     .getMapFileFromName(ReincarnationWorldData.DATA_NAME)
@@ -262,6 +299,10 @@ public final class ReincarnationResumeRegressionTest {
                 s.actions()
                     .size(),
                 "repeated admission cannot launch parallel grant contexts");
+            NBTTagCompound data = new NBTTagCompound();
+            ReincarnationWorldData.get(s.world)
+                .writeToNBT(data);
+            SimpleAssert.that(!data.hasKey("MigrationId") && !data.hasKey("Migrated"), "no new migration");
         });
     }
 

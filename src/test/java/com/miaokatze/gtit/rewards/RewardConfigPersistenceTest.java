@@ -12,6 +12,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 
+import com.miaokatze.gtit.lottery.LotteryConfig;
 import com.miaokatze.gtit.mail.BlessingConfig;
 import com.miaokatze.gtit.signin.DailySignInConfig;
 import com.miaokatze.gtit.signin.OnlineTimeConfig;
@@ -31,7 +32,8 @@ public final class RewardConfigPersistenceTest {
             "Run only in an isolated scratch working directory with -Dgtit.rewards.testScratch=true");
         if (!MinecraftTestBootstrap.enter(RewardConfigPersistenceTest.class, args)) return;
         int failed = 0;
-        for (String name : new String[] { "missingFilesCreateDefaults", "dailyMalformedFileIsPreservedAndDisabled",
+        for (String name : new String[] { "missingFilesCreateDefaults", "retiredRootFilesAreNotImported",
+            "oldSignInSchemaStopsWithoutRewrite", "dailyMalformedFileIsPreservedAndDisabled",
             "onlineMalformedFileIsPreservedAndDisabled", "blessingMalformedFileIsPreservedAndDisabled",
             "dailyNullRootIsNotDefaults", "onlineNullRootIsNotDefaults", "blessingNullRootIsNotDefaults",
             "explicitEmptyTiersRemainDisabled", "dailyFailedReplacementIsVisible", "onlineFailedReplacementIsVisible",
@@ -68,6 +70,46 @@ public final class RewardConfigPersistenceTest {
                 && !BlessingConfig.getFestivals()
                     .isEmpty(),
             "Missing source has intended default rewards");
+    }
+
+    private static void retiredRootFilesAreNotImported() throws Exception {
+        Path lottery = Paths.get("config/gtit/lottery/lottery.json");
+        for (Path current : Arrays.asList(DAILY, ONLINE, BLESSING, lottery)) {
+            Path root = Paths.get("config/gtit")
+                .resolve(current.getFileName());
+            Path backup = root.resolveSibling(root.getFileName() + ".bak");
+            check(!Files.exists(backup), "Isolated root backup must start absent");
+            byte[] bytes = "{not valid JSON".getBytes(StandardCharsets.UTF_8);
+            Files.write(root, bytes, java.nio.file.StandardOpenOption.CREATE_NEW);
+            try {
+                Files.deleteIfExists(current);
+                if (current.equals(lottery)) {
+                    check(
+                        !LotteryConfig.load()
+                            .isLoadFailed(),
+                        "Retired lottery must not disable active defaults");
+                } else {
+                    missingFilesCreateDefaults();
+                }
+                check(Files.isRegularFile(current) && !Files.exists(backup), "Only the active path is created");
+                preserved(root, bytes);
+            } finally {
+                Files.deleteIfExists(root);
+            }
+        }
+    }
+
+    private static void oldSignInSchemaStopsWithoutRewrite() throws Exception {
+        Path backup = DAILY.resolveSibling(DAILY.getFileName() + ".v1.bak");
+        check(!Files.exists(backup), "Isolated schema backup must start absent");
+        for (String old : new String[] { "{\"base_reward\":981}", "{\"version\":1,\"base_reward\":981}" }) {
+            byte[] bytes = corrupt(DAILY, old);
+            preservingRejectedLoad(DAILY, bytes, DailySignInConfig::loadConfig);
+            rejects(DailySignInConfig::getWeekdayDefault);
+            rejects(DailySignInConfig::saveConfig);
+            preserved(DAILY, bytes);
+            check(!Files.exists(backup), "No implicit conversion or backup");
+        }
     }
 
     private static byte[] corrupt(Path path, String text) throws Exception {

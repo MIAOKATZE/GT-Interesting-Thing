@@ -6,7 +6,6 @@ package com.miaokatze.gtit.reincarnation.storage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
@@ -235,15 +234,6 @@ public class ReincarnationWorldData extends WorldSavedData {
         return this.migrationId;
     }
 
-    public String ensureMigrationId() {
-        if (this.migrationId.isEmpty()) {
-            this.migrationId = UUID.randomUUID()
-                .toString();
-            markDirty();
-        }
-        return this.migrationId;
-    }
-
     /**
      * @return 本存档轮回奖励是否已领取（v1.8.6 发放门控：true 即拦截重复发放；
      *         新键，旧档读取缺省 false——无迁移，历史存档天然视为未领取）
@@ -361,8 +351,10 @@ public class ReincarnationWorldData extends WorldSavedData {
         }
         data.setTag(TAG_DEPOSITED_ITEMS, items);
 
-        data.setBoolean(TAG_MIGRATED, this.migrated);
-        data.setString(TAG_MIGRATION_ID, this.migrationId);
+        if (this.migrated) data.setBoolean(TAG_MIGRATED, true);
+        else data.removeTag(TAG_MIGRATED);
+        if (!this.migrationId.isEmpty()) data.setString(TAG_MIGRATION_ID, this.migrationId);
+        else data.removeTag(TAG_MIGRATION_ID);
         data.setBoolean(TAG_GRANT_CLAIMED, this.grantClaimed);
         data.setBoolean(TAG_GRANT_STARTED, this.grantStarted);
     }

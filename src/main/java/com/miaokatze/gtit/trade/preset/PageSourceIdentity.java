@@ -71,7 +71,7 @@ public final class PageSourceIdentity {
                         .getAsString());
             }
         }
-        for (String path : new String[] { USER_PAGES, TradePresetLayout.PAGES_PATH, "config/gtit/nekovm_pages.json" }) {
+        for (String path : new String[] { USER_PAGES, TradePresetLayout.PAGES_PATH }) {
             Path actual = files.checked(path);
             if (!Files.exists(actual)) continue;
             JsonObject data = read(actual);

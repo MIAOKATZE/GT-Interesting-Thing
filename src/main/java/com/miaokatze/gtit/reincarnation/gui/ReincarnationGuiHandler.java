@@ -8,6 +8,9 @@ import java.util.function.Function;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtit.main.GTInterestingThing;
+import com.miaokatze.gtit.reincarnation.core.ReincarnationStore;
+
 import cpw.mods.fml.common.network.IGuiHandler;
 
 /**
@@ -54,7 +57,13 @@ public class ReincarnationGuiHandler implements IGuiHandler {
     /** 服务端元素：周目权威会话容器（非本 mod 的 GUI id 返回 null） */
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
-        return id == ReincarnationLayout.GUI_ID ? new ReincarnationContainer(player) : null;
+        if (id != ReincarnationLayout.GUI_ID) return null;
+        try {
+            return new ReincarnationContainer(player);
+        } catch (ReincarnationStore.RefusedReservation refused) {
+            GTInterestingThing.LOG.error("[reincarnation] Cannot open pending or retired record", refused);
+            return null;
+        }
     }
 
     /** 客户端元素：经注入的工厂回调构建（工厂未注入/非本 mod id 返回 null，FML 显示空屏不崩） */

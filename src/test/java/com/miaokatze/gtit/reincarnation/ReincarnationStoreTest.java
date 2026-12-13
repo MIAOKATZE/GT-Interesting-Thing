@@ -5,16 +5,16 @@ package com.miaokatze.gtit.reincarnation;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import net.minecraft.nbt.NBTTagCompound;
 
@@ -32,8 +32,7 @@ import com.miaokatze.gtit.testutil.TestRunner;
  * 周目系统核心（ReincarnationCycle/ReincarnationStore/ReincarnationWorldData）的
  * 纯 JVM 测试：v2 许可格式往返（UUID/指纹/投胎信箱）、投胎信箱四语义
  * （写/读/成功清空/失败保留）与发放幂等（重复发放不复制、grantInFlight 标记）、
- * 最后仁慈路径（篡改/魔数/UUID 不匹配/删档）、旧全局 v1 格式的登录只读兼容视图与
- * consume-once 迁移（一次不重复/损坏走仁慈/UUID 隔离）、每存档 WorldData NBT 往返、
+ * 最后仁慈路径（篡改/魔数/UUID 不匹配/删档）、拒绝无预约旧档和越权写、每存档 WorldData NBT 往返、
  * 单轮回状态机互斥与非法迁移、指纹稳定性、原子写。
  * <p>
  * 每用例使用独立临时目录（系统 temp，退出前尽力清理），互不串档。
@@ -59,14 +58,8 @@ public class ReincarnationStoreTest {
         cases.put("grantIdempotentNoDuplicate", () -> runChecked(ReincarnationStoreTest::grantIdempotentNoDuplicate));
         cases.put("grantInFlightMarker", () -> runChecked(ReincarnationStoreTest::grantInFlightMarker));
         cases.put("grantDeliveredProgress", () -> runChecked(ReincarnationStoreTest::grantDeliveredProgress));
-        cases.put("legacyLoginLicenseView", () -> runChecked(ReincarnationStoreTest::legacyLoginLicenseView));
-        cases.put("legacyMigrationConsumeOnce", () -> runChecked(ReincarnationStoreTest::legacyMigrationConsumeOnce));
-        cases.put(
-            "legacyMigrationDepositedAndMercy",
-            () -> runChecked(ReincarnationStoreTest::legacyMigrationDepositedAndMercy));
-        cases.put(
-            "legacyReadV1NonDestructiveThenConsume",
-            () -> runChecked(ReincarnationStoreTest::legacyReadV1NonDestructiveThenConsume));
+        cases.put("unreservedRefused", () -> runChecked(ReincarnationStoreTest::unreservedRefused));
+        cases.put("reservedFenced", () -> runChecked(ReincarnationStoreTest::reservedFenced));
         cases.put(
             "tamperedCiphertextTreatedAsAbsent",
             () -> runChecked(ReincarnationStoreTest::tamperedCiphertextTreatedAsAbsent));
@@ -303,176 +296,51 @@ public class ReincarnationStoreTest {
         SimpleAssert.eq(0, store.readGrantDelivered(UUID_A), "清信箱后账本复位");
     }
 
-    // ==================== 旧全局 v1：登录只读兼容 + consume-once 迁移 ====================
+    // c44bc52: EXECUTED before reservation, then EXECUTED / DEPOSITED after the world reserved them.
+    // UUID_A, one diamond, hull[0]=9, columns[3]=true, rows=2, fingerprint floor-transaction.
+    static final String OWNER = "9af7fdef-870b-4139-9656-6289ef1b2738";
 
-    /**
-     * v1 登录只读兼容视图：未迁移的旧档在登录链路（load）即可读到许可字段——
-     * 指纹命中（倒计时判定）与 EXECUTED 信箱（发放判定）不依赖迁移先行完成。
-     */
-    static void legacyLoginLicenseView() throws Exception {
-        Path dir = tempDir();
-        ReincarnationStore store = new ReincarnationStore(dir.toFile());
-        String fp = ReincarnationFingerprints.fingerprintOf(63L);
-        Set<String> fps = new LinkedHashSet<>();
-        fps.add(fp);
-        ReincarnationStore.writeLegacyV1Fixture(
-            dir.toFile(),
-            UUID_A,
-            CycleState.EXECUTED,
-            Arrays.asList(DIAMOND, CIRCUIT),
-            new int[] { 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-            boolArray(0),
-            2,
-            fps);
-
-        ReincarnationCycle viewed = store.load(UUID_A); // 不消费（登录视角）
-        SimpleAssert.eq(CycleState.EXECUTED, viewed.getCycleState(), "v1 EXECUTED → 许可视图 EXECUTED");
-        assertMailbox(viewed, DIAMOND, CIRCUIT);
-        SimpleAssert.that(viewed.hasFingerprint(fp), "v1 指纹经登录视图可见（倒计时判定可用）");
-        SimpleAssert.that(allZero(viewed.getHullProgress()), "登录视图不带进度字段（进度归 WorldData/迁移）");
-        // 只读：未触发迁移，文件仍为 v1（迁移后 consume 返回非 null）
-        SimpleAssert.that(store.consumeLegacyV1(UUID_A) != null, "登录视图未消费旧档（迁移仍可一次性完成）");
-    }
-
-    /** consume-once 迁移：EXECUTED 旧档 → 进度拆出 + 信箱转入 v2；二次消费返回 null（不重复） */
-    static void legacyMigrationConsumeOnce() throws Exception {
-        Path dir = tempDir();
-        ReincarnationStore store = new ReincarnationStore(dir.toFile());
-        String fp = ReincarnationFingerprints.fingerprintOf(99L);
-        Set<String> fps = new LinkedHashSet<>();
-        fps.add(fp);
-        int[] hull = new int[15];
-        hull[3] = 16;
-        ReincarnationStore.writeLegacyV1Fixture(
-            dir.toFile(),
-            UUID_A,
-            CycleState.EXECUTED,
-            Arrays.asList(DIAMOND),
-            hull,
-            boolArray(3),
-            3,
-            fps);
-
-        // 首次消费：返回 v1 拆分视图（进度 → WorldData；EXECUTED pending → 信箱）
-        ReincarnationStore.LegacyRecord legacy = store.consumeLegacyV1(UUID_A);
-        SimpleAssert.that(legacy != null, "v1 载荷首次消费返回迁移视图");
-        SimpleAssert.that(Arrays.equals(hull, legacy.hullProgress), "迁移视图携带 15 列外壳进度");
-        SimpleAssert.that(legacy.unlockedColumns[3], "迁移视图携带列解锁");
-        SimpleAssert.eq(3, legacy.unlockedRows, "迁移视图携带行解锁数");
-        SimpleAssert.eq(0, legacy.depositedItems.size(), "EXECUTED 旧档无寄存快照（信箱转入 v2）");
-        SimpleAssert.eq(1, legacy.mailboxItems.size(), "EXECUTED pendingItems 转入投胎信箱");
-        SimpleAssert.eq(DIAMOND, legacy.mailboxItems.get(0), "信箱转入条目内容一致");
-
-        // 全局文件已改写 v2：许可字段保留（指纹/信箱），进度字段剥离
-        ReincarnationCycle after = store.load(UUID_A);
-        SimpleAssert.eq(CycleState.EXECUTED, after.getCycleState(), "迁移后信箱在档（EXECUTED）");
-        assertMailbox(after, DIAMOND);
-        SimpleAssert.that(after.hasFingerprint(fp), "迁移保留永久指纹");
-        SimpleAssert.that(allZero(after.getHullProgress()), "迁移后全局无进度字段");
-
-        // 二次消费：返回 null（consume-once，不重复合并）
-        SimpleAssert.that(store.consumeLegacyV1(UUID_A) == null, "第二次消费返回 null（consume-once）");
-        assertMailbox(store.load(UUID_A), DIAMOND); // 重复消费尝试不破坏 v2 信箱
-    }
-
-    /**
-     * 两阶段迁移的 Store 侧时序：readLegacyV1 非破坏可重复（模拟落盘前崩溃可重试），
-     * consumeLegacyV1 之后 v1 载荷不再可读、全局收敛为 v2 许可字段。
-     */
-    static void legacyReadV1NonDestructiveThenConsume() throws Exception {
-        Path dir = tempDir();
-        ReincarnationStore store = new ReincarnationStore(dir.toFile());
-        int[] hull = new int[15];
-        hull[0] = 16;
-        hull[1] = 7;
-        ReincarnationStore.writeLegacyV1Fixture(
-            dir.toFile(),
-            UUID_A,
-            CycleState.DEPOSITED,
-            Arrays.asList(DIAMOND, CIRCUIT),
-            hull,
-            boolArray(0),
-            2,
-            new LinkedHashSet<String>());
-
-        ReincarnationStore.LegacyRecord first = store.readLegacyV1(UUID_A);
-        SimpleAssert.that(first != null, "readLegacyV1 读到 v1 载荷");
-        SimpleAssert.eq(16, first.hullProgress[0], "非破坏读携带列0外壳进度");
-        SimpleAssert.eq(7, first.hullProgress[1], "非破坏读携带列1外壳进度");
-        SimpleAssert.that(first.unlockedColumns[0], "非破坏读携带列0解锁");
-        SimpleAssert.eq(2, first.depositedItems.size(), "DEPOSITED 快照进当档寄存视图");
-        SimpleAssert.eq(0, first.mailboxItems.size(), "DEPOSITED 不进信箱");
-
-        // 模拟"WorldData 落盘前崩溃"：全局文件未动，重复非破坏读仍可重试且视图一致
-        ReincarnationStore.LegacyRecord retry = store.readLegacyV1(UUID_A);
-        SimpleAssert.that(retry != null, "重复非破坏读仍返回 v1（崩溃窗口可重试）");
-        SimpleAssert.eq(2, retry.depositedItems.size(), "重试读视图与首读一致");
-        SimpleAssert.eq(16, retry.hullProgress[0], "重试读携带进度一致");
-
-        // 落盘后破坏性消费：此后 readLegacyV1 返回 null，全局只剩许可字段
-        SimpleAssert.that(store.consumeLegacyV1(UUID_A) != null, "consumeLegacyV1 正常消费");
-        SimpleAssert.that(store.readLegacyV1(UUID_A) == null, "消费后 v1 载荷不再可读");
-        ReincarnationCycle after = store.load(UUID_A);
-        SimpleAssert.eq(CycleState.IDLE, after.getCycleState(), "DEPOSITED 消费后全局不再持有寄存状态");
-        SimpleAssert.that(allZero(after.getHullProgress()), "消费后全局无进度字段");
-    }
-
-    /** 迁移的寄存拆分与仁慈边界：DEPOSITED 快照归当档；损坏/UUID 不匹配返回 null 且不改写文件 */
-    static void legacyMigrationDepositedAndMercy() throws Exception {
-        // DEPOSITED：pendingItems → 寄存快照（WorldData 侧），不进信箱
-        Path dir = tempDir();
-        ReincarnationStore store = new ReincarnationStore(dir.toFile());
-        ReincarnationStore.writeLegacyV1Fixture(
-            dir.toFile(),
-            UUID_A,
-            CycleState.DEPOSITED,
-            Arrays.asList(CIRCUIT),
-            new int[15],
-            boolArray(-1),
-            1,
-            new LinkedHashSet<String>());
-        ReincarnationStore.LegacyRecord legacy = store.consumeLegacyV1(UUID_A);
-        SimpleAssert.eq(1, legacy.depositedItems.size(), "DEPOSITED pendingItems 转入寄存快照");
-        SimpleAssert.eq(0, legacy.mailboxItems.size(), "DEPOSITED 旧档无信箱");
-        SimpleAssert.eq(
-            CycleState.IDLE,
-            store.load(UUID_A)
-                .getCycleState(),
-            "迁移后全局无 DEPOSITED 态");
-
-        // 损坏 v1（篡改密文）：最后仁慈 → null 且文件保持原样（不删除、不改写）
-        Path damagedDir = tempDir();
-        ReincarnationStore damaged = new ReincarnationStore(damagedDir.toFile());
-        ReincarnationStore.writeLegacyV1Fixture(
-            damagedDir.toFile(),
-            UUID_A,
-            CycleState.IDLE,
-            new ArrayList<ItemRef>(),
-            new int[15],
-            boolArray(-1),
-            1,
-            new LinkedHashSet<String>());
-        Path file = damaged.getFile()
+    static ReincarnationStore fixture(Path base, String name) throws IOException {
+        ReincarnationStore store = new ReincarnationStore(base.toFile());
+        Path target = store.getFile()
             .toPath();
-        byte[] bytes = Files.readAllBytes(file);
-        bytes[4] ^= 0x5A;
-        Files.write(file, bytes);
-        SimpleAssert.that(damaged.consumeLegacyV1(UUID_A) == null, "损坏 v1 走最后仁慈（null）");
-        SimpleAssert.that(Files.exists(file), "损坏文件不被迁移删除/改写（由下次 save 原子覆盖）");
+        Files.createDirectories(target.getParent());
+        try (InputStream in = ReincarnationStoreTest.class.getResourceAsStream(name + ".b64")) {
+            if (in == null) throw new AssertionError("Missing c44bc52 fixture: " + name);
+            Files.copy(
+                java.util.Base64.getMimeDecoder()
+                    .wrap(in),
+                target,
+                StandardCopyOption.REPLACE_EXISTING);
+        }
+        return store;
+    }
 
-        // UUID 不匹配：按 UUID 隔离 → null（其他玩家的旧档不迁移进本档）
-        Path mismatchDir = tempDir();
-        ReincarnationStore mismatch = new ReincarnationStore(mismatchDir.toFile());
-        ReincarnationStore.writeLegacyV1Fixture(
-            mismatchDir.toFile(),
-            UUID_A,
-            CycleState.IDLE,
-            new ArrayList<ItemRef>(),
-            new int[15],
-            boolArray(-1),
-            1,
-            new LinkedHashSet<String>());
-        SimpleAssert.that(mismatch.consumeLegacyV1(UUID_B) == null, "UUID 不匹配不迁移（按 UUID 隔离）");
+    private static void unreservedRefused() throws IOException {
+        ReincarnationStore store = fixture(tempDir(), "unreserved");
+        Path path = store.getFile()
+            .toPath();
+        byte[] before = Files.readAllBytes(path);
+        expectIllegalState("not a new player", () -> store.load(UUID_A));
+        expectIllegalState("no receiver elected", () -> store.readLegacyV1(UUID_A));
+        expectIllegalState("no ownerless consume", () -> store.consumeLegacyV1(UUID_A, ""));
+        expectIllegalState("no overwrite", () -> store.save(new ReincarnationCycle(UUID_A)));
+        expectIllegalState("no grant", () -> store.markGrantInFlight(UUID_A));
+        SimpleAssert.that(Arrays.equals(before, Files.readAllBytes(path)), "retired source preserved");
+    }
+
+    private static void reservedFenced() throws IOException {
+        ReincarnationStore store = fixture(tempDir(), "executed");
+        Path path = store.getFile()
+            .toPath();
+        byte[] before = Files.readAllBytes(path);
+        SimpleAssert.eq(OWNER, store.readLegacyV1(UUID_A).worldId, "persisted reservation");
+        expectIllegalState("no premature claim", () -> store.load(UUID_A));
+        expectIllegalState("wrong world", () -> store.consumeLegacyV1(UUID_A, UUID_B));
+        expectIllegalState("wrong player", () -> store.load(UUID_B));
+        expectIllegalState("wrong player overwrite", () -> store.save(new ReincarnationCycle(UUID_B)));
+        SimpleAssert.eq(OWNER, store.readLegacyV1(UUID_A).worldId, "non-destructive retry");
+        SimpleAssert.that(Arrays.equals(before, Files.readAllBytes(path)), "pending source preserved");
     }
 
     // ==================== 最后仁慈路径 / 原子写 ====================

@@ -50,17 +50,14 @@ import com.google.gson.JsonPrimitive;
  * 「重复发放不复制、发放不丢账」；清信箱时随载荷整体复位。</li>
  * </ul>
  * <p>
- * <b>v1 只读兼容</b>：{@link #load} 对 v1 载荷提取许可字段（UUID/指纹；EXECUTED 态
- * pendingItems 映射为信箱）供登录编排正确工作，进度字段忽略——登录/倒计时/发放
- * 读取无需迁移，但任何许可写入前必须先迁移。进度字段的一次性搬迁由
- * {@code reincarnation/storage/ReincarnationMigration} 在登录合并或首次开 GUI 时 consume-once
- * 完成（经 {@link #consumeLegacyV1}）。
+ * 只允许 2.1.x 已预约的拆分事务由原存档完成，未结前不暴露信箱。识别出 v1 后，
+ * 无预约、玩家不匹配或结构异常均拒绝使用和改写，不能当成新玩家。
  * <p>
  * 混淆级加密（<b>非安全级</b>）：AES/CBC/PKCS5Padding，密钥与 IV 以常量内置在
  * 发行 jar 中。目的仅是防止玩家直接手改明文 JSON（软混淆），<b>不构成机密性边界</b>。
  * 玩家间防串档依赖解密后的 UUID 校验。
  * <p>
- * 最后仁慈路径（load/consume 的统一兜底语义）：文件不存在、魔数不符、解密失败、
+ * 其余格式的最后仁慈路径：文件不存在、魔数不符、解密失败、
  * JSON 结构损坏、formatVersion 不识别、载荷 UUID 与请求不匹配——一律视同
  * "文件不存在"，返回全新空记录/null，不抛出、不阻塞玩家进入下一周目。
  * 核心包刻意零日志依赖（失败路径语义已定义），保证纯 JVM 无头测试可直跑。
@@ -80,7 +77,7 @@ public final class ReincarnationStore {
      */
     static final int FORMAT_VERSION = 2;
 
-    /** v1 历史格式版本号（{@link #load} 只读兼容 + {@link #consumeLegacyV1} 迁移识别） */
+    /** 仅识别尚未结算的历史预约 */
     static final int LEGACY_FORMAT_VERSION = 1;
 
     private static final String LEGACY_MIGRATION_OWNER = "migrationOwner";
@@ -95,90 +92,49 @@ public final class ReincarnationStore {
     /** 存储文件（baseDir 注入后唯一落点） */
     private final File file;
 
-    /**
-     * 旧 v1 全量载荷的一次性迁移视图（{@link #consumeLegacyV1} 返回值）：
-     * 每存档进度字段 + 按 v1 状态拆分的寄存/信箱物品。
-     */
+    /** 已由旧版本写入全局许可、待原存档确认的进度。 */
     public static final class LegacyRecord {
 
-        /** 15 列外壳进度 */
+        public final String worldId;
         public final int[] hullProgress;
-        /** 15 列解锁标记 */
         public final boolean[] unlockedColumns;
-        /** 全局行解锁数 */
         public final int unlockedRows;
-        /** v1 状态为 DEPOSITED 的 pendingItems（寄存快照 → 当档 WorldData） */
         public final List<ReincarnationCycle.ItemRef> depositedItems;
-        /** v1 状态为 EXECUTED 的 pendingItems（待领取 → v2 投胎信箱） */
-        public final List<ReincarnationCycle.ItemRef> mailboxItems;
 
-        LegacyRecord(int[] hullProgress, boolean[] unlockedColumns, int unlockedRows,
-            List<ReincarnationCycle.ItemRef> depositedItems, List<ReincarnationCycle.ItemRef> mailboxItems) {
+        LegacyRecord(String worldId, int[] hullProgress, boolean[] unlockedColumns, int unlockedRows,
+            List<ReincarnationCycle.ItemRef> depositedItems) {
+            this.worldId = worldId;
             this.hullProgress = hullProgress;
             this.unlockedColumns = unlockedColumns;
             this.unlockedRows = unlockedRows;
             this.depositedItems = depositedItems;
-            this.mailboxItems = mailboxItems;
         }
     }
 
-    /** 解密后的载荷视图（内部；任何结构异常即 null = 最后仁慈） */
+    public static final class RefusedReservation extends IllegalStateException {
+
+        private static final long serialVersionUID = 1L;
+
+        public RefusedReservation(String message) {
+            super(message);
+        }
+    }
+
     private static final class RecordView {
 
-        final int formatVersion;
         final Set<String> fingerprints;
-        /** v2 = mailbox.items；v1 = EXECUTED 态的 pendingItems（其余状态空） */
         final List<ReincarnationCycle.ItemRef> mailboxItems;
         final boolean grantInFlight;
-        /** v2 = mailbox.delivered（逐件发放已交付前缀计数，旧载荷缺省 0）；v1 恒 0 */
         final int delivered;
-        // —— 仅 v1 载荷填充（迁移路径）——
-        final ReincarnationCycle.CycleState legacyState;
-        final List<ReincarnationCycle.ItemRef> legacyPendingItems;
-        final int[] legacyHullProgress;
-        final boolean[] legacyUnlockedColumns;
-        final int legacyUnlockedRows;
-        final JsonObject legacyPayload;
+        final LegacyRecord reserved;
 
-        /** v2 载荷视图（逐件发放账本齐备） */
-        RecordView(int formatVersion, Set<String> fingerprints, List<ReincarnationCycle.ItemRef> mailboxItems,
-            boolean grantInFlight, int delivered) {
-            this(formatVersion, fingerprints, mailboxItems, grantInFlight, delivered, null, null, null, null, 1, null);
-        }
-
-        RecordView(int formatVersion, Set<String> fingerprints, List<ReincarnationCycle.ItemRef> mailboxItems,
-            boolean grantInFlight, ReincarnationCycle.CycleState legacyState,
-            List<ReincarnationCycle.ItemRef> legacyPendingItems, int[] legacyHullProgress,
-            boolean[] legacyUnlockedColumns, int legacyUnlockedRows, JsonObject legacyPayload) {
-            this(
-                formatVersion,
-                fingerprints,
-                mailboxItems,
-                grantInFlight,
-                0,
-                legacyState,
-                legacyPendingItems,
-                legacyHullProgress,
-                legacyUnlockedColumns,
-                legacyUnlockedRows,
-                legacyPayload);
-        }
-
-        RecordView(int formatVersion, Set<String> fingerprints, List<ReincarnationCycle.ItemRef> mailboxItems,
-            boolean grantInFlight, int delivered, ReincarnationCycle.CycleState legacyState,
-            List<ReincarnationCycle.ItemRef> legacyPendingItems, int[] legacyHullProgress,
-            boolean[] legacyUnlockedColumns, int legacyUnlockedRows, JsonObject legacyPayload) {
-            this.formatVersion = formatVersion;
+        RecordView(Set<String> fingerprints, List<ReincarnationCycle.ItemRef> mailboxItems, boolean grantInFlight,
+            int delivered, LegacyRecord reserved) {
             this.fingerprints = fingerprints;
             this.mailboxItems = mailboxItems;
             this.grantInFlight = grantInFlight;
             this.delivered = delivered;
-            this.legacyState = legacyState;
-            this.legacyPendingItems = legacyPendingItems;
-            this.legacyHullProgress = legacyHullProgress;
-            this.legacyUnlockedColumns = legacyUnlockedColumns;
-            this.legacyUnlockedRows = legacyUnlockedRows;
-            this.legacyPayload = legacyPayload;
+            this.reserved = reserved;
         }
     }
 
@@ -200,23 +156,15 @@ public final class ReincarnationStore {
 
     // ==================== 读 ====================
 
-    /**
-     * 读取玩家周目「许可视图」。任何读取/解密/解析/UUID 不匹配失败一律返回全新空记录
-     * （最后仁慈路径，见类 javadoc），不抛出。
-     * <p>
-     * 返回记录只含许可字段：状态仅 IDLE（无信箱）/ EXECUTED（信箱非空，pendingItems =
-     * 信箱物品；互斥锁语义与 v1 状态机完全一致）；进度字段为缺省值——每存档进度由
-     * {@code ReincarnationWorldData} 承载并在调用方合并。v1 载荷经只读兼容视图提取
-     * 许可字段（不消费、不迁移）。
-     *
-     * @param uuid 玩家 UUID 字符串
-     * @return 记录（永不返回 null）
-     */
+    /** 只返回已完成拆分的许可；世界进度由调用方合并。 */
     public ReincarnationCycle load(String uuid) {
         ReincarnationCycle fresh = new ReincarnationCycle(uuid);
         RecordView view = readView(uuid);
         if (view == null) {
             return fresh;
+        }
+        if (view.reserved != null) {
+            throw new RefusedReservation("Pending reincarnation receipt must be recovered by the original world");
         }
         return ReincarnationCycle.restore(
             uuid,
@@ -294,80 +242,19 @@ public final class ReincarnationStore {
         writeLicense(uuid, view.fingerprints, view.mailboxItems, true, clamped);
     }
 
-    // ==================== 迁移（consume-once） ====================
-
-    /**
-     * 非破坏地读取旧 v1 全量载荷：返回进度/寄存/信箱拆分视图，但不改写全局文件。
-     * 非 v1 载荷（已迁移/缺失/损坏/UUID 不匹配）返回 null，保持最后仁慈语义。
-     */
+    /** 只读已有预约，不允许创建新预约。 */
     public LegacyRecord readLegacyV1(String uuid) {
         RecordView view = readView(uuid);
-        return view == null || view.formatVersion != LEGACY_FORMAT_VERSION ? null : toLegacyRecord(view);
+        return view == null ? null : view.reserved;
     }
 
-    /**
-     * 一次性消费旧 v1 全量载荷：返回进度/寄存/信箱拆分视图，并把全局文件改写为 v2
-     * （指纹保留；EXECUTED 待领取转入信箱）。非 v1 载荷（已迁移/缺失/损坏/UUID 不匹配）
-     * 返回 null 且不改写文件（最后仁慈 + consume-once，见类 javadoc）。
-     */
-    public LegacyRecord consumeLegacyV1(String uuid) {
-        return consumeLegacyV1(uuid, "");
-    }
-
-    /** Reserve the still-complete v1 payload for one durable world identity before importing it. */
-    public LegacyRecord reserveLegacyV1(String uuid, String worldId) {
-        if (worldId == null || worldId.isEmpty()) {
-            throw new IllegalArgumentException("Migration requires a persisted world identity");
-        }
+    /** 接收存档的回执落盘后才可完成；写入前重新核对所有者。 */
+    public void consumeLegacyV1(String uuid, String worldId) {
         RecordView view = readView(uuid);
-        if (view == null || view.formatVersion != LEGACY_FORMAT_VERSION) {
-            return null;
+        if (view == null || view.reserved == null || !view.reserved.worldId.equals(worldId)) {
+            throw new RefusedReservation("Reincarnation reservation unavailable or owned by another world");
         }
-        String owner = legacyOwner(view);
-        if (!owner.isEmpty() && !owner.equals(worldId)) {
-            throw new IllegalStateException("Legacy reincarnation data is reserved for another world");
-        }
-        if (owner.isEmpty()) {
-            view.legacyPayload.addProperty(LEGACY_MIGRATION_OWNER, worldId);
-            writeEncrypted(
-                view.legacyPayload.toString()
-                    .getBytes(StandardCharsets.UTF_8));
-        }
-        return toLegacyRecord(view);
-    }
-
-    /** Only the receiver holding the source reservation may finalize a completed import. */
-    public LegacyRecord consumeLegacyV1(String uuid, String worldId) {
-        RecordView view = readView(uuid);
-        if (view == null || view.formatVersion != LEGACY_FORMAT_VERSION) {
-            return null;
-        }
-        if (!legacyOwner(view).equals(worldId)) {
-            throw new IllegalStateException("Legacy reincarnation migration owner mismatch");
-        }
-        LegacyRecord legacy = toLegacyRecord(view);
-        writeLicense(uuid, view.fingerprints, legacy.mailboxItems, false, 0, true);
-        return legacy;
-    }
-
-    private static String legacyOwner(RecordView view) {
-        JsonElement owner = view.legacyPayload.get(LEGACY_MIGRATION_OWNER);
-        return owner == null ? "" : owner.getAsString();
-    }
-
-    private static LegacyRecord toLegacyRecord(RecordView view) {
-        List<ReincarnationCycle.ItemRef> deposited = view.legacyState == ReincarnationCycle.CycleState.DEPOSITED
-            ? new ArrayList<>(view.legacyPendingItems)
-            : new ArrayList<ReincarnationCycle.ItemRef>();
-        List<ReincarnationCycle.ItemRef> mailbox = view.legacyState == ReincarnationCycle.CycleState.EXECUTED
-            ? new ArrayList<>(view.legacyPendingItems)
-            : new ArrayList<ReincarnationCycle.ItemRef>();
-        return new LegacyRecord(
-            view.legacyHullProgress.clone(),
-            view.legacyUnlockedColumns.clone(),
-            view.legacyUnlockedRows,
-            deposited,
-            mailbox);
+        writeLicense(uuid, view.fingerprints, view.mailboxItems, false, 0, true);
     }
 
     // ==================== 写 ====================
@@ -409,7 +296,7 @@ public final class ReincarnationStore {
     private void writeLicense(String uuid, Set<String> fingerprints, List<ReincarnationCycle.ItemRef> mailbox,
         boolean grantInFlight, int delivered, boolean completingMigration) {
         if (!completingMigration && readLegacyV1(uuid) != null) {
-            throw new IllegalStateException("Migrate legacy world progress before changing its license");
+            throw new IllegalStateException("Recover reserved world progress before changing its license");
         }
         JsonObject root = new JsonObject();
         root.addProperty("formatVersion", FORMAT_VERSION);
@@ -439,10 +326,6 @@ public final class ReincarnationStore {
                 .getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * 解密+解析载荷 → 视图；文件缺失/魔数不符/解密失败/结构损坏/formatVersion 不识别/
-     * UUID 不匹配一律 null（最后仁慈）。
-     */
     private RecordView readView(String requestUuid) {
         byte[] fileBytes = readAllQuiet();
         if (fileBytes == null || !startsWith(fileBytes, MAGIC)) {
@@ -459,14 +342,8 @@ public final class ReincarnationStore {
         return parsePayload(requestUuid, plain);
     }
 
-    /**
-     * 解析明文 JSON 载荷；任何结构异常（JSON 损坏、字段缺失/类型错、长度非法、
-     * UUID 不匹配）都按最后仁慈路径返回 null。
-     * <p>
-     * 刻意捕获 {@link RuntimeException}：本方法体内所有异常的语义都是"载荷不可信"，
-     * 与逐个列举受检子类型相比不漏语义且不误伤（本方法无其他可抛副作用）。
-     */
     private static RecordView parsePayload(String requestUuid, byte[] plain) {
+        boolean reservedFormat = false;
         try {
             JsonElement rootElement = new JsonParser().parse(new String(plain, StandardCharsets.UTF_8));
             if (!rootElement.isJsonObject()) {
@@ -478,9 +355,13 @@ public final class ReincarnationStore {
                 return null;
             }
             int formatVersion = version.getAsInt();
+            reservedFormat = formatVersion == LEGACY_FORMAT_VERSION;
             JsonElement payloadUuid = root.get("uuid");
             if (payloadUuid == null || !payloadUuid.isJsonPrimitive()
                 || !uuidMatches(payloadUuid.getAsString(), requestUuid)) {
+                if (reservedFormat) {
+                    throw new RefusedReservation("Reincarnation reservation does not match player");
+                }
                 return null;
             }
             Set<String> fingerprints = readFingerprints(root.get("executedFingerprints"));
@@ -495,32 +376,39 @@ public final class ReincarnationStore {
                 JsonElement deliveredElement = box.get("delivered");
                 int delivered = deliveredElement == null || !deliveredElement.isJsonPrimitive() ? 0
                     : Math.max(0, deliveredElement.getAsInt());
-                return new RecordView(formatVersion, fingerprints, items, inFlight, delivered);
+                return new RecordView(fingerprints, items, inFlight, delivered, null);
             }
-            if (formatVersion == LEGACY_FORMAT_VERSION) {
-                // v1 只读兼容视图：许可字段提取；EXECUTED 态 pendingItems 映射为信箱
+            if (reservedFormat) {
+                String owner = root.has(LEGACY_MIGRATION_OWNER) ? root.get(LEGACY_MIGRATION_OWNER)
+                    .getAsString() : "";
+                if (owner.isEmpty() || !UUID.fromString(owner)
+                    .toString()
+                    .equals(owner)) {
+                    throw new RefusedReservation("No valid 2.1.x reservation for legacy reincarnation data");
+                }
                 ReincarnationCycle.CycleState state = ReincarnationCycle.CycleState.valueOf(
                     root.get("cycleState")
                         .getAsString());
                 List<ReincarnationCycle.ItemRef> pending = readPendingItems(root.get("pendingItems"));
                 List<ReincarnationCycle.ItemRef> mailbox = state == ReincarnationCycle.CycleState.EXECUTED ? pending
                     : new ArrayList<ReincarnationCycle.ItemRef>();
-                return new RecordView(
-                    formatVersion,
-                    fingerprints,
-                    mailbox,
-                    false,
-                    state,
-                    pending,
+                LegacyRecord reserved = new LegacyRecord(
+                    owner,
                     readFixedLengthIntArray(root.get("hullProgress")),
                     readFixedLengthBooleanArray(root.get("unlockedColumns")),
                     root.get("unlockedRows")
                         .getAsInt(),
-                    root);
+                    state == ReincarnationCycle.CycleState.DEPOSITED ? pending
+                        : new ArrayList<ReincarnationCycle.ItemRef>());
+                return new RecordView(fingerprints, mailbox, false, 0, reserved);
             }
-            return null; // 不识别的版本 → 最后仁慈
+            return null;
+        } catch (RefusedReservation refused) {
+            throw refused;
         } catch (RuntimeException e) {
-            // 载荷任何结构异常 → 最后仁慈路径（见方法 javadoc）
+            if (reservedFormat) {
+                throw new RefusedReservation("Malformed legacy reincarnation reservation");
+            }
             return null;
         }
     }
@@ -588,63 +476,9 @@ public final class ReincarnationStore {
         return fingerprints;
     }
 
-    // ==================== v1 测试夹具 ====================
-
-    /**
-     * 测试夹具：按 v1 全量格式写盘（仅供测试构造旧格式文件；生产路径禁止调用）。
-     * 字段布局与 v1 完全一致（formatVersion/cycleState/pendingItems/hullProgress/
-     * unlockedColumns/unlockedRows/executedFingerprints），加密与原子写复用生产管线。
-     */
-    public static void writeLegacyV1Fixture(File baseDir, String uuid, ReincarnationCycle.CycleState cycleState,
-        List<ReincarnationCycle.ItemRef> pendingItems, int[] hullProgress, boolean[] unlockedColumns, int unlockedRows,
-        Set<String> fingerprints) {
-        JsonObject root = new JsonObject();
-        root.addProperty("formatVersion", LEGACY_FORMAT_VERSION);
-        root.addProperty("uuid", uuid);
-        root.addProperty("cycleState", cycleState.name());
-
-        JsonArray pending = new JsonArray();
-        for (ReincarnationCycle.ItemRef item : pendingItems) {
-            JsonObject itemJson = new JsonObject();
-            itemJson.addProperty("id", item.getId());
-            itemJson.addProperty("meta", item.getMeta());
-            pending.add(itemJson);
-        }
-        root.add("pendingItems", pending);
-
-        JsonArray hull = new JsonArray();
-        for (int value : hullProgress) {
-            hull.add(new JsonPrimitive(value));
-        }
-        root.add("hullProgress", hull);
-
-        JsonArray columns = new JsonArray();
-        for (boolean unlocked : unlockedColumns) {
-            columns.add(new JsonPrimitive(unlocked));
-        }
-        root.add("unlockedColumns", columns);
-
-        root.addProperty("unlockedRows", unlockedRows);
-
-        JsonArray fps = new JsonArray();
-        for (String fingerprint : fingerprints) {
-            fps.add(new JsonPrimitive(fingerprint));
-        }
-        root.add("executedFingerprints", fps);
-
-        writeEncryptedTo(
-            new File(baseDir, RELATIVE_PATH),
-            root.toString()
-                .getBytes(StandardCharsets.UTF_8));
-    }
-
     // ==================== 加解密与文件工具 ====================
 
     private void writeEncrypted(byte[] json) {
-        writeEncryptedTo(this.file, json);
-    }
-
-    private static void writeEncryptedTo(File target, byte[] json) {
         byte[] payload;
         try {
             Cipher cipher = newObfuscationCipher(Cipher.ENCRYPT_MODE);
@@ -656,9 +490,9 @@ public final class ReincarnationStore {
             throw new IllegalStateException("周目记录加密失败", e);
         }
         try {
-            ReincarnationAtomicFile.write(target.toPath(), payload);
+            ReincarnationAtomicFile.write(this.file.toPath(), payload);
         } catch (IOException e) {
-            throw new IllegalStateException("周目记录写入失败: " + target, e);
+            throw new IllegalStateException("周目记录写入失败: " + this.file, e);
         }
     }
 

@@ -16,7 +16,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
-import com.miaokatze.gtit.config.ConfigMigrationUtil;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.util.RewardConfigFile;
 
@@ -24,9 +23,6 @@ import com.miaokatze.gtit.util.RewardConfigFile;
  * 每日在线时间奖励配置（v1.7.6 G2③；v1.7.7 G4 存储结构重构）
  * <p>
  * 管理在线奖励档位的加载、保存与查询，配置文件路径: {@code config/gtit/signin/online_time_config.json}。
- * <p>
- * 兼容：加载时若新路径缺失且旧文件 {@code config/gtit/online_time_config.json} 存在，
- * 则整体迁移到新路径，旧文件重命名为 {@code .bak} 保留。
  * 结构参照 {@link DailySignInConfig}（Gson 序列化，缺省生成默认配置）：
  * <ul>
  * <li>{@code tiers}：在线奖励档位列表（当日累计在线秒数达到条件可领取一次，每日重置）</li>
@@ -44,8 +40,6 @@ public class OnlineTimeConfig {
 
     /** 新配置文件路径（相对游戏根目录） */
     private static final String CONFIG_PATH = "config/gtit/signin/online_time_config.json";
-    /** 旧配置文件路径（v1.7.7 G4 兼容迁移用） */
-    private static final String LEGACY_CONFIG_PATH = "config/gtit/online_time_config.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .disableHtmlEscaping()
         .create();
@@ -96,17 +90,10 @@ public class OnlineTimeConfig {
 
     /**
      * 加载配置文件；仅文件不存在时生成默认配置，已有文件读取失败则停用并保留原文
-     * <p>
-     * v1.7.7 G4：优先读取新路径；新路径缺失且旧路径存在时，迁移旧文件到新路径，
-     * 旧文件重命名为 {@code .bak} 保留。
      */
     public static void loadConfig() {
         Path path = Paths.get(CONFIG_PATH);
         try {
-            if (!Files.exists(path)) {
-                Path legacy = Paths.get(LEGACY_CONFIG_PATH);
-                if (Files.exists(legacy)) migrateFromLegacy(legacy, path);
-            }
             if (Files.exists(path)) {
                 JsonObject root = RewardConfigFile.readObject(path);
                 if (root.has("tiers") && !root.get("tiers")
@@ -125,19 +112,6 @@ public class OnlineTimeConfig {
                 "Unable to load online-time reward configuration; existing files are preserved",
                 failure);
         }
-    }
-
-    /**
-     * 从旧路径迁移配置到新路径（v1.7.7 G4）
-     *
-     * @param legacyPath 旧配置文件路径
-     * @param newPath    新配置文件路径
-     */
-    private static void migrateFromLegacy(Path legacyPath, Path newPath) throws Exception {
-        Files.createDirectories(newPath.getParent());
-        JsonObject root = RewardConfigFile.readObject(legacyPath);
-        RewardConfigFile.write(newPath, root.toString());
-        ConfigMigrationUtil.retireLegacyAsBak(legacyPath, newPath, "每日在线奖励配置", "每日在线奖励配置文件");
     }
 
     /**

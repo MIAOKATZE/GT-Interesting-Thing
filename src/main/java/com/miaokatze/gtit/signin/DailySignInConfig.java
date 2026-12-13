@@ -6,7 +6,6 @@ package com.miaokatze.gtit.signin;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -22,12 +21,11 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
-import com.miaokatze.gtit.config.ConfigMigrationUtil;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.util.RewardConfigFile;
 
 /**
- * 签到配置模型（v1.7.8 任务5+6：配置结构 v1→v2）
+ * 签到配置模型
  * <p>
  * 管理签到奖励配置的加载、保存与查询，配置文件路径: {@code config/gtit/signin/daily_signin.json}。
  * <p>
@@ -41,14 +39,6 @@ import com.miaokatze.gtit.util.RewardConfigFile;
  * <li>{@code tiers}：连续签到阶梯奖励（达到指定连续天数当月可领一次）</li>
  * <li>{@code cumulative_tiers}：累计签到阶梯奖励（达到指定累计天数永久限领一次）</li>
  * </ul>
- * <p>
- * <b>v1→v2 迁移</b>：加载时检测 {@code version} 缺失或 &lt;2，先复制原文件为
- * {@code daily_signin.json.v1.bak}，再按迁移规则写出 v2：旧 {@code base_reward} 同时填入
- * 工作日/周末默认；{@code increment_enabled} 强制 false 并 LOG.warn；旧阶梯单物品字段
- * 移入 {@code items[0]}；另补默认累计档位（30=100/100=300/365=1000 猫猫币）。
- * <p>
- * 路径兼容：加载时若新路径缺失且旧文件 {@code config/gtit/daily_signin.json} 存在，
- * 则整体迁移到新路径，旧文件重命名为 {@code .bak} 保留（版本迁移随后在其上生效）。
  */
 public class DailySignInConfig {
 
@@ -57,8 +47,6 @@ public class DailySignInConfig {
 
     /** 新配置文件路径（相对游戏根目录） */
     private static final String CONFIG_PATH = "config/gtit/signin/daily_signin.json";
-    /** 旧配置文件路径（v1.7.7 G4 兼容迁移用） */
-    private static final String LEGACY_CONFIG_PATH = "config/gtit/daily_signin.json";
     /** 当前配置结构版本号 */
     private static final int CONFIG_VERSION = 2;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting()
@@ -130,37 +118,29 @@ public class DailySignInConfig {
         loadConfig();
     }
 
-    // ==================== 加载 / 保存 / 迁移 ====================
+    // ==================== 加载 / 保存 ====================
 
     /**
      * 加载配置文件；仅文件不存在时生成默认配置，已有文件读取失败则停用并保留原文
-     * <p>
-     * 加载顺序：新路径缺失且旧路径存在 → 先迁移旧文件到新路径（原文复制）；
-     * 随后检测结构版本，{@code version} 缺失或 &lt;2 时执行 v1→v2 迁移（备份后写出）。
      */
     public static void loadConfig() {
         Path path = Paths.get(CONFIG_PATH);
         try {
-            if (!Files.exists(path)) {
-                Path legacy = Paths.get(LEGACY_CONFIG_PATH);
-                if (Files.exists(legacy)) migrateFromLegacy(legacy, path);
-            }
             if (Files.exists(path)) {
                 JsonObject root = RewardConfigFile.readObject(path);
-                int version = root.has("version") ? root.get("version")
-                    .getAsInt() : 1;
-                if (version < CONFIG_VERSION) {
-                    migrateV1ToV2(path, root);
-                } else {
-                    for (String key : new String[] { "tiers", "cumulative_tiers" }) {
-                        if (root.has(key) && !root.get(key)
-                            .isJsonArray()) throw new IllegalArgumentException("Invalid reward tiers: " + key);
-                    }
-                    ConfigData data = GSON.fromJson(root, ConfigData.class);
-                    if (!root.has("tiers")) data.tiers = null;
-                    if (!root.has("cumulative_tiers")) data.cumulativeTiers = null;
-                    applyFromData(data);
+                if (!root.has("version") || root.get("version")
+                    .getAsInt() < CONFIG_VERSION) {
+                    throw new IllegalArgumentException(
+                        "Unsupported sign-in configuration: expected version 2 or later");
                 }
+                for (String key : new String[] { "tiers", "cumulative_tiers" }) {
+                    if (root.has(key) && !root.get(key)
+                        .isJsonArray()) throw new IllegalArgumentException("Invalid reward tiers: " + key);
+                }
+                ConfigData data = GSON.fromJson(root, ConfigData.class);
+                if (!root.has("tiers")) data.tiers = null;
+                if (!root.has("cumulative_tiers")) data.cumulativeTiers = null;
+                applyFromData(data);
                 unavailable = false;
             } else {
                 applyDefaults();
@@ -195,116 +175,6 @@ public class DailySignInConfig {
         cumulativeTiers = toTierList(data.cumulativeTiers);
         if (data.cumulativeTiers == null) {
             cumulativeTiers = createDefaultCumulativeTiers();
-        }
-    }
-
-    /**
-     * 从旧路径迁移配置到新路径（v1.7.7 G4）
-     * <p>
-     * 原文复制内容到新路径（结构版本迁移由后续 {@link #migrateV1ToV2} 完成），
-     * 旧文件重命名为 {@code .bak} 保留。
-     *
-     * @param legacyPath 旧配置文件路径
-     * @param newPath    新配置文件路径
-     */
-    private static void migrateFromLegacy(Path legacyPath, Path newPath) throws Exception {
-        Files.createDirectories(newPath.getParent());
-        RewardConfigFile.write(
-            newPath,
-            RewardConfigFile.readObject(legacyPath)
-                .toString());
-        ConfigMigrationUtil.retireLegacyAsBak(legacyPath, newPath, "签到奖励配置", "签到奖励配置文件");
-    }
-
-    /**
-     * v1→v2 结构迁移（v1.7.8 任务5+6）
-     * <p>
-     * 迁移规则：原文件复制为 {@code .v1.bak}；旧 {@code base_reward} 同时填入工作日/周末默认；
-     * {@code increment_enabled} 强制 false（LOG.warn 告知原系数保留但暂不生效）；
-     * 旧阶梯单物品字段（item/item_amount/item_meta/item_nbt）移入奖励 {@code items[0]}；
-     * 补充默认累计档位（30=100/100=300/365=1000 猫猫币）。迁移后立即应用到内存。
-     *
-     * @param path    当前配置文件路径
-     * @param oldRoot 旧版 JSON 根对象
-     */
-    private static void migrateV1ToV2(Path path, JsonObject oldRoot) {
-        try {
-            // 1. 备份原文件
-            Path backupPath = ConfigMigrationUtil.siblingBackupPath(path, ".v1.bak");
-            Files.copy(path, backupPath, StandardCopyOption.REPLACE_EXISTING);
-            LOG.info("签到配置 v1 已备份: {}", backupPath);
-
-            // 2. 解析旧字段
-            int oldBase = oldRoot.has("base_reward") ? Math.max(
-                0,
-                oldRoot.get("base_reward")
-                    .getAsInt())
-                : 10;
-            double oldIncrement = oldRoot
-                .has("consecutive_increment")
-                    ? Math.max(
-                        0,
-                        oldRoot.get("consecutive_increment")
-                            .getAsDouble())
-                    : 1.0;
-            // 递增默认关闭（用户确认口径）：原系数保留在配置中但 increment_enabled=false 使其暂不生效
-            LOG.warn("签到配置 v1→v2 迁移：每日奖励递增已默认关闭（increment_enabled=false），原系数 {} 保留但暂不生效，可在编辑模式重新开启", oldIncrement);
-
-            // 3. 构建 v2 结构
-            ConfigData data = new ConfigData();
-            data.incrementEnabled = false;
-            data.consecutiveIncrement = oldIncrement;
-            // 旧 base_reward 同时填入工作日/周末默认（迁移后管理员可再区分调整）
-            data.weekdayDefault = new SignInReward(NekoCurrencyRegistrar.NEKO_ID, oldBase, null).toJson();
-            data.weekendDefault = new SignInReward(NekoCurrencyRegistrar.NEKO_ID, oldBase, null).toJson();
-            data.dayOverrides = new JsonObject();
-            // 旧阶梯：单物品字段 → items[0]
-            if (oldRoot.has("tiers") && oldRoot.get("tiers")
-                .isJsonArray()) {
-                for (JsonElement e : oldRoot.getAsJsonArray("tiers")) {
-                    if (e == null || !e.isJsonObject()) continue;
-                    JsonObject oldTier = e.getAsJsonObject();
-                    int days = oldTier.has("days") ? oldTier.get("days")
-                        .getAsInt() : 0;
-                    if (days <= 0) continue;
-                    String currency = oldTier.has("currency") ? oldTier.get("currency")
-                        .getAsString() : NekoCurrencyRegistrar.NEKO_ID;
-                    int amount = oldTier.has("amount") ? oldTier.get("amount")
-                        .getAsInt() : 0;
-                    List<RewardItem> items = new ArrayList<>();
-                    String item = oldTier.has("item") ? oldTier.get("item")
-                        .getAsString() : "";
-                    if (!item.isEmpty()) {
-                        int itemAmount = oldTier.has("item_amount") ? oldTier.get("item_amount")
-                            .getAsInt() : 1;
-                        int itemMeta = oldTier.has("item_meta") ? oldTier.get("item_meta")
-                            .getAsInt() : 0;
-                        String itemNbt = oldTier.has("item_nbt") ? oldTier.get("item_nbt")
-                            .getAsString() : "";
-                        items.add(new RewardItem(item, itemAmount, itemMeta, itemNbt));
-                    }
-                    TierData td = new TierData();
-                    td.days = days;
-                    td.reward = new SignInReward(currency, amount, items).toJson();
-                    data.tiers.add(td);
-                }
-            }
-            // 默认累计档位（用户确认：30天=100、100天=300、365天=1000 猫猫币）
-            for (SignInRewardTier tier : createDefaultCumulativeTiers()) {
-                TierData td = new TierData();
-                td.days = tier.getRequiredDays();
-                td.reward = tier.getReward()
-                    .toJson();
-                data.cumulativeTiers.add(td);
-            }
-
-            // 4. 落盘 v2 并应用到内存
-            Files.createDirectories(path.getParent());
-            RewardConfigFile.write(path, GSON.toJson(data));
-            applyFromData(data);
-            LOG.info("签到配置已迁移到 v2（连续 {} 档 / 累计 {} 档）", rewardTiers.size(), cumulativeTiers.size());
-        } catch (Exception e) {
-            throw new IllegalStateException("Unable to migrate existing daily sign-in configuration", e);
         }
     }
 

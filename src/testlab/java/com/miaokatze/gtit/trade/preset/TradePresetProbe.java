@@ -327,7 +327,7 @@ public final class TradePresetProbe {
             "{\"pages\":[{\"id\":1,\"name\":\"custom mixed page\",\"isDefault\":true}]}");
         for (String id : TradePresetStore.BUILTIN_IDS.subList(0, 3)) write(
             root.resolve("MiaoTrade/" + id + ".json"),
-            new String(TradePresetStore.bundledBytes(id, false), StandardCharsets.UTF_8));
+            new String(TradePresetStore.bundledBytes(id), StandardCharsets.UTF_8));
         Path imported = root.resolve("MiaoTrade/imported-copy.json");
         TradePresetDefinition definition = DefaultTradeSources.bundled("gtit-ae-basic");
         definition.id = "imported-copy";
@@ -544,20 +544,36 @@ public final class TradePresetProbe {
             legacyRoot.resolve("config/gtit/nekovm_pages.json"),
             "{\"pages\":[{\"id\":1,\"name\":\"legacy custom page\"}]}");
         new TradePresetStore(legacyRoot);
-        JsonObject split = new JsonParser().parse(read(legacyRoot.resolve("config/gtit/trade/trades/tab_1.json")))
-            .getAsJsonObject();
         checks.put(
-            "single_file_migration_keeps_custom_and_retires_old_defaults",
-            split.getAsJsonArray("trades")
-                .size() == 2 && custom.equals(
-                    split.getAsJsonArray("trades")
-                        .get(0))
-                && !Files.exists(legacyRoot.resolve("config/gtit/nekovm_trades.json"))
-                && Arrays.equals(
-                    legacyBytes,
-                    Files.readAllBytes(
-                        legacyRoot
-                            .resolve("config/gtit/trade/default_migration_backup/config_gtit_nekovm_trades.json"))));
+            "root_files_untouched_no_split_or_page_import",
+            !Files.exists(legacyRoot.resolve("config/gtit/trade/trades/tab_1.json"))
+                && Arrays.equals(legacyBytes, Files.readAllBytes(legacyRoot.resolve("config/gtit/nekovm_trades.json")))
+                && "{\"pages\":[{\"id\":1,\"name\":\"legacy custom page\"}]}"
+                    .equals(read(legacyRoot.resolve("config/gtit/nekovm_pages.json")))
+                && !read(legacyRoot.resolve("config/gtit/trade/pages.json")).contains("legacy custom page"));
+        PresetFileTransaction recovery = new PresetFileTransaction(legacyRoot);
+        JsonObject snapshot = new JsonObject();
+        for (String retired : Arrays.asList("config/gtit/nekovm_pages.json", "config/gtit/nekovm_trades.json")) {
+            if (!rejected(() -> recovery.commit(java.util.Collections.singletonMap(retired, legacyBytes)))) {
+                throw new AssertionError("New transactions cannot target retired paths");
+            }
+            snapshot.addProperty(
+                retired,
+                java.util.Base64.getEncoder()
+                    .encodeToString(legacyBytes));
+            Files.delete(legacyRoot.resolve(retired));
+        }
+        JsonObject interrupted = new JsonObject();
+        interrupted.add("before", snapshot);
+        Path receipt = legacyRoot.resolve("config/gtit/trade/preset_transaction.json");
+        write(receipt, interrupted.toString());
+        recovery.recover();
+        checks.put(
+            "old_journal_restores_retired_targets_but_new_writes_refused",
+            !Files.exists(receipt)
+                && Arrays.equals(legacyBytes, Files.readAllBytes(legacyRoot.resolve("config/gtit/nekovm_pages.json")))
+                && Arrays
+                    .equals(legacyBytes, Files.readAllBytes(legacyRoot.resolve("config/gtit/nekovm_trades.json"))));
         Path mixedRoot = root.resolve("legacy-with-default-split-fixture");
         Files.createDirectories(mixedRoot.resolve("config/gtit/trade/trades"));
         Files.write(mixedRoot.resolve("config/gtit/nekovm_trades.json"), legacyBytes);
@@ -567,14 +583,11 @@ public final class TradePresetProbe {
         write(mixedRoot.resolve("config/gtit/trade/trades/tab_1.json"), pureDefaults.toString());
         new TradePresetStore(mixedRoot);
         checks.put(
-            "legacy_cannot_reimport_after_pure_default_split_cleanup",
-            !Files.exists(mixedRoot.resolve("config/gtit/nekovm_trades.json"))
+            "split_cleanup_does_not_touch_retired_root",
+            Arrays.equals(legacyBytes, Files.readAllBytes(mixedRoot.resolve("config/gtit/nekovm_trades.json")))
                 && !Files.exists(mixedRoot.resolve("config/gtit/trade/trades/tab_1.json"))
-                && Arrays.equals(
-                    legacyBytes,
-                    Files.readAllBytes(
-                        mixedRoot
-                            .resolve("config/gtit/trade/default_migration_backup/config_gtit_nekovm_trades.json"))));
+                && !Files.exists(
+                    mixedRoot.resolve("config/gtit/trade/default_migration_backup/config_gtit_nekovm_trades.json")));
         Path freshRoot = root.resolve("fresh-empty-custom-fixture");
         TradePresetStore fresh = new TradePresetStore(freshRoot);
         checks.put(

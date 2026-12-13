@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -46,7 +47,7 @@ public final class ReincarnationDurabilityRegressionTest {
         cases.put("receiptWithoutConsumeDoesNotReplayIntoOtherWorld", () -> checked(() -> interruptedMigration(false)));
         cases.put("receiptWithoutConsumeFinalizesOnSameWorldRetry", () -> checked(() -> interruptedMigration(true)));
         cases.put("grantMarkerCannotDestroyUnmigratedLegacy", () -> checked(() -> unscopedGrantWrite()));
-        cases.put("reservationFailureLeavesReceiverUnimported", () -> checked(() -> reservationFailure()));
+        cases.put("unreservedSourceCannotElectReceiver", () -> checked(() -> unreservedSource()));
         cases.put("reservationWithoutReceiptIsRetryableAfterRename", () -> checked(() -> interruptedReceiver(true)));
         cases.put(
             "reservationWithoutReceiptCannotReplayIntoOtherWorld",
@@ -120,14 +121,18 @@ public final class ReincarnationDurabilityRegressionTest {
 
     private static void migrationFailure() throws Exception {
         withDir(base -> {
-            ReincarnationStore store = legacy(base, false);
+            ReincarnationStore store = ReincarnationStoreTest.fixture(base, "deposited");
             World world = world(base, "save");
-            Files.createDirectory(
-                world.getSaveHandler()
-                    .getMapFileFromName(ReincarnationWorldData.DATA_NAME)
-                    .toPath());
+            ReincarnationWorldData data = ReincarnationWorldData.get(world);
+            seedReceiver(data, world);
+            Path path = world.getSaveHandler()
+                .getMapFileFromName(ReincarnationWorldData.DATA_NAME)
+                .toPath();
+            Files.move(path, path.resolveSibling("prior.dat"));
+            Files.createDirectory(path);
             try {
-                ReincarnationMigration.migrateOnce(store, ReincarnationWorldData.get(world), ID, world);
+                ReincarnationMigration.migrateOnce(store, data, ID, world);
+                throw new AssertionError("Unwritable receipt must stop the transaction");
             } catch (IllegalStateException expected) {}
             SimpleAssert.that(store.readLegacyV1(ID) != null, "source must survive failed receiver write");
         });
@@ -135,13 +140,14 @@ public final class ReincarnationDurabilityRegressionTest {
 
     private static void interruptedMigration(boolean sameWorld) throws Exception {
         withDir(base -> {
-            ReincarnationStore store = legacy(base, false);
+            ReincarnationStore store = ReincarnationStoreTest.fixture(base, "deposited");
             World world = world(base, "first");
             BlockingReceipt data = new BlockingReceipt(
                 store.getFile()
                     .toPath()
                     .resolveSibling("reincarnation.dat.tmp"));
             world.mapStorage.setData(ReincarnationWorldData.DATA_NAME, data);
+            seedReceiver(data, world);
             try {
                 ReincarnationMigration.migrateOnce(store, data, ID, world);
             } catch (IllegalStateException expected) {}
@@ -171,7 +177,7 @@ public final class ReincarnationDurabilityRegressionTest {
 
     private static void unscopedGrantWrite() throws Exception {
         withDir(base -> {
-            ReincarnationStore store = legacy(base, true);
+            ReincarnationStore store = ReincarnationStoreTest.fixture(base, "executed");
             try {
                 store.markGrantInFlight(ID);
             } catch (IllegalStateException expected) {}
@@ -179,31 +185,41 @@ public final class ReincarnationDurabilityRegressionTest {
         });
     }
 
-    private static void reservationFailure() throws Exception {
+    private static void unreservedSource() throws Exception {
         withDir(base -> {
-            ReincarnationStore store = legacy(base, false);
-            Path blocker = store.getFile()
-                .toPath()
-                .resolveSibling("reincarnation.dat.tmp");
-            Files.createDirectory(blocker);
-            Files.write(blocker.resolve("block"), new byte[] { 1 });
+            ReincarnationStore store = ReincarnationStoreTest.fixture(base, "unreserved");
+            byte[] before = Files.readAllBytes(
+                store.getFile()
+                    .toPath());
             World world = world(base, "save");
             ReincarnationWorldData data = ReincarnationWorldData.get(world);
-            try {
-                ReincarnationMigration.migrateOnce(store, data, ID, world);
-            } catch (IllegalStateException expected) {}
-            SimpleAssert.eq(0, data.getHullProgress()[0], "no receiver import before source reservation succeeds");
-            SimpleAssert.that(!data.isMigrated(), "reservation failure cannot issue a receipt");
-            SimpleAssert.that(store.readLegacyV1(ID) != null, "failed reservation leaves source intact");
+            for (int i = 0; i < 2; i++) {
+                if (i == 1) seedReceiver(data, world);
+                try {
+                    ReincarnationMigration.migrateOnce(store, data, ID, world);
+                    throw new AssertionError("An unreserved source cannot be imported");
+                } catch (IllegalStateException expected) {}
+                SimpleAssert.eq(0, data.getHullProgress()[0], "no import");
+                SimpleAssert.that(!data.isMigrated(), "no receipt");
+                SimpleAssert.eq(i == 0 ? "" : ReincarnationStoreTest.OWNER, data.getMigrationId(), "no election");
+                SimpleAssert.that(
+                    Arrays.equals(
+                        before,
+                        Files.readAllBytes(
+                            store.getFile()
+                                .toPath())),
+                    "unmodified");
+            }
         });
     }
 
     private static void interruptedReceiver(boolean rename) throws Exception {
         withDir(base -> {
-            ReincarnationStore store = legacy(base, false);
+            ReincarnationStore store = ReincarnationStoreTest.fixture(base, "deposited");
             World first = world(base, "first");
             RejectReceipt data = new RejectReceipt();
             first.mapStorage.setData(ReincarnationWorldData.DATA_NAME, data);
+            seedReceiver(data, first);
             try {
                 ReincarnationMigration.migrateOnce(store, data, ID, first);
             } catch (IllegalStateException expected) {}
@@ -213,7 +229,22 @@ public final class ReincarnationDurabilityRegressionTest {
                 World renamed = world(base, "renamed");
                 ReincarnationMigration.migrateOnce(store, ReincarnationWorldData.get(renamed), ID, renamed);
                 SimpleAssert.eq(null, store.readLegacyV1(ID), "reserved owner retries after world directory rename");
-                SimpleAssert.eq(9, reload(renamed).getHullProgress()[0], "renamed receiver imports once");
+                ReincarnationWorldData restored = reload(renamed);
+                SimpleAssert.eq(9, restored.getHullProgress()[0], "renamed receiver imports once");
+                SimpleAssert.that(restored.getUnlockedColumns()[3], "unlocked column");
+                SimpleAssert.eq(2, restored.getUnlockedRows(), "unlocked rows");
+                SimpleAssert.eq(
+                    Collections.singletonList(new ReincarnationCycle.ItemRef("minecraft:diamond", 0)),
+                    restored.getDepositedItems(),
+                    "deposited goods stay in original world");
+                SimpleAssert.that(
+                    !store.load(ID)
+                        .canClaimGrant(),
+                    "no simultaneous mailbox grant");
+                SimpleAssert.that(
+                    store.load(ID)
+                        .hasFingerprint("floor-transaction"),
+                    "preserve fingerprint");
             } else {
                 World second = world(base, "second");
                 ReincarnationWorldData other = ReincarnationWorldData.get(second);
@@ -228,10 +259,11 @@ public final class ReincarnationDurabilityRegressionTest {
 
     private static void sameSessionReceiptRetry() throws Exception {
         withDir(base -> {
-            ReincarnationStore store = legacy(base, false);
+            ReincarnationStore store = ReincarnationStoreTest.fixture(base, "deposited");
             World world = world(base, "save");
             RejectReceipt data = new RejectReceipt();
             world.mapStorage.setData(ReincarnationWorldData.DATA_NAME, data);
+            seedReceiver(data, world);
             try {
                 ReincarnationMigration.migrateOnce(store, data, ID, world);
             } catch (IllegalStateException expected) {}
@@ -292,19 +324,12 @@ public final class ReincarnationDurabilityRegressionTest {
         }
     }
 
-    static ReincarnationStore legacy(Path base, boolean executed) {
-        int[] hull = new int[15];
-        hull[0] = 9;
-        ReincarnationStore.writeLegacyV1Fixture(
-            base.toFile(),
-            ID,
-            executed ? ReincarnationCycle.CycleState.EXECUTED : ReincarnationCycle.CycleState.DEPOSITED,
-            Collections.singletonList(new ReincarnationCycle.ItemRef("minecraft:diamond", 0)),
-            hull,
-            new boolean[15],
-            2,
-            Collections.<String>emptySet());
-        return new ReincarnationStore(base.toFile());
+    static void seedReceiver(ReincarnationWorldData data, World world) {
+        NBTTagCompound saved = new NBTTagCompound();
+        data.writeToNBT(saved);
+        saved.setString("MigrationId", ReincarnationStoreTest.OWNER);
+        data.readFromNBT(saved);
+        data.saveImmediately(world);
     }
 
     private static final class BlockingReceipt extends ReincarnationWorldData {
