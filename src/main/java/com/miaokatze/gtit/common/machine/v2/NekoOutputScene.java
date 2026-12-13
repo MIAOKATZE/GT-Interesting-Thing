@@ -478,26 +478,11 @@ public final class NekoOutputScene {
                 // Old room saves used identical cubes for every item. Shrink only a sprite's depth;
                 // identity, position, orientation, clocks and inventory remain exact, and restore stays OFF.
                 if (!tag.hasKey("modelShapeVersion") && !blockShape(Long.parseLong(body.id))) {
-                    body = new SceneBody(
-                        body.id,
+                    body = NekoOutputBodyGeometry.withHalfExtents(
+                        body,
                         body.halfX,
                         body.halfY,
-                        Math.min(body.halfZ, Math.min(body.halfX, body.halfY) * .1),
-                        body.x,
-                        body.y,
-                        body.z,
-                        body.qx,
-                        body.qy,
-                        body.qz,
-                        body.qw,
-                        body.vx,
-                        body.vy,
-                        body.vz,
-                        body.wx,
-                        body.wy,
-                        body.wz,
-                        body.sleeping,
-                        body.quietTicks);
+                        Math.min(body.halfZ, Math.min(body.halfX, body.halfY) * .1));
                 }
                 ItemStack stack = outputStack(Long.parseLong(body.id));
                 if (tag.getInteger("modelShapeVersion") < 2 && stack != null && stack.getItem() instanceof ItemBlock)

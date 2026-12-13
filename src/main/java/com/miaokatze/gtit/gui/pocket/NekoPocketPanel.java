@@ -353,13 +353,7 @@ public final class NekoPocketPanel implements PocketSession {
     private final PocketSlots slots;
     private final PocketInventory inventory;
     private final PocketRuntimeSession runtime;
-    /**
-     * ★R90 T2：服务端执行体宿主（动作实现 / ghost 执行体 / 防伪守卫 / PocketSession 驱动面实现，
-     * 见 {@link NekoPocketServerHandler} 的类 javadoc）。本类降为<b>装配壳 + 委托</b>；
-     * 仅离线套件源码机检钉住位置的少数执行体（{@code onServerAction} 分发 switch、
-     * ★R91-④ 之后取出侧只剩 {@code performEssenceOutToPhial} 一条单点、{@code writeSessionToCarrier}
-     * 终态回滚簇、{@code moveToPlayer}/{@code drainEssence}）按原位留在本类，经同包直调，不构成耦合回退。
-     */
+    /** UI actions belong to the handler; the registered runtime alone publishes inventory changes. */
     private final NekoPocketServerHandler server;
 
     /**
@@ -2974,16 +2968,7 @@ public final class NekoPocketPanel implements PocketSession {
                 .getId();
     }
 
-    // ------------------------------------------------------------------ PocketSession 实现（S6/S7 的活会话）
-    //
-    // 客户端那份实例<b>从不</b>登记进 PocketSessions（登记包在 assemble 的 !isClient 分支里），
-    // 因此下面这批方法只在服务端被 driver 调用。
-    // 本类保留 PocketSession 兼容调用面，登记表使用独立 runtime，接口身份
-    // 不变；实现体逐条一行委托 {@link NekoPocketServerHandler}（"装配壳 + 委托"）。例外是带<b>实现体</b>
-    // 留在本类的少数几条——它们被离线套件的源码机检按方法体锚定（drainEssence 的置脏守卫）或闭包在
-    // 被锚定的私有方法周围（persistIdle/persistFinal → writeSessionToCarrier、depositItem → moveToPlayer、
-    // isOpen ↔ closed 闩），位置不动即判据不红。
-
+    // Preserve the panel's PocketSession API; only its server runtime is registered with the drivers.
     @Override
     public ItemStack carrierStack() {
         return runtime.carrierStack();
@@ -2999,12 +2984,6 @@ public final class NekoPocketPanel implements PocketSession {
         return runtime.isOpen();
     }
 
-    /**
-     * 承载口袋是否还在玩家主背包 36 格里（= {@code Item.onUpdate} 的覆盖范围，R57c⑥）。
-     * <p>
-     * 被塞进箱子/掉在地上/换成一枚别的口袋 ⇒ 本方法转 false ⇒ 会话由离线/停服挂钩兜底回收
-     * （driver 再也等不到它的那一拍）。
-     */
     @Override
     public boolean isHeldByOwner() {
         return runtime.isHeldByOwner();
@@ -3130,13 +3109,6 @@ public final class NekoPocketPanel implements PocketSession {
      */
     public static int movedByVanillaContract(boolean accepted, int want, int restAfterCall) {
         return PocketRuntimeSession.movedByVanillaContract(accepted, want, restAfterCall);
-    }
-
-    /** 只改件数的浅拷贝副本（原版会在入参上就地改写 {@code stackSize}，故任何"探路"都必须先断开别名）。 */
-    private static ItemStack sizedCopy(ItemStack stack, int size) {
-        final ItemStack copy = stack.copy();
-        copy.stackSize = size;
-        return copy;
     }
 
     @Override

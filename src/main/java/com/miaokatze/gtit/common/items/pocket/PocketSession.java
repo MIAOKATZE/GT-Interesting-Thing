@@ -12,21 +12,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidStack;
 
 /**
- * 一枚口袋的<b>服务端活会话</b>（S6/S7 的宿主与 GUI 之间的唯一接口）。
- * <p>
- * <b>为什么需要这一层</b>（R57c + R53c 的联立约束）：通道与蒸馏的宿主是 {@code Item.onUpdate}
- * （每 tick 一次），而口袋的全部内容（135 格物品、12 格蒸馏输入、六个流体槽、源质表、绑定表、ghost 配置）
- * 平时只活在面板会话的内存对象里，<b>关屏才写 NBT</b>（R22/R53c 的"一次读一次写"）。
- * 于是两头都不通：tick 侧要读就得每 tick 现解 NBT（明令禁止），不读就只能读会话。
- * 本接口就是"tick 侧允许读的那一个东西"，实现者是独立 {@link PocketRuntimeSession}（面板与免 GUI 通道共用），
- * 因此<b>内存里始终只有一份真相</b>。
- * <p>
- * <b>会话在界面关闭后继续存活</b>是刻意的（R57c①：30 秒通道要求关掉界面仍继续；需求 2 的蒸馏
- * 同理——玩家不会为了看进度条一直挂着界面）。此时写权从面板转交给 driver：
- * {@link #persistIdle()} 由 driver 在每批结束后调用，把内存内容序列化回承载栈；
- * {@link #isOpen()} 为真时该方法什么都不做（写权仍在面板，避免半程落盘，R35）。
- * <p>
- * 持有 {@code EntityPlayer}/{@code ItemStack} 是服务端专用；本接口不得被客户端代码调用。
+ * Server-side view shared by the panel and background drivers. Closing a panel must not
+ * terminate active channels or distillation. Both keep using the same in-memory inventory.
+ * Dirty sessions are collected by {@link PocketSessions#flushTick()}; closing, replacing and
+ * detaching a carrier still use explicit flushes before releasing ownership.
  */
 public interface PocketSession {
 
@@ -45,7 +34,7 @@ public interface PocketSession {
     /** 承载栈的 NBT 根（设备维冷却与关屏落盘的落点）；可能为 {@code null}（无档）。 */
     NBTTagCompound carrierTag();
 
-    /** 界面是否仍打开（打开时写权属面板，{@link #persistIdle()} 不动作）。 */
+    /** 界面是否仍打开。 */
     boolean isOpen();
 
     /**
@@ -55,10 +44,10 @@ public interface PocketSession {
      */
     boolean isHeldByOwner();
 
-    /** 内容变过（driver 侧写入了东西）→ 打脏标记，由下一次 {@link #persistIdle()} 或关屏落盘。 */
+    /** 登记内容变化，供服务端 END 合并落盘。 */
     void markDirty();
 
-    /** 界面已关闭时把内存内容序列化回承载栈；界面打开时不做任何事。 */
+    /** 保留旧驱动接口；PocketRuntimeSession 不再按驱动逐个写回。 */
     void persistIdle();
 
     /** 解绑/丢弃会话时的最后一道落盘（含界面仍打开的情形）。 */

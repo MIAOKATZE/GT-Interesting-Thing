@@ -888,7 +888,7 @@ final class NekoPocketServerHandler {
      * 不置脏（同 {@code decision.changed()} 那一支的理由：脏标记一为真，关屏就要序列化整份 NBT）。</li>
      * </ol>
      * <b>落在哪里</b>：直接写<b>载体栈的根 NBT</b>（键 {@link PocketConstants#MAGNET_FILTER}）。这个根键
-     * {@code PocketInventory} <b>不拥有</b>，因此与会话落盘（{@code writeSessionToCarrier → inventory.writeTo(root)}）
+     * {@code PocketInventory} <b>不拥有</b>，因此与会话落盘（{@code inventory.writeTo(root)}）
      * <b>不构成双写竞争</b>；读点只有一个（{@code PocketMagnetDriver} 的位移拍），写点也只有这里 ⇒ 一份真相。
      * <p>
      * <b>防伪</b>：{@link #serverGuardOk()} 的 L1 会话绑定（持有者本人 + 承载格上仍是同一枚口袋）——
@@ -1045,7 +1045,7 @@ final class NekoPocketServerHandler {
         }
         NBTTagCompound root = carrier.getTagCompound();
         if (root == null) {
-            // ★写路径可以建档（R53c 禁的是读路径顺手建）；与 writeSessionToCarrier 同一形状
+            // 仅写入变化时建档，查询不得创建根标签。
             root = new NBTTagCompound();
             carrier.setTagCompound(root);
         }

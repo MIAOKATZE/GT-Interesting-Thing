@@ -54,7 +54,11 @@ public final class NekoOutputBodyGeometry {
     }
 
     private static SceneBody resize(SceneBody body, double halfX, double halfY, double halfZ, SceneBounds bounds) {
-        SceneBody resized = new SceneBody(
+        return fitInside(withHalfExtents(body, halfX, halfY, halfZ), bounds);
+    }
+
+    static SceneBody withHalfExtents(SceneBody body, double halfX, double halfY, double halfZ) {
+        return new SceneBody(
             body.id,
             halfX,
             halfY,
@@ -74,7 +78,6 @@ public final class NekoOutputBodyGeometry {
             body.wz,
             body.sleeping,
             body.quietTicks);
-        return fitInside(resized, bounds);
     }
 
     public static SceneBody fitInside(SceneBody body, SceneBounds bounds) {

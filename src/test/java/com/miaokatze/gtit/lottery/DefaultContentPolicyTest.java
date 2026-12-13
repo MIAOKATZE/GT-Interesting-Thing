@@ -16,6 +16,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 
 import com.miaokatze.gtit.config.DefaultContentConfig;
+import com.miaokatze.gtit.config.GiftConfig;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.testutil.TestRunner;
 
@@ -41,6 +42,7 @@ public final class DefaultContentPolicyTest {
 
     private static void runCases() {
         Map<String, Runnable> cases = new LinkedHashMap<>();
+        cases.put("legacyGiftConfigRoundTrip", DefaultContentPolicyTest::legacyGiftConfigRoundTrip);
         cases.put("managementPermissionDefaultsAndBounds", () -> {
             Path config = Paths.get("config/gtit/default_content.cfg");
             write(config, "defaults {\n}\n");
@@ -145,6 +147,36 @@ public final class DefaultContentPolicyTest {
             check(LotteryConfig.load().pools.size() == 2, "reenabled from unchanged saved definitions");
         });
         TestRunner.run(DefaultContentPolicyTest.class, cases);
+    }
+
+    private static void legacyGiftConfigRoundTrip() {
+        Path file = Paths.get("config/gtit/gift_config.json");
+        try {
+            // Isolated scratch only. Never assume ownership of a pre-existing gift file.
+            check(!Files.exists(file), "Legacy gift scratch must start empty");
+            try {
+                GiftConfig.loadConfig();
+                String defaults = read(file);
+                GiftConfig.setRandomCount(0);
+                GiftConfig.saveConfig();
+                GiftConfig.setRandomCount(1);
+                GiftConfig.loadConfig();
+                check(GiftConfig.getRandomCount() == 0, "Legacy edits reopen before migration");
+                GiftConfig.resetToDefault();
+                check(defaults.equals(read(file)), "First load and explicit reset publish identical defaults");
+                write(file, "{broken");
+                try {
+                    GiftConfig.loadConfig();
+                    throw new AssertionError("Broken legacy gift configuration must fail");
+                } catch (IllegalStateException expected) {
+                    check("{broken".equals(read(file)), "Malformed original must remain untouched");
+                }
+            } finally {
+                Files.deleteIfExists(file);
+            }
+        } catch (java.io.IOException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     private static void flags(boolean trades, boolean lottery, boolean gifts) {

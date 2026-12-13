@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,21 +21,13 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.annotations.SerializedName;
 import com.miaokatze.gtit.gift.GiftNbt;
+import com.miaokatze.miaokatzecore.api.io.AtomicFilePublisher;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 
-/**
- * 新手宝箱配置管理
- * <p>
- * 配置文件路径: config/gtit/gift_config.json
- * <p>
- * v1.5.12+: 由手写 JSON 解析迁移到 Gson（参照 NekoPageConfig / NekoTradeConfig 模式），
- * 移除 ~200 行脆弱的手写序列化/反序列化代码（escapeJsonString / extractJsonArray /
- * parseItemEntries / extractStringValue 等）。JSON 文件格式保持向后兼容。
- */
+/** Legacy starter configuration. Once the registry is ready, edits go through its versioned definition. */
 public class GiftConfig {
 
-    /** 统一 logger（O2-B02 去中心化：与主类同用 "gtit" logger 名，日志过滤口径不变） */
     private static final Logger LOG = LogManager.getLogger("gtit");
 
     private static final String CONFIG_PATH = "config/gtit/gift_config.json";
@@ -104,11 +95,7 @@ public class GiftConfig {
             }
             throw new IllegalStateException("Legacy gift configuration is empty; original file preserved");
         }
-        // 首次运行或加载失败，使用默认配置并落盘
-        guaranteedItems = createDefaultGuaranteedItems();
-        randomItems = createDefaultRandomItems();
-        randomCount = 2;
-        saveConfig();
+        resetToDefault();
     }
 
     public static void saveConfig() {
@@ -125,10 +112,10 @@ public class GiftConfig {
             data.guaranteedItems = guaranteedItems;
             data.randomItems = randomItems;
             data.randomCount = randomCount;
-            String json = GSON.toJson(data);
-            Path temporary = path.resolveSibling("gift_config.json.tmp");
-            Files.write(temporary, json.getBytes(StandardCharsets.UTF_8));
-            Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFilePublisher.publishAtomic(
+                path,
+                GSON.toJson(data)
+                    .getBytes(StandardCharsets.UTF_8));
             LOG.info("新手宝箱配置已保存");
         } catch (Exception e) {
             throw new IllegalStateException("Unable to save legacy gift configuration", e);
