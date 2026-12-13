@@ -77,6 +77,7 @@ public final class VendingConcurrencyTest {
         com.miaokatze.gtit.trade.WalletConservationTest.run();
         com.miaokatze.gtit.trade.WalletManagerPersistenceTest.run();
         com.miaokatze.gtit.trade.v2.HistoryPersistenceTest.run();
+        com.miaokatze.gtit.trade.v2.NotificationDispatchTest.run(historyDirectory);
         NekoHistoryManager.INSTANCE.unloadAll();
         for (java.io.File saved : historyDirectory.listFiles()) java.nio.file.Files.delete(saved.toPath());
         java.nio.file.Files.delete(historyDirectory.toPath());

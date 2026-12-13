@@ -184,6 +184,10 @@ public class CommonProxy {
             FMLCommonHandler.instance()
                 .bus()
                 .register(com.miaokatze.gtit.trade.v2.NekoNotificationScheduler.INSTANCE);
+            if (TeamDataProvider.isAvailable()) {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                    .register(new com.miaokatze.gtit.trade.v2.TeamHistoryEvents());
+            }
             GTInterestingThing.LOG.info("[NekoNotify] 冷却完毕通知调度器已注册");
         } catch (Throwable t) {
             GTInterestingThing.LOG.error("[NekoNotify] 冷却完毕通知调度器注册失败", t);

@@ -44,6 +44,10 @@ public class NekoTradeDatabase {
      */
     private final AtomicLong version = new AtomicLong(0L);
 
+    void cooldownChanged(NekoTradeGroup group) {
+        if (group.getId() != null && tradeGroups.get(group.getId()) == group) version.incrementAndGet();
+    }
+
     private NekoTradeDatabase() {
         this.tradeGroups = new ConcurrentHashMap<>();
         this.tradeGroupsByTab = new ConcurrentHashMap<>();

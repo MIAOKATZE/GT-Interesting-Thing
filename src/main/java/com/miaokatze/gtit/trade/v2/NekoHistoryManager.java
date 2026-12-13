@@ -40,7 +40,48 @@ public class NekoHistoryManager {
     private final Map<UUID, LegacyMigration> migrations = new HashMap<>();
     private final Set<UUID> pendingMigrationMarkers = new HashSet<>();
     private File saveDir;
+    private volatile NotificationQueue notifications;
     private boolean acceptingHistories;
+
+    public void membershipChanged(UUID player) {
+        NotificationQueue queue = notifications;
+        if (player != null && queue != null) queue.refresh.add(player);
+    }
+
+    private void retireNotifications() {
+        NotificationQueue old = notifications;
+        notifications = null;
+        if (old != null) old.retire();
+    }
+
+    NotificationQueue notifications() {
+        return notifications;
+    }
+
+    /** Login/ownership changes are coalesced by final team, never by player × group. */
+    synchronized void refreshNotifications(UUID player, Set<UUID> refreshed) {
+        requireReady();
+        Team team = TeamDataProvider.getTeam(player);
+        NekoTeamData data = TeamDataProvider.getData(team);
+        if (data == null) {
+            getPersonalHistoryMap(player)
+                .forEach((group, history) -> notifications.watch(player, group, false, history));
+        } else if (refreshed.add(team.getTeamId())) {
+            migrateLegacyHistory(team, data);
+            observe(team, data, true);
+        }
+    }
+
+    private void observe(Team team, NekoTeamData data, boolean refresh) {
+        UUID owner = team.getTeamId();
+        NotificationQueue queue = notifications;
+        data.observeHistories(queue, (group, history) -> queue.watch(owner, group, true, history), refresh);
+    }
+
+    private NekoTradeHistory attach(UUID player, UUID group, NekoTradeHistory history) {
+        notifications.watch(player, group, false, history);
+        return history;
+    }
 
     private static final class LegacyMigration {
 
@@ -66,6 +107,7 @@ public class NekoHistoryManager {
 
     private synchronized void bindSaveDirectory(File directory) {
         acceptingHistories = false;
+        retireNotifications();
         try {
             if (!saveAllInternal())
                 throw new IllegalStateException("Previous world's histories remain unsaved: " + saveDir);
@@ -78,6 +120,7 @@ public class NekoHistoryManager {
             migrations.clear();
             migrations.putAll(loaded);
             saveDir = target;
+            notifications = new NotificationQueue();
             acceptingHistories = true;
             LOG.info("Neko trade history directory: {}", saveDir.getAbsolutePath());
         } catch (Exception failure) {
@@ -97,9 +140,11 @@ public class NekoHistoryManager {
         NekoTeamData data = TeamDataProvider.getData(team);
         if (data != null) {
             migrateLegacyHistory(team, data);
+            observe(team, data, false);
             return data.getTradeHistory(tradeGroupId);
         }
-        return getPersonalHistoryMap(playerId).computeIfAbsent(tradeGroupId, ignored -> new NekoTradeHistory());
+        return getPersonalHistoryMap(playerId)
+            .computeIfAbsent(tradeGroupId, group -> attach(playerId, group, new NekoTradeHistory()));
     }
 
     public synchronized void resetHistory(UUID playerId, UUID tradeGroupId) {
@@ -153,11 +198,14 @@ public class NekoHistoryManager {
         histories.clear();
         pendingMigrationMarkers.clear();
         legacyHistoryConsumed.clear();
+        retireNotifications();
+        if (acceptingHistories) notifications = new NotificationQueue();
     }
 
     /** Stops access immediately; pending data remains bound to the old directory until a successful retry. */
     public synchronized void unloadAll() {
         acceptingHistories = false;
+        retireNotifications();
         if (!saveAllInternal()) {
             LOG.error("Trade history save failed; retaining the old world binding and refusing new access");
             return;
@@ -295,6 +343,7 @@ public class NekoHistoryManager {
             // Old consumed records are archival input, not fresh fallback activity. A journal also
             // supersedes an old/unmarked source if the crash occurred before its marker was installed.
             if ((!versioned && consumed) || (!consumed && migrations.containsKey(playerId))) loaded.clear();
+            loaded.forEach((group, history) -> attach(playerId, group, history));
             return loaded;
         } catch (Exception failure) {
             LOG.error("Unable to load Neko history; preserving the original file: " + playerId, failure);

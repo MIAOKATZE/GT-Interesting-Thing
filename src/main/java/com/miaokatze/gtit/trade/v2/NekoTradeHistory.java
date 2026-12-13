@@ -31,7 +31,36 @@ public class NekoTradeHistory {
     // v1.6.28: 冷却完毕播报标记，true 表示有待发出的冷却完毕通知
     private boolean notificationQueued = false;
 
+    private Runnable notificationChanged;
+    private long revision;
+
     public NekoTradeHistory() {}
+
+    synchronized void observeNotification(Runnable listener) {
+        notificationChanged = listener;
+        if (notificationQueued) listener.run();
+    }
+
+    synchronized boolean hasLocalNotification() {
+        return successor == null && notificationQueued;
+    }
+
+    synchronized long revision() {
+        return revision;
+    }
+
+    synchronized boolean acknowledge(long delivered) {
+        if (successor != null || !notificationQueued || revision != delivered) return false;
+        // The dispatched entry has already left the deadline index.
+        notificationQueued = false;
+        changed(false);
+        return true;
+    }
+
+    private void changed(boolean previouslyQueued) {
+        revision++;
+        if ((previouslyQueued || notificationQueued) && notificationChanged != null) notificationChanged.run();
+    }
 
     /**
      * 检查是否可以进行交易
@@ -98,6 +127,7 @@ public class NekoTradeHistory {
         lastTradeTime = System.currentTimeMillis();
         tradeCount = saturatingAdd(tradeCount, 1);
         cooldownTradeCount = saturatingAdd(cooldownTradeCount, 1);
+        changed(false);
     }
 
     /**
@@ -111,8 +141,9 @@ public class NekoTradeHistory {
         lastTradeTime = -1;
         tradeCount = 0;
         cooldownTradeCount = 0;
-        // v1.6.28: 重置冷却完毕通知标记
+        boolean queued = notificationQueued;
         notificationQueued = false;
+        changed(queued);
     }
 
     /**
@@ -149,7 +180,9 @@ public class NekoTradeHistory {
             lastTradeTime = snapshot.lastTradeTime;
             tradeCount = snapshot.tradeCount;
             cooldownTradeCount = snapshot.cooldownTradeCount;
+            boolean queued = notificationQueued;
             notificationQueued = snapshot.notificationQueued;
+            changed(queued);
         }
     }
 
@@ -186,6 +219,8 @@ public class NekoTradeHistory {
                     tradeCount = cooldownTradeCount = 0;
                     notificationQueued = false;
                     successor = target;
+                    changed(true);
+                    notificationChanged = null;
                 }
             }
         }
@@ -196,6 +231,7 @@ public class NekoTradeHistory {
         cooldownTradeCount = saturatingAdd(cooldownTradeCount, snapshot.cooldownTradeCount);
         lastTradeTime = Math.max(lastTradeTime, snapshot.lastTradeTime);
         notificationQueued |= snapshot.notificationQueued;
+        changed(false);
     }
 
     private static long saturatingAdd(long a, long b) {
@@ -247,7 +283,9 @@ public class NekoTradeHistory {
         lastTradeTime = time;
         tradeCount = count;
         cooldownTradeCount = cooldownCount;
+        boolean queued = notificationQueued;
         notificationQueued = nbt.getBoolean("notificationQueued");
+        changed(queued);
     }
 
     public synchronized long getLastTradeTime() {
@@ -277,6 +315,8 @@ public class NekoTradeHistory {
             successor.setNotificationQueued(queued);
             return;
         }
+        boolean previous = notificationQueued;
         this.notificationQueued = queued;
+        changed(previous);
     }
 }

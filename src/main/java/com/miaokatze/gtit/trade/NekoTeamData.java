@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -18,6 +19,7 @@ import org.apache.logging.log4j.Logger;
 import com.gtnewhorizon.gtnhlib.teams.ITeamData;
 import com.gtnewhorizon.gtnhlib.teams.Team;
 import com.gtnewhorizon.gtnhlib.teams.TeamDataTransferReason;
+import com.miaokatze.gtit.trade.v2.NekoHistoryManager;
 import com.miaokatze.gtit.trade.v2.NekoTradeHistory;
 
 /**
@@ -40,6 +42,24 @@ public class NekoTeamData implements ITeamData {
     private final Map<UUID, NekoTradeHistory> tradeHistories = new HashMap<>();
     /** Keep stale team callbacks and new history lookups attached to the surviving owner. */
     private NekoTeamData successor;
+    private Object observedWorld;
+    private BiConsumer<UUID, NekoTradeHistory> observer;
+
+    /** Attach to existing and future records without creating a history merely to inspect its marker. */
+    public synchronized void observeHistories(Object world, BiConsumer<UUID, NekoTradeHistory> visitor,
+        boolean refresh) {
+        requireUsable();
+        if (observedWorld == world && !refresh) return;
+        observedWorld = world;
+        observer = visitor;
+        tradeHistories.forEach(visitor);
+    }
+
+    public synchronized boolean ownsHistory(UUID group, NekoTradeHistory history) {
+        requireUsable();
+        return successor == null && tradeHistories.get(group) == history;
+    }
+
     private boolean legacyHistoryMigrated;
     /** Keep a rejected datum attached: GTNHLib otherwise drops it on the next team save. */
     private NBTTagCompound rejectedData;
@@ -88,7 +108,11 @@ public class NekoTeamData implements ITeamData {
         if (tradeGroupId == null) {
             return new NekoTradeHistory();
         }
-        return tradeHistories.computeIfAbsent(tradeGroupId, ignored -> new NekoTradeHistory());
+        return tradeHistories.computeIfAbsent(tradeGroupId, group -> {
+            NekoTradeHistory history = new NekoTradeHistory();
+            if (observer != null) observer.accept(group, history);
+            return history;
+        });
     }
 
     public synchronized Map<UUID, NekoTradeHistory> getTradeHistoriesSnapshot() {
@@ -221,6 +245,7 @@ public class NekoTeamData implements ITeamData {
         wallet.readFromNBT(tag != null && tag.hasKey("wallet") ? tag.getCompoundTag("wallet") : null);
         tradeHistories.clear();
         tradeHistories.putAll(loaded);
+        if (observer != null) tradeHistories.forEach(observer);
         legacyHistoryReceipts.clear();
         legacyHistoryReceipts.addAll(receipts);
         legacyHistoryMigrated = tag != null && tag.getBoolean("legacyHistoryMigrated");
@@ -289,7 +314,8 @@ public class NekoTeamData implements ITeamData {
                 }
             }
         }
-        // Moving a player copies history but never takes money away from their previous team.
+        // Some integrations call transferTeamData directly, before the move, with no Forge join event.
+        if (newTeam != null) NekoHistoryManager.INSTANCE.membershipChanged(playerId);
     }
 
     /** Only called under TRANSFER_LOCK; consumed links are immutable. */

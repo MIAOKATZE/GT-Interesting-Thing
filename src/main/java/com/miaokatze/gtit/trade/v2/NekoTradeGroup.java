@@ -28,7 +28,7 @@ public class NekoTradeGroup {
     /** 交易列表（线程安全，final 保证引用不变） */
     private final CopyOnWriteArrayList<NekoTrade> trades = new CopyOnWriteArrayList<>();
     /** 冷却时间（秒）；0 无时间限制，-1 为仅允许一次成功兑换。 */
-    private int cooldown = 0;
+    private volatile int cooldown = 0;
     /** 最大交易次数，-1 表示无限制 */
     private int maxTrades = -1;
     /** 交易分类 */
@@ -268,7 +268,9 @@ public class NekoTradeGroup {
 
     public void setCooldown(int cooldown) {
         com.miaokatze.gtit.trade.NekoTradeEntry.validateCooldown(cooldown);
+        if (this.cooldown == cooldown) return;
         this.cooldown = cooldown;
+        NekoTradeDatabase.INSTANCE.cooldownChanged(this);
     }
 
     public void setMaxTrades(int maxTrades) {
