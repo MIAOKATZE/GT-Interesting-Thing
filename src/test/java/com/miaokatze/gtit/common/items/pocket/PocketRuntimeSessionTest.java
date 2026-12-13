@@ -364,7 +364,8 @@ public final class PocketRuntimeSessionTest {
         for (int i = 2; i < PocketMagnetClaims.CLAIM_STALE_TICKS; i++) PocketMagnetClaims.advanceTick();
         check(PocketMagnetClaims.liveClaimCount() == 2, "cancelled deadline cannot expire later claims");
         PocketMagnetClaims.advanceTick();
-        check(!PocketMagnetClaims.isClaimed(id + 1) && PocketMagnetClaims.isClaimed(id + 2),
+        check(
+            !PocketMagnetClaims.isClaimed(id + 1) && PocketMagnetClaims.isClaimed(id + 2),
             "wake exactly the next surviving cohort");
         PocketMagnetClaims.advanceTick();
         check(PocketMagnetClaims.liveClaimCount() == 0, "last deadline must remain armed");

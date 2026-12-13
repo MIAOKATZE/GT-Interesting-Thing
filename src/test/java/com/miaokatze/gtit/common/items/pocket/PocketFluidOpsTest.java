@@ -362,22 +362,50 @@ public final class PocketFluidOpsTest {
         final java.util.List<Long> published = new java.util.ArrayList<>();
         inv.onDirty(() -> {
             SimpleAssert.that(inv.isDirty(), "dirty listener must see the dirty flag");
-            SimpleAssert.eq(inv.tankTruthAt(0), (long) inv.tankAt(0).getFluidAmount(), "fluid callback before head sync");
+            SimpleAssert.eq(
+                inv.tankTruthAt(0),
+                (long) inv.tankAt(0)
+                    .getFluidAmount(),
+                "fluid callback before head sync");
             published.add(inv.tankTruthAt(0));
         });
         final FluidStack water = new FluidStack(FluidRegistry.getFluid("water"), 7);
         SimpleAssert.eq(7, inv.fillOwnTank(0, water), "first fill");
         SimpleAssert.eq(7, inv.depositFluidIntoBar(0, water), "GUI merge");
-        SimpleAssert.eq(7, inv.tankAt(0).fill(water, true), "native merge");
+        SimpleAssert.eq(
+            7,
+            inv.tankAt(0)
+                .fill(water, true),
+            "native merge");
         inv.markClean();
-        SimpleAssert.eq(7, inv.tankAt(0).fill(water, false), "simulated fill");
-        SimpleAssert.eq(3, inv.tankAt(0).drain(3, false).amount, "simulated drain");
+        SimpleAssert.eq(
+            7,
+            inv.tankAt(0)
+                .fill(water, false),
+            "simulated fill");
+        SimpleAssert.eq(
+            3,
+            inv.tankAt(0)
+                .drain(3, false).amount,
+            "simulated drain");
         SimpleAssert.that(!inv.isDirty() && inv.tankTruthAt(0) == 21L, "simulation cannot publish");
-        SimpleAssert.eq(3, inv.tankAt(0).drain(3, true).amount, "partial drain");
+        SimpleAssert.eq(
+            3,
+            inv.tankAt(0)
+                .drain(3, true).amount,
+            "partial drain");
         final NBTTagCompound saved = new NBTTagCompound();
         inv.writeTo(saved);
-        SimpleAssert.eq(18L, PocketInventory.readFrom(saved).tankTruthAt(0), "native fill and drain survive reopen");
-        SimpleAssert.eq(18, inv.tankAt(0).drain(99, true).amount, "drain remainder");
+        SimpleAssert.eq(
+            18L,
+            PocketInventory.readFrom(saved)
+                .tankTruthAt(0),
+            "native fill and drain survive reopen");
+        SimpleAssert.eq(
+            18,
+            inv.tankAt(0)
+                .drain(99, true).amount,
+            "drain remainder");
         SimpleAssert.eq(java.util.Arrays.asList(7L, 14L, 21L, 18L, 0L), published, "one publication per fluid change");
         fillOwnTankMarksDirty();
         fluidHeadTruthSingleSyncEnforcement();
@@ -433,9 +461,16 @@ public final class PocketFluidOpsTest {
         SimpleAssert.eq(0, clamp.fillOwnTank(5, null), "null 流体 ⇒ 0");
         SimpleAssert.eq(0, clamp.fillOwnTank(5, new FluidStack(FluidRegistry.getFluid("water"), 0)), "非正量 ⇒ 0");
         SimpleAssert.eq(0, clamp.fillOwnTank(-1, new FluidStack(FluidRegistry.getFluid("water"), 100)), "负 tank 号 ⇒ 0");
-        SimpleAssert
-            .eq(0, clamp.fillOwnTank(PocketConstants.FLUID_TANK_TOTAL, new FluidStack(FluidRegistry.getFluid("water"), 100)), "reject upper bound");
-        SimpleAssert.eq(100, clamp.fillOwnTank(PocketConstants.FLUID_TANK_TOTAL - 1, new FluidStack(FluidRegistry.getFluid("water"), 100)), "accept last tank");
+        SimpleAssert.eq(
+            0,
+            clamp.fillOwnTank(PocketConstants.FLUID_TANK_TOTAL, new FluidStack(FluidRegistry.getFluid("water"), 100)),
+            "reject upper bound");
+        SimpleAssert.eq(
+            100,
+            clamp.fillOwnTank(
+                PocketConstants.FLUID_TANK_TOTAL - 1,
+                new FluidStack(FluidRegistry.getFluid("water"), 100)),
+            "accept last tank");
         // 委托等价：depositFluidIntoBar 与 fillOwnTank 同语义（既有 GUI/通道调用方零行为变化）
         final PocketInventory delegated = PocketInventory.readFrom(null);
         SimpleAssert.eq(

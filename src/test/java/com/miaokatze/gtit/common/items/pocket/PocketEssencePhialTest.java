@@ -522,10 +522,14 @@ public final class PocketEssencePhialTest {
         compiledCalls(channelOps, "channelUnitsForPoints"); // overloads would hide a second conversion rule
         for (String method : new String[] { "injectEssenceSource", "extractEssence", "refundUnits" }) {
             java.util.List<String> calls = compiledCalls(channelOps, method);
-            SimpleAssert.that(calls.contains("PocketEssenceChannelOps.channelUnitsForPoints"), method + " channel units");
+            SimpleAssert
+                .that(calls.contains("PocketEssenceChannelOps.channelUnitsForPoints"), method + " channel units");
             if (!method.equals("refundUnits")) {
                 SimpleAssert.that(calls.contains("PocketEssenceChannelOps.pointsFromUnits"), method + " actual points");
-                SimpleAssert.that(calls.stream().noneMatch(call -> call.endsWith(".floorToPhialUnits")), method + " no phial rounding");
+                SimpleAssert.that(
+                    calls.stream()
+                        .noneMatch(call -> call.endsWith(".floorToPhialUnits")),
+                    method + " no phial rounding");
             }
         }
     }
@@ -647,11 +651,15 @@ public final class PocketEssencePhialTest {
         SimpleAssert.eq(0, fit, "★余 " + (unit - 1) + " 点连一只瓶都放不下 ⇒ 收口到 0 只（不是「抽 1 只再退回」）");
         SimpleAssert
             .eq(PocketConstants.ESSENCE_CAP_PER_TAG - (unit - 1), tight.get("ignis"), "预检失败时盘分毫未动（R29 全有全无的落点侧）");
-        final java.util.List<String> calls = compiledCalls("common/items/pocket/PocketEssenceChannelOps", "extractEssence");
+        final java.util.List<String> calls = compiledCalls(
+            "common/items/pocket/PocketEssenceChannelOps",
+            "extractEssence");
         final int put = calls.indexOf("PocketEssenceStore.putAll");
-        SimpleAssert.that(put >= 0 && calls.indexOf("PocketSession.markDirty") > put, "essence must credit before publishing");
-        SimpleAssert.that(calls.stream().noneMatch(call -> call.endsWith(".depositItem")
-            || call.endsWith(".depositIntoStorage")),
+        SimpleAssert
+            .that(put >= 0 && calls.indexOf("PocketSession.markDirty") > put, "essence must credit before publishing");
+        SimpleAssert.that(
+            calls.stream()
+                .noneMatch(call -> call.endsWith(".depositItem") || call.endsWith(".depositIntoStorage")),
             "no inventory fallback");
     }
 
@@ -872,14 +880,20 @@ public final class PocketEssencePhialTest {
         String handler = "gui/pocket/NekoPocketServerHandler";
         java.util.List<String> out = compiledCalls(handler, "performEssenceOut");
         SimpleAssert.that(out.contains("NekoPocketServerHandler.performEssenceOutToPhial"), "forward to shared output");
-        SimpleAssert.that(out.stream().noneMatch(call -> call.endsWith(".markDirty") || call.endsWith(".recordEssenceDelta")),
+        SimpleAssert.that(
+            out.stream()
+                .noneMatch(call -> call.endsWith(".markDirty") || call.endsWith(".recordEssenceDelta")),
             "forwarder cannot write inventory or deltas");
         java.util.List<String> intake = compiledCalls(handler, "performEssenceIntake");
         int refund = intake.indexOf("PocketEssenceIntake$Result.refundsCarrier");
         int cursor = intake.indexOf("NekoPocketActionView.setCursor");
-        SimpleAssert.that(refund >= 0 && refund < cursor && cursor < intake.indexOf("PocketInventory.markDirty"),
+        SimpleAssert.that(
+            refund >= 0 && refund < cursor && cursor < intake.indexOf("PocketInventory.markDirty"),
             "refund carrier to cursor before publishing");
-        SimpleAssert.that(intake.stream().noneMatch(call -> call.endsWith(".newPhialStack")), "cannot invent phials");
+        SimpleAssert.that(
+            intake.stream()
+                .noneMatch(call -> call.endsWith(".newPhialStack")),
+            "cannot invent phials");
         // ---- 半边 D：分派表只住 PocketIntakeOps 一份（★面板不得再判一遍档位）----
         SimpleAssert.eq(
             1,
@@ -889,7 +903,12 @@ public final class PocketEssencePhialTest {
             1,
             countMainJavaCodeLinesMatching("refundsEmptyCarrier\\s*\\(\\s*gate\\.capacityOf"),
             "★唯一消费点在 PocketIntakeOps 体内（读 gate 的档位，不读物品类）");
-        SimpleAssert.eq(0, (int) compiledCalls(handler, null).stream().filter(call -> call.endsWith(".refundsEmptyCarrier")).count(), "★面板/handler 侧不问档位 ⇒ 分派表没有被抄第二份");
+        SimpleAssert.eq(
+            0,
+            (int) compiledCalls(handler, null).stream()
+                .filter(call -> call.endsWith(".refundsEmptyCarrier"))
+                .count(),
+            "★面板/handler 侧不问档位 ⇒ 分派表没有被抄第二份");
     }
 
     /**
@@ -1129,8 +1148,10 @@ public final class PocketEssencePhialTest {
         SimpleAssert.that(
             regionContainsCode(panel, takeStart, takeEnd, "carried.copy()"),
             "正控：确有「复制玩家手里的瓶」这一步（上面那三个 0 不是「什么都不做」的读数）");
-        SimpleAssert.that(compiledCalls("gui/pocket/NekoPocketServerHandler", "performEssenceOutToPhial")
-            .contains("PocketInventory.markDirty"), "成功面置脏");
+        SimpleAssert.that(
+            compiledCalls("gui/pocket/NekoPocketServerHandler", "performEssenceOutToPhial")
+                .contains("PocketInventory.markDirty"),
+            "成功面置脏");
         // 动作码接线：字面量 = 11 且 dispatch case 真的落到本方法
         SimpleAssert.that(
             methodStart(

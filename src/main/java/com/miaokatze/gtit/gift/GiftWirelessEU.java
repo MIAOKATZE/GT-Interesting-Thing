@@ -30,8 +30,10 @@ public final class GiftWirelessEU {
     private final BigInteger amount;
 
     GiftWirelessEU(String token, UUID target, BigInteger amount) {
-        if (target == null || amount.signum() < 0 || amount.toString()
-            .length() > 128) throw new IllegalArgumentException("Invalid wireless transaction");
+        if (target == null || amount.signum() < 0
+            || amount.toString()
+                .length() > 128)
+            throw new IllegalArgumentException("Invalid wireless transaction");
         this.receipt = receiptKey(token);
         if (receipt.equals(target)) throw new IllegalArgumentException("Invalid wireless target");
         this.target = target;

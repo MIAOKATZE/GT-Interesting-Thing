@@ -126,8 +126,12 @@ final class MachineNativeScenario implements ProbeScenario {
         NBTTagCompound before = scene.frame(-1);
         boolean quiet = true;
         for (int tick = 101; tick <= 300; tick++) quiet &= !scene.tick(tick, tick * 50L);
-        context.check("scene-idle-quiet", quiet && before.equals(scene.frame(-1))
-            && before.getTagList("bodies", 10).tagCount() == 100, "100 native stacks: 200 idle ticks, no frame change");
+        context.check(
+            "scene-idle-quiet",
+            quiet && before.equals(scene.frame(-1))
+                && before.getTagList("bodies", 10)
+                    .tagCount() == 100,
+            "100 native stacks: 200 idle ticks, no frame change");
         slots[0] = null;
         ledger.changed(0, null);
         ItemStack stack = context.mark(new ItemStack(Items.paper));
@@ -136,7 +140,9 @@ final class MachineNativeScenario implements ProbeScenario {
         ledger.delivered(stack, 0);
         scene.frame(-1);
         for (int tick = 301; tick <= 312; tick++) scene.tick(tick, tick * 50L);
-        context.check("scene-ledger-wake", scene.isVisible(ledger.slot(0).dropId) && slots[0].getItem() == Items.paper,
+        context.check(
+            "scene-ledger-wake",
+            scene.isVisible(ledger.slot(0).dropId) && slots[0].getItem() == Items.paper,
             "Full replacement wakes the rear lane and preserves ownership");
         for (int slot = 0; slot < slots.length; slot++) {
             slots[slot] = null;
@@ -144,8 +150,12 @@ final class MachineNativeScenario implements ProbeScenario {
         }
         boolean closing = true;
         for (int tick = 313; tick <= 324; tick++) closing &= scene.tick(tick, tick * 50L);
-        context.check("scene-door-tail", closing && !scene.tick(325, 16250)
-            && scene.frame(-1).getDouble("doorRear") == 0, "Removal keeps closing clocks until the final frame");
+        context.check(
+            "scene-door-tail",
+            closing && !scene.tick(325, 16250)
+                && scene.frame(-1)
+                    .getDouble("doorRear") == 0,
+            "Removal keeps closing clocks until the final frame");
     }
 
     private static boolean place(ProbeContext context, FakePlayer player, ItemStack stack) {

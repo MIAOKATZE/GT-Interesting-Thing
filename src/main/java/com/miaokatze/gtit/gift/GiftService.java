@@ -281,8 +281,7 @@ public final class GiftService {
 
     @SubscribeEvent
     public void onWorldSave(WorldEvent.Save event) {
-        if (!event.world.isRemote && event.world.provider.dimensionId == 0)
-            GiftWirelessEU.afterSave();
+        if (!event.world.isRemote && event.world.provider.dimensionId == 0) GiftWirelessEU.afterSave();
     }
 
     @SubscribeEvent

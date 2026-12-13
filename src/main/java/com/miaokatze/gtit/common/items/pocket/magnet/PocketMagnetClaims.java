@@ -119,7 +119,8 @@ public final class PocketMagnetClaims {
     /** Server END tick owns expiry, including when no carrier is ticking. No entity/NBT is touched. */
     public static void advanceTick() {
         if (++tick != nextExpiry || LIVE.isEmpty()) return;
-        Iterator<Claim> due = LIVE.values().iterator();
+        Iterator<Claim> due = LIVE.values()
+            .iterator();
         while (due.hasNext()) {
             Claim claim = due.next();
             if (claim.expires != tick) {

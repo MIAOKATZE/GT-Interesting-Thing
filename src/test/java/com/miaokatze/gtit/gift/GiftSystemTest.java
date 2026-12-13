@@ -530,14 +530,15 @@ public final class GiftSystemTest {
 
     private static void wirelessPersistence(Path root) throws Exception {
         UUID target = UUID.randomUUID();
-        String token = UUID.randomUUID().toString();
+        String token = UUID.randomUUID()
+            .toString();
         GiftWirelessEU grant = new GiftWirelessEU(token, target, BigInteger.TEN);
-        java.io.File file = root.resolve("wireless.dat").toFile();
-        ISaveHandler handler = (ISaveHandler) java.lang.reflect.Proxy
-            .newProxyInstance(
-                GiftSystemTest.class.getClassLoader(),
-                new Class<?>[] { ISaveHandler.class },
-                (proxy, method, args) -> "idcounts".equals(args[0]) ? null : file);
+        java.io.File file = root.resolve("wireless.dat")
+            .toFile();
+        ISaveHandler handler = (ISaveHandler) java.lang.reflect.Proxy.newProxyInstance(
+            GiftSystemTest.class.getClassLoader(),
+            new Class<?>[] { ISaveHandler.class },
+            (proxy, method, args) -> "idcounts".equals(args[0]) ? null : file);
         GlobalEnergyWorldSavedData previous = GlobalEnergyWorldSavedData.INSTANCE;
         java.util.HashMap<UUID, BigInteger> original = GlobalVariableStorage.GlobalEnergy;
         try {
@@ -577,12 +578,17 @@ public final class GiftSystemTest {
             GiftWirelessEU.afterSave();
             check(!data.isDirty(), "Successful save does not reschedule itself");
             energy.clear();
-            GlobalEnergyWorldSavedData loaded = (GlobalEnergyWorldSavedData)
-                new MapStorage(handler).loadData(data.getClass(), data.mapName);
-            check(loaded != null && energy.size() == 2 && BigInteger.TEN.equals(energy.get(target))
-                && BigInteger.ZERO.equals(energy.get(GiftWirelessEU.receiptKey(token))), "Balance and receipt reopen together");
+            GlobalEnergyWorldSavedData loaded = (GlobalEnergyWorldSavedData) new MapStorage(handler)
+                .loadData(data.getClass(), data.mapName);
+            check(
+                loaded != null && energy.size() == 2
+                    && BigInteger.TEN.equals(energy.get(target))
+                    && BigInteger.ZERO.equals(energy.get(GiftWirelessEU.receiptKey(token))),
+                "Balance and receipt reopen together");
             grant.credit();
-            check(!data.isDirty() && BigInteger.TEN.equals(energy.get(target)), "Persisted replay has no write or credit");
+            check(
+                !data.isDirty() && BigInteger.TEN.equals(energy.get(target)),
+                "Persisted replay has no write or credit");
         } finally {
             GiftWirelessEU.bind(null);
             GlobalEnergyWorldSavedData.INSTANCE = previous;

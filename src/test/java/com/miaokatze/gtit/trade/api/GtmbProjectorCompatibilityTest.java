@@ -149,11 +149,13 @@ public final class GtmbProjectorCompatibilityTest {
             byte[] before = Files.readAllBytes(record.path());
             BundledTradeGroups.applyBundledGroups();
             BundledTradeGroups.dismissDefaultGroupUpdate();
-            check(BundledTradeGroups.PROMPT_NONE.equals(BundledTradeGroups.getPromptState())
-                && java.util.Arrays.equals(before, Files.readAllBytes(record.path())),
+            check(
+                BundledTradeGroups.PROMPT_NONE.equals(BundledTradeGroups.getPromptState())
+                    && java.util.Arrays.equals(before, Files.readAllBytes(record.path())),
                 "Startup and dismissal never reinstall a legacy base group or advance its receipt");
             BundledTradeGroups.markUpdateTagHandled();
-            check(BundledTradeGroups.UPDATE_TAG.equals(NekoTradeIntegrationAPI.GroupRecord.load(id).handledUpdateTag),
+            check(
+                BundledTradeGroups.UPDATE_TAG.equals(NekoTradeIntegrationAPI.GroupRecord.load(id).handledUpdateTag),
                 "Explicit acknowledgement still persists to the legacy receipt");
         } finally {
             record.delete();

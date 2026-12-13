@@ -34,7 +34,8 @@ public final class PocketMagnetFilterTest {
         String invalidate = "NekoPocketActionView.magnetChanged";
         int write = commit.indexOf(save);
         int refresh = commit.indexOf(invalidate);
-        SimpleAssert.that(write >= 0 && write < refresh && refresh < commit.indexOf("PocketRuntimeSession.markDirty"),
+        SimpleAssert.that(
+            write >= 0 && write < refresh && refresh < commit.indexOf("PocketRuntimeSession.markDirty"),
             "magnet must save, invalidate, then publish");
         List<String> all = compiledCalls(handler, null);
         SimpleAssert.eq(1, java.util.Collections.frequency(all, save), "single filter write");

@@ -231,7 +231,8 @@ final class GiftSystemNativeScenario implements ProbeScenario {
             service.onLogin(owner);
             context.check(
                 "settled-wireless-replay-clean",
-                wasDirty && !data.isDirty() && after.equals(GlobalVariableStorage.GlobalEnergy.get(owner.getUniqueID())),
+                wasDirty && !data.isDirty()
+                    && after.equals(GlobalVariableStorage.GlobalEnergy.get(owner.getUniqueID())),
                 "An opened gift with its GT receipt does not reschedule the global map");
             // Only this scenario's owned keys, simulating player.dat saved before the energy map.
             GlobalVariableStorage.GlobalEnergy.remove(receipt);

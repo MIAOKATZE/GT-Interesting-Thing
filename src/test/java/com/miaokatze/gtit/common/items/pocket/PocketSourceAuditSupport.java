@@ -23,7 +23,8 @@ final class PocketSourceAuditSupport {
     // Read calls without loading optional game classes. A null method selects the whole class.
     static List<String> compiledCalls(String owner, String method) {
         ClassNode node = new ClassNode();
-        try (InputStream in = PocketSourceAuditSupport.class.getResourceAsStream("/com/miaokatze/gtit/" + owner + ".class")) {
+        try (InputStream in = PocketSourceAuditSupport.class
+            .getResourceAsStream("/com/miaokatze/gtit/" + owner + ".class")) {
             if (in == null) throw new AssertionError("Missing class: " + owner);
             new ClassReader(in).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         } catch (IOException e) {

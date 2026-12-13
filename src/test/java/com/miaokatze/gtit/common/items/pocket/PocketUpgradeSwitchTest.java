@@ -432,23 +432,34 @@ public final class PocketUpgradeSwitchTest {
             for (final Item cell : cells) {
                 final ItemStack stack = new ItemStack(cell);
                 final boolean accepted = cell == cells[index];
-                SimpleAssert.eq(accepted, PocketInventory.acceptsUpgradeCell(index, stack), "upgrade predicate " + type);
-                SimpleAssert.eq(accepted, inventory.upgradeGroup().isItemValid(index, stack), "upgrade handler " + type);
+                SimpleAssert
+                    .eq(accepted, PocketInventory.acceptsUpgradeCell(index, stack), "upgrade predicate " + type);
+                SimpleAssert.eq(
+                    accepted,
+                    inventory.upgradeGroup()
+                        .isItemValid(index, stack),
+                    "upgrade handler " + type);
                 SimpleAssert.eq(accepted, slot.isItemValid(stack), "upgrade GUI " + type);
             }
             final ItemStack plain = new ItemStack(FakePlainItem.INSTANCE);
             SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(index, null), "reject null");
-            SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(index, plain) && !inventory.upgradeGroup().isItemValid(index, plain)
-                && !slot.isItemValid(plain), "reject non-upgrades");
+            SimpleAssert.that(
+                !PocketInventory.acceptsUpgradeCell(index, plain) && !inventory.upgradeGroup()
+                    .isItemValid(index, plain) && !slot.isItemValid(plain),
+                "reject non-upgrades");
             SimpleAssert.that(!slot.canTakeStack(null) && !slot.canDragIntoSlot(), "installed modules stay put");
             inventory.markClean();
             final int[] published = { 0 };
             inventory.onDirty(() -> {
-                SimpleAssert.that(inventory.isDirty() && slot.getStack() != null
-                    && slot.getStack().getItem() == cells[index], "upgrade callback before slot update");
+                SimpleAssert.that(
+                    inventory.isDirty() && slot.getStack() != null
+                        && slot.getStack()
+                            .getItem() == cells[index],
+                    "upgrade callback before slot update");
                 published[0]++;
             });
-            inventory.upgradeGroup().setStackInSlot(index, new ItemStack(cells[index]));
+            inventory.upgradeGroup()
+                .setStackInSlot(index, new ItemStack(cells[index]));
             SimpleAssert.eq(1, published[0], "one publication per upgrade change");
         }
         SimpleAssert.that(!PocketInventory.acceptsUpgradeCell(-1, new ItemStack(cells[0], 1, 0)), "负槽越界拒");
@@ -456,10 +467,8 @@ public final class PocketUpgradeSwitchTest {
             !PocketInventory.acceptsUpgradeCell(PocketConstants.UPGRADE_SLOTS, new ItemStack(cells[0], 1, 0)),
             "上界越界拒（格号空间 0…4）");
         SimpleAssert.eq(64, new ItemStack(cells[0], 64, 0).getMaxStackSize(), "CAPACITY natural max64");
-        SimpleAssert.eq(
-            64,
-            new ItemStack(cells[PocketUpgradeType.STACK.ordinal()]).getMaxStackSize(),
-            "STACK natural max64");
+        SimpleAssert
+            .eq(64, new ItemStack(cells[PocketUpgradeType.STACK.ordinal()]).getMaxStackSize(), "STACK natural max64");
         SimpleAssert.eq(
             1,
             new ItemStack(cells[PocketUpgradeType.MAGE.ordinal()]).getMaxStackSize(),
@@ -470,7 +479,9 @@ public final class PocketUpgradeSwitchTest {
                 NBTTagCompound root = new NBTTagCompound();
                 root.setByte(PocketConstants.UPGRADES_KEY, (byte) mask);
                 PocketUpgrades.install(root, type);
-                SimpleAssert.eq((byte) (mask | (1 << type.ordinal())), root.getByte(PocketConstants.UPGRADES_KEY),
+                SimpleAssert.eq(
+                    (byte) (mask | (1 << type.ordinal())),
+                    root.getByte(PocketConstants.UPGRADES_KEY),
                     "install must preserve other bits");
             }
         }
@@ -480,7 +491,9 @@ public final class PocketUpgradeSwitchTest {
             System.out.println("[NOTE] 读不到 src/main/java：全仓清升级位检查未验");
         } else {
             SimpleAssert.that(references > 0, "upgrade key references must be discoverable");
-            SimpleAssert.eq(0, countMainJavaCodeLinesMatching("removeTag\\((PocketConstants\\.)?UPGRADES_KEY\\)"),
+            SimpleAssert.eq(
+                0,
+                countMainJavaCodeLinesMatching("removeTag\\((PocketConstants\\.)?UPGRADES_KEY\\)"),
                 "no separate upgrade removal path");
         }
     }
@@ -802,17 +815,22 @@ public final class PocketUpgradeSwitchTest {
         for (String method : new String[] { "channelPersistActive", "capacityUpgradeActiveNow", "storageStackUpgraded",
             "upgradeSwitchStateNow" }) {
             List<String> calls = compiledCalls(panelClass, method);
-            SimpleAssert.that(calls.contains("PocketUpgradeSwitches.isActive") && !calls.contains(installed),
+            SimpleAssert.that(
+                calls.contains("PocketUpgradeSwitches.isActive") && !calls.contains(installed),
                 method + " must respect disabled upgrades");
         }
-        SimpleAssert.eq(2, java.util.Collections.frequency(compiledCalls(panelClass, null), installed),
+        SimpleAssert.eq(
+            2,
+            java.util.Collections.frequency(compiledCalls(panelClass, null), installed),
             "only the two installed-state readers may bypass the switch");
         final java.util.List<String> band = sourceLinesOrNull(
             "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketBottomBand.java");
         if (band == null) {
             System.out.println("[NOTE] 读不到 NekoPocketBottomBand，底栏提示接线未验");
         } else {
-            SimpleAssert.eq(1, countCodeLinesIn(band, "ui.channelPersistActive()"),
+            SimpleAssert.eq(
+                1,
+                countCodeLinesIn(band, "ui.channelPersistActive()"),
                 "live state is a tooltip note, not a click blocker");
             SimpleAssert.eq(0, countCodeLinesIn(band, "PocketUpgrades.hasUpgrade("), "底栏不得绕过生效判断");
         }

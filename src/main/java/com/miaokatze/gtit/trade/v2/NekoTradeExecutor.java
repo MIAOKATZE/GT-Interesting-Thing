@@ -532,7 +532,9 @@ public class NekoTradeExecutor {
         if (playerId == null) return 1;
         com.gtnewhorizon.gtnhlib.teams.Team team = TeamDataProvider.getTeam(playerId);
         if (team == null) return 1;
-        return Math.max(1, team.getMembers()
-            .size());
+        return Math.max(
+            1,
+            team.getMembers()
+                .size());
     }
 }
