@@ -3,12 +3,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import tempfile
 import unittest
 from unittest.mock import patch
 import uuid
 
-from tools.testlab.profile import prepare_ioport
+prepare_ioport = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'testlab' / 'profile.py'))['prepare_ioport']
 
 
 class IOPortFixtureTest(unittest.TestCase):
