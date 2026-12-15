@@ -332,7 +332,7 @@ final class ExactInfinityStockScenario implements ProbeScenario {
         return BigInteger.ZERO;
     }
 
-    private static File ownedWorld() throws IOException {
+    static File ownedWorld() throws IOException {
         final File root = MinecraftServer.getServer()
             .getEntityWorld()
             .getSaveHandler()

@@ -62,7 +62,9 @@ final class IOPortDrainScenario implements ProbeScenario {
     }
 
     @Override
-    public ProbeTask start(ProbeContext context) {
+    public ProbeTask start(ProbeContext context) throws IOException {
+        final File root = ExactInfinityStockScenario.ownedWorld();
+        context.recordOwnedServerWorld(root.getPath());
         final IAEStackType<?> essentia = InfinityStackTypes.byId("essentia");
         final File legacy = MinecraftServer.getServer()
             .getEntityWorld()
