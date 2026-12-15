@@ -178,33 +178,24 @@ public class DataStorage {
     }
 
     public void readFromNBT(NBTTagList data) {
-        load(data, true, true, new LinkedHashMap<>());
+        load(data, true, new LinkedHashMap<>());
     }
 
     /** Returns whether the disk representation needs a commit independently of any player operation. */
-    boolean load(NBTTagList data, boolean legacy, boolean allowExact, Map<Object, NBTTagCompound> committed) {
+    boolean load(NBTTagList data, boolean allowExact, Map<Object, NBTTagCompound> committed) {
         if (data == null || data.tagCount() == 0) return false;
         final IItemList list = getListFor();
-        boolean rewrite = legacy;
+        boolean rewrite = false;
         for (int x = 0; x < data.tagCount(); x++) {
             final NBTTagCompound raw = data.getCompoundTagAt(x);
-            final IAEStack stack = decode(raw, legacy);
+            final IAEStack stack = decode(raw);
             final IAEStack<?> existing = stack == null ? null : list.findPrecise(stack);
             final boolean hasExactField = raw.hasKey(EXACT_STORED_AMOUNT);
             final InfinityExactAmount exact = hasExactField && allowExact ? decodeExact(raw, stack) : null;
             if (stack == null || !canMerge(existing, stack) || hasExactField && (exact == null || existing != null)) {
                 final Object key = new Object();
                 final NBTTagCompound original = (NBTTagCompound) raw.copy();
-                final NBTTagCompound preserved = legacy && isItemChannel()
-                    ? InfinityItemIdentity.preserveLegacy(original)
-                    : original;
-                if (hasExactField && preserved != original) {
-                    preserved.setTag(
-                        EXACT_STORED_AMOUNT,
-                        original.getTag(EXACT_STORED_AMOUNT)
-                            .copy());
-                }
-                unresolved.put(key, preserved);
+                unresolved.put(key, original);
                 committed.put(key, original);
                 continue;
             }
@@ -235,9 +226,9 @@ public class DataStorage {
         }
     }
 
-    private IAEStack<?> decode(NBTTagCompound raw, boolean legacy) {
+    private IAEStack<?> decode(NBTTagCompound raw) {
         try {
-            if (isItemChannel()) return InfinityItemIdentity.read(raw, legacy);
+            if (isItemChannel()) return InfinityItemIdentity.read(raw);
             final NBTTagCompound copy = (NBTTagCompound) raw.copy();
             if (isFluidChannel()) return AEFluidStack.loadFluidStackFromNBT(copy);
             return stackType.loadStackFromNBT(copy);
@@ -313,7 +304,7 @@ public class DataStorage {
         if (contents != null) {
             for (final IAEStack<?> stack : contents) {
                 if (hasState(stack)) {
-                    out.appendTag(writeExact(stack, encode(stack)));
+                    out.appendTag(snapshot(stack));
                 }
             }
         }

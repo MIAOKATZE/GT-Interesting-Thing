@@ -68,9 +68,6 @@ public final class PocketSlotMathTest {
             "left_column_vertical_sum_closes_without_title_strips",
             PocketSlotMathTest::leftColumnVerticalSumWithoutStrips);
         cases.put(
-            "legacy_150_slot_save_expands_to_207_preserving_indices",
-            PocketSlotMathTest::legacyFiftySlotSaveExpandsTo207);
-        cases.put(
             "take_out_overlay_declares_hover_pass_through",
             PocketSlotMathTest::takeOutOverlayDeclaresHoverPassThrough);
         cases.put(
@@ -84,45 +81,36 @@ public final class PocketSlotMathTest {
         TestRunner.run(PocketSlotMathTest.class, cases);
     }
 
-    // ================================================================== S-U7（R80）批次
-    //
-    // 这一批是"9 列定稿"那一轮的验收面（任务包 §1.3 点名的就是下面七个用例名）：
-    // 220 加总与 219/221 双负控、中栏矩阵的"15 行 × 9 列 + 单布局字符"、背包段与中栏**同 x 同宽**、
-    // 撤掉 18 条流体列标题边条后的左栏纵向加总、旧档 150 格**收缩**到 135 的兼容、
-    // tick→秒的 TICKS_PER_SECOND 单源，以及★用户点名的「绑定只能绑定一个」JVM 复现用例。
-
-    /** ★R80①→R95 的 225 加总正例 + 224 / 226 两个负控必抛（判据本体是 {@code assertTotalRealSlots(int,int)}）。 */
     private static void slotMath321WithNegativeControls() {
-        // ---- 正例：六块加总 = 225，且每一块都能单独归因 ----
         final int storage = PocketInventory.STORAGE_SLOTS;
         final int fluid = PocketInventory.FLUID_INTERACTION_SLOTS;
         final int distill = PocketInventory.DISTILL_INPUT_SLOTS;
         final int bind = PocketInventory.BIND_SLOTS;
         final int upgrade = PocketInventory.UPGRADE_SLOTS;
         final int backpack = PocketConstants.PLAYER_BACKPACK_SLOTS;
-        SimpleAssert.eq(207, storage, "中栏 = 15 行 × 9 列 = 135（R80①）");
-        SimpleAssert.eq(60, fluid, "流体交互 = 3 组 × 6 列 × 进/出 = 36");
+        SimpleAssert.eq(207, storage, "中栏 = 23 行 × 9 列 = 207");
+        SimpleAssert.eq(60, fluid, "流体交互 = 60");
         SimpleAssert.eq(12, distill, "蒸馏输入 = 2 行 × 6 列 = 12");
         SimpleAssert.eq(1, bind, "绑定格 = 1");
         SimpleAssert.eq(5, upgrade, "升级插件格 = PocketUpgradeType 枚举数 = 5（R95）");
         SimpleAssert.eq(36, backpack, "玩家背包 = 9 × 4 = 36（框架造，不经工厂）");
-        SimpleAssert.eq(321, storage + fluid + distill + bind + upgrade + backpack, "★六块加总 = 135+36+12+1+5+36 = 225");
-        SimpleAssert.eq(285, storage + fluid + distill + bind + upgrade, "工厂五块 = 189");
+        SimpleAssert.eq(321, storage + fluid + distill + bind + upgrade + backpack, "★六块加总 = 207+60+12+1+5+36 = 321");
+        SimpleAssert.eq(285, storage + fluid + distill + bind + upgrade, "工厂五块 = 285");
         SimpleAssert.eq(321, PocketSlots.TOTAL_REAL_SLOTS, "Expanded pocket layout  321");
-        // ---- 负控：224 与 226 都必须抛（★两条各测两个入参形态，不只测合计）----
-        SimpleAssert.eq(Boolean.FALSE, throwsIllegalState(285, 36), "189 + 36 = 225 ⇒ 不抛");
-        SimpleAssert.that(throwsIllegalState(284, 36), "★224 必抛：工厂少一格（中栏少接一列就是这个形态）");
-        SimpleAssert.that(throwsIllegalState(286, 36), "★226 必抛：工厂多一格");
-        SimpleAssert.that(throwsIllegalState(285, 35), "★224 的另一半：背包少一格（隐形槽）");
-        SimpleAssert.that(throwsIllegalState(285, 37), "★226 的另一半：背包多一格");
-        SimpleAssert.that(throwsIllegalState(284, 37), "★合计仍 225 但两项各自都错 ⇒ 必须抛");
+        // ---- 负控：320 与 322 都必须抛（★两条各测两个入参形态，不只测合计）----
+        SimpleAssert.eq(Boolean.FALSE, throwsIllegalState(285, 36), "285 + 36 = 321 ⇒ 不抛");
+        SimpleAssert.that(throwsIllegalState(284, 36), "★320 必抛：工厂少一格（中栏少接一列就是这个形态）");
+        SimpleAssert.that(throwsIllegalState(286, 36), "★322 必抛：工厂多一格");
+        SimpleAssert.that(throwsIllegalState(285, 35), "★320 的另一半：背包少一格（隐形槽）");
+        SimpleAssert.that(throwsIllegalState(285, 37), "★322 的另一半：背包多一格");
+        SimpleAssert.that(throwsIllegalState(284, 37), "★合计仍 321 但两项各自都错 ⇒ 必须抛");
     }
 
     /**
      * ★R80① 中栏矩阵：15 行、每行 9 格、<b>只有一个布局字符</b>。
      * <p>
      * "只有一个布局字符"这一条在这里是<b>反证</b>：{@code SlotGroupWidget$Builder} 按字符各自从 0
-     * 计数（R77 实测），第二种字符会把 135 格劈成两段重叠索引 ⇒ 装配期静态块直接抛，
+     * 计数（R77 实测），第二种字符会把 207 格劈成两段重叠索引 ⇒ 装配期静态块直接抛，
      * 类根本初始化不完工 ⇒ 本用例连读都读不到数。所以这里钉的是"行数 / 行宽 / 总数三者和常量同源"，
      * 静态块钉的是"不许有第二个字符"（两边都是必抛形态，见 {@code NekoPocketStorageColumn} 的 static 块）。
      */
@@ -203,85 +191,6 @@ public final class PocketSlotMathTest {
             "最后一组底边正好贴到末行（不重叠、不留缝）");
         // ---- 源码半边：撤下来的边条不得在 Java 侧留形状，撤下来的信息必须有落点 ----
         assertNoFluidColumnTitleStripInSource();
-    }
-
-    /**
-     * ★R80① 的旧档收缩兼容：一份"中栏 150 格"时代写的档读进 135 格的形状。
-     * <p>
-     * 三条判据一一对应用户那句"越界槽号丢弃 + 一次性 WARN，既不静默丢件也不炸容器"：
-     * ① 读档<b>不抛</b>（面板打不开是比丢件更重的失败）；② handler 仍是构造期的 135 格
-     * （档里的 {@code Size=150} <b>不得</b>把形状带大，正如 {@code Size=128} 不得把它带小）；
-     * ③ 0…134 原样落位、135…149 这 15 条越界条目被丢弃且不挪到别的格上。
-     * "一次性 WARN" 本身是日志面，纯 JVM 里不重跑（{@code GTInterestingThing.LOG} 不可用）⇒
-     * 归【实机/日志核验项】，本用例只钉"丢的范围正确"。
-     */
-    private static void legacyFiftySlotSaveExpandsTo207() {
-        final int legacySlots = 150;
-        final NBTTagCompound legacyRoot = new NBTTagCompound();
-        final NBTTagCompound group = new NBTTagCompound();
-        group.setInteger("Size", legacySlots);
-        final NBTTagList items = new NBTTagList();
-        for (int index = 0; index < legacySlots; index++) {
-            final NBTTagCompound entry = new NBTTagCompound();
-            entry.setInteger("Slot", index);
-            entry.setInteger("id", 1);
-            entry.setInteger("Count", 1);
-            items.appendTag(entry);
-        }
-        group.setTag("Items", items);
-        legacyRoot.setTag(PocketConstants.ITEM_CONTENTS, group);
-
-        // ① 读档不得抛（越界条目走丢弃分支）
-        final PocketInventory shrunk = PocketInventory.readFrom(legacyRoot);
-        SimpleAssert.eq(
-            207,
-            shrunk.storage()
-                .getSlots(),
-            "★旧档的 Size=150 不得把 handler 带大：格数永远由构造期决定");
-        int kept = 0;
-        for (int index = 0; index < legacySlots; index++) {
-            if (shrunk.storageStack(index) != null) {
-                kept++;
-            }
-        }
-        if (itemNbtUsable()) {
-            SimpleAssert.eq(150, kept, "0…134 条目原样落位，一件不多一件不少");
-        } else {
-            System.out.println("[NOTE] 本 JVM 里 ItemStack 的 NBT 往返解不出物品 ⇒ 「0…134 一件不少」这一半属【实机项】；此处仍验形状与格数");
-        }
-        // ② 越界那 15 条不得"挪回来"：末格只可能是第 134 格有货，且再往后不存在格子
-        SimpleAssert.that(shrunk.storageStack(134) != null || !itemNbtUsable(), "末格（134）必须还在合法索引内");
-        boolean outOfRangeThrows = false;
-        try {
-            shrunk.storageStack(PocketInventory.STORAGE_SLOTS);
-        } catch (RuntimeException expected) {
-            outOfRangeThrows = true;
-        }
-        SimpleAssert.that(outOfRangeThrows, "★135 号已不是合法槽位：读它必须越界抛（说明形状真的收成了 135，没被旧档带大）");
-        // ③ 写档一律按新形状（旧档的 150 号条目不会复活，Size 也不得写回 150）
-        final NBTTagCompound rewritten = writeNbt(shrunk::writeTo);
-        final NBTTagCompound written = rewritten.getCompoundTag(PocketConstants.ITEM_CONTENTS);
-        if (itemNbtUsable()) {
-            SimpleAssert.eq(207, written.getInteger("Size"), "★写档按新形状 Size=135（旧档的 150 不得被写回去）");
-            SimpleAssert.eq(
-                kept,
-                written.getTagList("Items", 10)
-                    .tagCount(),
-                "写回的条目数 = 读到的条目数（越界条目已丢弃，不得被写档复活）");
-        } else {
-            // 本 JVM 里物品解不出来 ⇒ handler 全空 ⇒ saveGroup 的"空区不留壳"把整个键 removeTag。
-            // 这一半（Size/条目数）因此属【实机项】，此处只钉"绝不复活出 150 格形状"。
-            System.out.println("[NOTE] 物品 NBT 在本 JVM 解不出 ⇒ 写回的 Size/条目数属【实机项】；此处只验空区不留壳与形状");
-            SimpleAssert.eq(
-                Boolean.FALSE,
-                rewritten.hasKey(PocketConstants.ITEM_CONTENTS),
-                "空区不留壳：读回 0 件时不得写出 contents 壳，更不得写出 Size=150");
-            SimpleAssert.eq(
-                207,
-                shrunk.storage()
-                    .getSlots(),
-                "★形状仍由构造期决定（写档往返不影响 handler 格数）");
-        }
     }
 
     /** 撤边条的源码半边：pocket 源码里不得再出现「列标题边条」的任何形状（展示稿用的那几个名字）。 */
@@ -692,22 +601,13 @@ public final class PocketSlotMathTest {
         return "";
     }
 
-    /**
-     * 中栏读档形状的两条硬性质：<b>格数永远由构造期决定</b>（档里的 {@code Size} 既不放大也不缩小
-     * handler）+ <b>越界键丢弃</b>，并顺手把上游 {@code ItemStackHandler} 的形状键钉住
-     * （{@code PocketInventory#loadGroup} 要绕开 {@code deserializeNBT}，绕开就得知道形状）。
-     * <p>
-     * ★R80①：本轮形状是<b>收缩</b>（150 → 135），所以"旧档比新形状大"这一支从"理论可能"变成
-     * <b>必然发生</b>：135…149 号条目一定越界。收缩场景的独立用例在
-     * {@code legacy_150_slot_save_shrinks_to_135_dropping_only_out_of_range}。
-     */
     private static void storageGroupShapeRoundTripPinsLibraryKeys() {
         final PocketInventory source = PocketInventory.readFrom(null);
         SimpleAssert.eq(
             207,
             source.storage()
                 .getSlots(),
-            "新形状是 135 格（R80①）");
+            "构造期固定 207 格");
         // ★件数一律 ≤ 天然满量（(index % 64) + 1，仍逐格不同）：R96 S4b 起中栏的 setStackInSlot 会按件
         // 收口（超档那一截被摊到别的空格，见 PocketInventory 的那条覆写）⇒ 本 fixture 若再往格子里
         // 直写 65…128 件，"有货的格数"就不再只反映<b>形状</b>，而混进了收口的账（拆堆那半边另有
@@ -719,21 +619,20 @@ public final class PocketSlotMathTest {
         final NBTTagCompound root = writeNbt(source::writeTo);
         final NBTTagCompound group = root.getCompoundTag(PocketConstants.ITEM_CONTENTS);
         SimpleAssert.that(group != null, "有货的中栏必须落档");
-        SimpleAssert.eq(207, group.getInteger("Size"), "★写档一律按新形状（Size=135），旧档的 Size=128/150 只出现在读侧");
+        SimpleAssert.eq(207, group.getInteger("Size"), "存档写入当前容量");
         SimpleAssert.eq(
             128,
             group.getTagList("Items", 10)
                 .tagCount(),
             "只写有货的格（128 件）");
 
-        // ① 模拟"旧档 128 格"（Size 被写回 128）⇒ 读进来仍必须是 135 格，且 128 件一件不少
-        group.setInteger("Size", 128);
+        group.setInteger("Size", Integer.MAX_VALUE);
         final PocketInventory grown = PocketInventory.readFrom(root);
         SimpleAssert.eq(
             207,
             grown.storage()
                 .getSlots(),
-            "★读旧档不跟着缩：handler 仍必须是构造期的 135 格（Size=128 不得把形状带小）");
+            "外部 Size 不得影响槽位数");
         int kept = 0;
         for (int index = 0; index < 128; index++) {
             if (grown.storageStack(index) != null) {
@@ -741,13 +640,13 @@ public final class PocketSlotMathTest {
             }
         }
         if (itemNbtUsable()) {
-            SimpleAssert.eq(128, kept, "旧档的 128 件全部读回");
+            SimpleAssert.eq(128, kept, "全部 128 件读回");
         } else {
             System.out.println("[NOTE] 本 JVM 里 ItemStack 的 NBT 往返解不出物品（未走 Forge 注册）⇒" + "「件数一件不少」这一半属【实机项】；此处仍验形状与格数");
         }
-        SimpleAssert.eq(null, grown.storageStack(134), "新增的格子是空的（不是垃圾）");
+        SimpleAssert.eq(null, grown.storageStack(206), "尾格仍为空");
 
-        // ② 越界槽号：外来/未来档 ⇒ 丢弃而不是让点槽越界炸
+        // Reject an invalid slot without modifying saved entries.
         final NBTTagList items = group.getTagList("Items", 10);
         final NBTTagCompound far = new NBTTagCompound();
         far.setInteger("Slot", PocketInventory.STORAGE_SLOTS);

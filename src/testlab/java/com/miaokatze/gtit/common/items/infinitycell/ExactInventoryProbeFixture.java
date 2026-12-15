@@ -31,7 +31,7 @@ public final class ExactInventoryProbeFixture {
         entry.setString(EXACT, amount.toString());
         final NBTTagList list = new NBTTagList();
         list.appendTag(entry);
-        storage.load(list, false, true, new LinkedHashMap<>());
+        storage.load(list, true, new LinkedHashMap<>());
         if (storage.hasUnresolvedEntries()) throw new IllegalStateException("Wide fixture was not decoded");
         manager.postChanges(storage);
     }

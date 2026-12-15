@@ -484,11 +484,6 @@ public final class PocketFilterConfig {
             return config;
         }
         final NBTTagCompound domain = root.getCompoundTag(PocketConstants.FILTERS);
-        // ★R85 B1：三个区各自统计"读了但没落进表"的条数。旧写法把 add() 的返回值丢掉 ⇒
-        // 超出 GHOST_ITEM_SLOT_LIMIT 的尾部声明（R80 把中栏 150 收到 135 时的 135…149 号格）
-        // 整条消失且**零日志**，而同一次收缩在 PocketInventory#loadGroup 对**物品**条目是有一条
-        // 一次性 WARN 的（两套纪律，取证档案 r85-ret-robust §4-①）。R84 之后声明格还是抽取落点
-        // ⇒ 丢一条声明 = 同时丢一个落点，更不能静默。
         int itemsDropped = 0;
         final NBTTagList items = domain.getTagList(PocketConstants.FILTER_ITEMS, TAG_COMPOUND);
         for (int i = 0; i < items.tagCount(); i++) {
@@ -582,22 +577,7 @@ public final class PocketFilterConfig {
         }
     }
 
-    /**
-     * "ghost 声明读档被丢弃"的一次性 WARN（★R85 B1，照 {@code PocketInventory#warnOutOfRangeOnce} 的
-     * 句式与节流口径：<b>每个区一次</b>，不是每拍打）。
-     * <p>
-     * 三条口径：
-     * <ol>
-     * <li><b>不许静默</b>：面板形状收缩（150 → 135）后旧档的尾部声明必然越界，读档整条消失；
-     * 一件物品都没丢（声明表是配置不是库存），但"我明明配过"的配置消失同样不许零行日志；</li>
-     * <li><b>不每拍打</b>：本方法只在读档路径上被调（每次开屏一次），闩按<b>区</b>固定三枚键 ⇒
-     * 反复开关屏也只各报一行；</li>
-     * <li>★与 {@code PocketInventory} 同一条既存弱点：闩是<b>进程维</b>而非玩家维（这里拿不到玩家身份，
-     * {@code readFrom} 的入参只有一份 NBT），所以同 JVM 连开两档时第二档的同区丢弃不再复报。
-     * 收口属日志面结构改动（要么键里加身份、要么挂 lifecycle 清理），与 {@code outOfRangeWarnedKeys}
-     * 同一批处理，本片不自作主张换纪律。</li>
-     * </ol>
-     */
+    /** Report dropped filter declarations once per region. */
     private static void warnDroppedOnce(Kind kind, String key, int read, int dropped) {
         if (dropped <= 0 || !droppedWarnedKeys.add(key)) {
             return;

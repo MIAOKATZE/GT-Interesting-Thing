@@ -30,32 +30,10 @@ import com.miaokatze.gtit.main.GTInterestingThing;
  * （R53c 的包放大面）。</li>
  * </ol>
  * <p>
- * 本对象<b>双端各持一份</b>（面板树双端同构构建）。中栏 135 格的<b>内容</b>由 vanilla 的
- * {@code Packet103SetSlot} → {@code Slot.putStack} 喂给客户端那份 handler，
- * 因此客户端只负责显示；序列化只从服务端那份发生（关屏钩子按 mixin 只跑在 {@code EntityPlayerMP}）。
- * <p>
- * <b>形状变更与旧档兼容</b>：中栏 128→150（R75）→<b>135</b>（R80①，★方向相反：<b>收缩</b>）、
- * 流体 1 tank→{@link #FLUID_TANK_COUNT} tank。读侧<b>格数永远由构造期决定</b>（{@link #loadGroup}
- * 忽略档里的 {@code Size} ⇒ "只增不减"那条老话在收缩场景下的正确表述是
- * <b>"handler 绝不跟着档缩小，也绝不跟着档变大"</b>），且旧单 tank 内容落到 0 号（{@link #loadTanks}），
- * 写侧一律新形状。
- * <p>
- * ★<b>R80① 收缩兼容的三个后果（本轮新增，逐条有回归用例）</b>：
- * ① 150 格时代写的档，其 135…149 号条目<b>槽号越界</b> ⇒ ② 越界条目<b>丢弃 + 一次性 WARN</b>
- * （报出条数与现有格数；既不静默丢件，也不像上游 {@code deserializeNBT} 那样把 handler 缩成 150 格
- * 再去点越界槽号炸容器）⇒ ③ 0…134 号条目<b>原样落位</b>（同一批槽号在收缩前后指的是同一格，
- * 不重排、不搬移），玩家侧表现为"最后 15 格的东西不见了 + 日志一条 WARN"，
- * <b>不是</b>面板打不开、也<b>不是</b>整档清零。
- * <p>
- * 纯数据件：不持 {@code EntityPlayer}、不持 {@code World}，也不做任何搬运决策
- * （流体搬运在 {@code gui.pocket.PocketSlots}，通道与蒸馏归 S6/S7）。
- * <p>
- * ★R90 T3：从 {@code gui.pocket} 迁包而来（零行为变更的纯搬移——GUI 装配侧与 world 侧共用的
- * 纯数据件不依赖任何 gui 类，落在 common 后 world 侧不必再反向 import gui 包）。
+ * Slot contents sync through the vanilla container. Only the server writes the inventory.
  */
 public final class PocketInventory {
 
-    /** 中栏格数 = 9 列 × 15 行 = 135（R80①；单源取 {@link PocketConstants#GHOST_ITEM_SLOT_LIMIT}）。 */
     public static final int STORAGE_SLOTS = PocketConstants.GHOST_ITEM_SLOT_LIMIT;
     /**
      * 流体交互格数 = {@link PocketConstants#FLUID_TANK_TOTAL} 个 tank ×
@@ -454,10 +432,6 @@ public final class PocketInventory {
      * <p>
      * 空区一律 {@code removeTag} 而不是写空 compound：口袋会跟着玩家到处走，留空壳档会让
      * {@code detectAndSendChanges} 的 NBT 比较与存档体积都白付一遍。
-     * <p>
-     * ★写档<b>一律按新形状</b>（R75 的存档兼容口径）：中栏写出 135 格的 {@code Size}，
-     * 流体写出 {@link PocketConstants#FLUID_BAR_TANK} 编号的列表；读侧的旧形状兼容只在
-     * {@link #readFrom} 那一边。
      */
     public void writeTo(NBTTagCompound root) {
         if (root == null) {
@@ -543,17 +517,7 @@ public final class PocketInventory {
         return list;
     }
 
-    /**
-     * 读一个槽组。<b>不用</b> {@code handler.deserializeNBT}，理由是硬性的（不是风格）：
-     * <p>
-     * 上游那份实现开头就 {@code setSize(nbt.getInteger("Size"))}，而 {@code setSize} 会把整个
-     * {@code stacks} 列表<b>换成一个新数组</b>（字节码实证：{@code Arrays.fill} + {@code Arrays.asList}
-     * 后 {@code putfield}）⇒ 拿旧档（{@code Size=128}）读进 135 格的 handler，会把 handler <b>缩成 128 格</b>，
-     * 而 Container 那边 150 个 {@code ModularSlot} 仍会去点 128…149 号（★R80 后同理：旧档 135…149 号会点到只有 135 格的 handler） ⇒
-     * {@code validateSlotIndex} 抛越界，玩家侧表现为"点后面几格没反应 / 面板炸"。
-     * 本方法因此：① 忽略 {@code Size}（格数永远由构造期决定 ⇒ <b>只增不减</b>）；
-     * ② 越界、重复或无法解析的条目拒绝加载，保留原始 NBT，避免下一次写回丢失条目。
-     */
+    /** Ignore untrusted Size. Reject duplicate, invalid or unreadable slots before rewriting any data. */
     private static void loadGroup(NBTTagCompound root, String key, ItemStackHandler handler, String label) {
         if (!root.hasKey(key)) {
             return;

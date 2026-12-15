@@ -30,7 +30,6 @@ import com.miaokatze.gtit.util.AtomicNbtFile;
 final class InfinityDiskFiles {
 
     private static final Logger LOG = LogManager.getLogger("gtit");
-    private static final int LEGACY_FORMAT = 1;
     private static final int LONG_FORMAT = 2;
     private static final int EXACT_FORMAT = 3;
     private static final long NBT_BUDGET = 256L * 1024 * 1024;
@@ -53,7 +52,7 @@ final class InfinityDiskFiles {
         if (Files.notExists(manifest)) return null;
         final NBTTagCompound document = read(manifest);
         format = document.getInteger(FORMAT_KEY);
-        if (!document.hasKey(FORMAT_KEY, 3) || format < LEGACY_FORMAT
+        if (!document.hasKey(FORMAT_KEY, 3) || format < LONG_FORMAT
             || format > EXACT_FORMAT
             || !document.hasKey(DISKS, 10)) {
             throw new IOException("Unknown or invalid infinity cell manifest: " + manifest);
@@ -74,10 +73,6 @@ final class InfinityDiskFiles {
         }
         published = revisions;
         return data;
-    }
-
-    boolean isLegacyFormat() {
-        return format == LEGACY_FORMAT;
     }
 
     boolean allowsExactAmounts() {

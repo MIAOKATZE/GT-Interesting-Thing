@@ -324,24 +324,7 @@ public final class PocketConstants {
         return cellIndex < 0 || cellIndex >= ESSENCE_DISPLAY_GRID ? 0 : cellIndex + 1;
     }
 
-    /**
-     * 物品支可被就地转 ghost 的索引上界 = 中栏 <b>15 行 × 9 列 = 135</b>（R80 的用户定稿，
-     * 覆盖 R75 的 150、R43b/R74 的 128 与 160；R78 只动流体/源质/背包未动中栏，本轮把列数由 10 收到 <b>9</b>）。
-     * <p>
-     * 这三个上界就是「允许被拖的索引集合」白名单本体：R38 第 4 条的可逆开关（X「独立配置槽区」
-     * 与 Y「就地转换」两种读法）只改这里的区间，不改数据结构与抽取逻辑。
-     * <p>
-     * ★它同时是 {@code PocketInventory.STORAGE_SLOTS} 的单源（格数 = ghost 索引空间，一一对应），
-     * 所以"10 列→9 列"这一改必然连带中栏矩阵、Container 槽数与写档形状；由
-     * {@code NekoPocketModelTest} 的加总用例钉住（<b>135 = 15 × 9</b>，且
-     * <b>220 = 135 + 36 + 12 + 1 + 36</b>，R80 的口径）。
-     * <p>
-     * ★<b>本轮与前几轮的方向相反：这次是收缩</b>。128→150 是"新形状更大"，旧档读进来永远不越界；
-     * 150→135 是"新形状更小"，旧档的 135…149 号槽条目<b>必然</b>越界 ⇒
-     * {@code PocketInventory#loadGroup} 的既有口径（忽略 {@code Size} + 越界条目<b>丢弃并一次性 WARN</b>）
-     * 是本轮唯一的兼容落点：既不静默丢件（WARN 报出条数与现有格数），也不炸容器
-     * （handler 格数由构造期定为 135，Container 那 135 个 {@code ModularSlot} 永远点在合法区间内）。
-     */
+    /** The inventory and its ghost index share the same storage dimensions. */
     public static final int GHOST_ITEM_SLOT_LIMIT = STORAGE_ROWS * STORAGE_COLUMNS;
     /** 流体支：一个流体列一个 ghost 索引位（0…{@link #FLUID_TANK_TOTAL}−1；R78② 由 6 变 <b>18</b>）。 */
     public static final int GHOST_FLUID_SLOT_LIMIT = FLUID_TANK_TOTAL;

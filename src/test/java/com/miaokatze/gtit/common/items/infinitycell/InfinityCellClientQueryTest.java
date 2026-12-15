@@ -48,7 +48,7 @@ public final class InfinityCellClientQueryTest {
         int queries;
 
         Storage() {
-            super("infinity_query_test");
+            super();
         }
 
         @Override
@@ -358,18 +358,16 @@ public final class InfinityCellClientQueryTest {
             handler.injectItems(huge, Actionable.SIMULATE, null)
                 .getStackSize(),
             "zero record receives the same new-type capacity as an absent record");
-        NBTTagCompound worldData = new NBTTagCompound();
-        manager.writeToNBT(worldData);
+        SimpleAssert.eq(
+            0,
+            bucket.writeContents()
+                .tagCount(),
+            "save omits empty item buckets");
         SimpleAssert.eq(
             0,
             bucket.getItems()
                 .size(),
-            "world save prunes the depleted record");
-        SimpleAssert.eq(
-            0,
-            worldData.getTagList(InfinityCellConstants.DISKLIST, 10)
-                .tagCount(),
-            "world save omits empty item buckets");
+            "save prunes the depleted record");
         SimpleAssert.eq(
             8L,
             handler.injectItems(huge, Actionable.SIMULATE, null)

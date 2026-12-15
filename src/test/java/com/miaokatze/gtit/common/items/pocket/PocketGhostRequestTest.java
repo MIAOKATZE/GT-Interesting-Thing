@@ -208,23 +208,15 @@ public final class PocketGhostRequestTest {
             "★强推走 PocketSlots.forceSyncSlot 封装（isInitialized 挡装配前）");
     }
 
-    /**
-     * ★★<b>R97 R4：blob 预算 24,000 → 32,000 的两个半边</b>——现实规模收进全量、病理规模照旧 tail-stop。
-     * <p>
-     * 现实规模锚：135 格全声明、每格带 180 字符 NBT 的「重配置档」（≈27k 字符）——24k 时代这个形状会被
-     * 尾部截断（玩家读作「后面的格没虚化、放进去又弹回来」），32k 起全量到达。病理锚：单条肥 NBT
-     * （GT 工具箱一类）依旧装不下 ⇒ tail-stop + not_synced 读数两条语义<b>逐字不变</b>。
-     */
     private static void ghostBlobBudget32kRealisticAndTailStop() {
         SimpleAssert.eq(
             32_000,
             PocketConstants.GHOST_BLOB_MAX_CHARS,
             "★R4：预算钉 32,000（上游 writeStringSafe 硬顶 Short.MAX_VALUE-74 = 32,693，余 693 字节帧余量）");
-        // ---- ① 现实规模全量：135 格 × 180 字符 NBT（≈27k）在预算内一条不丢 ----
         final PocketFilterConfig realistic = new PocketFilterConfig();
-        for (int slot = 0; slot < 135; slot++) {
+        for (int slot = 0; slot < PocketConstants.GHOST_ITEM_SLOT_LIMIT; slot++) {
             SimpleAssert.that(
-                realistic.add(slot, new PocketFilterConfig.ItemFilter(slot, 2621, 0, repeated('n', 180))),
+                realistic.add(slot, new PocketFilterConfig.ItemFilter(slot, 2621, 0, repeated('n', 112))),
                 "现实档第 " + slot + " 格声明");
         }
         final String full = NekoPocketPanel.ghostBlobOf(realistic);
@@ -233,17 +225,18 @@ public final class PocketGhostRequestTest {
             "★现实规模整串落在 (24,000, 32,000]（读到 " + full.length() + "）——24k 时代必截断、32k 全量，正是 R4 改值的动机与边界");
         final int parsedCount = NekoPocketPanel.parseGhostBlob(full)
             .size();
-        SimpleAssert.eq(135, parsedCount, "旧规模135格重配置仍全量到达客户端镜像");
+        SimpleAssert.eq(PocketConstants.GHOST_ITEM_SLOT_LIMIT, parsedCount, "Full storage filter mirror");
         SimpleAssert.eq(realistic.size() - parsedCount, 0, "★not_synced 读数 = 权威 − 解析 = 0（现实档零截断）");
-        for (int slot = 135; slot < PocketConstants.GHOST_ITEM_SLOT_LIMIT; slot++) {
-            realistic.add(slot, new PocketFilterConfig.ItemFilter(slot, 2621, 0, repeated('n', 180)));
+        final PocketFilterConfig oversized = new PocketFilterConfig();
+        for (int slot = 0; slot < PocketConstants.GHOST_ITEM_SLOT_LIMIT; slot++) {
+            oversized.add(slot, new PocketFilterConfig.ItemFilter(slot, 2621, 0, repeated('n', 180)));
         }
-        final String expandedBlob = NekoPocketPanel.ghostBlobOf(realistic);
+        final String expandedBlob = NekoPocketPanel.ghostBlobOf(oversized);
         final int visible = NekoPocketPanel.parseGhostBlob(expandedBlob)
             .size();
-        SimpleAssert.eq(207, realistic.size(), "扩容后全部声明保留在服务端");
+        SimpleAssert.eq(207, oversized.size(), "扩容后全部声明保留在服务端");
         SimpleAssert.that(expandedBlob.length() <= PocketConstants.GHOST_BLOB_MAX_CHARS, "扩容重配置仍遵守上游字符串预算");
-        SimpleAssert.that(visible < realistic.size(), "超预算重配置使用已有截尾与not_synced读数");
+        SimpleAssert.that(visible < oversized.size(), "超预算重配置使用已有截尾与not_synced读数");
         // ---- ② 病理规模照旧 tail-stop：一条肥 NBT 顶爆预算 ⇒ 尾部整条不写、已写部分逐字节不变 ----
         final PocketFilterConfig pathological = new PocketFilterConfig();
         final PocketFilterConfig.Filter head = new PocketFilterConfig.ItemFilter(0, 2621, 0, repeated('a', 20));
@@ -298,7 +291,7 @@ public final class PocketGhostRequestTest {
         SimpleAssert.eq(
             Boolean.FALSE,
             backAgain.add(PocketConstants.GHOST_ITEM_SLOT_LIMIT, item(PocketConstants.GHOST_ITEM_SLOT_LIMIT, 1, 0, "")),
-            "中栏越界槽位（= 上界常量本身，R80① 后是 135）拒收");
+            "Storage slot at upper bound is rejected");
         SimpleAssert.eq(3, backAgain.size(), "拒收不改变条数");
         // 外来/损坏条目丢弃而不炸（面板不得因一条坏 blob 崩掉）
         SimpleAssert.eq(
@@ -728,7 +721,7 @@ public final class PocketGhostRequestTest {
     }
 
     /**
-     * ★分区域越界拒收：三个区域各一个上界负例 + 各一个边界正例（★当前上界 135 / 18 / 72 = R80① 口径，旧口径 128 / 1 / 48 已被覆盖）。
+     * Each region checks the last valid slot and first invalid slot.
      * <p>
      * 这正是被本批改掉的旧判定（越界只按中栏 {@code storage().getSlots()} 算 ⇒ 流体条与源质格的
      * 合法索引被当成越界拒收，而 5…47 这类"中栏内合法"的索引会被误收进错误区域）。
@@ -757,11 +750,10 @@ public final class PocketGhostRequestTest {
             "源质格上界前一格合法（R78② 后是 71）");
         SimpleAssert.eq(4, config.size(), "四个边界正例各占一格（流体侧多了「第 0 格仍合法」这一条）");
 
-        // 负例：各区域第一个越界索引（★一律取常量上界本身，R80① 后是 135 / 18 / 72）
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.REJECTED,
             set(config, PocketConstants.GHOST_ITEM_SLOT_LIMIT, PocketFilterConfig.itemKey(1, 0, "")).outcome,
-            "★中栏第 135 格（= 上界本身）越界 ⇒ 拒收（R80①：旧口径合法到 149，本轮收到 134）");
+            "Storage upper bound is exclusive");
         SimpleAssert.eq(
             PocketGhostRequest.Outcome.REJECTED,
             set(config, PocketConstants.GHOST_FLUID_SLOT_LIMIT, PocketFilterConfig.fluidKey("water")).outcome,

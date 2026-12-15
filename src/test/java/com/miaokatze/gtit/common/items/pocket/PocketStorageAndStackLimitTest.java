@@ -39,9 +39,7 @@ public final class PocketStorageAndStackLimitTest {
         cases.put(
             "native_storage_scrollbar_drag_and_viewport_bounds",
             PocketStorageAndStackLimitTest::nativeStorageScrollbarDragAndViewportBounds);
-        cases.put(
-            "expanded_storage_preserves_old_save_and_new_tail",
-            PocketStorageAndStackLimitTest::expandedStoragePreservesOldSaveAndNewTail);
+        cases.put("storage_and_fluid_tail_round_trip", PocketStorageAndStackLimitTest::storageAndFluidTailRoundTrip);
         cases.put("sort_targets_skip_bound_slots", PocketStorageAndStackLimitTest::sortTargetsSkipBoundSlots);
         cases.put("storage_slot_drag_leg_disabled", PocketStorageAndStackLimitTest::storageSlotDragLegDisabled);
         cases.put(
@@ -343,15 +341,16 @@ public final class PocketStorageAndStackLimitTest {
         }
     }
 
-    private static void expandedStoragePreservesOldSaveAndNewTail() {
+    private static void storageAndFluidTailRoundTrip() {
         final NBTTagCompound root = new NBTTagCompound();
         final String[] keys = { PocketConstants.ITEM_CONTENTS, PocketConstants.FLUID_INTERACTION_SLOTS };
-        final int[] legacySizes = { 135, 36 };
+        final int[] sizes = { PocketInventory.STORAGE_SLOTS, 36 };
         for (int groupIndex = 0; groupIndex < keys.length; groupIndex++) {
             final NBTTagCompound group = new NBTTagCompound();
-            group.setInteger("Size", legacySizes[groupIndex]);
+            group.setInteger("Size", sizes[groupIndex]);
             final NBTTagList items = new NBTTagList();
-            for (int slot = 0; slot < legacySizes[groupIndex]; slot++) {
+            final int occupied = groupIndex == 0 ? sizes[groupIndex] - 1 : sizes[groupIndex];
+            for (int slot = 0; slot < occupied; slot++) {
                 final NBTTagCompound entry = new NBTTagCompound();
                 entry.setInteger("Slot", slot);
                 entry.setInteger("id", 1);
@@ -370,7 +369,7 @@ public final class PocketStorageAndStackLimitTest {
         SimpleAssert.eq(60, PocketInventory.FLUID_INTERACTION_SLOTS, "Expanded pocket layout  60");
         SimpleAssert.eq(null, expanded.storageStack(206), "Expanded pocket layout ");
         if (itemNbtUsable()) {
-            for (int slot = 0; slot < 135; slot++) {
+            for (int slot = 0; slot < PocketInventory.STORAGE_SLOTS - 1; slot++) {
                 SimpleAssert.that(expanded.storageStack(slot) != null, "Expanded pocket layout  " + slot);
             }
             for (int slot = 0; slot < 36; slot++) {

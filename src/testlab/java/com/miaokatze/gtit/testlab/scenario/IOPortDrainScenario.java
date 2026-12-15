@@ -38,10 +38,10 @@ import appeng.tile.storage.TileIOPort;
 import appeng.util.IterationCounter;
 import cpw.mods.fml.common.registry.GameRegistry;
 
-/** Runs the actual AE grid and port scheduler against the UUID from the legacy save fixture. */
+/** Runs the actual AE grid and port scheduler against the live three-channel inventory. */
 final class IOPortDrainScenario implements ProbeScenario {
 
-    private static final String SOURCE = "a23f1234-0000-0000-0000-000000000001";
+    private final String sourceId;
     private static final long[] INITIAL = { 64, 1600, 64 };
     private static final int HOLD_TICKS = 120;
     private static final String BACKUP_NAME = "gtit-infinity-commit";
@@ -49,6 +49,7 @@ final class IOPortDrainScenario implements ProbeScenario {
 
     IOPortDrainScenario(boolean fluidLast) {
         this.fluidLast = fluidLast;
+        sourceId = fluidLast ? "a23f1234-0000-0000-0000-000000000002" : "a23f1234-0000-0000-0000-000000000001";
     }
 
     @Override
@@ -65,30 +66,32 @@ final class IOPortDrainScenario implements ProbeScenario {
     public ProbeTask start(ProbeContext context) throws IOException {
         final File root = ExactInfinityStockScenario.ownedWorld();
         context.recordOwnedServerWorld(root.getPath());
-        final IAEStackType<?> essentia = InfinityStackTypes.byId("essentia");
-        final File legacy = MinecraftServer.getServer()
-            .getEntityWorld()
-            .getSaveHandler()
-            .getMapFileFromName(StorageManager.storageName());
-        final File manifest = new File(legacy.getParentFile(), StorageManager.storageName() + "/manifest.dat");
-        final boolean migrated = !legacy.exists() && manifest.isFile() && essentia != null;
-        context.check(
-            "legacy-snapshot-and-essentia-channel",
-            migrated,
-            "legacyRetired=" + !legacy.exists()
-                + ", manifest="
-                + manifest.isFile()
-                + ", essentia="
-                + (essentia != null));
-        if (!migrated) return () -> true;
+        final IAEStackType<?> essentia = ExactInfinityStockScenario.essentiaType();
+        final File manifest = new File(root, "data/" + StorageManager.storageName() + "/manifest.dat");
         final IAEStackType<?>[] types = { InfinityStackTypes.ITEM_STACK_TYPE, InfinityStackTypes.FLUID_STACK_TYPE,
             essentia };
         final boolean fromBackup = "true".equals(System.getenv("GTIT_TESTLAB_INFINITY_RESTORED_BACKUP"));
         final long[] expected = fromBackup ? new long[] { 0, INITIAL[1], INITIAL[2] } : INITIAL;
-        final long[] loaded = counts(SOURCE, types);
+        final ItemStack source = ExactInfinityStockScenario.cell(context, sourceId);
+        if (!fromBackup) {
+            if (!Arrays.equals(new long[types.length], counts(sourceId, types))
+                || StorageManager.hasUnresolvedContents(source))
+                throw new IOException("IOPort source already occupied");
+            ExactInfinityStockScenario.seedIOPort(source, essentia, expected);
+        }
+        final NBTTagCompound index = readTag(manifest);
+        final int format = index.getInteger("format");
+        final long[] committed = savedCounts(readTag(new File(manifest.getParentFile(), diskFile(index))), types);
+        final boolean stored = (format == 2 || format == 3) && Arrays.equals(committed, expected);
+        context.check(
+            "committed-three-channel-stock",
+            stored,
+            "format=" + format + ", stock=" + Arrays.toString(committed));
+        if (!stored) return () -> true;
+        final long[] loaded = counts(sourceId, types);
         final boolean loadedStock = Arrays.equals(expected, loaded);
         context.check(
-            fromBackup ? "restored-backup-source-stock" : "legacy-source-stock",
+            fromBackup ? "restored-backup-source-stock" : "native-source-stock",
             loadedStock,
             "items/fluid/essentia=" + Arrays.toString(loaded));
         if (!loadedStock) return () -> true;
@@ -128,9 +131,6 @@ final class IOPortDrainScenario implements ProbeScenario {
             .putSetting(Settings.OPERATION_MODE, OperationMode.EMPTY);
         port.getConfigManager()
             .putSetting(Settings.FULLNESS_MODE, FullnessMode.EMPTY);
-        final ItemStack source = context.mark(GTITItemList.NekoInfinityStorageUnit.get(1));
-        source.getTagCompound()
-            .setString(InfinityCellConstants.DISKUUID, SOURCE);
         for (int i = 0; i < types.length; i++) {
             if (expected[i] > 0) checkSingleStackQuery(context, source, types[i], expected[i]);
         }
@@ -138,10 +138,10 @@ final class IOPortDrainScenario implements ProbeScenario {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends IAEStack<T>> void checkSingleStackQuery(ProbeContext context, ItemStack source,
+    private <T extends IAEStack<T>> void checkSingleStackQuery(ProbeContext context, ItemStack source,
         IAEStackType<T> type, long expected) {
         final T request = StorageManager.getInstance()
-            .getStorage(SOURCE, type)
+            .getStorage(sourceId, type)
             .<T>getListFor()
             .getFirstItem();
         final IMEInventoryHandler<T> handler = AEApi.instance()
@@ -174,7 +174,7 @@ final class IOPortDrainScenario implements ProbeScenario {
         return amounts;
     }
 
-    private static int outputCount(TileIOPort port) {
+    private int outputCount(TileIOPort port) {
         int count = 0;
         for (int i = 6; i < 12; i++) {
             final ItemStack stack = port.getStackInSlot(i);
@@ -185,17 +185,17 @@ final class IOPortDrainScenario implements ProbeScenario {
         return count;
     }
 
-    private static boolean sameDisk(ItemStack stack) {
+    private boolean sameDisk(ItemStack stack) {
         return stack != null && stack.hasTagCompound()
-            && SOURCE.equals(
+            && sourceId.equals(
                 stack.getTagCompound()
                     .getString(InfinityCellConstants.DISKUUID));
     }
 
-    private static String diskFile(NBTTagCompound index) {
-        return SOURCE + "."
+    private String diskFile(NBTTagCompound index) {
+        return sourceId + "."
             + index.getCompoundTag("disks")
-                .getString(SOURCE)
+                .getString(sourceId)
             + ".dat";
     }
 
@@ -205,7 +205,11 @@ final class IOPortDrainScenario implements ProbeScenario {
         for (int i = 0; i < types.length; i++) {
             final NBTTagList entries = channels.getTagList(types[i].getId(), 10);
             for (int j = 0; j < entries.tagCount(); j++) {
-                final IAEStack<?> stack = types[i].loadStackFromNBT(entries.getCompoundTagAt(j));
+                final NBTTagCompound record = entries.getCompoundTagAt(j);
+                final NBTTagCompound payload = types[i] == InfinityStackTypes.ITEM_STACK_TYPE
+                    ? record.getCompoundTag("ae_payload")
+                    : record;
+                final IAEStack<?> stack = types[i].loadStackFromNBT(payload);
                 if (stack != null && stack.getStackSize() > 0) amounts[i] += stack.getStackSize();
             }
         }
@@ -231,7 +235,7 @@ final class IOPortDrainScenario implements ProbeScenario {
         }
     }
 
-    private static final class Drain implements ProbeTask {
+    private final class Drain implements ProbeTask {
 
         private final ProbeContext context;
         private final TileIOPort port;
@@ -278,7 +282,7 @@ final class IOPortDrainScenario implements ProbeScenario {
                 return false;
             }
 
-            final long[] stock = counts(SOURCE, types);
+            final long[] stock = counts(sourceId, types);
             final boolean input = sameDisk(port.getStackInSlot(0));
             final int output = outputCount(port);
             final String snapshot = "tick=" + time

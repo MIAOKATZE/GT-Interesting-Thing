@@ -264,7 +264,24 @@ final class ExactInfinityStockScenario implements ProbeScenario {
         verifyReopened(handler(cell, FLUID_STACK_TYPE), sourceFluid(), FLUID_EXTRA);
     }
 
-    private static IAEStackType<?> essentiaType() {
+    @SuppressWarnings("unchecked")
+    static <T extends IAEStack<T>> void seedIOPort(ItemStack cell, IAEStackType<?> registered, long[] quantities)
+        throws IOException {
+        final IAEStackType<T> type = (IAEStackType<T>) registered;
+        inject(cell, ITEM_STACK_TYPE, sourceItem(), quantities[0]);
+        inject(cell, FLUID_STACK_TYPE, sourceFluid(), quantities[1]);
+        inject(cell, type, sourceEssentia(type), quantities[2]);
+        StorageManager.flushPendingWorldSave();
+    }
+
+    private static <T extends IAEStack<T>> void inject(ItemStack cell, IAEStackType<T> type, T sample, long count) {
+        sample.setStackSize(count);
+        require(
+            handler(cell, type).injectItems(sample, Actionable.MODULATE, ACTION_SOURCE) == null,
+            "Seed " + type.getId());
+    }
+
+    static IAEStackType<?> essentiaType() {
         final IAEStackType<?> type = InfinityStackTypes.byId("essentia");
         if (type == null) throw new IllegalStateException("The registered native essentia channel is required");
         return type;
@@ -378,7 +395,7 @@ final class ExactInfinityStockScenario implements ProbeScenario {
         return AEFluidStack.create(new FluidStack(FluidRegistry.WATER, 1));
     }
 
-    private static ItemStack cell(ProbeContext context, String disk) {
+    static ItemStack cell(ProbeContext context, String disk) {
         final ItemStack cell = context.mark(GTITItemList.NekoInfinityStorageUnit.get(1));
         cell.getTagCompound()
             .setString(InfinityCellConstants.DISKUUID, disk);

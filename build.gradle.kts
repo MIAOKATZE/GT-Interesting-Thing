@@ -151,7 +151,7 @@ tasks.register<JavaExec>("runNestedCellProbeTest") {
     classpath = storeTestRuntimeClasspath
 }
 
-// v1.8.22 无限元件通道分桶与旧档兼容零依赖测试套件：同 runStoreTest 模式。
+// 无限元件通道分桶与身份测试。
 // 运行：gradlew runStorageTypeKeyTest
 tasks.register<JavaExec>("runStorageTypeKeyTest") {
     group = "verification"
@@ -306,7 +306,7 @@ tasks.named("check") { dependsOn("runInfinityCellClientQueryTest") }
 
 tasks.register<JavaExec>("runInfinityDiskPersistenceTest") {
     group = "verification"
-    description = "Checks legacy migration, exact-count commits, interrupted saves and AE storage merges."
+    description = "Checks current manifests, exact-count commits, interrupted saves and AE storage merges."
     mainClass = "com.miaokatze.gtit.common.items.infinitycell.InfinityDiskPersistenceTest"
     classpath = storeTestRuntimeClasspath + sourceSets.getByName("main").compileClasspath + neiTestRuntimeClasspath
     javaLauncher.set(javaToolchains.launcherFor {

@@ -35,39 +35,21 @@ final class InfinityItemIdentity {
         return entry;
     }
 
-    static IAEItemStack read(NBTTagCompound raw, boolean legacyInput) {
-        final NBTTagCompound payload;
-        if (legacyInput) {
-            payload = (NBTTagCompound) raw.copy();
-        } else {
-            if (!raw.hasKey(VERSION, 3) || raw.getInteger(VERSION) != 1) return null;
-            if (raw.hasKey(LEGACY)) {
-                if (!raw.hasKey(LEGACY, 10) || raw.hasKey(NAME) || raw.hasKey(PAYLOAD)) return null;
-                payload = (NBTTagCompound) raw.getCompoundTag(LEGACY)
-                    .copy();
-            } else {
-                if (!raw.hasKey(NAME, 8) || !raw.hasKey(PAYLOAD, 10)) return null;
-                final String name = raw.getString(NAME);
-                if (name.isEmpty() || !Item.itemRegistry.containsKey(name)
-                    || !(Item.itemRegistry.getObject(name) instanceof Item item)
-                    || !name.equals(Item.itemRegistry.getNameForObject(item))) return null;
-                payload = (NBTTagCompound) raw.getCompoundTag(PAYLOAD)
-                    .copy();
-                applyCurrentId(item, payload);
-            }
-        }
+    static IAEItemStack read(NBTTagCompound raw) {
+        if (!raw.hasKey(VERSION, 3) || raw.getInteger(VERSION) != 1 || raw.hasKey(LEGACY)) return null;
+        if (!raw.hasKey(NAME, 8) || !raw.hasKey(PAYLOAD, 10)) return null;
+        final String name = raw.getString(NAME);
+        if (name.isEmpty() || !Item.itemRegistry.containsKey(name)
+            || !(Item.itemRegistry.getObject(name) instanceof Item item)
+            || !name.equals(Item.itemRegistry.getNameForObject(item))) return null;
+        final NBTTagCompound payload = (NBTTagCompound) raw.getCompoundTag(PAYLOAD)
+            .copy();
+        applyCurrentId(item, payload);
         if (!payload.hasKey("Damage", 2) || !payload.hasKey("Cnt", 4) || id(payload) < 0) return null;
         final IAEItemStack stack = AEItemStack.loadItemStackFromNBT(payload);
         // Postea may intentionally rewrite the private payload in ItemStack.readFromNBT.
         // Require the result to match that explicit identity, including after any native migration.
         return stack != null && id(payload) == Item.getIdFromItem(stack.getItem()) ? stack : null;
-    }
-
-    static NBTTagCompound preserveLegacy(NBTTagCompound raw) {
-        final NBTTagCompound entry = new NBTTagCompound();
-        entry.setInteger(VERSION, 1);
-        entry.setTag(LEGACY, raw.copy());
-        return entry;
     }
 
     private static void applyCurrentId(Item item, NBTTagCompound payload) {

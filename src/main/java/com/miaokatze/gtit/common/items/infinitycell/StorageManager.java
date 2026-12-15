@@ -6,14 +6,10 @@ package com.miaokatze.gtit.common.items.infinitycell;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -26,7 +22,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldSavedData;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 
@@ -43,7 +38,7 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /** Live inventory grouped by disk and channel. The server owns snapshots and the writer owns disk commits. */
-public class StorageManager extends WorldSavedData {
+public class StorageManager {
 
     private static final String DATA_NAME = "GTIT_InfinityCellStorage";
     private static final Logger LOG = LogManager.getLogger("gtit");
@@ -114,16 +109,25 @@ public class StorageManager extends WorldSavedData {
         }
     }
 
-    public StorageManager(String name) {
-        this(name, null);
+    private boolean dirty;
+
+    StorageManager() {
+        this(null);
         instance = this;
     }
 
-    private StorageManager(String name, InfinityDiskFiles diskFiles) {
-        super(name);
+    private StorageManager(InfinityDiskFiles diskFiles) {
         this.diskFiles = diskFiles;
         this.snapshots = diskFiles == null ? null : new InfinityDiskSnapshots(diskFiles);
-        setDirty(diskFiles == null);
+        dirty = diskFiles == null;
+    }
+
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    void setDirty(boolean value) {
+        dirty = value;
     }
 
     public static StorageManager getInstance() {
@@ -135,10 +139,12 @@ public class StorageManager extends WorldSavedData {
     }
 
     public static void openWorld(World world) throws IOException {
-        final File legacy = world.getSaveHandler()
+        final File location = world.getSaveHandler()
             .getMapFileFromName(DATA_NAME);
-        if (legacy == null) throw new IOException("Missing save path for infinity cells");
-        final StorageManager manager = open(legacy.toPath());
+        if (location == null) throw new IOException("Missing save path for infinity cells");
+        final StorageManager manager = open(
+            location.toPath()
+                .resolveSibling(DATA_NAME));
         manager.world = world;
         // Backup integration owns the ordering review; storage only chooses its writer from that capability.
         if (GtitBackupLateMixinLoader.canSaveInBackground()) {
@@ -155,47 +161,18 @@ public class StorageManager extends WorldSavedData {
         MinecraftForge.EVENT_BUS.register(manager);
     }
 
-    static StorageManager open(Path legacyFile) throws IOException {
-        final Path directory = legacyFile.toAbsolutePath()
-            .getParent()
-            .resolve(DATA_NAME);
+    static StorageManager open(Path directory) throws IOException {
         final InfinityDiskFiles files = new InfinityDiskFiles(directory);
-        final StorageManager manager = new StorageManager(DATA_NAME, files);
+        final StorageManager manager = new StorageManager(files);
         final Map<UUID, NBTTagCompound> committed = files.load();
-        if (committed != null) {
-            manager.loadDisks(committed, files.isLegacyFormat(), files.allowsExactAmounts(), true);
-            if (files.isLegacyFormat()) manager.upgradeFormat();
-            files.removeAbandonedRevisions();
-            retireLegacyFile(legacyFile);
-        } else if (!Files.notExists(legacyFile)) {
-            final NBTTagCompound root = InfinityDiskFiles.read(legacyFile);
-            if (!root.hasKey("data", 10)) throw new IOException("Missing infinity cell payload in " + legacyFile);
-            final Map<UUID, NBTTagCompound> legacy = InfinityLegacyData.read(root.getCompoundTag("data"));
-            manager.loadDisks(legacy, true, false, true);
-            manager.upgradeFormat();
-            files.removeAbandonedRevisions();
-            retireLegacyFile(legacyFile);
-        } else {
+        if (committed == null) {
             files.rejectMissingManifest();
+        } else {
+            manager.loadDisks(committed, files.allowsExactAmounts());
+            files.removeAbandonedRevisions();
         }
         instance = manager;
         return manager;
-    }
-
-    private void upgradeFormat() throws IOException {
-        if (dirtyDisks.isEmpty()) diskFiles.save(Collections.emptyMap(), false);
-        else saveDisks();
-    }
-
-    private static void retireLegacyFile(Path legacyFile) {
-        try {
-            if (Files.isRegularFile(legacyFile, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(legacyFile);
-        } catch (IOException | SecurityException e) {
-            LOG.warn(
-                "Committed infinity cell disks are active, but the old file could not be removed: {}",
-                legacyFile,
-                e);
-        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -462,53 +439,41 @@ public class StorageManager extends WorldSavedData {
         return storage;
     }
 
-    @Override
-    public void readFromNBT(NBTTagCompound data) {
-        try {
-            final Set<UUID> previous = new LinkedHashSet<>(disks.keySet());
-            loadDisks(InfinityLegacyData.read(data), true, true, false);
-            if (diskFiles != null) {
-                previous.addAll(disks.keySet());
-                previous.forEach(
-                    uuid -> dirtyDisks.computeIfAbsent(uuid, ignored -> new DiskChanges())
-                        .replace());
-                setDirty(!dirtyDisks.isEmpty());
-            }
-        } catch (IOException e) {
-            throw new IllegalArgumentException("Invalid legacy infinity cell data", e);
+    private static NBTTagList list(NBTTagCompound data, String key) throws IOException {
+        if (!data.hasKey(key)) return new NBTTagList();
+        if (data.getTag(key) instanceof NBTTagList list && (list.tagCount() == 0 || list.func_150303_d() == 10)) {
+            return list;
         }
+        throw new IOException("Invalid infinity cell NBT list: " + key);
     }
 
-    private void loadDisks(Map<UUID, NBTTagCompound> data, boolean legacy, boolean allowExact, boolean seedSnapshots)
-        throws IOException {
+    private void loadDisks(Map<UUID, NBTTagCompound> data, boolean allowExact) throws IOException {
         final Map<UUID, Disk> loaded = new LinkedHashMap<>();
         for (final Map.Entry<UUID, NBTTagCompound> record : data.entrySet()) {
             final UUID uuid = record.getKey();
             final NBTTagCompound contents = record.getValue();
             final Disk disk = new Disk(allowExact);
-            boolean rewrite = legacy;
+            boolean rewrite = false;
             final Map<String, Map<Object, NBTTagCompound>> baseline = new LinkedHashMap<>();
             for (final String typeId : contents.func_150296_c()) {
                 if (typeId.isEmpty()) throw new IOException("Empty infinity cell channel in " + uuid);
-                final NBTTagList list = InfinityLegacyData.list(contents, typeId);
+                final NBTTagList list = list(contents, typeId);
                 final IAEStackType<?> type = resolveType(typeId);
                 if (type == null) {
                     disk.unresolved.put(typeId, list);
-                    if (seedSnapshots) baseline.put(typeId, Disk.copyOpaque(list));
+                    baseline.put(typeId, Disk.copyOpaque(list));
                 } else {
                     final Map<Object, NBTTagCompound> entries = new LinkedHashMap<>();
                     final DataStorage storage = new DataStorage(uuid, type);
-                    rewrite |= storage.load(list, legacy, allowExact, entries);
+                    rewrite |= storage.load(list, allowExact, entries);
                     disk.channels.put(typeId, storage);
                     if (!entries.isEmpty()) baseline.put(typeId, entries);
                 }
             }
             loaded.put(uuid, disk);
-            if (seedSnapshots) {
-                snapshots.seed(uuid, baseline);
-                if (rewrite) dirtyDisks.computeIfAbsent(uuid, ignored -> new DiskChanges())
-                    .replace();
-            }
+            snapshots.seed(uuid, baseline);
+            if (rewrite) dirtyDisks.computeIfAbsent(uuid, ignored -> new DiskChanges())
+                .replace();
         }
         disks.clear();
         disks.putAll(loaded);
@@ -518,19 +483,12 @@ public class StorageManager extends WorldSavedData {
     /** Keep temporarily unavailable channel payloads intact. */
     private static IAEStackType<?> resolveType(String typeId) {
         try {
-            if (InfinityLegacyData.ITEM.equals(typeId)) return InfinityStackTypes.ITEM_STACK_TYPE;
-            if (InfinityLegacyData.FLUID.equals(typeId)) return InfinityStackTypes.FLUID_STACK_TYPE;
+            if ("item".equals(typeId)) return InfinityStackTypes.ITEM_STACK_TYPE;
+            if ("fluid".equals(typeId)) return InfinityStackTypes.FLUID_STACK_TYPE;
             return InfinityStackTypes.byId(typeId);
         } catch (LinkageError | RuntimeException ignored) {
             return null;
         }
-    }
-
-    @Override
-    public void writeToNBT(NBTTagCompound data) {
-        final Map<UUID, NBTTagCompound> snapshot = new LinkedHashMap<>();
-        disks.forEach((uuid, disk) -> snapshot.put(uuid, disk.writeChannels()));
-        InfinityLegacyData.write(snapshot, data);
     }
 
     public void postChanges(DataStorage storage) {
@@ -605,7 +563,7 @@ public class StorageManager extends WorldSavedData {
             return channels.computeIfAbsent(type.getId(), id -> {
                 final NBTTagList raw = unresolved.get(id);
                 final DataStorage storage = new DataStorage(uuid, type);
-                storage.load(raw, false, allowExact, new LinkedHashMap<>());
+                storage.load(raw, allowExact, new LinkedHashMap<>());
                 if (raw != null) {
                     unresolved.remove(id);
                     resolvedChannel = true;
@@ -635,14 +593,5 @@ public class StorageManager extends WorldSavedData {
             return entries;
         }
 
-        NBTTagCompound writeChannels() {
-            final NBTTagCompound data = new NBTTagCompound();
-            channels.forEach((type, storage) -> {
-                final NBTTagList contents = storage.writeContents();
-                if (contents.tagCount() > 0) data.setTag(type, contents);
-            });
-            unresolved.forEach(data::setTag);
-            return data;
-        }
     }
 }
