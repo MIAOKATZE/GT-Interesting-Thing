@@ -21,6 +21,7 @@ import com.google.gson.JsonParser;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.TestRunner;
+import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 
 import betterquesting.api.utils.NBTConverter;
 
@@ -248,6 +249,7 @@ public final class BqQuestPackTest {
                 return NBTConverter.JSONtoNBT_Object(json, new NBTTagCompound(), true);
             });
         require(!prepared.isEmpty(), "missing shipped GTIT definitions");
+        QuestPackPreflight.prepareResources(index.getAsJsonArray("questLines"), prepared::get, 0x4754495400000000L);
     }
 
     private static JsonObject resource(String path) {
