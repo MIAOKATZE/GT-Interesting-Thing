@@ -661,20 +661,14 @@ public final class PocketUpgradeSwitchTest {
         if (item == null) {
             System.out.println("[NOTE] 读不到 ItemNekoDimensionPocket.java ⇒ 读点②⑦的源码腿【未验】（★不是通过）");
         } else {
-            final int tip = methodStart(item, "private static Object[] tooltipArgs(ItemStack carrier) {");
-            SimpleAssert.that(tip >= 0, "★必须按签名定位 tooltipArgs（改名/挪签名即红，不接受全文件 grep）");
-            final int tipEnd = methodEnd(item, tip);
-            SimpleAssert.that(
-                regionContainsCode(
-                    item,
-                    tip,
-                    tipEnd,
-                    "PocketUpgradeSwitches.isActive(carrier, PocketUpgradeType.CAPACITY)"),
-                "★读点② tooltip 的 20M/2G 双口径读组合谓词（关掉开关 tooltip 必须跟着回落，否则玩家第一处读数就撒谎）");
+            SimpleAssert.eq(
+                1,
+                countCodeLinesIn(item, "AuthoredTooltips.append("),
+                "The pocket must have one authored description");
             SimpleAssert.eq(
                 0,
-                countRegionCode(item, tip, tipEnd, "PocketUpgrades.hasUpgrade("),
-                "★阳性对照就位：把读点②改回 hasUpgrade ⇒ 本行立刻红");
+                countCodeLinesIn(item, "TooltipPages.expanded("),
+                "The pocket must not read a retired fold preference");
             for (final String sig : new String[] { "public boolean hasEffect(ItemStack stack) {",
                 "public boolean hasEffect(ItemStack stack, int pass) {" }) {
                 final int at = methodStart(item, sig);

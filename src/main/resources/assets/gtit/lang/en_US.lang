@@ -994,7 +994,6 @@ gtit.machine.vending.remote=A bound Neko terminal can open this machine remotely
 gtit.machine.vending.front=Front face, bottom center
 gtit.machine.vending.casing=Any casing position outside the controller
 gtit.machine.vending.slot=Replaces any one casing, at most one per machine
-gtit.machine.vending.compact=§bTrade §8· §fNeko Coins settle from the team wallet; item trades are supported.|§6Structure §8· §f5 × 4 × 2, up to §e1§f dedicated ME uplink.|§aOutput §8· §fOutput slots by default; enabled ME output sends new products to the network.|§dRemote §8· §fA bound Neko Terminal opens the trading screen remotely.
 item.neko_dimension_pocket.compact=§cCustody §8· §fStored items and essentia are lost with this pocket.
 item.reincarnation_crystal.tooltip.access=§bUse§7 · Right-click in single-player to open the rebirth panel and deposit items.
 item.reincarnation_crystal.tooltip.confirm=§cConfirming rebirth deletes this save. Opening the panel alone does not.

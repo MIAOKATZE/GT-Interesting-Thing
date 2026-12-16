@@ -20,21 +20,21 @@ Adds the Neko Vending Machine (with daily sign-in, lottery, mail, and a portable
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0–2.9.3（主测 2.9.3 / primary test: 2.9.3） |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.8（最低） / Minimum `1.0.8` ([Releases](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)) |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.9（最低） / Minimum `1.0.9` ([Releases](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)) |
 | VendingMachine | `0.4.103+`（GTNH 2.9.0–2.9.3 整包已内置 / included in GTNH 2.9.0–2.9.3） |
 
-**安装与选包 / Install & Package Selection**：在客户端与服务端的 `mods/` 目录同时放入本体普通运行包（`gtit-v<版本>.jar`）和随附的 `miaokatzecore-v1.0.8.jar`，并移除旧版 JAR。**请勿安装** `-dev.jar` 或 `-sources.jar`（仅供开发使用）。
+**安装与选包 / Install & Package Selection**：在客户端与服务端的 `mods/` 目录同时放入本体普通运行包（`gtit-v<版本>.jar`）和随附的 `miaokatzecore-v1.0.9.jar`，并移除旧版 JAR。**请勿安装** `-dev.jar` 或 `-sources.jar`（仅供开发使用）。
 
-Install both the ordinary runtime JAR (`gtit-v<version>.jar`) and the bundled `miaokatzecore-v1.0.8.jar` into `mods/` on **both client and server**, replacing any older JARs. **Do not install** `-dev.jar` or `-sources.jar` (development artifacts only).
+Install both the ordinary runtime JAR (`gtit-v<version>.jar`) and the bundled `miaokatzecore-v1.0.9.jar` into `mods/` on **both client and server**, replacing any older JARs. **Do not install** `-dev.jar` or `-sources.jar` (development artifacts only).
 
 **首次上手 / Quick Start**：
 1. 首次进入世界自动获得**新手宝箱**（右键开启），或按 `O` / 输入 `/gifts` 打开礼包中心。
 2. 用 `1 个原版售货机 + 1 枚猫猫币` 无序合成**猫猫售货机**控制器，并转换 39 个**猫猫自动售货机机械方块**（可选 1 个猫猫专用 ME 上行链路仓）搭成 `5 × 4 × 2` 多方块。
-3. 将猫猫币放入界面左侧拦截槽存入团队钱包，即可完成第一次成交；悬停物品、戒指、插件或售货机按 **`Alt+V`** 切换提示详情（左 Shift 仍可查看多方块结构，礼盒与标为「只可取出 / withdraw only」的旧元件保留原提示）。
+3. 将猫猫币放入界面左侧拦截槽存入团队钱包，即可完成第一次成交；悬停物品、戒指、插件或售货机按 **`Z`** 切换提示详情（左 Shift 仍可查看多方块结构，礼盒与标为「只可取出 / withdraw only」的旧元件保留原提示）。
 
 1. Open your first-login **Starter Gift** (right-click), or press `O` / run `/gifts` to open the Gift Center.
 2. Shapeless-craft the **Neko Vending Machine** controller (`1 Vending Machine + 1 Neko Coin`) and convert 39 **Neko Vending Machine Casings** (optionally replacing 1 with a dedicated Neko ME Uplink Hatch) into a `5 × 4 × 2` multiblock.
-3. Place Neko Coins into the coin intercept slot to deposit them into your team wallet and complete your first trade. Hover items, rings, upgrades, or the vending controller and press **`Alt+V`** (configurable) to toggle tooltip detail levels (hold Left Shift on the vending controller for structure info; gift boxes and `(withdraw only)` legacy cells keep their original tooltips).
+3. Place Neko Coins into the coin intercept slot to deposit them into your team wallet and complete your first trade. Hover items, rings, upgrades, or the vending controller and press **`Z`** (configurable) to toggle tooltip detail levels (hold Left Shift on the vending controller for structure info; gift boxes and `(withdraw only)` legacy cells keep their original tooltips).
 
 > [!NOTE]
 > This is an unofficial mod. Please avoid discussing this mod in official GTNH forums.
@@ -44,7 +44,7 @@ Install both the ordinary runtime JAR (`gtit-v<version>.jar`) and the bundled `m
 
 | GTNH | GTIT 版本范围 / Version range | 下载 / Download |
 | --- | --- | --- |
-| 2.9.0–2.9.3（主测 2.9.3） / 2.9.0–2.9.3 (primary test: 2.9.3) | 2.1.0 ~ + | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)（含 `gtit-v*.jar` 与随附 `miaokatzecore-v1.0.8.jar`） |
+| 2.9.0–2.9.3（主测 2.9.3） / 2.9.0–2.9.3 (primary test: 2.9.3) | 2.1.0 ~ + | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)（含 `gtit-v*.jar` 与随附 `miaokatzecore-v1.0.9.jar`） |
 | 2.9.0 RC-1 / RC-2（历史版本 / Legacy） | 2.0.0 ~ 2.0.23 | [v2.0.23](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v2.0.23) |
 | 2.9.0 beta-1 / beta-2 / beta-3（历史版本 / Legacy） | 1.9.3 | [v1.9.3](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v1.9.3) |
 | 2.8.4（历史版本 / Legacy） | 0.1.1 | [v0.1.1](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v0.1.1) |

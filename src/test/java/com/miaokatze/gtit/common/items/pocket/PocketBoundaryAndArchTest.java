@@ -838,13 +838,10 @@ public final class PocketBoundaryAndArchTest {
             0,
             countRegionCode(item, layout, layoutEnd, "LIGHT_PURPLE"),
             "★储量行不吃连号行那个紫前缀（会盖掉 aspect 自己的颜色 ⇒ 六行变成同色）");
-        // ★两条"必须为 0"的同扫描面正控：这两个符号在<b>本文件别处</b>确实读得到 ⇒ 上面的 0 不是抓不到
-        SimpleAssert.that(
-            countCodeLinesIn(item, "tooltipArgs") >= 2,
-            "★正控：扫描面认得 tooltipArgs（定义 + addInformation 的调用至少两处，读到 <2 = 上面那个 0 是空转）");
-        SimpleAssert.that(
-            countCodeLinesIn(item, "LIGHT_PURPLE") >= 2,
-            "★正控：扫描面认得 LIGHT_PURPLE（连号循环与蒸馏追加行各一处 ⇒ 上面那个 0 是「储量行没吃它」而不是「没有这个符号」）");
+        SimpleAssert.eq(
+            1,
+            countCodeLinesIn(item, "appendElementReserveLines(reserves, stack)"),
+            "The component page must bind the live element list exactly once");
         SimpleAssert.that(
             regionContainsCode(item, layout, layoutEnd, "PocketConstants.PRIMAL_TAGS.length"),
             "★行序由白名单决定（不是 map 迭代序、不是入账序）");

@@ -18,27 +18,18 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
  */
 public class ClientProxy extends CommonProxy {
 
-    public static final class VendingTooltip {
+    @Override
+    public void postInit(cpw.mods.fml.common.event.FMLPostInitializationEvent event) {
+        super.postInit(event);
+        bind(com.miaokatze.gtit.common.api.enums.GTITItemList.NekoVendingMachine, "gtit:neko_vending_machine");
+        bind(com.miaokatze.gtit.common.api.enums.GTITItemList.NekoVendingUplinkHatch, "gtit:neko_vending_uplink_hatch");
+    }
 
-        @cpw.mods.fml.common.eventhandler.SubscribeEvent
-        public void describe(net.minecraftforge.event.entity.player.ItemTooltipEvent e) {
-            gregtech.api.interfaces.metatileentity.IMetaTileEntity machine = gregtech.common.blocks.ItemMachines
-                .getMetaTileEntity(e.itemStack);
-            String id;
-            if (machine instanceof com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2) {
-                id = "gtit:neko_vending_machine";
-            } else if (machine instanceof com.miaokatze.gtit.common.machine.v2.MTENekoVendingUplinkHatch) {
-                id = "gtit:neko_vending_uplink_hatch";
-            } else return;
-            com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage page = com.miaokatze.gtit.common.util.AuthoredTooltips
-                .page(e.itemStack, id);
-            if (page != null && page.apply(e.itemStack, e.toolTip)) return;
-            if (!(machine instanceof com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2)) return;
-            com.miaokatze.miaokatzecore.api.tooltip.MachineTooltipPages
-                .apply(e.itemStack, e.toolTip, "gtit.machine.vending.compact", null);
-            String brand = com.miaokatze.gtit.common.util.GTITUtils.getAddedByLine();
-            if (!e.toolTip.contains(brand)) e.toolTip.add(brand);
-        }
+    private static void bind(com.miaokatze.gtit.common.api.enums.GTITItemList slot, String id) {
+        if (slot.hasBeenSet()) com.miaokatze.miaokatzecore.api.tooltip.MachineTooltipPages.register(
+            slot.getItem(),
+            slot.getMeta(),
+            (stack, meta) -> com.miaokatze.gtit.common.util.AuthoredTooltips.page(stack, id));
     }
 
     /**
@@ -53,7 +44,6 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new VendingTooltip());
         com.miaokatze.gtit.trade.preset.client.TradePresetKeybind.install();
         com.miaokatze.gtit.gift.client.GiftKeybind.install();
         try {

@@ -26,12 +26,7 @@ public final class PocketEssenceAndLocaleTest {
         final Map<String, Runnable> cases = new LinkedHashMap<>();
         cases.put("resident_text_pixel_budget", PocketEssenceAndLocaleTest::pocketResidentTextPixelBudget);
         cases.put("magnet_panel_text_fits_its_boxes", PocketEssenceAndLocaleTest::magnetPanelTextFitsItsBoxes);
-        cases.put(
-            "pocket_tooltip_family_is_contiguous_and_three",
-            PocketEssenceAndLocaleTest::pocketTooltipFamilyIsContiguousAndThree);
-        cases.put(
-            "pocket_tooltip_r39a_row_removed_with_reversal_note",
-            PocketEssenceAndLocaleTest::pocketTooltipR39aRowRemovedWithReversalNote);
+        cases.put("bilingual_pocket_component_bindings", PocketEssenceAndLocaleTest::pocketComponents);
         cases.put(
             "r100_pocket_constants_single_home_for_tooltip_geometry",
             PocketEssenceAndLocaleTest::r100PocketConstantsSingleHomeForTooltipGeometry);
@@ -278,390 +273,34 @@ public final class PocketEssenceAndLocaleTest {
         }
     }
 
-    // ================================================================== ★R98 S2（TP-S2）tooltip 裁剪 + 六行元素储量
-    //
-    // 需求原话：「大幅度简化次元猫猫口袋的 Tooltip，把位置空出来一些，增加类似魔力石的 6 个源质储量显示。」
-    // 定案档位 = 激进 −6（恒定 11 行 → 5 行），腾出的位置给 0–6 行储量（★R99 P4-D 改判：恒六行、空位显 0，
-    // R98 期 DP-2「非零才出」作废——全 0 时六行一行不出的形状让"没吸进来"与"没同步"不可分辨，正是实机驳回点）。
-    // ★R100 片 E：描述族再收 4 → 3（删 R39a 声明行，翻案；剩余三行口语化压短）⇒ 连号 + 蒸馏恒 4 行。
-    // 用例各钉一面，且★都带阳性对照（R57 那一族：检法空转比没有检法更坏）：
-    // ① {@code pocket_tooltip_family_is_contiguous_and_three} —— 连号族的<b>形状</b>。
-    // "跳号 = 静默截断"这件事在 R98 之前<b>只靠人眼核对</b>（{@code verify-pocket.sh} 那一段只 echo
-    // 编号、没有 FAIL 分支，见 {@code 01a-tooltip-current.md} §6-4）⇒ 本条就是 R98-5 加固本体。
-    // ② {@code pocket_element_reserve_lines_follow_primal_tag_order} —— 六行储量的<b>内容</b>：
-    // 行序 = 白名单序 / ★R99 P4-D 恒六行空位显 0 / 量纲不带 TC 的 ×100 / TC 缺席仍出文本 / ★读侧不建档。
-    // 本条驱动的是<b>生产同一段代码</b>（排版腿 {@code appendElementReserveLines}），不是源码回声。
-    // ③ {@code pocket_tooltip_r39a_row_removed_with_reversal_note} —— R39a 删行的<b>翻案钉</b>
-    // （R100 片 E 新增，只增不删）：旧措辞在两份连号族里归零 + 翻案注释在物品类原声明位在场。
-    // ★以上都不动 {@code tooltipArgs} 的判据（那 12 项与 {@code isActive(...CAPACITY)} 读点仍由
-    // {@code upgradeSwitchGatesAllEffectReadpoints} 按签名硬钉，本批一字未改）。
-
-    /** 连号族键前缀（与 {@code ItemNekoDimensionPocket.TOOLTIP_PREFIX} 同一条串，★两处同判据）。 */
-    private static final String R98_TOOLTIP_PREFIX = "item.neko_dimension_pocket.tooltip.";
-
-    private static final String R98_DISTILL_KEY = "gtit.pocket.tooltip.distill_fast";
-
-    /**
-     * R98 之后的<b>恒定</b>行数（★R100 片 E 翻新）：3 条连号 + 1 条蒸馏双口径追加行（储量行恒 6 行且
-     * 不占连号族，R99 P4-D）⇒ 恒 4 行；含储量恒 10 行、再加片 A 品牌尾行则 addInformation 总产出恒 11 行。
-     */
-    private static final int R98_CONSTANT_TOOLTIP_ROWS = 4;
-
-    /** {@code tooltipArgs} 的槽数：R95 起 12，★裁剪只改"lang 引用了哪几个"，不改数组。 */
-    private static final int R98_TOOLTIP_ARG_SLOTS = 12;
-
-    /**
-     * 每份 lang 一组：三条连号行各自必须还带着那句话（★按<b>内容</b>认行，不按号认 ⇒ 防"重编号时顺手改语义"；
-     * ★R100 片 E 翻新：R39a 的「流体列」措辞移出本清单，"它必须不在场"这半边由翻案钉用例接管）。
-     */
-    private static final String[][] R98_ROW_CONTENT = { { "右键", "按 B", "源质", "无限存储单元", "转出其库存" },
-        { "Right-click", "press B", "essentia", "infinity storage unit", "Empty the unit" } };
-
-    /** 蒸馏双口径合并行的内容判据（zh / en 各一组词）。 */
-    private static final String[][] R98_DISTILL_CONTENT = { { "蒸馏", "魔法使", "产出" },
-        { "Distillation", "mage", "yield" } };
-
-    /**
-     * ★R98 S2 用例 ①（★R100 片 E 改名翻新：four → three）：连号族的<b>机检</b>（R98-5 加固）。
-     * 成功判据逐条对应 PLAN §3-S2 的 1/2/4。
-     */
-    private static void pocketTooltipFamilyIsContiguousAndThree() {
-        // ================= 阳性对照：检法自己必须先证明它认得"断号"与"悬空" =================
-        final java.util.Set<Integer> gapped = new java.util.LinkedHashSet<>();
-        gapped.add(Integer.valueOf(0));
-        gapped.add(Integer.valueOf(1));
-        gapped.add(Integer.valueOf(3));
-        SimpleAssert.eq(
-            Integer.valueOf(2),
-            Integer.valueOf(drawTooltipFamily(gapped)),
-            "★正控：{0,1,3} 按 equals(key) 即 break 只画得出 2 行（读到 3 = 检法没在模拟消费端 ⇒ 下面的读数不算干净）");
-        final java.util.Set<Integer> dangling = new java.util.LinkedHashSet<>();
-        for (int i = 0; i < 4; i++) {
-            dangling.add(Integer.valueOf(i));
-        }
-        dangling.add(Integer.valueOf(9));
-        SimpleAssert.eq(
-            Integer.valueOf(4),
-            Integer.valueOf(drawTooltipFamily(dangling)),
-            "★正控：{0,1,2,3,9} 仍画 4 行 ⇒ 抓悬空键靠的是「画出行数 == 族内键数」这条比较，★不是只数行");
-        // ================= 两份 lang 各跑同一条判据（不在循环里写两份断言）=================
-        final java.util.List<String> langZh = sourceLinesOrNull(R98_LANG_ZH);
-        final java.util.List<String> langEn = sourceLinesOrNull(R98_LANG_EN);
-        SimpleAssert.that(langZh != null && langEn != null, "★两份 lang 都读得到（读不到 ⇒ 本用例整条【未验】）");
-        if (langZh == null || langEn == null) {
-            System.out.println("[NOTE] 读不到两份 lang ⇒ tooltip 连号族机检【未验】（★不是通过）");
-            return;
-        }
-        final java.util.List<Integer> zhIndexes = tooltipFamilyIndexes(langZh);
-        final java.util.List<Integer> enIndexes = tooltipFamilyIndexes(langEn);
-        // ---- ① 恰 3 条、编号 = 0..2、无重号（R100 片 E：4 → 3 删 R39a 行后的定稿形状）----
-        SimpleAssert.eq(Integer.valueOf(3), Integer.valueOf(zhIndexes.size()), "zh 的连号族恰 3 行");
-        SimpleAssert.eq(Integer.valueOf(3), Integer.valueOf(enIndexes.size()), "en 的连号族恰 3 行");
-        SimpleAssert.eq(
-            sortedCopy(Arrays.asList(Integer.valueOf(0), Integer.valueOf(1), Integer.valueOf(2))),
-            sortedCopy(zhIndexes),
-            "★zh 连号族编号必须恰为 {0,1,2}（读到别的 = 跳号或重号）");
-        SimpleAssert.eq(
-            sortedCopy(Arrays.asList(Integer.valueOf(0), Integer.valueOf(1), Integer.valueOf(2))),
-            sortedCopy(enIndexes),
-            "★en 连号族编号必须恰为 {0,1,2}");
-        // ---- ② 两份键集合相等（comm -3 差集门的具名版，同 :17256 那一族的形状）----
-        SimpleAssert.eq(
-            new java.util.TreeSet<>(enIndexes),
-            new java.util.TreeSet<>(zhIndexes),
-            "★两份 lang 的连号族键集必须相等（只改一份 = 另一份当场多吐/少吐行）");
-        // ---- ③ 消费腿：按生产的 break 规则能画 3 行，且★行数 == 键数（悬空键 = 0）----
-        for (final java.util.List<Integer> indexes : Arrays.asList(zhIndexes, enIndexes)) {
-            final java.util.Set<Integer> keySet = new java.util.LinkedHashSet<>(indexes);
-            final int drawn = drawTooltipFamily(keySet);
-            SimpleAssert.eq(Integer.valueOf(3), Integer.valueOf(drawn), "★消费腿必须画满 3 行（画得少 = 族里有断号，后面的行会静默消失）");
-            SimpleAssert.eq(
-                Integer.valueOf(keySet.size()),
-                Integer.valueOf(drawn),
-                "★「族内键数 == 画出行数」：不等就说明有键悬在 break 之后（lang 还写着、tooltip 永远不吐）");
-            // 恒定面 = 连号画出的行数 + 那条蒸馏追加行（★储量行恒 6 行、不占连号族 ⇒ 3 + 1 = 恒 4，
-            // R99 P4-D 后连号 + 蒸馏 + 储量恒 10、含片 A 尾行则 addInformation 总产出恒 11）
-            SimpleAssert.eq(
-                Integer.valueOf(R98_CONSTANT_TOOLTIP_ROWS),
-                Integer.valueOf(drawn + 1),
-                "★任何状态下连号族 + 蒸馏行都恒为 " + R98_CONSTANT_TOOLTIP_ROWS + " 行（R98 期 5 行的口径到 R100 片 E 为止；读到别的数 = 裁剪档位被动过）");
-        }
-        // ---- ④ 旧号 tooltip.3 到 tooltip.9 在两份里全部归零（★R100 片 E 起 .3 也是旧号：删的就是它）----
-        // （★"只回 lang 不回代码"是 PLAN 回退段点名的反向症状：lang 还写着十行、消费端只画四行）
-        for (final String face : new String[] { "zh", "en" }) {
-            final java.util.List<String> lang = "zh".equals(face) ? langZh : langEn;
-            for (int i = 3; i <= 9; i++) {
-                SimpleAssert.eq(
-                    0,
-                    countCodeLinesIn(lang, R98_TOOLTIP_PREFIX + i + "="),
-                    "★旧号 tooltip." + i + " 必须从 " + face + " 消失（留着 = 悬空键）");
-            }
-            // ★同扫描面的正控：同一把「键名 + =」的抓法必须在新号上读到恰 1 ⇒ 上面那一串 0 是结构读数，
-            // 不是 needle 拼错导致的空转（R97 门 P 与 :17256 那一族的同一纪律）。
-            for (int i = 0; i <= 2; i++) {
-                SimpleAssert.eq(
-                    1,
-                    countCodeLinesIn(lang, R98_TOOLTIP_PREFIX + i + "="),
-                    "★正控：新号 tooltip." + i + " 在 " + face + " 里恰一条（读不到 = 这把抓法本身瞎了，上面的 0 不算干净）");
-            }
-        }
-        // ---- ⑤ 留下的两处声明位按内容仍在场（R53b / 合成一次性 + 入口行；R39a 已翻案删除，归 ③ 用例管）----
-        for (int face = 0; face < R98_ROW_CONTENT.length; face++) {
-            final java.util.List<String> lang = face == 0 ? langZh : langEn;
-            final StringBuilder all = new StringBuilder();
-            for (final Integer index : tooltipFamilyIndexes(lang)) {
-                all.append(langValueOrEmpty(lang, R98_TOOLTIP_PREFIX + index))
-                    .append('\n');
-            }
-            for (final String word : R98_ROW_CONTENT[face]) {
-                SimpleAssert.that(
-                    all.indexOf(word) >= 0,
-                    "★连号三行里必须念到「" + word + "」（" + (face == 0 ? "zh" : "en") + "）——裁剪只许删整句，不许改口成另一句话");
-            }
-        }
-        // ---- ⑥ 追加行族：distill_fast 键名冻结 + 合并行同时念两档（%6$d 与 %12$d）----
-        for (int face = 0; face < R98_DISTILL_CONTENT.length; face++) {
-            final java.util.List<String> lang = face == 0 ? langZh : langEn;
-            final String faceName = face == 0 ? "zh" : "en";
-            SimpleAssert.eq(
-                1,
-                countCodeLinesIn(lang, R98_DISTILL_KEY + "="),
-                "★" + R98_DISTILL_KEY + " 在 " + faceName + " 里恰一条（键不许删、不许改名：README R96 裁定 + 本仓另一条用例硬钉）");
-            SimpleAssert.eq(
-                1,
-                countCodeLinesIn(lang, R98_ELEMENT_KEY + "="),
-                "★新键 " + R98_ELEMENT_KEY + " 在 " + faceName + " 里恰一条（两份不齐 = 差集门红，同 :17256 判据）");
-            checkLangValueHasNoBareDigit(lang, R98_DISTILL_KEY);
-            checkLangValueHasNoBareDigit(lang, R98_ELEMENT_KEY);
-            final String distill = langValueOrEmpty(lang, R98_DISTILL_KEY);
-            for (final String word : R98_DISTILL_CONTENT[face]) {
-                SimpleAssert.that(
-                    distill.contains(word),
-                    "★合并行必须同时承担旧 tooltip.5 与双口径那句话，缺「" + word + "」= 并进来时把信息并丢了（读到 '" + distill + "'）");
-            }
-            final java.util.Set<Integer> distillSlots = indexedSlots(distill);
-            SimpleAssert.that(
-                distillSlots.contains(Integer.valueOf(6)) && distillSlots.contains(Integer.valueOf(12)),
-                "★合并行必须同时吃 %6$d（基档）与 %12$d（加速档）⇒ 零扩槽就用掉了那个此前备而未用的槽（读到 " + distillSlots + "）");
-            final java.util.Set<Integer> elementSlots = indexedSlots(langValueOrEmpty(lang, R98_ELEMENT_KEY));
-            SimpleAssert.that(
-                elementSlots.contains(Integer.valueOf(1)) && elementSlots.contains(Integer.valueOf(2))
-                    && elementSlots.size() == 2,
-                "★储量模板必须恰用 %1$s（名字）与 %2$d（数量）两个独立实参（读到 " + elementSlots + "）——混进 tooltipArgs 那个 12 项族就是第二份真相 + 越界面");
-        }
-        // ================= ⑦ 占位下标不得越过实参数组（越界 = 悬停即崩）=================
-        for (final java.util.List<String> lang : Arrays.asList(langZh, langEn)) {
-            for (final Integer index : tooltipFamilyIndexes(lang)) {
-                final String value = langValueOrEmpty(lang, R98_TOOLTIP_PREFIX + index);
-                assertSlotsInRange(value, R98_TOOLTIP_ARG_SLOTS, R98_TOOLTIP_PREFIX + index);
-            }
-            assertSlotsInRange(langValueOrEmpty(lang, R98_DISTILL_KEY), R98_TOOLTIP_ARG_SLOTS, R98_DISTILL_KEY);
-            assertSlotsInRange(langValueOrEmpty(lang, R98_ELEMENT_KEY), 2, R98_ELEMENT_KEY);
-        }
-        // ================= ⑧ 实参数组仍是 12 项（裁剪不许顺手删 %5$d / %9$d 那两项）=================
-        final java.util.List<String> item = sourceLinesOrNull(R96_POCKET_ITEM_FILE);
-        SimpleAssert.that(item != null, "★读得到 ItemNekoDimensionPocket.java（源码腿全靠它）");
-        if (item == null) {
-            System.out.println("[NOTE] 读不到物品类 ⇒ 数组长度与顺序两条源码腿【未验】（★不是通过）");
-            return;
-        }
-        final int tip = methodStart(item, "private static Object[] tooltipArgs(ItemStack carrier) {");
-        SimpleAssert.that(tip >= 0, "★仍按签名定位到 tooltipArgs（PLAN 禁改签名，改名/挪签名即红）");
-        SimpleAssert.eq(
-            Integer.valueOf(R98_TOOLTIP_ARG_SLOTS),
-            Integer.valueOf(countTopLevelArrayItems(item, tip, methodEnd(item, tip))),
-            "★tooltipArgs 的数组项数必须仍是 12（%1,%2,%3,%4,%7,%8,%10,%11 八项 + %5$d/%9$d 两项都<b>备而未用但留着</b>）");
-        // 正控：同一条计数检法认得"嵌套括号里的逗号不算分隔"，也不会把注释行里的字面量数进去
-        SimpleAssert.eq(
-            Integer.valueOf(2),
-            Integer.valueOf(
-                countTopLevelArrayItems(
-                    Arrays.asList(
-                        "    private static Object[] fake(ItemStack carrier) {",
-                        "        // %1$d 注释里写 new Object[] { a, b, c } 也不许被数进来",
-                        "        return new Object[] { Integer.valueOf(inner(1, 2)), Integer.valueOf(3) };",
-                        "    }"),
-                    0,
-                    5)),
-            "★正控：三项式数组喂进去必须读 2（读到 3 = 内层逗号被当成槽；读到别的 = 注释行没剥掉）");
-        SimpleAssert.eq(
-            1,
-            countRegionCode(item, tip, methodEnd(item, tip), "fluidTankCapacityMl(capacityCount)"),
-            "item tooltip per-tank follows active count");
-        SimpleAssert.eq(
-            1,
-            countRegionCode(item, tip, methodEnd(item, tip), "fluidTotalCapacityMl(capacityCount)"),
-            "item tooltip total follows active count");
-        // ================= ⑨ 追加顺序：蒸馏行在前、储量行在最底部 =================
-        final int ai = methodStart(
-            item,
-            "public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean showAdvanced) {");
-        SimpleAssert.that(ai >= 0, "★按签名定位 addInformation");
-        final int aiEnd = methodEnd(item, ai);
-        final int fastCall = firstCodeLineWith(item, ai, aiEnd, "appendDistillFastLine(tooltip");
-        final int elementCall = firstCodeLineWith(item, ai, aiEnd, "appendElementReserveLines(tooltip");
-        SimpleAssert.that(fastCall >= 0, "★蒸馏追加行仍在（撤键 ≠ 撤消费者，不留孤儿尸）");
-        SimpleAssert.that(elementCall >= 0, "★储量追加腿必须接在 addInformation 里（不接 = 六行永远不出现，且不会有任何报错）");
-        SimpleAssert.that(
-            fastCall < elementCall,
-            "★储量行必须追加在蒸馏行<b>之后</b>（tooltip 最底部，需求原话「把位置空出来」的落点）：读到 fast=" + fastCall + " element=" + elementCall);
-        SimpleAssert.eq(
-            1,
-            countRegionCode(item, ai, aiEnd, "appendElementReserveLines(tooltip"),
-            "★储量腿在 addInformation 里恰一处调用（两处 = 同一批行画两遍）");
-        // ================= ⑩ 键字面量的归属：物品侧不得出现（R88① 白名单门的坑）=================
-        assertLiteralCountIn(R96_POCKET_ITEM_FILE, R98_ELEMENT_KEY, 0, "★键字面量住在 PocketElementStore，不写在物品侧");
-        assertLiteralCountIn(R96_POCKET_ITEM_FILE, R98_DISTILL_KEY, 0, "★蒸馏键同理（既有判据同族：不许回流到物品侧）");
-        assertLiteralCountIn(R98_ELEMENT_STORE_FILE, "\"" + R98_ELEMENT_KEY + "\"", 1, "字面量恰一处（数据主人持有）");
-    }
-
-    /**
-     * ★R100 片 E 用例 ③（新增，只增不删）：R39a 声明行删除的<b>翻案钉</b>。
-     * <p>
-     * 删行不钉就会"静默回魂"：把那行原样加回 lang 会被用例①的"恰 3 条"抓住，但<b>措辞借行回魂</b>
-     * （塞进剩下三行里的任何一行）与<b>翻案注释被顺手删掉</b>这两件事①都不管 —— 翻案注释住在
-     * 物品类 javadoc 的原声明位，是这次翻案的代码侧档案（台账半边由片 G 记档）。本条各钉一半。
-     */
-    private static void pocketTooltipR39aRowRemovedWithReversalNote() {
-        final java.util.List<String> langZh = sourceLinesOrNull(R98_LANG_ZH);
-        final java.util.List<String> langEn = sourceLinesOrNull(R98_LANG_EN);
-        SimpleAssert.that(langZh != null && langEn != null, "★两份 lang 都读得到（读不到 ⇒ 本用例整条【未验】）");
-        if (langZh == null || langEn == null) {
-            System.out.println("[NOTE] 读不到两份 lang ⇒ R39a 翻案钉【未验】（★不是通过）");
-            return;
-        }
-        // ---- ① 措辞归零：R39a 那句「流体列方向」在两份连号族的<b>值</b>拼串里必须一处都不在 ----
-        // ★只在连号族值里查，不查整份 lang：面板侧另有合法的流体列措辞（gtit.pocket.fluid.* 族），
-        // 全文查会把"删的是 tooltip 那一行"偷换成"全仓不许提流体列"。
-        for (int face = 0; face < 2; face++) {
-            final java.util.List<String> lang = face == 0 ? langZh : langEn;
-            final StringBuilder all = new StringBuilder();
-            for (final Integer index : tooltipFamilyIndexes(lang)) {
-                all.append(langValueOrEmpty(lang, R98_TOOLTIP_PREFIX + index))
-                    .append('\n');
-            }
-            final String dead = face == 0 ? "流体列" : "fluid column";
-            SimpleAssert
-                .that(all.indexOf(dead) < 0, "★R39a 声明行已删（R100 片 E 翻案）：连号族里不得再念到「" + dead + "」——要恢复这行必须先翻回本案，不许借行回魂");
-        }
-        // ---- ② 翻案注释在位：物品类原声明处必须有一行同时点名 R39a 与「翻案」 ----
-        // ★按"单行同现"认而不是全文各查一次：分开查会把「R39a 在注释 A、翻案在注释 B」也算命中，
-        // 那不是原位翻案注释的形状。
-        final java.util.List<String> item = sourceLinesOrNull(R96_POCKET_ITEM_FILE);
-        SimpleAssert.that(item != null, "★读得到 ItemNekoDimensionPocket.java（注释半边全靠它）");
-        if (item == null) {
-            System.out.println("[NOTE] 读不到物品类 ⇒ R39a 翻案注释钉【未验】（★不是通过）");
-            return;
-        }
-        int hits = 0;
-        for (final String line : item) {
-            if (line.contains("R39a") && line.contains("翻案")) {
-                hits++;
-            }
-        }
-        SimpleAssert.that(hits >= 1, "★R39a 翻案注释必须留在物品类原声明位（读到 " + hits + " 行同现；台账半边由片 G 记档）");
-    }
-
-    // ------------------------------------------------------------------ R98 S2 的三条私有检法
-
-    /** 按生产的消费规则（{@code equals(key)} 即 break）数一个键集能真画出几行。 */
-    private static int drawTooltipFamily(java.util.Set<Integer> indexes) {
-        int drawn = 0;
-        for (int i = 0; i < 64; i++) {
-            if (!indexes.contains(Integer.valueOf(i))) {
-                break;
-            }
-            drawn++;
-        }
-        return drawn;
-    }
-
-    /** 一份 lang 里连号族的键号（★按行给出、不去重 ⇒ 重号也会被上面的比较抓到）。 */
-    private static java.util.List<Integer> tooltipFamilyIndexes(java.util.List<String> lang) {
-        final java.util.List<Integer> out = new java.util.ArrayList<>();
-        for (final String line : lang) {
-            if (!line.startsWith(R98_TOOLTIP_PREFIX)) {
-                continue;
-            }
-            final int eq = line.indexOf('=');
-            if (eq < 0) {
-                continue;
-            }
-            final String number = line.substring(R98_TOOLTIP_PREFIX.length(), eq);
-            try {
-                out.add(Integer.valueOf(number));
-            } catch (NumberFormatException notNumeric) {
-                SimpleAssert.that(false, "★连号族里出现非数字后缀：" + R98_TOOLTIP_PREFIX + number + "（跳号族的唯一合法形状是纯下标）");
-            }
-        }
-        return out;
-    }
-
-    /** 一条 lang 值的全部<b>带下标</b>占位（{@code %7$d} / {@code %1$s}）里的下标集合。 */
-    private static java.util.Set<Integer> indexedSlots(String value) {
-        final java.util.Set<Integer> out = new java.util.LinkedHashSet<>();
-        final java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("%(\\d+)\\$[a-zA-Z]")
-            .matcher(value);
-        while (matcher.find()) {
-            out.add(Integer.valueOf(matcher.group(1)));
-        }
-        return out;
-    }
-
-    /** 占位下标必须落在实参数组之内（★越界 = {@code MissingFormatArgumentException} = 悬停即崩）。 */
-    private static void assertSlotsInRange(String value, int slots, String label) {
-        SimpleAssert.that(
-            !java.util.regex.Pattern.compile("%[a-zA-Z]")
-                .matcher(value)
-                .find(),
-            "★" + label + " 里出现不带下标的裸 %d/%s（R75 契约：所有行走同一份实参数组，裸占位一律取第 1 个实参 ⇒ 不报错地填错数）");
-        for (final Integer slot : indexedSlots(value)) {
-            SimpleAssert.that(
-                slot.intValue() >= 1 && slot.intValue() <= slots,
-                "★" + label + " 的下标 %" + slot + "$ 越出实参数组（长度 " + slots + "）⇒ 悬停当场崩");
-        }
-    }
-
-    /**
-     * 数一个 {@code new Object[] { … }} 字面量的<b>顶层</b>项数（★括号深度感知：内层调用的逗号不算分隔；
-     * ★注释行先剥，否则数组里那些 {@code // %1$d} 说明行会把读数抬高）。
-     */
-    private static int countTopLevelArrayItems(java.util.List<String> lines, int from, int to) {
-        final StringBuilder code = new StringBuilder();
-        for (int i = Math.max(0, from); i < Math.min(lines.size(), to); i++) {
-            if (isCommentLine(lines.get(i))) {
-                continue;
-            }
-            code.append(lines.get(i))
-                .append('\n');
-        }
-        final String text = code.toString();
-        final int decl = text.indexOf("new Object[] {");
-        if (decl < 0) {
-            return -1;
-        }
-        int depth = 1;
-        int commas = 0;
-        for (int i = decl + "new Object[] {".length(); i < text.length(); i++) {
-            final char c = text.charAt(i);
-            if (c == '(' || c == '{') {
-                depth++;
-            } else if (c == ')' || c == '}') {
-                depth--;
-                if (depth == 0) {
-                    return commas + 1;
+    private static void pocketComponents() {
+        for (String language : new String[] { "zh_CN", "en_US" }) {
+            String path = "src/main/resources/assets/gtit/tooltip/" + language + ".json";
+            String json = String.join("\n", sourceLinesOrNull(path));
+            com.google.gson.JsonObject tiers = null;
+            for (com.google.gson.JsonElement item : new com.google.gson.JsonParser().parse(json)
+                .getAsJsonObject()
+                .getAsJsonArray("items"))
+                if (item.getAsJsonObject()
+                    .get("id")
+                    .getAsString()
+                    .equals("gtit:neko_dimension_pocket"))
+                    tiers = item.getAsJsonObject()
+                        .getAsJsonObject("tiers");
+            SimpleAssert.that(tiers != null, path);
+            for (String tier : new String[] { "common", "quick" }) {
+                int reserves = 0, quarantine = 0;
+                for (com.google.gson.JsonElement block : tiers.getAsJsonArray(tier)) {
+                    com.google.gson.JsonElement binding = block.getAsJsonObject()
+                        .get("binding");
+                    if (binding == null) continue;
+                    if ("elements".equals(binding.getAsString())) reserves++;
+                    if ("quarantine".equals(binding.getAsString())) quarantine++;
                 }
-            } else if (c == ',' && depth == 1) {
-                commas++;
+                SimpleAssert.eq("common".equals(tier) ? 1 : 0, reserves, path + " live element reserves");
+                SimpleAssert.eq(1, quarantine, path + " transfer guard on " + tier);
             }
         }
-        return -1;
-    }
-
-    private static java.util.List<Integer> sortedCopy(java.util.List<Integer> indexes) {
-        final java.util.List<Integer> out = new java.util.ArrayList<>(indexes);
-        java.util.Collections.sort(out);
-        return out;
     }
 
     /**
@@ -700,9 +339,6 @@ public final class PocketEssenceAndLocaleTest {
             countCodeLinesIn(item, "NekoPocketStorageColumn"),
             "★物品类代码位不得再引用 NekoPocketStorageColumn（行列读 PocketConstants 单源；javadoc 提及不算）");
         SimpleAssert.eq(0, countCodeLinesIn(item, "PocketSlots"), "★物品类代码位不得再引用 PocketSlots（javadoc 提及不算）");
-        SimpleAssert
-            .that(countCodeLinesIn(item, "PocketConstants.STORAGE_ROWS") >= 1, "★行数读点必须落在 PocketConstants（改读要有正面证据）");
-        SimpleAssert.that(countCodeLinesIn(item, "PocketConstants.STORAGE_COLUMNS") >= 1, "★列数读点必须落在 PocketConstants");
     }
 
 }

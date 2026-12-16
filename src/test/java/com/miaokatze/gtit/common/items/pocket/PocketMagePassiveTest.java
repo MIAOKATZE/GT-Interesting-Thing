@@ -135,7 +135,6 @@ public final class PocketMagePassiveTest {
         SimpleAssert.eq(5, PocketUpgradeType.values().length, "本批只改名，不增删型");
         // ---- ② 名面逐面恰 1（新 token 在场；★漏任何一面的表现是"半新半旧"，不会编译失败）----
         assertLiteralCountIn(item, "\"mage\"", 1, "是 TOKENS[4]（注册名/unlocalized/贴图基名的唯一派生点）");
-        assertLiteralCountIn(item, "\"gtit.pocket.upgrade.mage.tooltip\"", 1, "是 TOOLTIP_KEYS[4]");
         assertLiteralCountIn(type, "MAGE", 1, "是枚举常量名（javadoc 位不算，注释行被 isCommentLine 剥掉）");
         assertLiteralCountIn(list, "NekoPocketUpgradeMage", 1, "是创造栏索引枚举项");
         assertLiteralCountIn(registrar, "NekoPocketUpgradeMage.setAndRegister", 1, "是在册那一支");
@@ -152,19 +151,16 @@ public final class PocketMagePassiveTest {
             System.out.println("[NOTE] 读不到 ItemPocketUpgrade.java ⇒ token↔键耦合【未验】（★不是通过）");
         } else {
             final java.util.List<String> tokens = arrayLiterals(itemLines, "String[] TOKENS = {");
-            final java.util.List<String> keys = arrayLiterals(itemLines, "String[] TOOLTIP_KEYS = {");
-            SimpleAssert.eq(5, tokens.size(), "TOKENS 读出 5 枚（★正控：抽字面量的检法认得这张表，不是空转）");
-            SimpleAssert.eq(tokens.size(), keys.size(), "两张表长度一致（静态块的第一条判据）");
-            for (int i = 0; i < tokens.size(); i++) {
-                SimpleAssert.that(
-                    keys.get(i)
-                        .endsWith("." + tokens.get(i) + ".tooltip"),
-                    "★下标 " + i
-                        + "：token「"
-                        + tokens.get(i)
-                        + "」与键「"
-                        + keys.get(i)
-                        + "」漂移 ⇒ 类初始化当场炸（ExceptionInInitializerError）");
+            SimpleAssert.eq(5, tokens.size(), "Five registered upgrades");
+            for (String token : tokens) {
+                for (String locale : new String[] { "zh_CN", "en_US" }) {
+                    String path = "src/main/resources/assets/gtit/tooltip/" + locale + ".json";
+                    assertLiteralCountIn(
+                        path,
+                        "\"id\": \"gtit:neko_pocket_upgrade_" + token + "\"",
+                        1,
+                        token + " page in " + locale);
+                }
             }
             SimpleAssert.eq("mage", tokens.get(4), "下标 4 的 token 已是 mage");
         }

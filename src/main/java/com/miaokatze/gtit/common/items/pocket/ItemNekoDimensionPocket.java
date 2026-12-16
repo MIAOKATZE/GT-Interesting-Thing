@@ -12,7 +12,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
@@ -31,12 +30,9 @@ import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
 import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
 import com.miaokatze.gtit.common.util.AuthoredTooltips;
-import com.miaokatze.gtit.common.util.GTITUtils;
 import com.miaokatze.gtit.crossmod.taum.TaumCompat;
-import com.miaokatze.gtit.crossmod.taum.TaumDistillRules;
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.gtit.register.CreativeTabManager;
-import com.miaokatze.miaokatzecore.api.tooltip.TooltipPages;
 
 import baubles.api.BaubleType;
 import baubles.api.IBauble;
@@ -656,53 +652,10 @@ public class ItemNekoDimensionPocket extends Item
 
     // ------------------------------------------------------------------ 提示
 
-    /**
-     * tooltip 从 0 连续（{@code pocket-lang-keys.md} §1 的 7 行，R75 后为 10 行，R78 仍是 10 行；
-     * ★R98 S2 起为 4 行——用户裁定"大幅度简化 Tooltip"，激进档 −6：几何说明书 / 绑定流程 /
-     * 有电前提 / NEI 虚化格四行删除、原 {@code tooltip.5} 与蒸馏双口径行合并成一条追加行、
-     * 原 {@code tooltip.9}（每槽与合计容量）让位给面板的 {@code gtit.pocket.fluid.capacity}；
-     * ★<b>R100 片 E 起为 3 行</b>——描述精简：删 R39a 流体列方向行、剩余三行文案口语化压短，
-     * 整体重排成 {@code 0..2}）。
-     * 连号行之外还有<b>两类追加行</b>：★R95 蒸馏双口径行（{@link #appendDistillFastLine}；R100 片 E
-     * 同批删冗词，键名冻结、{@code %6$d}/{@code %12$d} 注入形态不动）与 ★R98 的元素储量
-     * （{@link #appendElementReserveLines}），都追加在连号循环<b>之后</b>、★不在连号中间插行
-     * ⇒ 恒定 4 行（3 + 蒸馏）。
-     * ★★R99 P4-D 改判：储量六行<b>恒出</b>（空位显 0）⇒ 连号 + 蒸馏 + 储量恒 <b>10 行</b>
-     * （R98/R99 期"恒 11 行"的口径到本批为止），再加片 A 的品牌尾行 ⇒ addInformation 总产出
-     * 恒 <b>11 行</b>；检查表 X-1 的行数判读挂账由片 G 翻新。
-     * <p>
-     * 消费端是 {@code equals(key)} 即 break 的循环（先例 {@code common/items/NekoCoin.java:28-34}），
-     * <b>跳号会静默截断后面的行</b> ⇒ 每次裁剪都是<b>整体重编号</b>（R98 重排成 {@code 0..3}，
-     * R100 片 E 重排成 {@code 0..2}），不是"删几条留几条"。
-     * ★★<b>R100 片 E 翻案（R39a 的原声明位就是本段）</b>：R39a 的"两排同权不是上下分流"声明行
-     * （R98 期为 {@code tooltip.1}、更早的旧 {@code .6}）<b>删除</b>——用户裁定描述"简洁明了不废话"，
-     * 该行防的误读（以为上下两排分工不同）在面板逐列同形的现状下已无落点；翻案按仓内纪律
-     * 「显式记档 + 原位注释 + 台账双落」执行，台账由片 G 记，新增用例
-     * {@code pocket_tooltip_r39a_row_removed_with_reversal_note} 把"行已删 + 本注释在位"钉成机检。
-     * ★留下的两处声明位只换号不动语义：新 {@code tooltip.1}（旧 {@code .2}、更早 {@code .7}）=
-     * R53b 的后果声明、新 {@code tooltip.2}（旧 {@code .3}、更早 {@code .8}）= 合成一次性代价声明；
-     * 旧 {@code .5} 那句"5 秒是节拍不是产量"（R28）随合并活在新追加行里。
-     * 本文件的 javadoc 曾经点名 {@code tooltip.5}/{@code tooltip.6}，R98 后按<b>新号</b>重述，
-     * 用例 {@code pocket_tooltip_family_is_contiguous_and_three} 把"恰 3 条、连号、两份同键集"钉成机检。
-     * <p>
-     * ★<b>行里不写规格数字</b>（R75 的 lang 契约第 5 条）：格数、行列、流体<b>组数与 tank 总数</b>、
-     * 单槽容量与<b>总容量</b>（R78②）、源质盘格数（R78②）、面板内背包格数（R78①）、蒸馏节拍
-     * 全部由 {@link #tooltipArgs()} 从常量填进 {@code %1$d…%12$d} 的<b>带位置下标</b>的占位。
-     * 用下标而不是裸 {@code %d} 的理由：所有行走同一个实参数组，裸 {@code %d} 会一律取第 1 个实参
-     * ⇒ "每槽 16,000,000" 会被填成"135"，而且不报错。
-     * <p>
-     * ⚠ <b>备而未用的槽清单（R98 裁剪的直接后果，★不是死代码）</b>：{@code %1,%2,%3,%4,%7,%8,%10,%11}
-     * 八项仍由 {@link #tooltipArgs()} 派生、但 lang 停止引用（几何行与容量行都撤了）；
-     * {@code %5$d}/{@code %9$d} 同样不再被 lang 念到，★却<b>必须</b>留在数组里 ——
-     * 它们的读点 {@code PocketUpgradeSwitches.isActive(carrier, PocketUpgradeType.CAPACITY)} 被
-     * {@code NekoPocketModelTest} 按签名硬钉（"关掉容量开关 tooltip 读数跟着回落"这条承诺的载体），
-     * 而且面板的 {@code gtit.pocket.fluid.capacity} 随时可能把这两个数再念回来。
-     * ★新增数字一律从 {@code %13$d} 起槽并同步扩数组（越界 = {@code MissingFormatArgumentException} =
-     * 悬停即崩）；R98 的六行储量<b>不占</b>这个族的槽，它走独立的两个实参，见 {@link #appendElementReserveLines}。
-     */
+    /** Core owns the descriptions. Only live reserves and transfer state depend on this stack. */
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean showAdvanced) {
-        if (AuthoredTooltips.append(stack, tooltip, "gtit:neko_dimension_pocket", (binding, page) -> {
+        AuthoredTooltips.append(stack, tooltip, "gtit:neko_dimension_pocket", (binding, page) -> {
             if ("elements".equals(binding)) {
                 page.line(StatCollector.translateToLocal("gtit.tooltip.pocket.elements"));
                 List<String> reserves = new java.util.ArrayList<>();
@@ -713,60 +666,7 @@ public class ItemNekoDimensionPocket extends Item
                     .hasKey(PocketTransferReservation.NBT_KEY)) {
                         page.warning(StatCollector.translateToLocal("gtit.pocket.transfer.quarantined"));
                     }
-        })) return;
-
-        boolean expanded = TooltipPages.expanded(stack);
-        final Object[] args = tooltipArgs(stack);
-        if (!expanded) {
-            tooltip.add(StatCollector.translateToLocalFormatted("item.neko_dimension_pocket.compact.items", args));
-            tooltip.add(StatCollector.translateToLocalFormatted("item.neko_dimension_pocket.compact.fluids", args));
-            tooltip.add(
-                TooltipPages.firstLook(stack, StatCollector.translateToLocal("item.neko_dimension_pocket.compact")));
-        }
-        for (int i = 0;; i++) {
-            if (!expanded) break;
-            final String key = TOOLTIP_PREFIX + i;
-            final String template = StatCollector.translateToLocal(key);
-            if (template.equals(key)) break;
-            // 只在真的含占位时才格式化一次（口径同 NekoPocketPanel#receiptText）
-            String line = template.indexOf('%') < 0 ? template : String.format(template, args);
-            tooltip.add(EnumChatFormatting.LIGHT_PURPLE + (i == 1 ? TooltipPages.firstLook(stack, line) : line));
-        }
-        if (expanded) {
-            appendDistillFastLine(tooltip, args);
-            tooltip.add(StatCollector.translateToLocal("item.neko_dimension_pocket.reserve_heading"));
-            appendElementReserveLines(tooltip, stack);
-        }
-        TooltipPages.hint(stack, tooltip, true);
-        if (stack != null && stack.hasTagCompound()
-            && stack.getTagCompound()
-                .hasKey(PocketTransferReservation.NBT_KEY))
-            tooltip.add(net.minecraft.util.StatCollector.translateToLocal("gtit.pocket.transfer.quarantined"));
-        tooltip.add(GTITUtils.getAddedByLine());
-    }
-
-    /**
-     * ★R95 蒸馏加速的「双口径」追加行：消费 {@code PocketDistillDriver#TOOLTIP_DISTILL_FAST_KEY}
-     * （{@code gtit.pocket.tooltip.distill_fast}）——动态文案由 lang 承担（S2b 落键），本侧只送实参；
-     * 可用的占位与连号行同一份实参数组（基档秒数 {@code %6$d}、加速档秒数 {@code %12$d}）。
-     * 追加在连号循环<b>之后</b>而不是往 {@code tooltip.N} 族里插行：连号族的消费端是
-     * {@code equals(key)} 即 break 的循环，插行 = 给所有人断号。键字面量住在
-     * {@code PocketDistillDriver}（R88① 门禁对白名单文件做 {@code "gtit.pocket.*"} 字面量的
-     * world 前缀粗粒度检查，tooltip 键放本文件会被误判成越权聊天键）。键未落（S2b lang 时序未到）
-     * 时 {@code translateToLocal} 原样返回键名 ⇒ 与连号循环同一个判据跳过，不把键名当文案展示。
-     * <p>
-     * ★<b>R98 S2 起本行同时是原 {@code tooltip.5}（"蒸馏每 %6$d 秒一轮，产出量按物品自身源质原量入账"）
-     * 的替代者</b>：两档口径合并成一条，★正好吃掉 {@code %12$d} 这个此前备而未用的槽（零扩槽 ⇒
-     * 键数 −6 + 1，行数 −6），键名与 {@link PocketConstants#ticksToSecondsCeil} 的换算单源都没动。
-     */
-    private static void appendDistillFastLine(List tooltip, Object[] args) {
-        final String key = PocketDistillDriver.TOOLTIP_DISTILL_FAST_KEY;
-        final String template = StatCollector.translateToLocal(key);
-        if (template.equals(key)) {
-            return;
-        }
-        tooltip.add(
-            EnumChatFormatting.LIGHT_PURPLE + (template.indexOf('%') < 0 ? template : String.format(template, args)));
+        });
     }
 
     /**
@@ -830,52 +730,4 @@ public class ItemNekoDimensionPocket extends Item
         }
     }
 
-    /**
-     * tooltip 的规格读数（<b>顺序即 {@code %1$d…%12$d}</b>，与 lang 里的下标一一对应）。
-     * <p>
-     * 全部取自 {@link PocketConstants} 常量单源（★R100 片 F 起行列两项也读它：中栏行/列在
-     * gui 侧本就是它的转发/派生，见 {@code PocketSlots.STORAGE_COLUMNS} 与
-     * {@code NekoPocketStorageColumn.ROWS} 的声明，common 侧不再为此 import gui 包），
-     * 不在这里做任何算术以外的推导；
-     * 蒸馏秒数的<b>双口径</b>由 {@code TaumDistillRules.distillIntervalTicks} 换算（节拍权威只有那一处：
-     * 基档 {@code %6$d}、★R95 加速档 {@code %12$d}）。
-     * <p>
-     * ★R78 新增的四项（组数 / tank 总数 / 流体总容量 / 源质格数 / 背包格数）与它们替代的旧写法
-     * 同一条纪律：这些数字只允许出现在这里一次，lang 与 README 都只引用不重抄
-     * （R75 的"每槽 16M"双处声明 = 本方法 + README，本批把合计 288,000,000 也并进同一纪律）。
-     */
-    private static Object[] tooltipArgs(ItemStack carrier) {
-        // ★R95 S5：单槽/合计容量按 CAPACITY 位动态（16M/16G、288M/288G）——升级侧喂 Long（%d 对
-        // Long/Integer 同形，lang 键与 %5$d/%9$d 槽位零改动）；未升级喂 Integer（渲染与旧字面同源）。
-        // ★R96 S1：读点换组合谓词 isActive ⇒ 关掉容量开关后 tooltip 的读数跟着回落到未升级那一档
-        // （"关了开关读数还写 16G"是最容易被玩家当成"开关没生效"的一处，所以它必须在同一批里换）。
-        final int capacityCount = PocketUpgradeSwitches.isActive(carrier, PocketUpgradeType.CAPACITY)
-            ? PocketUpgrades.capacityUpgradeCount(carrier)
-            : 0;
-        return new Object[] {
-            // %1$d 中栏格数
-            Integer.valueOf(PocketConstants.GHOST_ITEM_SLOT_LIMIT),
-            // %2$d 行数 / %3$d 列数（★R100 片 F：读 PocketConstants 单源；面板侧 15 行=135/9、
-            // 9 列=同源转发，两处等值由回归套件钉住）
-            Integer.valueOf(PocketConstants.STORAGE_ROWS), Integer.valueOf(PocketConstants.STORAGE_COLUMNS),
-            // %4$d 每组流体列数（R75①；★R78② 的组数与 tank 总数在下面两项）
-            Integer.valueOf(PocketConstants.FLUID_COLUMN_COUNT),
-            // %5$d 单槽容量 mB（★规格外自立项；★R95 S5 起按 CAPACITY 位 16M/16G 动态喂）
-            Long.valueOf(PocketConstants.fluidTankCapacityMl(capacityCount)),
-            // %6$d 蒸馏一轮秒数·基档（★tick→秒的换算走 PocketConstants 单源，不再内联 20）
-            Integer.valueOf(PocketConstants.ticksToSecondsCeil(TaumDistillRules.DISTILL_INTERVAL_TICKS)),
-            // %7$d 流体组数（R78②）
-            Integer.valueOf(PocketConstants.FLUID_GROUP_COUNT),
-            // %8$d 独立流体 tank 总数（= 组数 × 每组列数 = 18）
-            Integer.valueOf(PocketConstants.FLUID_TANK_TOTAL),
-            // %9$d 流体总容量 mB（= tank 总数 × 单槽容量，★派生不是手抄；★R95 S5 起升级侧 18 × 16G = 288G）
-            Long.valueOf(PocketConstants.fluidTotalCapacityMl(capacityCount)),
-            // %10$d 源质盘格数（R78②③：6×12 = 72，且 ≥ 实测 aspect 注册数）
-            Integer.valueOf(PocketConstants.ESSENCE_DISPLAY_GRID),
-            // %11$d 面板内玩家背包格数（R78①；★代价 = E4 包放大，见 gui 侧 PocketSlots 类注释）
-            Integer.valueOf(PocketConstants.PLAYER_BACKPACK_SLOTS),
-            // %12$d 蒸馏一轮秒数·加速档（★R95：装 MAGE 后 1 秒；与 %6$d 同一换算单源，
-            // 真值只住 TaumDistillRules.distillIntervalTicks 一处）
-            Integer.valueOf(PocketConstants.ticksToSecondsCeil(TaumDistillRules.distillIntervalTicks(true))) };
-    }
 }

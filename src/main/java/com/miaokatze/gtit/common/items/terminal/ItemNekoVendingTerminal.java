@@ -29,7 +29,6 @@ import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.common.util.AuthoredTooltips;
-import com.miaokatze.gtit.common.util.GTITUtils;
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.gtit.register.CreativeTabManager;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
@@ -191,7 +190,7 @@ public final class ItemNekoVendingTerminal extends Item
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List<String> tooltip, boolean advanced) {
-        if (AuthoredTooltips.append(stack, tooltip, "gtit:neko_vending_terminal", (binding, page) -> {
+        AuthoredTooltips.append(stack, tooltip, "gtit:neko_vending_terminal", (binding, page) -> {
             if ("terminal".equals(binding)) {
                 NekoVendingTarget current = NekoVendingTarget.read(stack);
                 page.line(
@@ -204,15 +203,6 @@ public final class ItemNekoVendingTerminal extends Item
                                 current.y,
                                 current.z)));
             }
-        })) return;
-
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtit.terminal.tooltip.bind"));
-        tooltip.add(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtit.terminal.tooltip.open"));
-        NekoVendingTarget target = NekoVendingTarget.read(stack);
-        tooltip.add(
-            target == null ? StatCollector.translateToLocal("gtit.terminal.unbound")
-                : StatCollector
-                    .translateToLocalFormatted("gtit.terminal.bound", target.dimension, target.x, target.y, target.z));
-        tooltip.add(GTITUtils.getAddedByLine());
+        });
     }
 }

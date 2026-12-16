@@ -9,12 +9,9 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtit.common.util.AuthoredTooltips;
-import com.miaokatze.gtit.common.util.GTITUtils;
 import com.miaokatze.gtit.register.CreativeTabManager;
 
 import baubles.api.BaubleType;
@@ -120,15 +117,7 @@ public class FloatCore extends Item implements IBauble {
 
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean showAdvanced) {
-        if (AuthoredTooltips.append(stack, tooltip, "gtit:float_core")) return;
-
-        for (int i = 0;; i++) {
-            String key = "item.float_core.tooltip." + i;
-            String line = StatCollector.translateToLocal(key);
-            if (line.equals(key)) break;
-            tooltip.add(EnumChatFormatting.GOLD + line);
-        }
-        tooltip.add(GTITUtils.getAddedByLine());
+        AuthoredTooltips.append(stack, tooltip, "gtit:float_core");
     }
 
     // ========== 普通物品功能（没有Baubles时也能用） ==========

@@ -969,7 +969,6 @@ gtit.machine.vending.remote=绑定的猫猫终端可以远程打开交易界面�
 gtit.machine.vending.front=正面底边中央
 gtit.machine.vending.casing=控制器之外的机械方块位
 gtit.machine.vending.slot=可替换任意一个机械方块，整机至多 1 个
-gtit.machine.vending.compact=§b交易 §8· §f团队钱包结算猫猫币，支持物品交易。|§6结构 §8· §f5 × 4 × 2，可装 §e1§f 个专用 ME 上行链路仓。|§a产出 §8· §f默认进入输出栏；启用 ME 输出后，新产物送回网络。|§d远程 §8· §f绑定猫猫终端后可远程打开交易界面。
 item.neko_dimension_pocket.compact=§c保管 §8· §f物品与源质保存在口袋中；遗失口袋也会失去内容物。
 item.reincarnation_crystal.tooltip.access=§b用途§7 · 单人存档中右键打开周目面板，可先寄存要带走的物品。
 item.reincarnation_crystal.tooltip.confirm=§c确认轮回会删除当前存档；仅打开面板不会触发。

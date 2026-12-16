@@ -1197,12 +1197,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      */
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        return new MultiblockTooltipBuilder()
-            .addMachineType(net.minecraft.util.StatCollector.translateToLocal("gtit.machine.vending.type"))
-            .addInfo(net.minecraft.util.StatCollector.translateToLocal("gtit.machine.vending.trade"))
-            .addInfo(net.minecraft.util.StatCollector.translateToLocal("gtit.machine.vending.uplink"))
-            .addInfo(net.minecraft.util.StatCollector.translateToLocal("gtit.machine.vending.remote"))
-            .beginStructureBlock(5, 4, 2, false)
+        return new MultiblockTooltipBuilder().beginStructureBlock(5, 4, 2, false)
             .addController(net.minecraft.util.StatCollector.translateToLocal("gtit.machine.vending.front"))
             .addOtherStructurePart(
                 BlockRegistrar.nekoVendingCasing.getLocalizedName(),

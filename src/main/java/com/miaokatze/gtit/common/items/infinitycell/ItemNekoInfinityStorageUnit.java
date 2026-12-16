@@ -15,10 +15,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtit.common.util.AuthoredTooltips;
-import com.miaokatze.gtit.common.util.GTITUtils;
 import com.miaokatze.gtit.main.GTInterestingThing;
 
 import appeng.api.AEApi;
@@ -58,14 +56,11 @@ public class ItemNekoInfinityStorageUnit extends Item implements IInfinityCellIt
     @Override
     public void addInformation(final ItemStack stack, final EntityPlayer player, final List<String> lines,
         final boolean displayMoreInfo) {
-        if (AuthoredTooltips.append(
+        AuthoredTooltips.append(
             stack,
             lines,
             "gtit:gtit.neko_infinity_unit",
-            (binding, page) -> { if ("cell".equals(binding)) appendCellState(stack, page::line); })) return;
-        lines.add(StatCollector.translateToLocal("item.gtit.neko_infinity_unit.tooltip.channel"));
-        appendCellState(stack, lines::add);
-        lines.add(GTITUtils.getAddedByLine());
+            (binding, page) -> { if ("cell".equals(binding)) appendCellState(stack, page::line); });
     }
 
     private void appendCellState(ItemStack stack, Consumer<String> line) {
