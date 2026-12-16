@@ -33,7 +33,7 @@ item.gtit.telekinesis_ore_scanner_core.scan.error=Error occurred during scan
 
 # Rings
 item.ring_distant_grasp.name=Ring of Distant Grasp
-item.ring_distant_grasp.tooltip.0=Equip in ring slot to increase interaction and attack range
+item.ring_distant_grasp.tooltip.0=Equip in ring slot to increase block interaction reach
 item.ring_distant_grasp.tooltip.1=+2 blocks per ring, stackable
 item.ring_distant_grasp.source=Source: Chest Loot
 item.ring_skywalk.name=Ring of Skywalk
@@ -67,7 +67,7 @@ item.ring_tempest.tooltip.1=Speed II + Jump Boost II
 item.ring_tempest.source=Source: Chest Loot
 
 # Common tooltip keys
-gtit.tooltip.reach_distance=Interaction/Attack Range
+gtit.tooltip.reach_distance=Block Interaction Reach
 gtit.tooltip.max_health=Max Health
 gtit.tooltip.added_by=Added by:
 
@@ -412,7 +412,7 @@ item.neko_pocket_upgrade_stack.name=Stacking Upgrade Module
 item.neko_pocket_upgrade_magnet.name=Magnet Upgrade Module
 item.neko_pocket_upgrade_channel_persist.name=Channel Persistence Upgrade Module
 item.neko_pocket_upgrade_mage.name=Mage Upgrade Module
-gtit.pocket.upgrade.capacity.tooltip=Up to64 capacity modules: first63 add30M mB each; last adds90M; maximum2G
+gtit.pocket.upgrade.capacity.tooltip=Up to 64 capacity modules: first 63 add 30M mB each; last adds 90M; maximum 2G
 gtit.pocket.upgrade.stack.tooltip=Item limit per slot: installed modules x %1$d
 gtit.pocket.upgrade.stack.rule=Up to %1$d modules; unstackable items stay at 1
 gtit.pocket.upgrade.stack.essence=Essentia keeps its existing upgrade effect

@@ -1312,6 +1312,10 @@
         },
         {
           "type": "line",
+          "text": "Hold §e[key:Left Shift]§r to view the structure."
+        },
+        {
+          "type": "line",
           "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
           "role": "credit"
         }
@@ -1324,6 +1328,10 @@
         {
           "type": "line",
           "text": "Structure: 5 wide × 4 high × 2 deep; optional dedicated ME uplink hatch, up to 1."
+        },
+        {
+          "type": "line",
+          "text": "Hold §e[key:Left Shift]§r for the structure guide."
         },
         {
           "type": "line",

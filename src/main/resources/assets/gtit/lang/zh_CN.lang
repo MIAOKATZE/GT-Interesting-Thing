@@ -33,7 +33,7 @@ item.gtit.telekinesis_ore_scanner_core.scan.error=扫描过程中发生错误
 
 # 戒指系列
 item.ring_distant_grasp.name=戒指·遥握
-item.ring_distant_grasp.tooltip.0=装备于戒指栏，增加交互与攻击距离
+item.ring_distant_grasp.tooltip.0=装备于戒指栏，增加方块交互距离
 item.ring_distant_grasp.tooltip.1=每枚 +2 格，可叠加
 item.ring_distant_grasp.source=来源：宝箱战利品
 item.ring_skywalk.name=戒指·凌步
@@ -67,7 +67,7 @@ item.ring_tempest.tooltip.1=速度II + 跳跃提升II
 item.ring_tempest.source=来源：宝箱战利品
 
 # 通用tooltip
-gtit.tooltip.reach_distance=交互/攻击距离
+gtit.tooltip.reach_distance=方块交互距离
 gtit.tooltip.max_health=生命上限
 gtit.tooltip.added_by=添加模组：
 
@@ -481,7 +481,7 @@ gtit.pocket.magnet.target.player=吸进玩家背包
 gtit.pocket.magnet.target.hint=左键在两档之间循环：吸进口袋的那一栏，或吸进玩家自己的背包
 gtit.pocket.magnet.count=名单 %d / %d 条
 gtit.pocket.magnet.clear=清空名单
-gtit.pocket.magnet.clear.hint=抹掉全部条目，★但不改三态（切到无限制不清名单，这是两件事）
+gtit.pocket.magnet.clear.hint=清空全部过滤条目，不改变当前过滤模式（切到无限制不会清空名单）
 # ---- ★R101：磁力格件逐条描述收口（tooltip 只剩物品显示名 ⇒ 上面四行说明与四条拒收说明连键退场）----
 gtit.pocket.receipt.magnet.duplicate=这一件已经在名单里了（同一种物品不需要记两条）
 gtit.pocket.receipt.magnet.full=名单已经满格，这一条没记进去；先摘掉一格再试
