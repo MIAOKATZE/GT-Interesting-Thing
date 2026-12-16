@@ -9,34 +9,34 @@
   <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
-  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0 final" src="https://img.shields.io/badge/GTNH-2.9.0-orange.svg"></a>
+  <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
   <img alt="GTIT latest release" src="https://img.shields.io/github/v/release/MIAOKATZE/GT-Interesting-Thing?label=GTIT&amp;color=green">
 </p>
 
+为 GTNH 提供猫猫售货机（含每日签到、抽奖、邮件与便携终端）、猫猫无限存储单元、猫猫次元口袋、浮空核心、念力共振探矿核心、8 枚功能戒指、礼包中心与可选单机硬核周目轮回。
+
+Adds the Neko Vending Machine (with daily sign-in, lottery, mail, and a portable terminal), Neko Infinity Storage Unit, Neko Dimensional Pocket, Float Cores, Telekinesis Ore Scanner Core, 8 functional rings, Gift Center, and optional single-player hardcore Reincarnation to GTNH.
+
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
-| GTNH | 2.9.0 |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.3+；[下载随附普通包 / Download the bundled ordinary JAR](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases) |
+| GTNH | 2.9.0–2.9.3（主测 2.9.3 / primary test: 2.9.3） |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 最低 `1.0.3`，推荐安装随本体发布的 `1.0.7` 普通包 / Minimum `1.0.3`; recommended bundled `1.0.7` ordinary JAR ([Releases](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)) |
+| VendingMachine | `0.4.103+`（GTNH 2.9.0–2.9.3 整包已内置 / included in GTNH 2.9.0–2.9.3） |
 
-请在客户端和服务端手动安装或更新随本体发布的 Core 1.0.3 或更新版本普通 JAR。
+**安装与选包 / Install & Package Selection**：在客户端与服务端的 `mods/` 目录同时放入本体普通运行包（`gtit-v<版本>.jar`）和随附的 `miaokatzecore-v1.0.7.jar`（最低要求 `1.0.3`），并移除旧版 JAR。**请勿安装** `-dev.jar` 或 `-sources.jar`（仅供开发使用）。
 
-Install or update the bundled ordinary Core 1.0.3+ JAR on both client and server.
+Install both the ordinary runtime JAR (`gtit-v<version>.jar`) and the bundled `miaokatzecore-v1.0.7.jar` (minimum `1.0.3`) into `mods/` on **both client and server**, replacing any older JARs. **Do not install** `-dev.jar` or `-sources.jar` (development artifacts only).
 
-本版物品、戒指、插件和售货机的改写提示默认显示常规档；悬停按 **[Alt+V]** 切换常规／简略。物品与流体名称带图标及方括号；对空气操作保留普通目标文字。售货机仍可按住左 Shift 查看结构。礼盒及标为 [OLD] 的元件保留原提示。售货机依赖 VendingMachine 或更高兼容版本。
+**首次上手 / Quick Start**：
+1. 首次进入世界自动获得**新手宝箱**（右键开启），或按 `O` / 输入 `/gifts` 打开礼包中心。
+2. 用 `1 个原版售货机 + 1 枚猫猫币` 无序合成**猫猫售货机**控制器，并转换 39 个**猫猫自动售货机机械方块**（可选 1 个猫猫专用 ME 上行链路仓）搭成 `5 × 4 × 2` 多方块。
+3. 将猫猫币放入界面左侧拦截槽存入团队钱包，即可完成第一次成交；悬停物品、戒指、插件或售货机按 **`Alt+V`** 切换提示详情（左 Shift 仍可查看多方块结构，礼盒与标为「只可取出 / withdraw only」的旧元件保留原提示）。
 
-普通币和闪烁币沿用钓鱼配置。每次亲手收获成熟作物（左键收割或右键采收）按成功钓鱼的 20% 掷奖；亲手击杀敌对生物按 10%。按默认钓鱼配置，实际几率如下；每次至多一枚，背包满时掉到脚边。
+1. Open your first-login **Starter Gift** (right-click), or press `O` / run `/gifts` to open the Gift Center.
+2. Shapeless-craft the **Neko Vending Machine** controller (`1 Vending Machine + 1 Neko Coin`) and convert 39 **Neko Vending Machine Casings** (optionally replacing 1 with a dedicated Neko ME Uplink Hatch) into a `5 × 4 × 2` multiblock.
+3. Place Neko Coins into the coin intercept slot to deposit them into your team wallet and complete your first trade. Hover items, rings, upgrades, or the vending controller and press **`Alt+V`** (configurable) to toggle tooltip detail levels (hold Left Shift on the vending controller for structure info; gift boxes and `(withdraw only)` legacy cells keep their original tooltips).
 
-| 行为 | 普通猫猫币 | 闪烁猫猫币 |
-| --- | ---: | ---: |
-| 成功钓鱼 | 9.8% | 2% |
-| 收获成熟作物 | 1.96% | 0.4% |
-| 亲手击杀敌对生物 | 0.98% | 0.2% |
-
-普通币另可在地牢、铁匠铺、矿井、沙漠／丛林神殿、要塞走廊／交叉口的战利品箱中抽到。新增途径不向机器鱼塘、自动农场或假玩家发币。
-
-Hover the vending controller, dimension pocket or Mage upgrade and press the configured key (**V** by default) to toggle its details. The preference is saved locally by item type.
-
-> \[!NOTE]
+> [!NOTE]
 > This is an unofficial mod. Please avoid discussing this mod in official GTNH forums.
 > 这是一个非官方模组，讨论此模组时请注意场合。
 
@@ -44,12 +44,12 @@ Hover the vending controller, dimension pocket or Mage upgrade and press the con
 
 | GTNH | GTIT 版本范围 / Version range | 下载 / Download |
 | --- | --- | --- |
-| 2.9.0 正式版 / final | 2.1.0 ~ + | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest) |
-| 2.9.0 RC-1 / RC-2 | 2.0.0 ~ 2.0.23 | [v2.0.23](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v2.0.23) |
-| 2.9.0 beta-1 / beta-2 / beta-3 | 1.9.3 | [v1.9.3](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v1.9.3) |
-| 2.8.4 | 0.1.1 | [v0.1.1](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v0.1.1) |
+| 2.9.0–2.9.3（主测 2.9.3） / 2.9.0–2.9.3 (primary test: 2.9.3) | 2.1.0 ~ + | [最新发布版 / Latest release](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)（含 `gtit-v*.jar` 与随附 `miaokatzecore-v1.0.7.jar`） |
+| 2.9.0 RC-1 / RC-2（历史版本 / Legacy） | 2.0.0 ~ 2.0.23 | [v2.0.23](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v2.0.23) |
+| 2.9.0 beta-1 / beta-2 / beta-3（历史版本 / Legacy） | 1.9.3 | [v1.9.3](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v1.9.3) |
+| 2.8.4（历史版本 / Legacy） | 0.1.1 | [v0.1.1](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/tag/v0.1.1) |
 
-客户端和服务端均安装运行 JAR 与相应前置，替换旧包。 / Install the runtime JAR and required dependencies on both client and server.
+客户端和服务端均需安装普通运行 JAR 与对应前置，替换旧包；不要安装 `-dev.jar` 或 `-sources.jar`。 / Install the ordinary runtime JAR and required dependencies on both client and server, replacing older JARs; do not install `-dev.jar` or `-sources.jar`.
 
 2.8.4 对应下载包名为 `gtit-0.1.0.jar`。 / The 2.8.4 runtime file is named `gtit-0.1.0.jar`.
 
@@ -71,15 +71,15 @@ A custom trading machine — since V2 an independently implemented multiblock bu
 
 <p align="center"><img src="README/screenshots/v2.0.20/neko-vending-structure.png" width="560" alt="猫猫售货机多方块外观 / Neko Vending Machine multiblock exterior"></p>
 
-The machine is **5 blocks wide × 4 high × 2 deep**, with the controller at the bottom center of the front face and **39 dedicated Neko casings**. Any one casing position may be replaced by a dedicated Neko ME uplink hatch; at most one hatch is allowed. Convert one original Vending Machine Casing or ME Vending Uplink Hatch into its dedicated Neko counterpart with a **one-way, 1:1 shapeless recipe**.
+The machine is **5 blocks wide × 4 high × 2 deep**, with the controller at the bottom center of the front face and **39 Neko Vending Machine Casings**. Craft the controller shapelessly from **1 original Vending Machine + 1 Neko Coin**, and convert each original Vending Machine Casing or ME Vending Uplink Hatch into its dedicated Neko counterpart with a **one-way, 1:1 shapeless recipe**. Any one casing position may be replaced by a dedicated Neko ME uplink hatch; at most one hatch is allowed.
 
-结构为**宽 5 × 高 4 × 深 2**，控制器位于正面底边中央，其余为 **39 个猫猫售货机专用机械方块**。任意机械方块位置可替换为猫猫专用 ME 上行链路仓，整机最多 1 个。原 VendingMachine 机械方块与 ME 上行链路仓分别通过**单向 1:1 无序合成**转换为对应猫猫专用部件。
+结构为**宽 5 × 高 4 × 深 2**，控制器位于正面底边中央，其余为 **39 个猫猫自动售货机机械方块**。控制器由 **1 个原版售货机 + 1 枚猫猫币**无序合成；原 VendingMachine 机械方块与 ME 上行链路仓分别通过**单向 1:1 无序合成**转换为对应猫猫专用部件。任意机械方块位置可替换为猫猫专用 ME 上行链路仓，整机最多 1 个。
 
 <p align="center"><img src="README/screenshots/v2.0.20/me-uplink-connection.png" width="560" alt="猫猫专用 ME 上行链路仓接入 AE 网络 / Dedicated Neko ME uplink connected to an AE network"><br><em>ME 网络接入示意 / ME network connection example</em></p>
 
-Connect the dedicated hatch to an available AE network to use ME input and output controls in the machine interface.
+Connect the dedicated hatch to an available AE network to use ME input and output controls in the machine interface. You can also shapeless-craft a **Neko Trading Machine Portable Terminal** (`1 Computer Screen Cover + 1 Shimmering Neko Coin`), right-click a formed Neko Vending Machine to bind it, and right-click in air to access that machine across dimensions (note: it does not act as an AE wireless inventory terminal).
 
-将专用仓接入可用的 AE 网络后，可在机器界面使用 ME 输入与输出控制。
+将专用仓接入可用的 AE 网络后，可在机器界面使用 ME 输入与输出控制。此外可用 **1 个电脑屏幕覆盖板 + 1 枚闪烁猫猫币**无序合成**猫猫贸易机便携终端**，右键已成型的猫猫售货机完成绑定后，即可跨维度右键远程打开该机器界面（不作为 AE 无线物品终端使用）。
 
 ### Currency System / 货币系统
 
@@ -94,12 +94,22 @@ Two types of Neko Coins, stored in an independent wallet system (not in player i
 
 - **Team wallet / 团队钱包**: Wallets are shared among team members via GTNHLib Teams API. All members of the same team share a single wallet balance. (Since v1.5.1; v1.5.0 used per-player personal wallets stored in `<world>/gtit_neko_wallets/<uuid>.dat`)
 - Neko Coins are automatically detected when placed in the trade edit inventory
-- Coins are deducted natively from the wallet by V2's own trade executor (`NekoWallet.tryDeduct`, atomic), no Mixin involved
+- Coins are deducted natively from the wallet by V2's own trade executor (`NekoWallet.tryDeduct`, atomic), no Mixin involved; if a trade fails (e.g., output full or ME extraction fails), deducted coins and extracted ME items are rolled back/refunded automatically, and breaking the machine drops any paid items still queued in delivery
 - **Cooldown scaling / 冷却缩放**: The number of trades allowed within each cooldown scales with team membership (at least one)
 - **团队钱包**：钱包通过 GTNHLib Teams API 在团队成员间共享，同团队的所有成员共享同一个钱包余额。（自 v1.5.1 起；v1.5.0 使用按玩家个人钱包，存储在 `<world>/gtit_neko_wallets/<uuid>.dat`）
 - 在交易编辑界面放入猫猫币时自动识别为货币参数
-- 猫猫币由 V2 自身交易执行器从钱包原生扣减（`NekoWallet.tryDeduct`，原子操作），不经由 Mixin
+- 猫猫币由 V2 自身交易执行器从钱包原生扣减（`NekoWallet.tryDeduct`，原子操作），不经由 Mixin；若交易中途失败（如出货区已满或 ME 提取失败），已扣货币与已提取 ME 物品会自动回滚退还；拆机时仍在出货动画队列中的已付款产物会掉落在原地
 - **冷却缩放**：每轮冷却内的交易次数上限按团队成员数计算，至少一次
+
+**Extra Coin Drops / 额外获取途径**：普通币和闪烁币沿用 `config/gtit.cfg` 的钓鱼概率配置（先掷闪烁币，未中再掷普通币）。每次亲手收获成熟作物（左键收割或右键采收）按成功钓鱼的 20% 掷奖；亲手击杀敌对生物按 10%。按默认配置（闪烁 2%、普通 10%），实际几率如下；每次至多一枚，背包满时掉到脚边。普通币另可在地牢、铁匠铺、矿井、沙漠／丛林神殿、要塞走廊／交叉口的战利品箱中抽到。以上途径不向机器鱼塘、自动农场或假玩家发币。
+
+Ordinary and Shimmering Neko Coins share the fishing chance settings in `config/gtit.cfg` (Shimmering rolls first, then ordinary if missed). Harvesting mature crops by hand (left-click break or right-click harvest) rolls at 20% of the fishing rate; killing hostile mobs by hand rolls at 10%. With default settings (2% Shimmering, 10% ordinary), effective drop rates are below (at most one coin per roll; drops at your feet if inventory is full). Ordinary Neko Coins also appear in dungeon, blacksmith, mineshaft, desert/jungle temple, and stronghold corridor/crossing loot chests. Machine fish farms, automatic farms, and fake players receive no coins.
+
+| 行为 / Action | 普通猫猫币 / Neko Coin | 闪烁猫猫币 / Shimmering Neko Coin |
+| --- | ---: | ---: |
+| 成功钓鱼 / Successful fishing | 9.8% | 2% |
+| 亲手收获成熟作物 / Hand-harvesting mature crops | 1.96% | 0.4% |
+| 亲手击杀敌对生物 / Killing hostile mobs by hand | 0.98% | 0.2% |
 
 <p align="center"><img src="README/screenshots/v2.0.20/team-status.png" width="560" alt="BQ 队伍与猫猫机队伍只读状态 / Read-only BQ and Neko team status"></p>
 
@@ -180,9 +190,9 @@ With a connected ME uplink, enable ME output to send newly produced items to the
 
 <p align="center"><img src="README/screenshots/v2.0.20/preset-library.png" width="900" alt="默认贸易组目录、预览与应用选择 / Default trade group catalog, preview and selection"><br><em>贸易组预设 / Trade presets</em></p>
 
-Use `/gtit presets` to browse the jar-provided default groups and apply your selection; management requires the single-player owner or a server administrator (default OP2, configurable OP2–4). Default, preset and custom trades have separate columns.
+Use `/gtit presets` (or press **`I`**, configurable) to browse the jar-provided default groups and apply your selection; management requires the single-player owner or a server administrator (default OP2, configurable OP2–4 in `config/gtit/default_content.cfg`). Default, preset and custom trades have separate columns.
 
-使用 `/gtit presets` 浏览 JAR 内置默认贸易组并应用所选组；管理操作要求单人存档拥有者或服务器管理员（默认 OP2，可配置 OP2–4）。默认、预设与自定义贸易分栏显示。
+使用 `/gtit presets`（或按 **`I`** 键，可改键）浏览 JAR 内置默认贸易组并应用所选组；管理操作要求单人存档拥有者或服务器管理员（默认 OP2，可在 `config/gtit/default_content.cfg` 中配置 OP2–4）。默认、预设与自定义贸易分栏显示。
 
 <p align="center"><img src="README/screenshots/v2.0.20/preset-editor.png" width="900" alt="贸易预设编辑器与原生 NEI 物品目录 / Trade preset editor with the native NEI catalog"></p>
 
@@ -215,9 +225,9 @@ Trades can be locked behind BQ quest completion:
 
 ### Visual Editor / 可视化编辑
 
-Enable with `/gtit nekovm edit on` (see [Administrator Commands](#administrator-commands--管理员命令)), then click trade entries in the machine GUI to edit them visually. The editing surface covers seven domains: trades, tab pages, lottery entries, lottery pools, sign-in rewards, online-time tiers, and blessings.
+Enable with `/gtit nekovm edit on` (see [Player vs. Administrator Commands](#player-vs-administrator-commands--玩家与管理员命令)), then click trade entries in the machine GUI to edit them visually. The editing surface covers seven domains: trades, tab pages, lottery entries, lottery pools, sign-in rewards, online-time tiers, and blessings.
 
-通过 `/gtit nekovm edit on` 开启（见[管理员命令](#administrator-commands--管理员命令)），在售货机 GUI 内点击交易条目即可进行可视化编辑。编辑面现覆盖七个域：交易条目、标签页、抽奖条目、抽奖卡池、签到奖励、在线时长档位与祝福。
+通过 `/gtit nekovm edit on` 开启（见[玩家与管理员命令](#player-vs-administrator-commands--玩家与管理员命令)），在售货机 GUI 内点击交易条目即可进行可视化编辑。编辑面现覆盖七个域：交易条目、标签页、抽奖条目、抽奖卡池、签到奖励、在线时长档位与祝福。
 
 <p align="center"><img src="README/screenshots/v2.0.20/embedded-nei-editor.png" width="900" alt="嵌入原生 NEI 目录的交易可视化编辑页面 / Visual trade editor with an embedded native NEI catalog"></p>
 
@@ -230,6 +240,8 @@ Copy items from your inventory or the embedded NEI catalog into ghost slots to c
 
 | File / 文件              | Path / 路径                                | Description / 说明                                                            |
 | --------------------- | --------------------------------------- | -------------------------------------------------------------------------- |
+| Main config / 主配置     | `config/gtit.cfg`                       | Fishing coin chances, `enhancedDefaultTrades`, `defaultTradeUpdateNotice`, `pocketChannelPairsPerSecond`, `metaIdOffset` / 钓鱼猫猫币概率、增强默认交易、更新提醒、口袋通道速率与 MTE ID 偏移 |
+| Default content & OP / 默认内容与管理权限 | `config/gtit/default_content.cfg`       | Server admin toggles for bundled trade groups, lottery pools, gifts, and `managementOpLevel` (2–4) / 服主开关：内置贸易组、抽奖池、礼包及管理权限等级（OP2–4） |
 | Trades / 交易配置         | `config/gtit/trade/trades/tab_<id>.json` | Trade entries with tabId, orderId, items (optionally with `nbtBase64`), currency, cooldown, bqQuestId |
 | Tabs / 标签页配置          | `config/gtit/trade/pages.json`          | Custom tab definitions (ID, name, icon)                                     |
 | Trade ledger / 贸易整合记账 | `config/gtit/trade/integrated/`         | Version ledger for integrated trade groups (delete a file to force re-registration) |
@@ -353,12 +365,12 @@ An upgraded version of the Float Core with massive EU storage. When electricity 
 浮空核心的升级版，拥有超大 EU 容量。电力耗尽时回退至饥饿消耗，消耗量为浮空核心的一半。
 
 - LV voltage tier, 32,000,000 EU capacity
-- Consumes electricity while flying
-- Falls back to hunger consumption when depleted (half rate of Float Core)
+- Consumes 128 EU/tick while flying
+- Falls back to hunger consumption when below 128 EU (half rate of Float Core; disables below 6 hunger points)
 - Compatible with IC2 charging stations
 - LV 电压等级，32,000,000 EU 容量
-- 飞行时消耗电力
-- 电力耗尽时消耗饥饿值（浮空核心的一半消耗率）
+- 飞行时每 tick 消耗 128 EU
+- 电量低于 128 EU 时回退至饥饿消耗（浮空核心的一半消耗率；饥饿值低于 6 点同样停飞）
 - 兼容 IC2 充电站
 
 ***
@@ -411,18 +423,19 @@ Install the Neko Infinity Storage Unit in an ME Drive to store items, fluids and
 
 A drawstring pouch with a cat face sewn on. The cats never explain what's stitched inside — only that it yawns wide when you right-click, swallowing your inventory, fluids and essentia into somewhere soft as a dream. It never seems to fill up, and it never loses what it has swallowed.
 
-- **Storage / 存储**: 更紧凑的面板，三个存储区域可独立滚动、拖动滚动条；30 个流体槽、207 个物品槽、120 个源质格。/ A compact panel with three independent, draggable scrollbars: 30 fluid slots, 207 item slots and 120 essentia slots.
+> [!WARNING]
+> **合成与插件不可逆风险 / Irreversible Crafting & Upgrade Warnings**：
+> - 合成**猫猫次元口袋**时不核对元件 NBT，且会直接消耗所用的**猫猫无限存储单元**——**合成前务必先清空单元内的全部物品、流体与源质**，否则其中库存将随单元一并丢失。
+> - 五种口袋升级插件**放入即固化、不可取出**，请确认后再安装。
+> - Crafting the **Neko Dimensional Pocket** ignores storage unit NBT and consumes the **Neko Infinity Storage Unit** — **empty all items, fluids, and essentia from the unit before crafting**, or its contents will be lost.
+> - Pocket upgrade modules are **permanent once installed and cannot be removed**.
+
+- **Storage & Access / 存储与打开**: 更紧凑的面板，三个存储区域可独立滚动、拖动滚动条；30 个流体槽、207 个物品槽、120 个源质格。可穿戴在 Baubles 饰品栏并按 **`B`** 键（可改键）随时打开；穿戴时按住 **`Alt` + 空手右键** GT 机器可直接抽取流体。/ A compact panel with three independent, draggable scrollbars: 30 fluid slots, 207 item slots and 120 essentia slots. Can be worn in a Baubles slot and opened with **`B`** (configurable); while worn, **`Alt` + empty-hand right-click** a GT machine to tap fluid directly.
 - **STACK / 堆叠插件**: 最多安装 64 枚，第一枚将可堆叠物品的单格上限提升到 1,024，之后每枚再增加 1,024，最高 65,536；数量达到 1,000 时以一位小数的 k 显示。超过 64 后仍可手持同类物品左键补入、右键补入一件。/ Up to 64 modules provide 1,024 items per module, reaching 65,536 per eligible slot. Counts of 1,000 or more use one decimal place with `k`; matching carried items can still be added to stacks above 64.
 - **CAPACITY / 容量插件**: 最多安装 64 枚，流体槽基础容量 20M mB，前 63 枚各增加 30M，第 64 枚增加 90M，最终每槽 2G mB；旧容量插件保留原有 2G。/ Up to 64 modules raise each fluid slot from 20M mB to 2G mB; modules 1–63 add 30M each and the final module adds 90M. Existing capacity upgrades retain their 2G capacity.
 - **Channel toggle / 通道开关**: 通道插件新装默认关闭，可在猫猫币栏旁便携开关次元通道。/ Newly installed channel modules start disabled; toggle the persistent dimension channel beside the Neko Coin area.
-- **Upgrade modules / 升级插件**: 插件放入即固化、不可取出；除堆叠和容量插件可累计外，其余各安装一枚。五种插件拥有动态物品图标，并支持磁力拾取、蒸馏加速等功能。/ Modules are permanent once installed. STACK and CAPACITY modules accumulate; the other modules are limited to one each. All five have animated item icons, with functions including magnetic pickup and faster distillation.
-- **Recipe / 配方**: `PEP / LCL / LLL`（末影珍珠 + 末影之眼 + 皮革 + 猫猫无限存储单元，不比较元件 NBT）；前置 ModularUI2、AE2、GT5U，Thaumcraft 4 可选。
-
-***
-
-## GTMB 联动 / GTMB Integration
-
-安装 GTMB 后，可在猫猫售货机中用 1 枚普通猫猫币兑换 GTMB 猫猫投影仪。投影仪由 GTMB 提供。
+- **Upgrade modules / 升级插件**: 除堆叠和容量插件可累计外，其余各安装一枚。五种插件（容量、堆叠、磁力、通道持续化、魔法使）拥有动态物品图标，支持磁力拾取、蒸馏加速等功能。/ STACK and CAPACITY modules accumulate; the other modules are limited to one each. All five modules (Capacity, Stacking, Magnet, Channel Persistence, Mage) have animated item icons, supporting magnetic pickup, faster distillation, and more.
+- **Recipe / 配方**: `PEP / LCL / LLL`（末影珍珠 + 末影之眼 + 皮革 + 猫猫无限存储单元）；前置 ModularUI2、AE2、GT5U，Thaumcraft 4 可选。/ `PEP / LCL / LLL` (Ender Pearl + Eye of Ender + Leather + Neko Infinity Storage Unit); requires ModularUI2, AE2, GT5U, with Thaumcraft 4 optional.
 
 When GTMB is installed, the Neko Vending Machine exchanges one ordinary Neko Coin for one GTMB projector. The projector is provided by GTMB.
 
@@ -494,21 +507,21 @@ A gift box automatically granted to players on their **first login** to a world.
 - Auto-granted on first world login (tracked via persisted NBT)
 - Right-click to open: grants guaranteed items + random items
 - Items drop to the ground if inventory is full
-- Configure current gifts through `/gifts`; definitions are saved to `config/gtit/gifts.json`
-- Default random pool includes 6 rings (Skywalk, Gluttony, Ironheart, Dragon's Breath, Mountainbreaker, Tempest)
+- Configure current gifts through `/gifts` (or press **`O`**, configurable); definitions are saved to `config/gtit/gifts.json`
+- Default random pool includes 5 rings (Skywalk, Ironheart, Dragon's Breath, Mountainbreaker, Tempest; Ring of Gluttony is obtained from chest loot or trades)
 - 首次进入世界自动发放（通过持久化 NBT 追踪）
 - 右击打开：获得必中物品 + 随机物品
 - 背包满了物品丢到地上
-- 使用 `/gifts` 管理当前礼包；定义保存在 `config/gtit/gifts.json`
-- 默认随机池包含 6 枚戒指（凌步、饕餮、磐躯、龙息、裂山、疾风）
+- 使用 `/gifts`（或按 **`O`** 键，可改键）查看与管理当前礼包；定义保存在 `config/gtit/gifts.json`
+- 默认随机池包含 5 枚戒指（凌步、磐躯、龙息、裂山、疾风；戒指·饕餮需从宝箱战利品或贸易获取）
 
 ### Gift Center / 礼包中心
 
 <p align="center"><img src="README/screenshots/v2.0.20/gift-library.png" width="900" alt="礼包目录、解锁状态与奖励预览 / Gift catalog, unlock status and reward preview"><br><em>礼包中心 / Gift Center</em></p>
 
-Use `/gifts` to view gift rewards, unlock conditions and claim status. The single-player owner or a server administrator (default OP2, configurable OP2–4) can create and edit gifts in the management interface.
+Use `/gifts` (or press **`O`**) to view gift rewards, unlock conditions and claim status. Built-in gifts include the first-login Starter Gift plus 7 BQ-progression tier gifts (Steam through LuV). The single-player owner or a server administrator (default OP2, configurable OP2–4 in `config/gtit/default_content.cfg`) can create and edit gifts in the management interface.
 
-使用 `/gifts` 查看礼包奖励、解锁条件与领取状态；单人存档拥有者或服务器管理员（默认 OP2，可配置 OP2–4）可在管理界面新建和编辑礼包。
+使用 `/gifts`（或按 **`O`** 键）查看礼包奖励、解锁条件与领取状态。内置礼包包含首次登录的新手礼包，以及 7 个按 BQ 进度解锁的时代礼包（蒸汽至 LuV）。单人存档拥有者或服务器管理员（默认 OP2，可在 `config/gtit/default_content.cfg` 中配置 OP2–4）可在管理界面新建和编辑礼包。
 
 <p align="center"><img src="README/screenshots/v2.0.20/gift-editor.png" width="900" alt="礼包草稿编辑器、礼盒选择与 NEI 目录 / Gift draft editor, gift shells and NEI catalog"></p>
 
@@ -547,6 +560,17 @@ A hardcore "new cycle" system built around the Reincarnation Crystal. Deposit it
 
 围绕轮回水晶构建的硬核"新周目"系统。寄存物品、确认轮回后角色升天死亡——存档随之删除——寄存的物品则作为轮回奖励穿越到下一个世界。仅限严格单机：对局域网开放时周目系统整体停用。
 
+> [!CAUTION]
+> **高风险与不可逆后果（操作前必读） / Irreversible Consequences (Read Before Proceeding)**：
+> - **删除存档**：点击**确认轮回**后，6 秒升天演出结束时角色死亡，**当前世界存档会被直接删除且无法自动撤销**；不确定前请先手动备份存档。
+> - **清除 NBT**：寄存物品**不保留**附魔、耐久损伤或自定义 NBT。
+> - **外壳不可取回**：放入 15 个等级列槽位的机器外壳会**立即消耗并计入进度，无法取回**。
+> - **仅限严格单机**：多人服务器或对局域网开放（Open to LAN）时，轮回系统整体停用。
+> - **World Save Deletion**: Pressing **Confirm Reincarnation** kills your character after the 6-second ascension and **permanently deletes the current world save** (cannot be undone — back up your save first if unsure).
+> - **NBT Stripped**: Deposited items **do not preserve** enchantments, damage values, or custom NBT.
+> - **Hulls Consumed Immediately**: Machine hulls placed into the 15 column slots are **consumed on insertion and cannot be withdrawn**.
+> - **Strict Single-Player Only**: Disabled on multiplayer servers and whenever a world is shared over LAN.
+
 ### Cycle Flow / 轮回流程
 
 - Right-click a **Reincarnation Crystal** to open the Reincarnation GUI / 右击**轮回水晶**打开周目 GUI
@@ -560,8 +584,8 @@ A hardcore "new cycle" system built around the Reincarnation Crystal. Deposit it
 
 ### Progression / 进度解锁
 
-- **15 hull columns** (Steam → MAX): feed machine hulls into a column's slot — 16 hulls unlock the column / **15 个等级列**（蒸汽 → MAX）：向列槽放入机器外壳，累计 16 个解锁该列
-- **3 unlockable rows** via Neko Coin rolls: press an unlock button to toggle continuous rolling (1 coin per tick while active); Shimmer Neko Coin has a 0.1% and Neko Coin a 0.001% success rate per roll / **3 行解锁**靠猫猫币连掷：按下解锁按钮开始连掷（激活期间每 tick 消耗 1 枚），闪烁猫猫币单掷 0.1%、猫猫币单掷 0.001% 成功率
+- **15 hull columns** (Steam → MAX): feed machine hulls into a column's slot — 16 hulls unlock the column (consumed immediately; cannot be withdrawn) / **15 个等级列**（蒸汽 → MAX）：向列槽放入机器外壳，累计 16 个解锁该列（放入即消耗，不可取回）
+- **1 to 3 rows** (starts with 1 row unlocked; unlock rows 2–3 via Neko Coin rolls): press an unlock button to toggle continuous rolling (1 coin per tick while active); Shimmering Neko Coin has a 0.1% and Neko Coin a 0.001% success rate per roll / **1 至 3 行**（初始已解锁 1 行，第 2–3 行靠猫猫币连掷解锁）：按下解锁按钮开始连掷（激活期间每 tick 消耗 1 枚），闪烁猫猫币单掷 0.1%、猫猫币单掷 0.001% 成功率
 - Unlocked rows and columns determine the deposit slots available for the next cycle / 已解锁的行与列决定下次轮回可用的寄存格
 
 ***
@@ -620,11 +644,19 @@ A development-stage test multiblock (HV tier, 3×3×3 hollow TungstenSteel) once
 
 ***
 
-## Administrator Commands / 管理员命令
+## Player vs. Administrator Commands / 玩家与管理员命令
 
-Administrative `/gtit` commands require OP permission level 2. Gift and preset management require the single-player owner or a server administrator (default OP2, configurable OP2–4); default trade reset requires the owner or OP4. **Tab completion supports** working subcommands and online player names; there are no `trade tab` / `orderId` command branches. Inventory operations and NekoVM changes are player-only; module help is also available from the console. `/gifts` is a separate player command without an OP requirement.
+**玩家入口（无需 OP） / Player Entry (No OP Required)**：普通玩家可使用 `/gifts`（或按 `O`）查看并领取礼包、按 `B` 打开穿戴中的猫猫次元口袋。
 
-管理指令 `/gtit` 保持 OP2 门槛；礼包与预设管理要求单人存档拥有者或服务器管理员（默认 OP2，可配置 OP2–4），默认贸易重置要求单人拥有者或 OP4。**Tab 补全**涵盖实际子命令和在线玩家名，没有 `trade tab` 或顺序 ID 命令。背包操作及 NekoVM 修改仅玩家可执行，各模块帮助也支持控制台。普通玩家使用独立的 `/gifts` 查看与领取礼包。
+**服主 / 管理员设置 / Server Owner & Admin Settings**：`/gtit` 管理指令需要 OP2；礼包与预设管理要求单人存档拥有者或服务器管理员（默认 OP2，可在 `config/gtit/default_content.cfg` 中配置 OP2–4，并可单独开关内置贸易组、抽奖池与礼包）；默认贸易重置与口袋传输锁定裁定要求单人拥有者或 OP4。**Tab 补全**涵盖实际子命令和在线玩家名，没有 `trade tab` 或顺序 ID 命令。背包操作及 NekoVM 修改仅玩家可执行，各模块帮助也支持控制台。
+
+Regular players can use `/gifts` (or press `O`) to browse and claim gifts and press `B` to open a worn Neko Dimensional Pocket without OP. Administrative `/gtit` commands require OP2; gift and preset management require the single-player owner or a server administrator (default OP2, configurable OP2–4 in `config/gtit/default_content.cfg`, which also toggles bundled trade groups, lottery pools, and gifts); default trade reset and pocket transfer adjudication require the owner or OP4. **Tab completion supports** working subcommands and online player names; there are no `trade tab` / `orderId` command branches. Inventory operations and NekoVM changes are player-only; module help is also available from the console.
+
+> [!WARNING]
+> **数据重置与不可逆命令提示 / Data-Reset & Irreversible Command Warning**：
+> 以下管理命令会直接覆盖或清空对应数据且**无法自动撤销**，执行前请先确认或备份 `config/gtit/` 与存档数据：`/gtit nekovm defultreset`（强制覆盖默认贸易数据）、`/gtit nekovm timereset`（清空当前玩家/团队贸易历史与冷却）、`/gtit gift reset` / `claimreset`（恢复默认礼包配置或重置领取记录）、`/gtit signin admin reset`（清空玩家签到数据）、`/gtit mail first` / `firstclear`（覆盖或清除首登模板），以及 `/gtitpockettransfer settle-consumed`（解除口袋上传锁，**不会生成任何退款**）。
+>
+> The following admin commands overwrite or clear data and **cannot be undone automatically** (back up `config/gtit/` and world data first): `/gtit nekovm defultreset`, `/gtit nekovm timereset`, `/gtit gift reset` / `claimreset`, `/gtit signin admin reset`, `/gtit mail first` / `firstclear`, and `/gtitpockettransfer settle-consumed` (releases a pocket upload lock after destination reconciliation and **creates no refund**).
 
 Use `/gtit help [module]` for syntax and `/gtit tutorial [module]` for guidance. Modules: `gift`, `nekovm`, `presets`, `signin`, `lottery`, `mail`. / 使用 `/gtit help [模块]` 查看语法，`/gtit tutorial [模块]` 查看步骤；模块包括上述六类。也支持 `/gtit <模块> help|tutorial`。
 
@@ -680,11 +712,13 @@ Use `/gtit help [module]` for syntax and `/gtit tutorial [module]` for guidance.
 
 A literal `\n` in mail bodies is converted to a line break. / 邮件正文中字面 `\n` 会被转换为换行。
 
-### Server Management Terminal / 服务器管理终端
+### Server Management Terminal & Pocket Transfer Adjudication / 服务器管理终端与口袋传输裁定
 
 | Command / 指令    | Description / 说明                                                                                     |
 | ---------------- | ---------------------------------------------------------------------------------------------------- |
 | `/gtit terminal` | Open the server management terminal (mail / sign-in / trade-cooldown / gift-audit panels); in-game OP2 players only — unavailable and unlisted on physical dedicated servers / 打开服务器管理终端（邮件/签到/交易冷却/礼包审计四页面板）；仅游戏内 OP2 玩家可用，物理专用服务器上不可用且 Tab 补全不提示 |
+| `/gtitpockettransfer inspect <player>` | OP4 only: inspect an unresolved outgoing transfer receipt on the target player's held Dimensional Pocket / 仅 OP4：查看目标玩家手持次元口袋上未结清的传出凭据 |
+| `/gtitpockettransfer settle-consumed <player> <exact-token>` | OP4 only (target player must close containers): record confirmed destination consumption and release the upload lock — **creates no refund** / 仅 OP4（需目标玩家先关闭容器）：在核对目标侧已消耗后记录结清并解除上传锁——**不产生退款** |
 
 ***
 
