@@ -117,9 +117,8 @@ dependencies {
 
 
 
-// The compile dependency and runtime minimum both use Core 1.0.3.
 // Prefer explicit -P properties, then exact-version sibling ../MIAOKATZE-Core/build/libs/ builds, then Maven.
-def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.3"
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.8"
 def resolveLocalCoreJar = { String explicitProp, String exactName ->
     def explicit = project.findProperty(explicitProp)
     if (explicit) {
