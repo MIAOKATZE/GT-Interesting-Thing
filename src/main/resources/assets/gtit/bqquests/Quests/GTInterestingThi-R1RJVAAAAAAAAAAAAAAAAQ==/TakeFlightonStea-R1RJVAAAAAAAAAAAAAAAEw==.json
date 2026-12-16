@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "After unlocking this quest, §6craft a Float Core yourself§r with 4 feathers, 4 sticks and 1 steak. Taking one out of a chest won’t count. Equip it in any Baubles slot and double-tap Jump.\n\nFlying burns saturation and hunger. §cThis core stops working below 6 food points.§r Land before you’re down to three drumsticks!",
+      "desc:8": "Tired of pillaring up to reach multiblocks? Equip a §3Float Core§r in any Baubles slot and §6double-tap Jump§r to fly.\n\nFlight drains saturation and hunger, and cuts out below §56 food points (3 drumsticks)§r. Pack food and land before hunger catches up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

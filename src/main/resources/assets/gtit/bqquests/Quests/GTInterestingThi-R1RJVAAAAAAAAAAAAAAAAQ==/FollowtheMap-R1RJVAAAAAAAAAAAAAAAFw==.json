@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once chat reports success, open §3JourneyMap§r and check the ore or fluid overlay for the selected mode. Mark a waypoint at the deposit you want.\n\nNo luck? Check the overlay and §6move beyond the area you just scanned§r. Sneak-right-click the core to switch modes. Tick the box when you’re ready.",
+      "desc:8": "Once chat confirms a scan succeeded, §6open JourneyMap§r and select the corresponding layer to see §2ore vein or fluid markers§r.\n\nNothing you need nearby? Walk farther out and pulse again—or §6Shift + right-click§r the core to switch resource type.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

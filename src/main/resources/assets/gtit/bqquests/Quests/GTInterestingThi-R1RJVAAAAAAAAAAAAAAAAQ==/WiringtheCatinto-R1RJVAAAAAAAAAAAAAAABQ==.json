@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Craft the original ME Vending Uplink Hatch on its own. Let the book see the §3Neko uplink hatch§r in your inventory, then replace one casing. Only one uplink fits per machine.\n\nConnect a powered ME network with a free channel to draw ingredients. To send new purchases into storage, click §6ME output: off§r on the Trade page and confirm. Check power, channels and storage space if items stall.",
+      "desc:8": "Once your AE network is running, stop hauling stacks by hand: craft the original Vending Machine ME hatch by itself to turn it into an §3ME Neko Vending Uplink Hatch§r.\n\nReplace one casing per machine and attach a powered ME cable with a §5spare channel§r to pay straight from storage. To push purchases back into ME, toggle §6ME output: off§r on in 贸易 (Trades) and confirm—if returns stall, check channels, power, and storage space.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

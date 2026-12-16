@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Can’t quite reach a hatch overhead? Equip §3Distant Grasp§r and §6aim at an exposed face§r. Each ring extends block interaction by 2 blocks, or §54 blocks§r for a pair.\n\nIf a pipe is under your crosshair, change your angle. Extra reach doesn’t let you click through it.",
+      "desc:8": "Hatch just out of reach? Slip on §3Distant Grasp§r for §2+2 blocks§r of interaction reach—wear two for §2+4 blocks§r and adjust hatches from farther away.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

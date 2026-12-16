@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "To send supplies to an offline teammate, clear the input slots and §6put in only what you mean to send§r. Open §3Mail → Compose mail§r, enter the name of someone who has joined this server, and double-check the recipient.\n\n§4§lThe first 5 occupied input slots go with the message.§r\nItems leave only after delivery succeeds. Claim all attachments before deleting a message; make room and claim again if needed.",
+      "desc:8": "Send gear across the server through §6邮件 (Mail)§r on your vending machine: messages received offline wait right here, so always §6claim attachments§r before deleting.\n\nTo mail items, leave only what you're sending in the input (it grabs the §5first 5 occupied slots§r), click §6写邮件 (Compose)§r, enter any player who has logged onto this server, and hit 发送 (Send)—attachments are taken only once delivery succeeds.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

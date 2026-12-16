@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Check dungeon and mineshaft chests. Fishing, harvesting ripe crops by hand and fighting hostile mobs can also yield coins. §6Save up§r until you have §58 regular Neko Coins§r in your inventory. Shimmering coins don’t count here.\n\nOnce the quests unlock, craft your §3Float Core§r and §3Telekinesis Ore Scanner Core§r. Both recipes use steak, not coins.",
+      "desc:8": "To get your first handful of §2Neko Coins§r: §6loot chests§r in mineshafts and dungeons for small stacks, or fish, harvest ripe crops by hand, and fight hostile mobs for chances at §2regular or shimmering coins§r.\n\n§oIf your inventory is full, glance at the ground so no dropped coins get left behind.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

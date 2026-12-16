@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 0,
-      "desc:8": "§4§lResetting the timeline deletes this world save!§r\nFor this quest, §6stop with 1 Reincarnation Crystal in your inventory§r. No deposit or confirmation is required. You keep the crystal. Dedicated servers don’t have this item; skip this side branch there.\n\nThe single-player recipe uses 4 Shimmering Neko Coins, 4 regular Neko Coins and 1 diamond. If you actually want to start over, exit and back up your save first. Reincarnation requires single-player with LAN closed. Each column takes 16 blocks: Bronze Plated Bricks for steam, matching machine hulls otherwise.\n\n§4§lDeposits lose container contents, enchantments and custom names.§r\nClicked Review reset by mistake? Close the screen. Reset timeline spends one crystal and starts world deletion.",
+      "desc:8": "§4§lSecond confirmation permanently deletes this world save!§r\nOnly the bare item carries into a new run—§ccontainer contents, enchantments, and custom names are lost.§r\n\nWhen you're truly ready to start a fresh playthrough with keepsakes, follow three careful steps:\n§6§l1. Open UI§r: In single-player with LAN closed, §6§lright-click§r a §3Reincarnation Crystal§r.\n§6§l2. Unlock & store§r: Use §516 bronze-plated bricks§r for the steam column and 16 matching machine hulls for each other column; empty all containers and store at least one item (one per slot).\n§6§l3. Confirm twice§r: Click Review reset, then Reset timeline to spend §51 crystal§r, ascend, die, and delete the world.\n\n§oRecipe: §54 Shimmering Neko Coins§r§o + §54 Neko Coins§r§o + §51 diamond§r§o.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§4§lWorld Deletion: Stop at the Crystal§r",
+      "name:8": "§4§lRebirth Deletes This World Save§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
