@@ -20,7 +20,7 @@ Adds the Neko Vending Machine (with daily sign-in, lottery, mail, and a portable
 | 前置 / Requirement | 版本 / Version |
 | --- | --- |
 | GTNH | 2.9.0–2.9.3（主测 2.9.3 / primary test: 2.9.3） |
-| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 最低 `1.0.3`，推荐安装随本体发布的 `1.0.7` 普通包 / Minimum `1.0.3`; recommended bundled `1.0.7` ordinary JAR ([Releases](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)) |
+| [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) | 1.0.3（最低），推荐安装随本体发布的 `1.0.7` 普通包 / Minimum `1.0.3`; recommended bundled `1.0.7` ordinary JAR ([Releases](https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest)) |
 | VendingMachine | `0.4.103+`（GTNH 2.9.0–2.9.3 整包已内置 / included in GTNH 2.9.0–2.9.3） |
 
 **安装与选包 / Install & Package Selection**：在客户端与服务端的 `mods/` 目录同时放入本体普通运行包（`gtit-v<版本>.jar`）和随附的 `miaokatzecore-v1.0.7.jar`（最低要求 `1.0.3`），并移除旧版 JAR。**请勿安装** `-dev.jar` 或 `-sources.jar`（仅供开发使用）。
