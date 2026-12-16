@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With the shop built, store your coins right inside it: drop them into an input slot to deposit automatically. When §3团队钱包 (Team Wallet)§r is shown, the balance is shared—joining another team from a solo team merges your coins in, and leaving later §cleaves those coins with the team§r.\n\nClick the eject icon next to a currency to withdraw: §6Ctrl + left-click§r pulls up to §564 coins§r, and §6Shift + left-click§r fills the output slots as much as they hold (any overflow stays safe in the wallet).",
+      "desc:8": "Keep §58 Neko Coins§r in your inventory until the quest ticks off, then drop them into an input slot to deposit them. A §3Team Wallet§r shares that balance with your team.\n\nAlready deposited them? §6Ctrl + left-click§r the eject icon beside the currency for up to 64 coins. §6Shift + left-click§r takes as many as fit. Collect them in the pickup room; the balance stays in the wallet.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

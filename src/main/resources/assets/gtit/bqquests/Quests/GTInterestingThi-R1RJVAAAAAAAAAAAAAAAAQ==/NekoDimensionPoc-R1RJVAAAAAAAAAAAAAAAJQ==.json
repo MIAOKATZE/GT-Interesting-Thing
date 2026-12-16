@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lCrafting with a loaded unit destroys its contents!§r\n\nPut the unit you traded for in an ME IO Port and transfer its contents §6to the network§r. Check that all items, fluids and essentia are out. Craft the empty unit with 2 ender pearls, 1 eye of ender and 5 leather to make a Neko Dimension Pocket.\n\nEquip it in a Baubles slot and press §6B§r (default) for 135 item slots plus fluid and essentia storage. You can also right-click with it in hand. While wearing it, Alt + right-click a GT machine with an empty hand to draw fluid.",
+      "desc:8": "§4§lCrafting with a loaded unit destroys its contents!§r\nUse an ME IO Port to transfer from the unit into the network. Check that all items, fluids and essentia are out. Craft the pocket with the §3empty unit§r, 2 ender pearls, 1 eye of ender and 5 leather.\n\nLet the book detect it in your inventory. Right-click to open it, or equip it and press §6B§r by default. Scroll through §5207 item slots (23 rows of 9)§r. While wearing it, Alt + right-click an accessible GT fluid outlet with an empty hand to draw fluid.\n\nWant automatic restocking? You can pick the §3Channel Persistence Upgrade Module§r as your one reward. §cInstalled modules can’t be removed.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Wear a Dimension Pocket",
+      "name:8": "Make a Neko Dimensional Pocket",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

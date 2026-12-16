@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Building machines pays off twice: open §6签到 → 每日在线§r (Sign-in → Daily Online) at the shop to claim bundled milestones at §530 minutes§r (§25 coins§r), §52 hours§r (§220 coins§r), and §55 hours§r (§250 coins§r).\n\nClaim each tier as soon as it unlocks—§odon't forget before the daily reset.§r",
+      "desc:8": "While your machines run, check §3Sign-in → Daily playtime§r. The default milestones are §530 minutes, 2 hours and 5 hours§r for 5, 20 and 50 Neko Coins respectively.\n\nClaim each tier as soon as it opens, before §6midnight on the server§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

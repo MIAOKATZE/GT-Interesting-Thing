@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Done digging blind test shafts? Hold a §3Telekinesis Ore Scanner Core§r, §6§lShift + right-click§r to toggle between ore veins and underground fluids, then §6right-click§r the air—with VisualProspecting, one pulse maps roughly §29 chunks§r out.\n\nIn Survival you need §5at least 6 food points§r, and each scan adds 24 exhaustion (draining saturation first), so pack snacks for scouting runs.",
+      "desc:8": "After unlocking this quest, §6craft a Telekinesis Ore Scanner Core§r from 4 flint, 4 cobblestone and 1 steak. Sneak-right-click to switch between veins and underground fluids, then right-click the air. With VisualProspecting, the scan reaches about 9 chunks out.\n\nSurvival requires §5at least 6 food points§r. Each scan adds 24 exhaustion, draining saturation first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Heading into lava caves or the Nether? §3Dragon's Breath§r grants §2Fire Resistance, Night Vision, Regeneration I, and Resistance I§r, refreshing to 30 seconds every 5 seconds.\n\nEffects count down normally once unequipped, so step somewhere safe before swapping rings.",
+      "desc:8": "Equip §3Dragon’s Breath§r and §6wait for the Fire Resistance icon§r before approaching lava. Every 5 seconds the ring refreshes Fire Resistance, Night Vision, Regeneration I and Resistance I to §530 seconds§r.\n\nThe effects count down after you take it off. Step onto safe ground before swapping rings.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
