@@ -5,6 +5,7 @@ package com.miaokatze.gtit.client.nei;
 
 import java.awt.Rectangle;
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -44,6 +45,7 @@ import codechicken.nei.ItemsGrid;
 import codechicken.nei.KeyManager;
 import codechicken.nei.LayoutManager;
 import codechicken.nei.NEIClientConfig;
+import codechicken.nei.PanelWidget;
 import codechicken.nei.SearchField;
 import codechicken.nei.VisiblityData;
 import codechicken.nei.Widget;
@@ -65,6 +67,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 public final class NekoEmbeddedNeiSession {
 
     private static final Logger LOG = LogManager.getLogger("gtit");
+    private static final Field PANEL_VISIBLE_FIELD = resolvePanelVisibleField();
     private static final List<WeakReference<NekoEmbeddedNeiSession>> SESSIONS = new ArrayList<>();
     private static NekoEmbeddedNeiSession owner;
     private static boolean installed;
@@ -285,7 +288,33 @@ public final class NekoEmbeddedNeiSession {
         LayoutManager.addWidget(panel.pagePrev);
         LayoutManager.addWidget(panel.pageNext);
         LayoutManager.addWidget(panel.pageLabel);
+        // NEI 2.8.178+ marks panels hidden in updateWidgetVisiblities() and gates getSlotMouseOver() on visible;
+        // restore only the leased panel's visibility flag without calling ItemPanel.setVisible() (which would also
+        // register toggleGroups/craftablesPanel/historyPanel over the editor).
+        markPanelVisibleIfPresent(panel);
         nativeLayoutApplied = true;
+    }
+
+    private static Field resolvePanelVisibleField() {
+        try {
+            Field field = PanelWidget.class.getDeclaredField("visible");
+            if (field.getType() == boolean.class) {
+                field.setAccessible(true);
+                return field;
+            }
+        } catch (NoSuchFieldException | SecurityException ignored) {
+            // NEI <= 2.8.176 does not track PanelWidget.visible.
+        }
+        return null;
+    }
+
+    static void markPanelVisibleIfPresent(PanelWidget<?> panel) {
+        if (panel == null || PANEL_VISIBLE_FIELD == null) return;
+        try {
+            PANEL_VISIBLE_FIELD.setBoolean(panel, true);
+        } catch (IllegalAccessException failure) {
+            throw new IllegalStateException("Could not restore NEI PanelWidget.visible", failure);
+        }
     }
 
     private static void place(Widget widget, Rectangle rect) {

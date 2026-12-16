@@ -18,6 +18,8 @@ import cpw.mods.fml.common.ModContainer;
 public final class GtitBackupLateMixinLoader implements ILateMixinLoader {
 
     private static final String MOD_ID = "serverutilities";
+    private static final String REVIEWED_VERSION = "2.4.22";
+    private static final String BACKUP_MIXIN = "backup.MixinBackupTaskWaitForInfinityCells";
     private static boolean backupHookSelected;
 
     @Override
@@ -30,18 +32,28 @@ public final class GtitBackupLateMixinLoader implements ILateMixinLoader {
         final ModContainer backupMod = Loader.instance()
             .getIndexedModList()
             .get(MOD_ID);
+        final String version = backupMod == null ? null : backupMod.getVersion();
+        backupHookSelected = shouldSelectBackupHook(loadedMods.contains(MOD_ID), version);
+        return mixinsForSelection(backupHookSelected);
+    }
+
+    static boolean shouldSelectBackupHook(boolean serverUtilitiesLoaded, String version) {
         // 2.4.22 was reviewed for ordering: saves are suspended, queued writes drain, then copying starts.
-        // Matching drainQueuedWrites() alone does not prove that barrier; other versions stay synchronous
-        // until their completion/copy ordering is reviewed, even when their method descriptors still match.
-        backupHookSelected = loadedMods.contains(MOD_ID) && backupMod != null
-            && "2.4.22".equals(backupMod.getVersion());
-        return backupHookSelected ? Collections.singletonList("backup.MixinBackupTaskWaitForInfinityCells")
-            : Collections.emptyList();
+        // 2.5.12 moved drainQueuedWrites() to BackupRoutine and stays on synchronous saves until reviewed.
+        return serverUtilitiesLoaded && REVIEWED_VERSION.equals(version);
+    }
+
+    static List<String> mixinsForSelection(boolean hookSelected) {
+        return hookSelected ? Collections.singletonList(BACKUP_MIXIN) : Collections.emptyList();
+    }
+
+    static boolean canSaveInBackground(boolean serverUtilitiesLoaded, boolean hookSelected) {
+        // Without ServerUtilities there is no external backup copy to coordinate. When it is installed,
+        // only the reviewed hook permits async writes; callers consume this capability, not version strings.
+        return !serverUtilitiesLoaded || hookSelected;
     }
 
     public static boolean canSaveInBackground() {
-        // Without ServerUtilities there is no external backup copy to coordinate. When it is installed,
-        // only the reviewed hook permits async writes; callers consume this capability, not version strings.
-        return !Loader.isModLoaded(MOD_ID) || backupHookSelected;
+        return canSaveInBackground(Loader.isModLoaded(MOD_ID), backupHookSelected);
     }
 }

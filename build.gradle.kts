@@ -66,27 +66,65 @@ dependencies {
     add(compatibilityReaderRuntime.name, "org.ow2.asm:asm-tree:9.9")
 }
 
-// Old artifacts are read as bytes only. They never extend the modern compile/runtime configurations.
+// Isolated GTNH API/Mixin contract graphs (290-293). Read as bytes only; never extend main compile/runtime.
 mapOf(
-    "290" to listOf("5.09.54.265", "rv3-beta-1095-GTNH", "0.11.54", "2.8.171-GTNH"),
-    "291" to listOf("5.09.54.275", "rv3-beta-1104-GTNH", "0.11.58", "2.8.175-GTNH"),
-    "292" to listOf("5.09.54.277", "rv3-beta-1104-GTNH", "0.11.58", "2.8.176-GTNH")
-).forEach { (pack, versions) ->
+    "290" to listOf(
+        "GT5-Unofficial:5.09.54.265",
+        "Applied-Energistics-2-Unofficial:rv3-beta-1095-GTNH",
+        "GTNHLib:0.11.54",
+        "NotEnoughItems:2.8.171-GTNH",
+        "ModularUI:1.3.4",
+        "ModularUI2:2.3.94-1.7.10",
+        "BetterQuesting:3.8.92-GTNH",
+        "Baubles-Expanded:2.2.27-GTNH",
+        "StructureLib:1.4.47",
+        "VisualProspecting:1.5.42"
+    ),
+    "291" to listOf(
+        "GT5-Unofficial:5.09.54.275",
+        "Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH",
+        "GTNHLib:0.11.58",
+        "NotEnoughItems:2.8.175-GTNH",
+        "ModularUI:1.3.4",
+        "ModularUI2:2.3.96-1.7.10",
+        "BetterQuesting:3.8.94-GTNH",
+        "Baubles-Expanded:2.2.28-GTNH",
+        "StructureLib:1.4.47",
+        "VisualProspecting:1.5.42"
+    ),
+    "292" to listOf(
+        "GT5-Unofficial:5.09.54.277",
+        "Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH",
+        "GTNHLib:0.11.58",
+        "NotEnoughItems:2.8.176-GTNH",
+        "ModularUI:1.3.4",
+        "ModularUI2:2.3.97-1.7.10",
+        "BetterQuesting:3.8.94-GTNH",
+        "Baubles-Expanded:2.2.29-GTNH",
+        "StructureLib:1.4.47",
+        "VisualProspecting:1.5.42"
+    ),
+    "293" to listOf(
+        "GT5-Unofficial:5.09.54.279",
+        "Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH",
+        "GTNHLib:0.11.60",
+        "NotEnoughItems:2.8.178-GTNH",
+        "ModularUI:1.3.5",
+        "ModularUI2:2.3.99-1.7.10",
+        "BetterQuesting:3.8.96-GTNH",
+        "Baubles-Expanded:2.2.30-GTNH",
+        "StructureLib:1.4.47",
+        "VisualProspecting:1.5.42"
+    )
+).forEach { (pack, coordinatesList) ->
     val artifacts = configurations.create("gtnh${pack}ContractArtifacts") {
         isCanBeConsumed = false
         isCanBeResolved = true
         isTransitive = false
     }
-    listOf("GT5-Unofficial", "Applied-Energistics-2-Unofficial", "GTNHLib", "NotEnoughItems")
-        .zip(versions).forEach { (name, version) ->
-            dependencies.add(artifacts.name, "com.github.GTNewHorizons:$name:$version:dev")
-        }
-    listOf(
-        "ModularUI:1.3.4", "StructureLib:1.4.47", "VisualProspecting:1.5.42",
-        "ModularUI2:${if (pack == "290") "2.3.94" else if (pack == "291") "2.3.96" else "2.3.97"}-1.7.10",
-        "BetterQuesting:${if (pack == "290") "3.8.92" else "3.8.94"}-GTNH",
-        "Baubles-Expanded:2.2.${if (pack == "290") "27" else if (pack == "291") "28" else "29"}-GTNH"
-    ).forEach { coordinates -> dependencies.add(artifacts.name, "com.github.GTNewHorizons:$coordinates:dev") }
+    coordinatesList.forEach { coordinates ->
+        dependencies.add(artifacts.name, "com.github.GTNewHorizons:$coordinates:dev")
+    }
     tasks.register<JavaExec>("runGtnh${pack}CompatibilityContractTest") {
         group = "verification"
         description = "Reads isolated GTNH $pack API/Mixin descriptors and injection calls; no game launch."
@@ -273,7 +311,7 @@ tasks.named("check") { dependsOn("runTradeMatchingTest") }
 
 // NEI production query entry points need these client classes only in test runtimes.
 val neiTestRuntimeClasspath = configurations.detachedConfiguration(
-    dependencies.create("com.github.GTNewHorizons:NotEnoughItems:2.8.176-GTNH:dev"),
+    dependencies.create("com.github.GTNewHorizons:NotEnoughItems:2.8.178-GTNH:dev"),
     dependencies.create("com.github.GTNewHorizons:CodeChickenCore:1.4.24:dev"),
     dependencies.create("org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209"),
     dependencies.create("org.lwjgl.lwjgl:lwjgl_util:2.9.4-nightly-20150209")

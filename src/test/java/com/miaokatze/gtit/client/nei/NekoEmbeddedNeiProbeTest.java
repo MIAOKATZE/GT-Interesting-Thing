@@ -21,6 +21,7 @@ import org.objectweb.asm.Opcodes;
 import com.cleanroommc.modularui.api.event.KeyboardInputEvent;
 import com.cleanroommc.modularui.api.event.MouseInputEvent;
 
+import codechicken.nei.BookmarkPanel;
 import codechicken.nei.ItemPanel;
 import codechicken.nei.ItemPanels;
 import codechicken.nei.ItemsGrid;
@@ -38,7 +39,7 @@ public final class NekoEmbeddedNeiProbeTest {
 
     public static void main(String[] args) throws Exception {
         geometry();
-        nativeAbi(args.length == 0 ? "2.8.176" : args[0]);
+        nativeAbi(args.length == 0 ? "2.8.178" : args[0]);
         nativeWidgetRegistry();
         nativeGrid();
         noSpawnBytecode();
@@ -114,7 +115,11 @@ public final class NekoEmbeddedNeiProbeTest {
         drawing.setAccessible(true);
         controls.setAccessible(true);
         Object oldDrawing = drawing.get(null), oldControls = controls.get(null);
+        ItemPanel oldItemPanel = LayoutManager.itemPanel;
+        BookmarkPanel oldBookmarkPanel = LayoutManager.bookmarkPanel;
         try {
+            LayoutManager.itemPanel = ItemPanels.itemPanel;
+            LayoutManager.bookmarkPanel = ItemPanels.bookmarkPanel;
             VisiblityData hidden = new VisiblityData();
             hidden.showNEI = false;
             LayoutManager.updateWidgetVisiblities(null, hidden);
@@ -131,9 +136,17 @@ public final class NekoEmbeddedNeiProbeTest {
             check(
                 ((Set<?>) drawing.get(null)).isEmpty() && ((Set<?>) controls.get(null)).isEmpty(),
                 "native hidden-visibility path clears both registries before any GUI/search access");
+            // NEI 2.8.178+ sets PanelWidget.visible=false in updateWidgetVisiblities(); verify our lease restores it.
+            Field visibleField = PanelWidget.class.getDeclaredField("visible");
+            visibleField.setAccessible(true);
+            check(!visibleField.getBoolean(LayoutManager.itemPanel), "hidden visibility marks itemPanel hidden");
+            NekoEmbeddedNeiSession.markPanelVisibleIfPresent(LayoutManager.itemPanel);
+            check(visibleField.getBoolean(LayoutManager.itemPanel), "embedded lease restores itemPanel visible flag");
         } finally {
             drawing.set(null, oldDrawing);
             controls.set(null, oldControls);
+            LayoutManager.itemPanel = oldItemPanel;
+            LayoutManager.bookmarkPanel = oldBookmarkPanel;
         }
     }
 

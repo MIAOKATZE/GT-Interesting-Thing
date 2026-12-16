@@ -7,7 +7,7 @@
 /codechicken/nei/
 /com/cleanroommc/modularui/
 /libs/*
-!/libs/vendingmachine-0.4.105.jar
+!/libs/vendingmachine-0.4.107.jar
 .dsh
 .gradle
 .settings
