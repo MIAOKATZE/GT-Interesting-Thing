@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.common.machine.v2;
 
+import net.minecraft.util.StatCollector;
+
 import com.cubefury.vendingmachine.blocks.MTEVendingUplinkHatch;
 import com.miaokatze.gtit.register.BlockRegistrar;
 import com.miaokatze.gtit.register.TextureManager;
@@ -27,6 +29,12 @@ public final class MTENekoVendingUplinkHatch extends MTEVendingUplinkHatch {
 
     private MTENekoVendingUplinkHatch(MTENekoVendingUplinkHatch prototype) {
         super(prototype);
+    }
+
+    @Override
+    public String[] getDescription() {
+        return new String[] { StatCollector.translateToLocal("gtit.machine.neko_vending_uplink_hatch.tooltip.0"),
+            StatCollector.translateToLocal("gtit.machine.neko_vending_uplink_hatch.tooltip.1") };
     }
 
     @Override

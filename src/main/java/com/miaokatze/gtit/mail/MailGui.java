@@ -234,16 +234,16 @@ public class MailGui {
         ParentWidget<?> bar = new ParentWidget<>().pos(0, 2)
             .size(PAGE_WIDTH, 12);
         bar.child(
-            new TextWidget<>(IKey.str(EnumChatFormatting.GOLD + "猫猫邮件")).pos(0, 0)
+            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GOLD + NekoVendingTheme.text("mail.title")))
+                .pos(0, 0)
                 .size(PAGE_WIDTH, 12)
                 .textAlign(Alignment.Center)
                 .shadow(false));
         bar.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> MailClientData.getUnreadCount() > 0
-                        ? EnumChatFormatting.YELLOW + "未读 " + MailClientData.getUnreadCount()
-                        : "")).pos(0, 2)
+                    () -> MailClientData.getUnreadCount() > 0 ? EnumChatFormatting.YELLOW
+                        + NekoVendingTheme.text("mail.unread", MailClientData.getUnreadCount()) : "")).pos(0, 2)
                             .size(PAGE_WIDTH - 4, 9)
                             .textAlign(Alignment.CenterRight)
                             .scale(0.75f)
@@ -279,7 +279,8 @@ public class MailGui {
 
         // 空列表提示（仅过滤后无邮件时显示）
         list.child(
-            new TextWidget<>(IKey.str(EnumChatFormatting.GRAY + "该分类暂无邮件")).pos(0, 30)
+            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.empty")))
+                .pos(0, 30)
                 .size(PAGE_WIDTH, 12)
                 .textAlign(Alignment.Center)
                 .shadow(false)
@@ -365,15 +366,15 @@ public class MailGui {
         t.addLine(IKey.str(EnumChatFormatting.GOLD + mail.getTitle()));
         t.addLine(
             IKey.str(
-                EnumChatFormatting.GRAY + typeDisplayName(mail.getType())
-                    + " · 来自 "
-                    + mail.getSender()
-                    + " · "
-                    + TIME_FORMAT.format(new Date(mail.getTimestamp()))));
+                EnumChatFormatting.GRAY + NekoVendingTheme.text(
+                    "mail.entry_meta_tip",
+                    typeDisplayName(mail.getType()),
+                    mail.getSender(),
+                    TIME_FORMAT.format(new Date(mail.getTimestamp())))));
         if (mail.hasUnclaimedAttachments()) {
-            t.addLine(IKey.str(EnumChatFormatting.YELLOW + "含未领取附件"));
+            t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("mail.has_attachments")));
         }
-        t.addLine(IKey.str(EnumChatFormatting.AQUA + "点击查看详情"));
+        t.addLine(IKey.str(EnumChatFormatting.AQUA + NekoVendingTheme.text("mail.click_detail")));
     }
 
     // ==================== 翻页行 ====================
@@ -445,7 +446,8 @@ public class MailGui {
 
         // 未选中提示（仅无选中邮件时显示）
         detail.child(
-            new TextWidget<>(IKey.str(EnumChatFormatting.GRAY + "选择一封邮件查看详情")).pos(0, 48)
+            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.select_hint")))
+                .pos(0, 48)
                 .size(DETAIL_W, 12)
                 .textAlign(Alignment.Center)
                 .shadow(false)
@@ -465,11 +467,11 @@ public class MailGui {
         detail.child(new TextWidget<>(IKey.dynamic(() -> {
             Mail mail = selectedMail();
             if (mail == null) return "";
-            return "来自 " + mail.getSender()
-                + " · "
-                + TIME_FORMAT.format(new Date(mail.getTimestamp()))
-                + " · "
-                + typeDisplayName(mail.getType());
+            return NekoVendingTheme.text(
+                "mail.detail_meta",
+                mail.getSender(),
+                TIME_FORMAT.format(new Date(mail.getTimestamp())),
+                typeDisplayName(mail.getType()));
         })).pos(4, 14)
             .size(DETAIL_W - 8, 8)
             .textAlign(Alignment.Center)
@@ -518,14 +520,16 @@ public class MailGui {
                 .overlay(IKey.dynamic(() -> {
                     Mail mail = selectedMail();
                     return mail == null || mail.getAttachments()
-                        .isEmpty() ? "无附件" : mail.hasUnclaimedAttachments() ? "领取" : "已领取";
+                        .isEmpty() ? NekoVendingTheme.text("mail.no_attach")
+                            : mail.hasUnclaimedAttachments() ? NekoVendingTheme.text("mail.claim")
+                                : NekoVendingTheme.text("mail.claimed");
                 })
                     .color(() -> claimAvailable() ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
                     .shadow(false))
                 .tooltipBuilder(t -> {
                     Mail mail = selectedMail();
                     if (mail != null && mail.hasUnclaimedAttachments()) {
-                        t.addLine(IKey.str(EnumChatFormatting.YELLOW + "领取全部附件"));
+                        t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("mail.claim_all_tip")));
                     }
                 })
                 .tooltipAutoUpdate(true)
@@ -558,10 +562,10 @@ public class MailGui {
                 .background(NekoGuiTextures.MAIL_TRASH)
                 .disableHoverBackground()
                 .tooltipBuilder(t -> {
-                    t.addLine(IKey.str(EnumChatFormatting.RED + "删除邮件"));
+                    t.addLine(IKey.str(EnumChatFormatting.RED + NekoVendingTheme.text("mail.delete_tip")));
                     Mail mail = selectedMail();
                     if (mail != null && mail.hasUnclaimedAttachments()) {
-                        t.addLine(IKey.str(EnumChatFormatting.YELLOW + "需先领取附件"));
+                        t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("mail.claim_first_tip")));
                     }
                 })
                 .tooltipAutoUpdate(true)
@@ -593,7 +597,7 @@ public class MailGui {
 
         // ---- 收件人 ----
         view.child(
-            new TextWidget<>(IKey.str("收件人:")).pos(4, 3)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.to_label"))).pos(4, 3)
                 .size(38, 10)
                 .shadow(false));
         TextFieldWidget recipientField = new TextFieldWidget()
@@ -602,15 +606,18 @@ public class MailGui {
         recipientField.pos(FIELD_X, 0)
             .size(FIELD_W, FIELD_H);
         recipientField.tooltipBuilder(t -> {
-            t.addLine(IKey.str("收件玩家名（需在本服务器登录过）"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + MailActionPacket.MAX_RECIPIENT_LENGTH + " 字符"));
+            t.addLine(IKey.str(NekoVendingTheme.text("mail.to_tip")));
+            t.addLine(
+                IKey.str(
+                    EnumChatFormatting.GRAY
+                        + NekoVendingTheme.text("signin.max_chars", MailActionPacket.MAX_RECIPIENT_LENGTH)));
         });
         recipientField.tooltipAutoUpdate(true);
         view.child(recipientField);
 
         // ---- 标题 ----
         view.child(
-            new TextWidget<>(IKey.str("标题:")).pos(4, 21)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.subject_label"))).pos(4, 21)
                 .size(38, 10)
                 .shadow(false));
         TextFieldWidget titleField = new TextFieldWidget()
@@ -619,15 +626,18 @@ public class MailGui {
         titleField.pos(FIELD_X, 18)
             .size(FIELD_W, FIELD_H);
         titleField.tooltipBuilder(t -> {
-            t.addLine(IKey.str("邮件标题（可留空，寄出后自动补默认标题）"));
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + MailActionPacket.MAX_TITLE_LENGTH + " 字符"));
+            t.addLine(IKey.str(NekoVendingTheme.text("mail.subject_tip")));
+            t.addLine(
+                IKey.str(
+                    EnumChatFormatting.GRAY
+                        + NekoVendingTheme.text("signin.max_chars", MailActionPacket.MAX_TITLE_LENGTH)));
         });
         titleField.tooltipAutoUpdate(true);
         view.child(titleField);
 
         // ---- 正文（多行编辑器） ----
         view.child(
-            new TextWidget<>(IKey.str("正文:")).pos(4, 38)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.body_label"))).pos(4, 38)
                 .size(38, 10)
                 .shadow(false));
         composeEditor = new NekoComposeTextEditor();
@@ -636,22 +646,28 @@ public class MailGui {
         // 恢复上次草稿 + 注册变化监听（实时回写草稿字段，GUI 重建后可恢复）
         composeEditor.setComposeText(composeContent);
         composeEditor.setChangeListener(text -> composeContent = text);
-        composeEditor.hintText("在此输入正文…");
+        composeEditor.hintText(NekoVendingTheme.text("mail.body_hint"));
         composeEditor.tooltipBuilder(
-            t -> t.addLine(IKey.str(EnumChatFormatting.GRAY + "最长 " + MailActionPacket.MAX_CONTENT_LENGTH + " 字符")));
+            t -> t.addLine(
+                IKey.str(
+                    EnumChatFormatting.GRAY
+                        + NekoVendingTheme.text("signin.max_chars", MailActionPacket.MAX_CONTENT_LENGTH))));
         composeEditor.tooltipAutoUpdate(true);
         view.child(composeEditor);
 
         // ---- 附件说明 ----
         view.child(
             new TextWidget<>(
-                IKey.str(EnumChatFormatting.GRAY + "附件：机器输入槽中的物品将随信寄出（≤" + MailManager.MAX_ATTACHMENTS + "格）"))
-                    .pos(4, EDITOR_Y + EDITOR_H + 4)
-                    .size(166, 8)
-                    .scale(0.7f)
-                    .shadow(false));
+                IKey.dynamic(
+                    () -> EnumChatFormatting.GRAY
+                        + NekoVendingTheme.text("mail.attach_note_1", MailManager.MAX_ATTACHMENTS)))
+                            .pos(4, EDITOR_Y + EDITOR_H + 4)
+                            .size(166, 8)
+                            .scale(0.7f)
+                            .shadow(false));
         view.child(
-            new TextWidget<>(IKey.str(EnumChatFormatting.GRAY + "投递成功后才扣取物品；发送结果见聊天栏")).pos(4, EDITOR_Y + EDITOR_H + 13)
+            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.attach_note_2")))
+                .pos(4, EDITOR_Y + EDITOR_H + 13)
                 .size(166, 8)
                 .scale(0.7f)
                 .shadow(false));
@@ -664,17 +680,23 @@ public class MailGui {
                 .hoverBackground(NekoVendingTheme.face(() -> false, () -> composeSendAvailable(machine), true))
                 .overlay(
                     IKey.dynamic(
-                        () -> System.currentTimeMillis() - lastComposeSendMs < COMPOSE_COOLDOWN_MS ? "稍候…" : "发送")
+                        () -> System.currentTimeMillis() - lastComposeSendMs < COMPOSE_COOLDOWN_MS
+                            ? NekoVendingTheme.text("mail.sending")
+                            : NekoVendingTheme.text("mail.send"))
                         .color(() -> composeSendAvailable(machine) ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
                         .shadow(false))
                 .tooltipBuilder(t -> {
-                    t.addLine(IKey.str(EnumChatFormatting.GREEN + "寄出邮件"));
-                    t.addLine(IKey.str(EnumChatFormatting.GRAY + "输入槽中的物品将作为附件（≤5格）"));
+                    t.addLine(IKey.str(EnumChatFormatting.GREEN + NekoVendingTheme.text("mail.send_tip_1")));
+                    t.addLine(
+                        IKey.str(
+                            EnumChatFormatting.GRAY
+                                + NekoVendingTheme.text("mail.send_tip_2", MailManager.MAX_ATTACHMENTS)));
                     if (machine == null) {
-                        t.addLine(IKey.str(EnumChatFormatting.RED + "无法定位机器，发送不可用"));
+                        t.addLine(IKey.str(EnumChatFormatting.RED + NekoVendingTheme.text("mail.no_machine")));
                     } else if (composeRecipient.trim()
                         .isEmpty()) {
-                            t.addLine(IKey.str(EnumChatFormatting.YELLOW + "请先填写收件玩家名"));
+                            t.addLine(
+                                IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("mail.need_recipient")));
                         }
                 })
                 .tooltipAutoUpdate(true)
@@ -686,8 +708,9 @@ public class MailGui {
             new ButtonWidget<>().pos(89, COMPOSE_BTN_Y)
                 .size(48, 20)
                 .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
-                .overlay(IKey.str(EnumChatFormatting.WHITE + "清空"))
-                .tooltipBuilder(t -> t.addLine(IKey.str(EnumChatFormatting.GRAY + "清空收件人/标题/正文")))
+                .overlay(IKey.dynamic(() -> EnumChatFormatting.WHITE + NekoVendingTheme.text("mail.clear")))
+                .tooltipBuilder(
+                    t -> t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.clear_tip"))))
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
                     if (mouse != 0) return false;
@@ -794,9 +817,9 @@ public class MailGui {
 
     /** 类型显示名（详情/悬浮提示用） */
     private static String typeDisplayName(String type) {
-        if (Mail.TYPE_PLAYER.equals(type)) return "玩家";
-        if (Mail.TYPE_ADMIN.equals(type)) return "管理员";
-        return "系统";
+        if (Mail.TYPE_PLAYER.equals(type)) return NekoVendingTheme.text("mail.type_player");
+        if (Mail.TYPE_ADMIN.equals(type)) return NekoVendingTheme.text("mail.type_admin");
+        return NekoVendingTheme.text("mail.type_system");
     }
 
     private static boolean entrySelected(String filterType, int index) {
@@ -866,7 +889,8 @@ public class MailGui {
         if (mail != null) {
             t.addLine(
                 IKey.str(
-                    mail.isAttachmentClaimed() ? EnumChatFormatting.GRAY + "已领取" : EnumChatFormatting.YELLOW + "待领取"));
+                    mail.isAttachmentClaimed() ? EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.claimed")
+                        : EnumChatFormatting.YELLOW + NekoVendingTheme.text("mail.unclaimed")));
         }
     }
 
