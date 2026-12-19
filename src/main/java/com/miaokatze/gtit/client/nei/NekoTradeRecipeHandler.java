@@ -144,11 +144,7 @@ public final class NekoTradeRecipeHandler extends TemplateRecipeHandler {
         CachedGroup recipe = (CachedGroup) arecipes.get(recipeIndex);
         NekoTradeGroup group = recipe.group;
         line(text("group", NekoPageRegistry.getPageName(group.getTabId()), group.getOrderId()), 0);
-        line(
-            text(
-                "interval",
-                group.getCooldown() < 0 ? text("none") : text("time", group.getCooldown() / 20.0, group.getCooldown())),
-            10);
+        line(formatInterval(group.getCooldown()), 10);
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
         font.drawString(" > ", 75, 45, 0x444444, false);
         font.drawString("[<]", 2, PREVIOUS.y + 1, 0x2255AA, false);
@@ -181,6 +177,10 @@ public final class NekoTradeRecipeHandler extends TemplateRecipeHandler {
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
         String clipped = font.trimStringToWidth(value, 162);
         font.drawString(clipped, 2, y, 0x333333, false);
+    }
+
+    static String formatInterval(int cooldown) {
+        return text("interval", cooldown < 0 ? text("none") : text("time", cooldown));
     }
 
     private static String text(String key, Object... values) {

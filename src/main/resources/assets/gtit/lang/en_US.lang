@@ -616,7 +616,7 @@ gtit.nei.trade.quest_missing=Quest not found
 gtit.nei.trade.paging_hint=Click the arrows to inspect every exchange and slot in this group
 gtit.nei.trade.input_hint=Choose one option for this slot; do not split its amount across options
 gtit.nei.trade.output_hint=One random option per slot; ores roll a valid registered item
-gtit.nei.trade.time=%.2f s (%s ticks)
+gtit.nei.trade.time=%s s
 
 # Gift library and portable trade presets
 gtit.gift.icon.starter=First Steps Gift Box

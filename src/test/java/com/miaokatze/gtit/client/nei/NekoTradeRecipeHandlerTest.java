@@ -5,12 +5,14 @@ package com.miaokatze.gtit.client.nei;
 
 import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.StringTranslate;
 
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
@@ -35,6 +37,30 @@ public final class NekoTradeRecipeHandlerTest {
             .add(trade);
         NekoTradeDatabase.INSTANCE.addTradeGroup(group);
         return group;
+    }
+
+    private static void verifyIntervalFormatting() throws Exception {
+        try (InputStream en = NekoTradeRecipeHandlerTest.class.getResourceAsStream("/assets/gtit/lang/en_US.lang")) {
+            check(en != null, "en_US.lang resource exists");
+            StringTranslate.inject(en);
+        }
+        check(
+            "Trade interval: None".equals(NekoTradeRecipeHandler.formatInterval(-1)),
+            "negative cooldown formats as None in English");
+        check(
+            "Trade interval: 0 s".equals(NekoTradeRecipeHandler.formatInterval(0)),
+            "zero cooldown formats directly as seconds in English");
+        check(
+            "Trade interval: 60 s".equals(NekoTradeRecipeHandler.formatInterval(60)),
+            "positive cooldown formats directly as seconds without ticks or parentheses in English");
+        try (InputStream zh = NekoTradeRecipeHandlerTest.class.getResourceAsStream("/assets/gtit/lang/zh_CN.lang")) {
+            check(zh != null, "zh_CN.lang resource exists");
+            StringTranslate.inject(zh);
+        }
+        check("交易间隔：无".equals(NekoTradeRecipeHandler.formatInterval(-1)), "negative cooldown formats as 无 in Chinese");
+        check(
+            "交易间隔：60 秒".equals(NekoTradeRecipeHandler.formatInterval(60)),
+            "positive cooldown formats directly as seconds without ticks or parentheses in Chinese");
     }
 
     public static void main(String[] args) throws Exception {
@@ -107,6 +133,7 @@ public final class NekoTradeRecipeHandlerTest {
                     .numRecipes() == 2,
                 "plain usage route also opens catalyst groups with Ctrl or catalyst style disabled");
             check(registered.numRecipes() == 0, "queries do not mutate registered prototype");
+            verifyIntervalFormatting();
             NekoTradeNeiDataTest.run();
             NekoTradePagesTest.main(new String[0]);
         } finally {

@@ -592,7 +592,7 @@ gtit.nei.trade.quest_missing=任务不存在
 gtit.nei.trade.paging_hint=点击左右箭头查看此组全部兑换和物品格
 gtit.nei.trade.input_hint=此格任选一项；数量不会拆分到不同备选
 gtit.nei.trade.output_hint=此格随机产出一项；矿词从有效注册项中抽取
-gtit.nei.trade.time=%.2f 秒（%s ticks）
+gtit.nei.trade.time=%s 秒
 
 # Gift library and portable trade presets
 gtit.gift.icon.starter=初见猫猫礼盒
