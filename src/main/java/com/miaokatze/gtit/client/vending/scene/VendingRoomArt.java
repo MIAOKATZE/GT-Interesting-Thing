@@ -30,6 +30,8 @@ final class VendingRoomArt {
     void room(double leftDoor, double rightDoor, double rearDoor) {
         occluders.clear();
         GL11.glDisable(GL11.GL_TEXTURE_2D);
+        // Batch opaque quads in submission order. Only the two hinges change the model matrix.
+        Tessellator.instance.startDrawingQuads();
         // Simulation support is exactly y=0. Keep every timber surface at/below it, otherwise thin
         // resting sprites would be buried by the floor despite having a correct physical pose.
         roomBox(-5.2, -.235, -3, 10.4, .22, 6, 0xb99d77, 1);
@@ -87,6 +89,7 @@ final class VendingRoomArt {
         }
         roomBox(-4.6, 4.15, -2.9, 9.2, .055, .12, 0xffedb5, 1);
         roomBox(2.45, 3.86, -2.51, .42, .26, .04, 0x9c28e2, 1);
+        Tessellator.instance.draw();
         rearLight(rearDoor);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(1, 1, 1, 1);
@@ -184,16 +187,28 @@ final class VendingRoomArt {
         roomBox(outer, 2.58, -.22, 1.29, .9, .12, 0xf5e6c9, 1);
         roomBox(outer, 2.58, 1.1, 1.29, .9, .12, 0xf5e6c9, 1);
         roomBox(side < 0 ? -5.05 : 4.93, 2.58, -.22, .12, .9, 1.44, 0xf5e6c9, 1);
-        double hingeX = side * 3.73, hingeZ = 1.09, angle = side * ease(openness) * 2.45;
-        hingedBox(hingeX, 3.03, hingeZ, angle, -.055, -.46, -1.3, .11, .92, 1.3, 0xbda98a);
-        hingedBox(hingeX, 3.03, hingeZ, angle, -.065, -.4, -1.23, .13, .8, 1.16, 0xf5e6c9);
-        // Paw medallions on both faces, moving with the actual hinged panel.
-        for (int face : new int[] { -1, 1 }) {
-            double px = face < 0 ? -.075 : .065;
-            hingedBox(hingeX, 3.03, hingeZ, angle, px, -.24, -.83, .01, .28, .34, 0xb78341);
-            for (int toe = 0; toe < 3; toe++)
-                hingedBox(hingeX, 3.03, hingeZ, angle, px, .11, -.99 + toe * .24, .01, .14, .14, 0xb78341);
+        double hingeX = side * 3.73, hingeY = 3.03, hingeZ = 1.09, angle = side * ease(openness) * 2.45;
+        Tessellator t = Tessellator.instance;
+        t.draw();
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(hingeX, hingeY, hingeZ);
+            GL11.glRotated(Math.toDegrees(angle), 0, 1, 0);
+            t.startDrawingQuads();
+            hingedBox(hingeX, hingeY, hingeZ, angle, -.055, -.46, -1.3, .11, .92, 1.3, 0xbda98a);
+            hingedBox(hingeX, hingeY, hingeZ, angle, -.065, -.4, -1.23, .13, .8, 1.16, 0xf5e6c9);
+            // Paw medallions on both faces, moving with the actual hinged panel.
+            for (int face : new int[] { -1, 1 }) {
+                double px = face < 0 ? -.075 : .065;
+                hingedBox(hingeX, hingeY, hingeZ, angle, px, -.24, -.83, .01, .28, .34, 0xb78341);
+                for (int toe = 0; toe < 3; toe++)
+                    hingedBox(hingeX, hingeY, hingeZ, angle, px, .11, -.99 + toe * .24, .01, .14, .14, 0xb78341);
+            }
+            t.draw();
+        } finally {
+            GL11.glPopMatrix();
         }
+        t.startDrawingQuads();
         for (double z : new double[] { -.04, .94 }) roomBox(side < 0 ? -4.65 : 4.25, 3.62, z, .3, .22, .2, 0xbda98a, 1);
     }
 
@@ -210,11 +225,7 @@ final class VendingRoomArt {
                 py + y + h / 2,
                 pz - Math.sin(angle) * cx + Math.cos(angle) * cz)
                     .withRotation(0, Math.sin(angle / 2), 0, Math.cos(angle / 2)));
-        GL11.glPushMatrix();
-        GL11.glTranslated(px, py, pz);
-        GL11.glRotated(Math.toDegrees(angle), 0, 1, 0);
-        box(x, y, z, w, h, d, rgb, 1);
-        GL11.glPopMatrix();
+        emitBox(x, y, z, w, h, d, rgb, 1);
     }
 
     List<SceneBody> pickOccluders() {
@@ -224,7 +235,7 @@ final class VendingRoomArt {
     private void roomBox(double x, double y, double z, double w, double h, double d, int rgb, float alpha) {
         // The very same solid geometry supplies rendering and mouse occlusion; no approximate wall proxy.
         occluders.add(new SceneBody("room" + occluders.size(), w / 2, h / 2, d / 2, x + w / 2, y + h / 2, z + d / 2));
-        box(x, y, z, w, h, d, rgb, alpha);
+        emitBox(x, y, z, w, h, d, rgb, alpha);
     }
 
     // Vanilla constructor order: head, body, tail1, tail2, hind L/R, front L/R.
@@ -340,9 +351,14 @@ final class VendingRoomArt {
     }
 
     static void box(double x, double y, double z, double w, double h, double d, int rgb, float alpha) {
+        Tessellator.instance.startDrawingQuads();
+        emitBox(x, y, z, w, h, d, rgb, alpha);
+        Tessellator.instance.draw();
+    }
+
+    private static void emitBox(double x, double y, double z, double w, double h, double d, int rgb, float alpha) {
         Tessellator t = Tessellator.instance;
         float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
-        t.startDrawingQuads();
         t.setColorRGBA_F(r, g, b, alpha);
         quad(t, x, y + h, z, x + w, y + h, z, x + w, y + h, z + d, x, y + h, z + d);
         t.setColorRGBA_F(r * .8f, g * .8f, b * .8f, alpha);
@@ -352,7 +368,6 @@ final class VendingRoomArt {
         quad(t, x, y, z, x, y, z + d, x, y + h, z + d, x, y + h, z);
         quad(t, x + w, y, z, x + w, y, z + d, x + w, y + h, z + d, x + w, y + h, z);
         quad(t, x, y, z, x + w, y, z, x + w, y, z + d, x, y, z + d);
-        t.draw();
     }
 
     private static void quad(Tessellator t, double... v) {
