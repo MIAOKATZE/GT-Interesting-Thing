@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.mixin.ae2;
 
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -19,6 +20,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.google.common.math.LongMath;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.miaokatze.gtit.common.items.infinitycell.InfinityCellStock;
 import com.miaokatze.gtit.common.items.infinitycell.StorageManager;
 
@@ -78,6 +82,18 @@ import appeng.tile.storage.TileIOPort;
 @SuppressWarnings({ "rawtypes", "unchecked" })
 @Mixin(value = TileIOPort.class, priority = 1000)
 public class MixinTileIOPort {
+
+    // AE2Thing caps the scaled budget before multiplication. AE2's ceilDiv then adds a full unit
+    // even on an empty channel, which can overflow before it subtracts one (GTIT #113).
+    @WrapOperation(
+        method = "tickingRequest",
+        at = @At(value = "INVOKE", target = "Lappeng/util/Platform;ceilDiv(JJ)J"),
+        require = 1,
+        remap = false)
+    long gtit$remainingUnits(long left, long unit, Operation<Long> original) {
+        if (unit > 0 && left > Long.MAX_VALUE - unit) return LongMath.divide(left, unit, RoundingMode.CEILING);
+        return original.call(left, unit);
+    }
 
     @Unique
     private static final Logger gtit$LOG = LogManager.getLogger("gtit");

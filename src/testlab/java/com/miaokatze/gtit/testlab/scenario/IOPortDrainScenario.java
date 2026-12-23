@@ -29,6 +29,7 @@ import appeng.api.AEApi;
 import appeng.api.config.FullnessMode;
 import appeng.api.config.OperationMode;
 import appeng.api.config.Settings;
+import appeng.api.config.Upgrades;
 import appeng.api.definitions.ITileDefinition;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.data.IAEStack;
@@ -103,18 +104,12 @@ final class IOPortDrainScenario implements ProbeScenario {
             4,
             definitions.blocks()
                 .energyCellCreative());
-        place(
-            context,
-            5,
-            definitions.blocks()
-                .iOPort());
+        final TileIOPort port = placePort(context, fluidLast);
         place(
             context,
             6,
             definitions.blocks()
                 .drive());
-        final TileIOPort port = (TileIOPort) context.world()
-            .getTileEntity(context.x(5), context.y(3), context.z(5));
         final TileDrive drive = (TileDrive) context.world()
             .getTileEntity(context.x(6), context.y(3), context.z(5));
         context.onCleanup(() -> {
@@ -156,6 +151,43 @@ final class IOPortDrainScenario implements ProbeScenario {
             "single-stack-query-" + type.getId(),
             answer != null && answer != request && amount == expected && request.getStackSize() == expected,
             "available=" + amount + ", expected=" + expected);
+    }
+
+    static TileIOPort placePort(ProbeContext context, boolean vanillaControl) throws IOException {
+        var definitions = AEApi.instance()
+            .definitions();
+        var extended = GameRegistry.findBlock("ae2thing", "ex_io_port");
+        if (extended != null && !vanillaControl) {
+            if (!context.setBlock(5, 3, 5, extended, 0)) throw new IOException("Cannot place extended IO port");
+        } else {
+            place(
+                context,
+                5,
+                definitions.blocks()
+                    .iOPort());
+        }
+        final TileIOPort port = (TileIOPort) context.world()
+            .getTileEntity(context.x(5), context.y(3), context.z(5));
+        if (extended != null) {
+            var upgrades = port.getInventoryByName("upgrades");
+            for (int i = 0; i < 3; i++) upgrades.setInventorySlotContents(
+                i,
+                definitions.materials()
+                    .cardSuperluminalSpeed()
+                    .maybeStack(1)
+                    .get());
+            context.onCleanup(() -> { for (int i = 0; i < 3; i++) upgrades.setInventorySlotContents(i, null); });
+            boolean mana = InfinityStackTypes.allSupportedTypes()
+                .stream()
+                .anyMatch(type -> type.getAmountPerUnit() == 1_000_000);
+            context.check(
+                "three-superluminal-cards-with-empty-mana-channel",
+                mana && port.getInstalledUpgrades(Upgrades.SUPERLUMINALSPEED) == 3,
+                port.getClass()
+                    .getName() + ", mana="
+                    + mana);
+        }
+        return port;
     }
 
     private static void place(ProbeContext context, int x, ITileDefinition definition) {

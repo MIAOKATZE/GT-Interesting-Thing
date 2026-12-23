@@ -12,6 +12,8 @@ configurations.named(testlabSourceSet.implementationConfigurationName) { extends
 configurations.named(testlabSourceSet.compileOnlyConfigurationName) { extendsFrom(configurations.compileOnly.get()) }
 configurations.named(testlabSourceSet.annotationProcessorConfigurationName) { extendsFrom(configurations.annotationProcessor.get()) }
 sourceSets.test {
+    compileClasspath += sourceSets["mixin"].output
+    runtimeClasspath += sourceSets["mixin"].output
     compileClasspath += testlabSourceSet.output
     runtimeClasspath += testlabSourceSet.output
 }

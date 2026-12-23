@@ -195,10 +195,8 @@ final class ExactInfinityStockScenario implements ProbeScenario {
             .definitions()
             .blocks();
         place(context, 4, blocks.energyCellCreative());
-        place(context, 5, blocks.iOPort());
+        final TileIOPort port = IOPortDrainScenario.placePort(context, false);
         place(context, 6, blocks.drive());
-        final TileIOPort port = (TileIOPort) context.world()
-            .getTileEntity(context.x(5), context.y(3), context.z(5));
         final TileDrive drive = (TileDrive) context.world()
             .getTileEntity(context.x(6), context.y(3), context.z(5));
         context.onCleanup(() -> {

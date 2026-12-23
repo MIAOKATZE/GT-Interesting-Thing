@@ -32,7 +32,7 @@
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Installation** | Required on **both client and server** (use standard runtime JARs, not `-dev` / `-sources`) |
-| **Required Dependencies** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.9+**, GregTech, VendingMachine `0.4.103+` |
+| **Required Dependencies** | [MIAOKATZE Core](https://github.com/MIAOKATZE/MIAOKATZE-Core) **1.0.22+**, GregTech, VendingMachine `0.4.103+` |
 | **Guides &amp; Config** | Detailed configuration and commands are documented on the [Wiki](https://miaokatze.com/guide/gtit) |
 
 ---
