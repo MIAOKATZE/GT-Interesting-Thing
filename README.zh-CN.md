@@ -198,6 +198,17 @@
 
 ---
 
+## BetterQuesting 任务线
+
+**37 个双语任务节点**涵盖猫猫售货机、ME 存储、次元口袋、飞行饰品与周目轮回。其中 35 项计入章节完成度。
+
+<p align="center">
+  <a href="README/BQ.png"><img src="README/BQ.png" width="900" alt="GT 有趣物语任务线"></a><br>
+  <em>GT 有趣物语任务线</em>
+</p>
+
+---
+
 ## 许可证与致谢
 
 代码采用 [AGPLv3](LICENSE) 及[合理附加条款](AGPL-ADDITIONAL-TERMS.zh-CN.md)，指定独立素材采用 [CC BY-NC-ND 4.0](ASSET-LICENSE.zh-CN.md)。两项许可自 v2.0.5 起分别适用，既有有效授权不受影响。[署名、第三方例外与合规声明](NOTICE.zh-CN.md) · [素材范围](LICENSES/asset-scope.json)

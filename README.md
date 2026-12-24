@@ -198,6 +198,17 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 
 ---
 
+## BetterQuesting
+
+**37 bilingual quest nodes** cover the Neko Vending Machine, ME storage, the Dimensional Pocket, flight accessories and reincarnation. Of these, 35 count toward chapter completion.
+
+<p align="center">
+  <a href="README/BQ.png"><img src="README/BQ.png" width="900" alt="GT Interesting Thing quest line"></a><br>
+  <em>GT Interesting Thing quest line</em>
+</p>
+
+---
+
 ## License &amp; Credits
 
 Code is licensed under [AGPLv3](LICENSE) with [reasonable additional terms](AGPL-ADDITIONAL-TERMS.md); designated standalone assets are licensed under [CC BY-NC-ND 4.0](ASSET-LICENSE.md). Both licenses apply separately starting from v2.0.5; existing valid grants remain unaffected. [Attribution, Third-Party Exceptions &amp; Compliance Notice](NOTICE.md) · [Asset Scope](LICENSES/asset-scope.json)
