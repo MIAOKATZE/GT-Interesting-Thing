@@ -120,7 +120,7 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAg.desc=首次进入世界，背包里�
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAw.name=收全宝箱物资与戒
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAw.desc=刚才开箱前要是背包快满了，没塞下的东西不会丢，都会乖乖留在箱子里——§6腾出几格空位再右击§r就能继续取完。%n%n随包除了面包、火把、床和储物箱，还会白送§2两枚随机功能戒§r；拿到后记得戴进饰品栏的§6戒指槽§r才会生效。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAABA.name=搭起自家猫猫售货机
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAABA.desc=安顿好住处，就可以把全能小店§3猫猫售货机§r立起来了——换物资、签到、抽奖和收发邮件都在这台机器里完成：%n§6§l1. 合主控§r：用一台原自动售货机加§51 枚猫猫币§r无序合成。%n§6§l2. 搭外壳§r：摆一个宽§55§r、高§54§r、深§52§r 格的实心壳；主控放在正面底边正中央，其余 39 格全用猫猫自动售货机机械方块。%n§6§l3. 留扩展§r：以后有 ME 网络时，把其中一格外壳换成专用上行链路仓就能直连仓库。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAABA.desc=刚安顿好住处，就可以给基地添一台§3猫猫售货机§r了。换物资、签到、抽奖、收发邮件，都能在这里办。%n%n等家里接上 ME 网络，还能用§3上行链路仓§r把售货机连到仓库，买来的物资就有地方放了。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAABQ.name=猫猫售货机接 ME
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAABQ.desc=等家里拉起 AE 网络后，买东西就不用一趟趟搬货了：把原自动售货机的 ME 仓单放工作台，就能换成§3ME猫猫自动售货机上行链路仓§r。%n%n每台售货机用它替掉一格外壳，接上通电且有空闲频道的 ME，贸易时即可直接从 ME 扣料。想让买到的货自动入库，去贸易页把§6「ME 出货」§r打开并确认；回货卡住时依次查频道、供电与仓库余量。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAABg.name=用钱包存取猫猫币
@@ -128,7 +128,7 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAABg.desc=售货机搭好后，先把攒�
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAABw.name=去月历签个每日到
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAABw.desc=钱包用顺手了，每天上线第一件事顺路来售货机领福利：打开§6「签到」→「每月签到」§r，点月历正下方的§6「签到」§r即可领当天奖励。%n%n连续打卡能一步步解锁§2连续签到奖励§r；哪天不小心断签了也别灰心，接着领照样会计入累计签到天数。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAACA.name=挂机干活顺手领在线币
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAACA.desc=在厂里埋头搓机器的同时，在线时长也在悄悄替你攒币：打开售货机§6「签到」→「每日在线」§r，随包三档分别在满§530 分钟§r、§52 小时§r、§55 小时§r 可领§25 枚§r、§220 枚§r、§250 枚猫猫币§r。%n%n够一档就能先领一档，§o记得赶在当天重置前点掉，别白挂一整天。§r
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAACA.desc=在车间里忙活的时候，在线时长也在帮你攒§3猫猫币§r。售货机的「每日在线」奖励可以分档领取，不用等到最后一档。%n%n下线前记得看看还有没有能领的奖励，当天重置后就领不到了。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAACQ.name=挑奖池顺手盯保底
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAACQ.desc=手头猫猫币宽裕了，想试试手气？点开售货机§6「抽奖」§r，按手里币种挑池：%n§6§l1. 猫猫币池§r：每抽§55 枚猫猫币§r。%n§6§l2. 闪烁猫猫币池§r：每抽§51 枚闪烁猫猫币§r。%n%n页底§6「保底进度」§r显示已抽次数和保底所需次数——同 GTNHLib 队伍在同一池共用保底进度，出了保底档或更稀有的奖就会重置，下次接着攒记得选回同一个池。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAACg.name=抽十连前先清出货槽
@@ -166,7 +166,7 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAGw.desc=下界采矿怕掉熔岩又嫌�
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHA.name=饕餮：自动回饱省粮
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHA.desc=戴上§3饕餮§r，每秒自动§2回 1 点食物值§r，吃饱后改§2补 1 点饱和度§r；食物值跌破 5 还会应急拉满两项（每枚戒指至少间隔 1 分钟）。%n%n不过踩着§3浮空核心§r飞时，食物值快掉到§56§r 就提前§6找地落脚§r——核心停飞的线比戒指救急线更高。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHQ.name=§3§l七戒合御风自由飞§r
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHQ.desc=七枚功能戒终于凑齐了！七种各取一枚，加上§52 枚普通猫猫币§r，照 NEI 合成终极飞行戒§3御风§r——戴进§6戒指槽§r、§6连按两次跳跃§r就能起飞，从此§2不耗一滴电也不费一口粮§r。%n%n换装务必先落地，并把旧浮空核心一起摘掉（戴着飞照样扣电或扣粮）；§c在半空摘下最后一件飞行饰品会直接摔下去。§r
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHQ.desc=集齐七种功能戒，就能做出§3御风§r了。戴上它，连按两次跳跃就能起飞，既不耗电也不消耗饱食度。%n%n§c先落地再换装备。§r旧浮空核心也记得摘掉，继续戴着它飞行仍会耗电或消耗饱食度。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHg.name=查锁住商品前置
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHg.desc=在售货机里看到心仪商品上着锁？鼠标§6悬停上去看原因§r就行：如果是缺前置任务，切到 NEI 的§3猫猫贸易§r点§6「关联任务」§r，能直接跳到本章或 GTNH 主线对应的那道题，做完回来即解锁。%n%n碰上冷却中的商品，等图标上的倒计时走完就能继续换。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAHw.name=疾风：提速跳高跨沟
@@ -178,13 +178,13 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIQ.desc=在厂房和山坡上跑一天�
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIg.name=拉上队友共用团队钱包
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIg.desc=几个人一起开荒，想合用一张钱包攒币抽奖？输入§6/gtnhteam gui§r 打开 GTNH 组队界面，队长或官员在这里发邀请，队友也在这里点接受。%n%n单人队并入别队时，原余额会自动汇进§2团队钱包§r，花大钱前先和队友商量好；之后若离开队伍，§c币会留在原队§r。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIw.name=§4§l轮回会删当前存档§r
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIw.desc=§4§l二次确认会直接删除当前世界存档！§r%n新周目只带走物品本身，§c容器里的东西、附魔与自定义名称都会永久丢失。§r%n%n等以后通关或真想带着关键纪念品重开新周目时，按三步谨慎操作：%n§6§l1. 进界面§r：在未开放局域网的单人档里，手持§3轮回水晶§r§6§l右击§r。%n§6§l2. 解锁寄存§r：蒸汽列投入§516 个§r镀铜砖块，其余列各用 16 个同档机械外壳解锁储物格；先倒空容器，每格存一件且至少寄存一件。%n§6§l3. 二次确认§r：点「预备轮回」后按钮会亮起警告，再点「执行轮回」会消耗§51 枚水晶§r，随后飞升、死亡并删档。%n%n§o合成配方：§54 枚闪烁猫猫币§r§o + §54 枚猫猫币§r§o + §51 颗钻石§r§o。§r
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAIw.desc=§4§l确认执行轮回会永久删除当前世界存档！§r%n%n§3轮回水晶§r可以让你带着几件纪念品开始新周目。只有未对局域网开放的单人世界可以使用。%n%n寄存前先把容器倒空。新周目只保留物品本身，§c容器内的物资、附魔和自定义名称都会丢失。§r%n%n只想看看能寄存什么，停在寄存界面就好。§4§l点击「执行轮回」会消耗水晶并删档。§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.name=一格装下物品和流体
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=去猫猫售货机兑换§3猫猫无限存储单元§r。默认交易要 512 枚§2闪烁猫猫币§r、4 个 16384k-ME 存储元件和 4 个 16384k-ME 多重流体存储元件。%n%n把单元放进§3ME 驱动器§r，同一个槽就能同时存取物品和流体。装有源质通道时，源质也能一起存。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=ME 驱动器里只剩一个空位，物品和流体却都要扩容？猫猫售货机里的§3猫猫无限存储单元§r可以让它们共用一个槽位。装有源质通道时，还能一起存源质。%n%n想把仓库随身带走，记得为§3猫猫次元口袋§r另留一个空单元。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.name=把仓库做成次元口袋
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=§4§l带货合成会丢掉单元里的全部库存！§r%n%n先把换来的猫猫无限存储单元放进 ME-IO 端口，选§6从单元转到网络§r。确认物品、流体和源质都已转空，再用空单元、2 颗末影珍珠、1 只末影之眼和 5 张皮革合成猫猫次元口袋。%n%n戴进饰品槽，按 §6B§r（默认）就能用 207 格物品区，还有流体和源质区。手持口袋也能右击打开；戴着口袋空手按住 Alt 右击 GT 机器，就能直接抽液。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=§4§l用装有物资的单元合成口袋会丢失全部库存！§r%n%n先用§3ME-IO 端口§r把单元里的物品、流体和源质转回网络，确认已经清空再合成。%n%n把§3猫猫次元口袋§r戴进饰品槽，默认按 §6B§r 就能打开随身仓库。空手按住 Alt 右击 GT 机器，还能直接抽取流体。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.name=把猫猫售货机揣兜里逛
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.desc=在外头探矿建分厂，想买物资不想专门跑回家？用电脑屏幕覆盖板加§51 枚闪烁猫猫币§r无序合成§3猫猫贸易机便携终端§r。%n%n拿它§6右击§r你有权使用的售货机完成绑定，之后随时对空右击就能远程开柜台——只要机器所在区块保持加载，跨维度照样买；想换店直接§6右击新机器§r重绑。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.desc=在外面搭分厂，发现少带了材料？用§3猫猫贸易机便携终端§r右击一台你有权使用的售货机，就能把柜台带在身上。%n%n只要售货机所在区块保持加载，对空右击就能跨维度购物。想换一家店，右击另一台售货机即可。
 # BQ quests [pack=gtit] END
 
 # Reincarnation Cycle GUI (v1.8.8 贴图化接线；经格式化路径消费的键保留 %% 转义，按钮/tooltip 走 translateToLocal 直读路径用单 %)
@@ -983,7 +983,7 @@ gtit.tooltip.pocket.elements=§d元素储量§r：
 
 gtit.tooltip.terminal.unbound=尚未绑定 [item:gregtech:gt.blockmachines@14610|猫猫售货机]
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.name=口袋接 ME 无线补货
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=口袋穿身上了，最后一步把它连回家里 ME 网，实现出门自动补货与回存：%n§6§l1. 绑定单元§r：另拿一枚§3猫猫无限存储单元§r放进口袋绑定格点§6「绑定」§r，再取回装进通电、有空闲频道且区块加载的 ME 驱动器或 ME 箱子。%n§6§l2. 设好补货§r：从 NEI 左击拖物品到口袋空格，流体栏拖满桶或满罐——先把要补的货存进这枚绑定单元，口袋从它补货，多余物资也能回存。%n§6§l3. 启动通道§r：普通币行点§6「启动」§r扣§58 枚猫猫币§r搬 1 次（冷却 10 秒）；闪烁币行点§6「启动」§r扣§52 枚闪烁币§r跑 30 批（通常每秒 1 批，空闲可能延长）。%n%n§4§l持续化插件一旦装上就无法取出。§r%n在售货机「GTIT」页花§564 枚闪烁猫猫币§r买§3通道持续化升级插件§r，装进口袋底部升级格并开「次元通道持续化开关」，从此§2免币自动搬货§r——口袋留在身上，关界面也照常同步。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=出门前，把常用的建材存进另一枚§3猫猫无限存储单元§r。用口袋绑定它，再把单元装回已通电、区块保持加载的 ME 驱动器或 ME 箱子。%n%n口袋按设定的库存从这枚单元补货，多余的物资也能送回去。临时补货可以用猫猫币，常驻工地则适合§3通道持续化升级插件§r。开启持续化后，带着口袋就能自动同步，不再消耗猫猫币。%n%n§4§l插件一旦装上就无法取出。§r
 
 # V9 interfaces
 gtit.vending.ui.title=猫猫售货机

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 0,
-      "desc:8": "§4§lSecond confirmation permanently deletes this world save!§r\nOnly the bare item carries into a new run—§ccontainer contents, enchantments, and custom names are lost.§r\n\nWhen you're truly ready to start a fresh playthrough with keepsakes, follow three careful steps:\n§6§l1. Open UI§r: In single-player with LAN closed, §6§lright-click§r a §3Reincarnation Crystal§r.\n§6§l2. Unlock & store§r: Use §516 bronze-plated bricks§r for the steam column and 16 matching machine hulls for each other column; empty all containers and store at least one item (one per slot).\n§6§l3. Confirm twice§r: Click Review reset, then Reset timeline to spend §51 crystal§r, ascend, die, and delete the world.\n\n§oRecipe: §54 Shimmering Neko Coins§r§o + §54 Neko Coins§r§o + §51 diamond§r§o.§r",
+      "desc:8": "§4§lConfirming rebirth permanently deletes this world save!§r\n\nA §3Reincarnation Crystal§r lets you keep a few mementos for your next playthrough. It only works in single-player with LAN closed.\n\nEmpty containers before storing them. Only the items themselves carry over. §cContents, enchantments and custom names are lost.§r\n\nYou can inspect the storage slots without starting over. §4§lExecuting rebirth consumes the crystal and deletes the save.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

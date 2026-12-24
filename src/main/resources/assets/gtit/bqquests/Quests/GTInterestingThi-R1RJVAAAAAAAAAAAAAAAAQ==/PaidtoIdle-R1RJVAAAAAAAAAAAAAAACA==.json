@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Building machines pays off twice: open §6签到 → 每日在线§r (Sign-in → Daily playtime) at the shop to claim bundled milestones at §530 minutes§r (§25 coins§r), §52 hours§r (§220 coins§r), and §55 hours§r (§250 coins§r).\n\nClaim each tier as soon as it unlocks—§odon't forget before the daily reset.§r",
+      "desc:8": "Time in the workshop earns you §3Neko Coins§r. You can collect each playtime reward as soon as it unlocks in the vending machine.\n\nCheck before you log off. Unclaimed rewards expire at the daily reset.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

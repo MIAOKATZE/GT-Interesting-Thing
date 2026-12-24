@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Need supplies while building a remote outpost? Shapeless-craft a Computer Monitor Cover with §51 Shimmering Neko Coin§r for the §3Neko Trading Machine Portable Terminal§r.\n\n§6Right-click§r any vending machine you can use to bind it, then right-click the air to shop from anywhere—even across dimensions while its chunk stays loaded. §6Right-click§r another shop anytime to rebind.",
+      "desc:8": "Short on supplies at a remote outpost? Right-click a shop you can use with the §3Neko Trading Machine Portable Terminal§r to bind it.\n\nAs long as the shop stays chunk-loaded, right-click the air to trade across dimensions. Right-click a different machine to switch shops.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

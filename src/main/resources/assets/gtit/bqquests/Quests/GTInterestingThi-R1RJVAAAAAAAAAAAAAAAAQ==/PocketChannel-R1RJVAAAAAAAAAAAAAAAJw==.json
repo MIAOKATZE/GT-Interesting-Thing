@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 0,
-      "desc:8": "Finish the pocket setup by linking it to your home ME grid for remote refills and drop-offs:\n§6§l1. Bind the cell§r: Put a second §3Neko Infinity Storage Unit§r in the pocket's bind slot, click §6Bind§r, then move it into a powered, chunk-loaded ME Drive or ME Chest with a spare channel.\n§6§l2. Set targets§r: Left-click drag items from NEI into empty pocket slots (or filled buckets/cells into fluid columns). Stock the bound cell first—the pocket pulls refills from it and returns surplus stock.\n§6§l3. Run channels§r: Click §6Start§r on the regular row for 1 transfer (§58 Neko Coins§r, 10 s cooldown), or on the shimmering row for 30 batches (§52 Shimmering Coins§r, normally 1/s, slower when idle).\n\n§4§lOnce installed, the upgrade module cannot be removed.§r\nBuy the §3Channel Persistence Upgrade Module§r on the shop's GTIT tab for §564 Shimmering Neko Coins§r, fit it in the bottom upgrade slot, and turn on Channel Persistence for §2coin-free transfers§r—even with the pocket closed while carried.",
+      "desc:8": "Stock a second §3Neko Infinity Storage Unit§r with building supplies. Bind it to the pocket, then put it in a powered ME Drive or ME Chest in a loaded chunk.\n\nThe pocket draws from that unit to keep your chosen supplies on hand and sends back any surplus. Spend coins for occasional transfers. For longer projects, the §3Channel Persistence Upgrade Module§r keeps stock in sync without coins while enabled and carried.\n\n§4§lOnce installed, the module cannot be removed.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

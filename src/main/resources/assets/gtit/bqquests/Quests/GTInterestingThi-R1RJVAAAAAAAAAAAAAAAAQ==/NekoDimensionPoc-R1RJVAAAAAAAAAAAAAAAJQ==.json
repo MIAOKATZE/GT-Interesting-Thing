@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lCrafting with a loaded unit destroys its contents!§r\n\nPut the unit you traded for in an ME IO Port and transfer its contents §6to the network§r. Check that all items, fluids and essentia are out. Craft the empty unit with 2 ender pearls, 1 eye of ender and 5 leather to make a Neko Dimension Pocket.\n\nEquip it in a Baubles slot and press §6B§r (default) for 207 item slots plus fluid and essentia storage. You can also right-click with it in hand. While wearing it, Alt + right-click a GT machine with an empty hand to draw fluid.",
+      "desc:8": "§4§lCrafting with a loaded cell destroys everything in it!§r\n\nUse an §3ME IO Port§r to move items, fluids and essentia back to your network. Check that the unit is empty before crafting.\n\nEquip the §3Neko Dimension Pocket§r in a Baubles slot and press §6B§r by default to open it. Alt-right-click a GT machine with an empty hand to draw fluid directly.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

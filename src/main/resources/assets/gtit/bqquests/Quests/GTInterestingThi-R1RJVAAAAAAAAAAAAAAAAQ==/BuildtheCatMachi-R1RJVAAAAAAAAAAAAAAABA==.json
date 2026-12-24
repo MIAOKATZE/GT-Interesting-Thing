@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Settled in? Raise a §3Neko Vending Machine§r—your all-in-one hub for trades, sign-in, draws, and mail:\n§6§l1. Controller§r: Shapeless-craft an original Vending Machine with §51 Neko Coin§r.\n§6§l2. Shell§r: Build a solid §55 wide × 4 high × 2 deep§r shell with the controller at the bottom center of the front and Neko Vending Machine Casings for the other 39 blocks.\n§6§l3. ME ready§r: Later, swap one casing for the dedicated uplink hatch to connect your ME storage.",
+      "desc:8": "Once you have a place to call home, set up a §3Neko Vending Machine§r. You can trade, check in, enter draws and send or collect mail here.\n\nOnce you have an ME network, an §3uplink hatch§r can connect the shop to your storage.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

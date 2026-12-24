@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Trade for a §3Neko Infinity Storage Unit§r at the Neko Vending Machine. The default trade costs 512 §2Shimmering Neko Coins§r, four 16384k ME Storage Cells and four 16384k ME Multi-Fluid Storage Cells.\n\nPut the unit in an §3ME Drive§r to store items and fluids in one slot. It also holds essentia if that channel is installed.",
+      "desc:8": "One slot left in the ME Drive and short on both item and fluid storage? The §3Neko Infinity Storage Unit§r from the vending machine holds both in a single slot. With an essentia channel, it stores essentia too.\n\nSet aside an empty unit if you plan to make a §3Neko Dimension Pocket§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
