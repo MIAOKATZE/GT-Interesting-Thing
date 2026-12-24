@@ -408,18 +408,16 @@ public final class BqQuestInjector {
      */
     private static int applyFrontRowOrdering() {
         int applied = 0;
-        int slot = 0;
+        // Chapter IDs share a pack namespace. Their low bits follow the chapter order in index.json.
         for (long high : FRONT_ROW_LINE_HIGH) {
-            UUID lineId = QuestLineDatabase.INSTANCE.orderedEntries()
-                .map(Map.Entry::getKey)
+            List<UUID> chapters = QuestLineDatabase.INSTANCE.keySet()
+                .stream()
                 .filter(id -> id.getMostSignificantBits() == high)
-                .findFirst()
-                .orElse(null);
-            if (lineId == null) {
-                continue;
+                .sorted()
+                .collect(Collectors.toList());
+            for (UUID chapter : chapters) {
+                QuestLineDatabase.INSTANCE.setOrderIndex(chapter, applied++);
             }
-            QuestLineDatabase.INSTANCE.setOrderIndex(lineId, slot++);
-            applied++;
         }
         if (applied > 0) {
             GTInterestingThing.LOG.info("[GTIT-BQ] 前排有序完成：依序 setOrderIndex {} 条（gtsr→gtswn→gtit）", applied);
