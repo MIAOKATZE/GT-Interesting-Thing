@@ -32,6 +32,10 @@ import com.miaokatze.gtit.common.items.rings.RingTempest;
 import com.miaokatze.gtit.common.items.rings.RingWindrider;
 import com.miaokatze.gtit.common.items.terminal.ItemNekoVendingTerminal;
 import com.miaokatze.gtit.gift.GiftShellCatalog;
+import com.miaokatze.gtit.latte.LatteCafe;
+import com.miaokatze.gtit.latte.LatteCharm;
+import com.miaokatze.gtit.latte.LatteShield;
+import com.miaokatze.gtit.latte.LatteSupply;
 import com.miaokatze.gtit.main.GTInterestingThing;
 
 import codechicken.nei.api.API;
@@ -53,6 +57,39 @@ public class ItemRegistrar {
      * 初始化并注册所有物品
      */
     public static void init() {
+        LatteBell.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.BELL));
+        LatteRibbon.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.RIBBON));
+        LatteStar.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.STAR));
+        LatteCookie.setAndRegister(() -> new LatteSupply(LatteSupply.Kind.COOKIE));
+        LatteTreat.setAndRegister(() -> new LatteSupply(LatteSupply.Kind.TREAT));
+        LattePack.setAndRegister(() -> new LatteSupply(LatteSupply.Kind.PACK));
+        LatteFrame.setAndRegister(() -> new LatteSupply(LatteSupply.Kind.FRAME));
+        LatteSentinel.setAndRegister(() -> new LatteSupply(LatteSupply.Kind.SENTINEL));
+        LatteMagnet.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.MAGNET));
+        LattePlume.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.PLUME));
+        LatteKnot.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.KNOT));
+        LatteBasket.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.BASKET));
+        LatteDew.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.DEW));
+        LattePearl.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.PEARL));
+        LatteLens.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.LENS));
+        LatteClover.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.CLOVER));
+        LatteScarf.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.SCARF));
+        LatteMaple.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.MAPLE));
+        LattePouch.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.POUCH));
+        LatteHoney.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.HONEY));
+        LatteShield.setAndRegister(LatteShield::new);
+        LatteBrewer.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.BREWER));
+        LatteGrinder.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.GRINDER));
+        LatteFrother.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.FROTHER));
+        LatteFlask.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.FLASK));
+        LatteRoast.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.ROAST));
+        LatteCream.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.CREAM));
+        LatteDried.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.DRIED));
+        LatteFillet.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.FILLET));
+        LatteCustard.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.CUSTARD));
+        LatteRoll.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.ROLL));
+        LatteOnigiri.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.ONIGIRI));
+        LatteWafer.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.WAFER));
         LOG.info("开始通过 ItemRegistrar 注册物品...");
         registerFloatCore();
         registerElectricFloatCore();

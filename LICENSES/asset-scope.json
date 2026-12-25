@@ -33,10 +33,36 @@
       "pattern": "assets/gtit/sounds/neko_bgm_3.ogg",
       "license": "AGPL-3.0-only",
       "kind": "express music exception; no NC or ND designation"
+    },
+    {
+      "pattern": "assets/gtit/latte/**",
+      "license": "LicenseRef-Latte-ARR",
+      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+    },
+    {
+      "pattern": "assets/gtit/textures/latte/**",
+      "license": "LicenseRef-Latte-ARR",
+      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+    },
+    {
+      "pattern": "assets/gtit/textures/items/latte/**",
+      "license": "LicenseRef-Latte-ARR",
+      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+    },
+    {
+      "pattern": "assets/gtit/textures/blocks/latte/**",
+      "license": "LicenseRef-Latte-ARR",
+      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+    },
+    {
+      "pattern": "assets/gtit/sounds/latte/**",
+      "license": "LicenseRef-Latte-ARR",
+      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
     }
   ],
   "notes": [
-    "The three neko_bgm_1/2/3.ogg tracks remain AGPL-3.0-only. The four sound-effect recordings are designated CC BY-NC-ND 4.0 under this grant."
+    "The three neko_bgm_1/2/3.ogg tracks remain AGPL-3.0-only. The four pre-existing sound-effect recordings are designated CC BY-NC-ND 4.0 under this grant.",
+    "From v2.2.0 only the specified Latte series assets carry the ARR designation. CC0 field recordings remain CC0."
   ],
   "existingGrants": "No valid existing grant is revoked or narrowed. Existing third-party terms and statutory rights remain applicable."
 }

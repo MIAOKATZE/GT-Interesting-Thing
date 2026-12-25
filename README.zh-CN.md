@@ -32,7 +32,7 @@
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
-| **必需前置** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
+| **必需前置** | **[MIAOKATZE Core 1.0.27+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
 
 ---
 
@@ -210,6 +210,8 @@
 ---
 
 ## 许可证与致谢
+
+自 v2.2.0 起，仅对成品 JAR 中[拿铁系列资源编译包](LICENSES/Latte-ARR.md)的原创美术、声音与原创编排保留所有权利（ARR）。代码沿用原许可。公开源码构建不含模型和私有媒体，原始 CC0 录音的来源与例外见同一文件。
 
 代码采用 [AGPLv3](LICENSE) 及[合理附加条款](AGPL-ADDITIONAL-TERMS.zh-CN.md)，指定独立素材采用 [CC BY-NC-ND 4.0](ASSET-LICENSE.zh-CN.md)。两项许可自 v2.0.5 起分别适用，既有有效授权不受影响。[署名、第三方例外与合规声明](NOTICE.zh-CN.md) · [素材范围](LICENSES/asset-scope.json)
 

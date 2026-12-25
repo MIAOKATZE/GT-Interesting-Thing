@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtit.client.latte;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.util.ResourceLocation;
+
+import com.miaokatze.gtit.latte.LattePose;
+import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
+import com.miaokatze.miaokatzecore.client.miaomodel.ModelBlock;
+
+/** Bounded, texture-independent MiaoVision geometry. Never evaluates model expressions or opens external paths. */
+final class LatteRig {
+
+    static final String[] NAMES = { "kitten", "companion", "soldier", "maodie" };
+    static final int TABBY_RIG = NAMES.length - 1;
+    static final int FACE = 23; // normal and four xyz/uv tuples
+    private static final int MAX_RAW = 12 << 20;
+    private static final int MAX_PACKED = 6 << 20;
+    final ResourceLocation texture;
+    final Bone[] bones;
+    final Map<LattePose, Motion> clips = new java.util.EnumMap<>(LattePose.class);
+    final float height;
+    final int palm;
+
+    static float visualHeight(int style) {
+        return style == TABBY_RIG ? 3.35F : style == 0 ? 1.29F : 1.96F;
+    }
+
+    static LatteRig read(int style, InputStream input) throws IOException {
+        DataInputStream in = new DataInputStream(input);
+        check(in.readInt() == 0x4C545632);
+        int size = in.readInt(), crc = in.readInt();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] scratch = new byte[16384];
+        for (int n; (n = in.read(scratch)) != -1;) {
+            check(bytes.size() + n <= MAX_PACKED);
+            bytes.write(scratch, 0, n);
+        }
+        byte[] raw = ModelBlock.inflate(bytes.toByteArray(), 0, bytes.size(), size, MAX_RAW, crc);
+        return new LatteRig(style, new DataInputStream(new ByteArrayInputStream(raw)));
+    }
+
+    private LatteRig(int style, DataInputStream in) throws IOException {
+        check(style >= 0 && style < NAMES.length);
+        texture = new ResourceLocation("gtit", "textures/latte/" + NAMES[style] + ".png");
+        int count = in.readUnsignedShort();
+        check(count > 0 && count <= 512);
+        height = number(in);
+        check(height > 0 && height <= 256);
+        bones = new Bone[count];
+        int faces = 0, socket = -1;
+        for (int i = 0; i < count; i++) {
+            bones[i] = new Bone(in, i);
+            faces += bones[i].mesh.length / FACE;
+            if (bones[i].mask == 64) {
+                check(socket == -1);
+                socket = i;
+            }
+            check(faces <= 24000);
+        }
+        palm = socket;
+        int motions = in.readUnsignedByte();
+        check(motions > 0 && motions <= 64);
+        Map<String, Motion> names = new HashMap<>();
+        for (int i = 0; i < motions; i++) {
+            String key = in.readUTF();
+            check(key.length() <= 64 && !names.containsKey(key));
+            names.put(key, new Motion(in, bones.length));
+        }
+        check(in.read() == -1 && names.containsKey("idle"));
+        for (LattePose pose : LattePose.values()) {
+            String key = pose.clip;
+            if (pose == LattePose.HELLO) key = switch (style) {
+                case 2 -> "look_around";
+                default -> "wave";
+            };
+            if (pose == LattePose.SPECIAL) key = switch (style) {
+                case 0 -> "hold_coffee";
+                case 1 -> "serve_coffee";
+                case 2 -> "salute";
+                default -> "idle";
+            };
+            clips.put(pose, names.getOrDefault(key, names.get("idle")));
+        }
+    }
+
+    private static void check(boolean condition) throws IOException {
+        if (!condition) throw new IOException("Invalid Latte rig");
+    }
+
+    private static float number(DataInputStream in) throws IOException {
+        float n = in.readFloat();
+        check(Float.isFinite(n) && Math.abs(n) < 10000);
+        return n;
+    }
+
+    static final class Bone {
+
+        final int parent;
+        final boolean palette;
+        final int mask;
+        final int modifier;
+        final float[] rest = new float[6];
+        final float[] mesh;
+
+        Bone(DataInputStream in, int index) throws IOException {
+            parent = in.readShort();
+            check(parent >= -1 && parent < index);
+            palette = in.readBoolean();
+            mask = in.readUnsignedByte();
+            modifier = in.readUnsignedByte();
+            for (int j = 0; j < rest.length; j++) rest[j] = number(in);
+            int faces = in.readUnsignedShort();
+            check(faces <= 16000 && faces * FACE * 4 <= in.available());
+            mesh = new float[faces * FACE];
+            for (int j = 0; j < mesh.length; j++) mesh[j] = number(in);
+        }
+
+        boolean visible(int gear, boolean rescue) {
+            if (mask == 0) return true;
+            if (mask == 64) return rescue;
+            return mask < 4 ? (gear & 3) == mask : (gear & mask) != 0;
+        }
+    }
+
+    static final class Motion {
+
+        final int duration;
+        final boolean loop;
+        final Track[] tracks;
+
+        Motion(DataInputStream in, int bones) throws IOException {
+            duration = in.readInt();
+            check(duration > 0 && duration <= TimelineTimebase.UNITS_PER_SECOND * 60);
+            loop = in.readBoolean();
+            int count = in.readUnsignedShort();
+            check(count <= 3 * bones);
+            tracks = new Track[count];
+            for (int i = 0; i < count; i++) tracks[i] = new Track(in, bones, duration);
+        }
+
+        void sample(long age, float[] channels) {
+            int time = (int) (loop ? age % duration : Math.min(duration, age));
+            for (int i = 0; i < channels.length; i += 9) {
+                channels[i] = channels[i + 1] = channels[i + 2] = 0;
+                channels[i + 3] = channels[i + 4] = channels[i + 5] = 0;
+                channels[i + 6] = channels[i + 7] = channels[i + 8] = 1;
+            }
+            for (Track track : tracks) track.sample(time, channels);
+        }
+    }
+
+    private static final class Track {
+
+        final int offset;
+        final int[] times;
+        final float[] values;
+
+        Track(DataInputStream in, int bones, int duration) throws IOException {
+            int bone = in.readUnsignedShort();
+            int kind = in.readUnsignedByte();
+            check(bone < bones && kind < 3);
+            offset = bone * 9 + 3 * kind;
+            int count = in.readUnsignedShort();
+            check(count > 0 && count <= 4096 && count * 16 <= in.available());
+            times = new int[count];
+            values = new float[count * 3];
+            for (int i = 0; i < count; i++) {
+                times[i] = in.readInt();
+                check(times[i] >= 0 && times[i] <= duration && (i == 0 || times[i - 1] < times[i]));
+                for (int j = 0; j < 3; j++) values[3 * i + j] = number(in);
+            }
+        }
+
+        void sample(int time, float[] dst) {
+            int low = 0, high = times.length - 1;
+            if (time <= times[0] || time >= times[high]) {
+                System.arraycopy(values, time <= times[0] ? 0 : high * 3, dst, offset, 3);
+                return;
+            }
+            while (high > low + 1) {
+                int mid = (low + high) >>> 1;
+                if (times[mid] <= time) low = mid;
+                else high = mid;
+            }
+            float f = (float) (time - times[low]) / (times[high] - times[low]);
+            for (int j = 0; j < 3; j++) {
+                float start = values[low * 3 + j];
+                dst[offset + j] = start + (values[high * 3 + j] - start) * f;
+            }
+        }
+    }
+}

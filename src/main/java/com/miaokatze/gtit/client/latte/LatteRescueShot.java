@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtit.client.latte;
+
+import com.github.bsideup.jabel.Desugar;
+import com.miaokatze.miaokatzecore.api.camera.CameraBasis;
+import com.miaokatze.miaokatzecore.api.camera.CameraPose;
+import com.miaokatze.miaokatzecore.api.camera.CameraRay;
+import com.miaokatze.miaokatzecore.api.camera.OrthographicProjection;
+import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
+
+/** Feet of the player and her companion, in world coordinates. One shoulder is chosen for the whole handoff. */
+@Desugar
+record LatteRescueShot(double x, double y, double z, double sx, double sy, double sz) {
+
+    @FunctionalInterface
+    interface Visibility {
+
+        boolean clear(CameraRay ray, double x, double y, double z);
+    }
+
+    boolean separated() {
+        double d2 = (sx - x) * (sx - x) + (sz - z) * (sz - z);
+        // In tight quarters or with a stale pre-teleport sample, keep the normal view.
+        return d2 >= 1.5 * 1.5 && d2 <= 25 && Math.abs(sy - y) <= 1.5;
+    }
+
+    double bearing() {
+        return Math.toDegrees(Math.atan2(x - sx, sz - z));
+    }
+
+    int chooseSide(double companionHeight, Visibility sight) {
+        if (!separated()) return 0;
+        if (open(1, companionHeight, sight)) return 1;
+        return open(-1, companionHeight, sight) ? -1 : 0;
+    }
+
+    private boolean open(int side, double companionHeight, Visibility sight) {
+        // Probe the two faces and the exchange halfway between them before asking Core for a lease.
+        // Orthographic sightlines through a world point are independent of the viewport aspect.
+        for (int key = 0; key <= 2; key++) {
+            var view = frame(16, 9, bearing(), side, key * .5);
+            var basis = new CameraBasis(view.pose);
+            if (!visible(sight, view, basis, x, y + 1.55, z)
+                || !visible(sight, view, basis, sx, sy + companionHeight * .75, sz)
+                || !visible(sight, view, basis, (x + sx) * .5, (y + sy) * .5 + 1.1, (z + sz) * .5)) return false;
+        }
+        return true;
+    }
+
+    private static boolean visible(Visibility sight, WorldCameras.View view, CameraBasis basis, double x, double y,
+        double z) {
+        var point = basis.project(view.projection, x, y, z);
+        return sight.clear(basis.ray(view.projection, point.ndcX(), point.ndcY()), x, y, z);
+    }
+
+    WorldCameras.View frame(int width, int height, double bearing, int side, double t) {
+        // Shoot across both hands. Keep the bearing fixed instead of following small changes in entity yaw.
+        double arc = Math.sin(Math.PI * t);
+        double ease = t * t * (3 - 2 * t);
+        double distance = Math.hypot(sx - x, sz - z);
+        double span = Math.max(3.45 - .28 * arc + Math.abs(sy - y), (distance + 1.9) * height / width);
+        CameraPose pose = new CameraPose(
+            (x + sx) * .5,
+            (y + sy) * .5 + 1.06 + .09 * arc,
+            (z + sz) * .5,
+            bearing + side * (119 + 12 * ease),
+            10 - 5 * ease);
+        OrthographicProjection projection = new OrthographicProjection(
+            span * width / height / 2,
+            span / 2,
+            3,
+            .05,
+            224);
+        return new WorldCameras.View(pose, projection, true);
+    }
+}

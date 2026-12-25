@@ -78,6 +78,7 @@ public final class TestLabRuntime {
         }
         TestLabDimension.register();
         if (TestLabDimension.problem() != null) return;
+        com.miaokatze.gtit.latte.LatteWeaponProbe.registerCarbine();
         registerScenarios();
         FMLCommonHandler.instance()
             .bus()

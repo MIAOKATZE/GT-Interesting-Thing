@@ -365,6 +365,7 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void init(FMLInitializationEvent event) {
+        com.miaokatze.gtit.latte.LatteService.install();
         com.miaokatze.gtit.gift.ui.GiftGuiFactory.init();
         com.miaokatze.gtit.trade.preset.ui.TradePresetUI.init();
         com.miaokatze.gtit.trade.preset.ui.TradePresetAccessHandler.install();
@@ -765,6 +766,7 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void serverStopping(FMLServerStoppingEvent event) {
+        com.miaokatze.gtit.latte.LatteService.close();
         try {
             com.miaokatze.gtit.trade.v2.NekoFavouritesTracker.INSTANCE.unloadAll();
         } catch (Throwable t) {

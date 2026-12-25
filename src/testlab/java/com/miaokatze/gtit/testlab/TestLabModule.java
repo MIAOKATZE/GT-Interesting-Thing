@@ -40,7 +40,9 @@ public final class TestLabModule implements LabModule, MiaoTestCommand.OpisHoldH
             boolean host = id.startsWith("native-gift-host-");
             LinkedHashSet<String> tags = new LinkedHashSet<>();
             tags.add(scenario.stress() ? "stress" : scenario.defaultEnabled() ? "suite" : "explicit");
-            if (ui) tags.addAll(Arrays.asList("dedicated-test-client", "empty-inventory", "client-ui-opt-in"));
+            if (id.equals("client-ui-latte"))
+                tags.addAll(Arrays.asList("owned-integrated", "singleplayer", "client-ui-opt-in"));
+            else if (ui) tags.addAll(Arrays.asList("dedicated-test-client", "empty-inventory", "client-ui-opt-in"));
             if (id.equals("client-ui-vending")) tags.add("singleplayer");
             if (host) tags.addAll(Arrays.asList("integrated-host", "cross-jvm", "retains-real-reward"));
             if (id.startsWith("native-persistence-") || id.startsWith("native-infinity-exact-")) tags.add("cross-jvm");

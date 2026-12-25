@@ -116,10 +116,10 @@ public final class TestLabFrameworkTest {
             report.finish();
             SimpleAssert.eq("FAIL", report.status, "Cleanup failure remains visible");
         });
-        tests.put("all 22 native cases retain lanes defaults and real actor requirements", () -> {
+        tests.put("all native cases retain lanes defaults and real actor requirements", () -> {
             TestLabRuntime.registerScenarios();
             java.util.List<com.miaokatze.miaokatzecore.api.testlab.LabCase> catalog = new TestLabModule().cases();
-            SimpleAssert.eq(22, catalog.size(), "Complete catalog");
+            SimpleAssert.eq(24, catalog.size(), "Complete catalog");
             SimpleAssert.eq(
                 8L,
                 catalog.stream()
@@ -127,11 +127,11 @@ public final class TestLabFrameworkTest {
                     .count(),
                 "Suite retains eight cases");
             SimpleAssert.eq(
-                4L,
+                5L,
                 catalog.stream()
                     .filter(c -> c.requiresRealActor())
                     .count(),
-                "Two UI and two host phases");
+                "Three UI and two host phases");
             for (String id : new String[] { "native-gift-host-stage", "native-gift-host-resume", "client-ui-pocket",
                 "client-ui-vending" }) {
                 SimpleAssert.that(
@@ -139,7 +139,18 @@ public final class TestLabFrameworkTest {
                         .anyMatch(c -> id.equals(c.id()) && c.requiresRealActor()),
                     id);
             }
-            for (String id : new String[] { "native-infinity-ioport", "native-infinity-ioport-fluid-last" }) {
+            SimpleAssert.that(
+                catalog.stream()
+                    .anyMatch(
+                        c -> "client-ui-latte".equals(c.id()) && "client-server".equals(c.lane())
+                            && !c.defaultSuite()
+                            && c.requiresRealActor()
+                            && c.tags()
+                                .containsAll(
+                                    java.util.Arrays.asList("owned-integrated", "singleplayer", "client-ui-opt-in"))),
+                "client-ui-latte is opt-in and requires a real player in an owned integrated save");
+            for (String id : new String[] { "native-infinity-ioport", "native-infinity-ioport-fluid-last",
+                "native-latte" }) {
                 SimpleAssert.that(
                     catalog.stream()
                         .anyMatch(

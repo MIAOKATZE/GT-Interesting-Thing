@@ -37,6 +37,15 @@ public final class GTITItemOrderCatalog {
         // Machine controllers (the shared GregTech item is identified by exact metadata).
         { GTITItemList.NekoVendingMachine, GTITItemList.NekoVendingCasing, GTITItemList.NekoVendingUplinkHatch,
             GTITItemList.NekoVendingTerminal },
+        { GTITItemList.LatteBox, GTITItemList.LatteCookie, GTITItemList.LatteTreat, GTITItemList.LattePack,
+            GTITItemList.LatteFrame, GTITItemList.LatteSentinel, GTITItemList.LatteShield },
+        { GTITItemList.LatteBell, GTITItemList.LatteRibbon, GTITItemList.LatteStar, GTITItemList.LatteMagnet,
+            GTITItemList.LattePlume, GTITItemList.LatteKnot, GTITItemList.LatteBasket, GTITItemList.LatteDew,
+            GTITItemList.LattePearl, GTITItemList.LatteLens, GTITItemList.LatteClover, GTITItemList.LatteScarf,
+            GTITItemList.LatteMaple, GTITItemList.LattePouch, GTITItemList.LatteHoney },
+        { GTITItemList.LatteBrewer, GTITItemList.LatteGrinder, GTITItemList.LatteFrother, GTITItemList.LatteFlask,
+            GTITItemList.LatteRoast, GTITItemList.LatteCream, GTITItemList.LatteDried, GTITItemList.LatteFillet,
+            GTITItemList.LatteCustard, GTITItemList.LatteRoll, GTITItemList.LatteOnigiri, GTITItemList.LatteWafer },
         // Currency and progression.
         { GTITItemList.NekoCoin, GTITItemList.ShimmeringNekoCoin, GTITItemList.ReincarnationCrystal } };
 

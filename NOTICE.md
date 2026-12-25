@@ -17,7 +17,9 @@
 | `assets/gtit/sounds/neko_bgm_2.ogg` | AGPL-3.0-only | express music exception; no NC or ND designation |
 | `assets/gtit/sounds/neko_bgm_3.ogg` | AGPL-3.0-only | express music exception; no NC or ND designation |
 
-The three neko_bgm_1/2/3.ogg tracks remain AGPL-3.0-only. The four sound-effect recordings are designated CC BY-NC-ND 4.0 under this grant.
+The three neko_bgm_1/2/3.ogg tracks remain AGPL-3.0-only. The four pre-existing sound-effect recordings are designated CC BY-NC-ND 4.0 under this grant.
+
+From v2.2.0, the [Latte series designation](LICENSES/Latte-ARR.md) overrides the broad art and sound entries above only for the listed paths. All rights reserved for the original Latte assets and their original selection and arrangement in the compiled resource bundle inside the JAR. The linked credits identify the underlying CC0 recordings.
 
 
 ## 1. Licensing Structure

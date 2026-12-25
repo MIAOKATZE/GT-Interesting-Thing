@@ -7,17 +7,20 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.miaokatze.gtit.Tags;
+import com.miaokatze.gtit.latte.LatteSupply;
 
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
+import cpw.mods.fml.common.event.FMLMissingMappingsEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.event.FMLServerStoppingEvent;
+import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
  * GTInterestingThing - GTNH的趣味小物品模组
@@ -37,7 +40,7 @@ import cpw.mods.fml.common.event.FMLServerStoppingEvent;
     // E4a: after:betterquesting 为纯排序约束（不要求 BQ 存在）；2026-09-07 起注入已迁移至
     // FMLServerStartedEvent（整波 ServerStarting 含第三方整库重载结束、玩家登录之前），
     // 同波次排序不再承担注入安全性（专用服 dreamcraft 整库重载覆盖案例）
-    dependencies = "required-after:miaokatzecore@[1.0.22,);required-before:gregtech;after:NotEnoughItems;after:Baubles;after:VisualProspecting;required-after:vendingmachine@[0.4.103,);after:betterquesting")
+    dependencies = "required-after:miaokatzecore@[1.0.27,);required-before:gregtech;after:NotEnoughItems;after:Baubles;after:VisualProspecting;required-after:vendingmachine@[0.4.103,);after:betterquesting")
 public class GTInterestingThing {
 
     // 模组唯一标识符 (Mod ID)
@@ -114,6 +117,14 @@ public class GTInterestingThing {
     @Mod.EventHandler
     public void loadComplete(FMLLoadCompleteEvent event) {
         proxy.loadComplete(event);
+    }
+
+    /** Forge reserves the numeric IDs of retired items. Leave all other missing mappings to its normal handling. */
+    @Mod.EventHandler
+    public void onMissingMappings(FMLMissingMappingsEvent event) {
+        for (FMLMissingMappingsEvent.MissingMapping mapping : event.get()) {
+            if (mapping.type == GameRegistry.Type.ITEM && LatteSupply.retired(mapping.name)) mapping.ignore();
+        }
     }
 
     /**

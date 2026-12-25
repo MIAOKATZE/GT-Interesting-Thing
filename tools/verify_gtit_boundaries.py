@@ -30,6 +30,8 @@ REQUIRED_LEGAL_FILES = (
     "NOTICE.md",
     "NOTICE.zh-CN.md",
     "LICENSES/CC-BY-NC-ND-4.0.txt",
+    "LICENSES/asset-scope.json",
+    "LICENSES/Latte-ARR.md",
 )
 
 FORBIDDEN_TC_CONFIG_RE = re.compile(
@@ -53,12 +55,12 @@ class GtitFinding:
     message: str
 
 
-def _git_ls(repo: Path, *paths: str) -> list[str]:
+def _git_ls(repo: Path) -> list[str]:
     if not (repo / ".git").exists():
         return []
     try:
         proc = subprocess.run(
-            ["git", "-c", "core.quotepath=false", "-C", str(repo), "ls-files", *paths],
+            ["git", "-c", "core.quotepath=false", "-C", str(repo), "ls-files"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -70,6 +72,19 @@ def _git_ls(repo: Path, *paths: str) -> list[str]:
         detail = (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"
         raise RuntimeError(f"git ls-files failed ({proc.returncode}): {detail}")
     return [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+
+
+def private_latte_path(path: str) -> bool:
+    """A forced git add must not bypass the private artwork boundary."""
+    name = path.lower().replace("\\", "/")
+    parts = name.split("/")
+    if name.startswith("plan/latte/") or name.endswith(".ltv"):
+        return True
+    if "latte" in parts and "assets" in parts and "gtit" in parts:
+        return True
+    if name.endswith((".bbmodel", ".blend", ".glb", ".gltf", ".gtb", ".obj", ".fbx", ".ogg", ".wav", ".png")):
+        return "latte" in parts or any(word in parts[-1] for word in ("latte_", "maodie", "拿铁", "耄耋"))
+    return False
 
 
 def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> list[GtitFinding]:
@@ -197,20 +212,20 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
         if not (repo / rel).is_file():
             findings.append(GtitFinding("legal.missing_file", rel, f"Required legal file missing: {rel}"))
 
-    # 5. No tracked artgen process chronicles
+    # 5. A forced add must still pass the private-media boundary.
+    try:
+        tracked = _git_ls(repo)
+    except RuntimeError as exc:
+        findings.append(GtitFinding("git.ls_files_failed", ".", str(exc)))
+        tracked = []
+    for rel in tracked:
+        if private_latte_path(rel):
+            findings.append(GtitFinding("assets.private_latte", rel, "Keep Latte media in local plan/latte only"))
+
     if not allow_artgen_chronicles:
-        try:
-            tracked_artgen = _git_ls(repo, "tools/artgen_catalog")
-        except RuntimeError as exc:
-            findings.append(
-                GtitFinding(
-                    "git.ls_files_failed",
-                    "tools/artgen_catalog",
-                    str(exc),
-                )
-            )
-            tracked_artgen = []
-        for rel in tracked_artgen:
+        for rel in tracked:
+            if not rel.startswith("tools/artgen_catalog/"):
+                continue
             low = rel.lower()
             if "/design" in low and low.endswith(".md"):
                 findings.append(

@@ -33,6 +33,7 @@ public class GTITRecipes {
         addNekoVendingTerminalRecipe();
         addReincarnationCrystalRecipe();
         addNekoDimensionPocketRecipe();
+        LatteSupplyRecipes.register();
     }
 
     /**

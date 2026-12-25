@@ -87,6 +87,23 @@ class VerifyGtitBoundariesTests(unittest.TestCase):
             rules = {f.rule for f in vgb.verify_gtit_repo(root, allow_artgen_chronicles=True)}
             self.assertIn("legal.missing_file", rules)
 
+    def test_private_media_cannot_enter_the_public_tree_even_with_a_forced_add(self) -> None:
+        private = [
+            "plan/latte/review.html", "assets/gtit/latte/kitten.ltv", "copy/KITTEN.LTV",
+            "src/main/resources/assets/gtit/textures/items/latte/latte_star.png",
+            "src/main/resources/assets/gtit/sounds/latte/hello.ogg", "art/拿铁.bbmodel",
+        ]
+        public = [
+            "src/main/java/com/miaokatze/gtit/latte/LatteSession.java", "LICENSES/Latte-ARR.md",
+            "src/main/resources/assets/gtit/sounds.json", "gradle/latte-runtime.txt",
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_minimal_repo(root)
+            with mock.patch.object(vgb, "_git_ls", return_value=private + public):
+                found = vgb.verify_gtit_repo(root, allow_artgen_chronicles=True)
+            self.assertEqual(private, [f.path for f in found if f.rule == "assets.private_latte"])
+
     def test_detects_missing_mod_java(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

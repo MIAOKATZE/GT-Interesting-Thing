@@ -67,8 +67,8 @@ public final class GtmbProjectorCompatibilityTest {
         check(
             JarAssetManifest.readJsonResource("assets/gtit/bqtrades/base_trades.json")
                 .getAsJsonArray("trades")
-                .size() == 95,
-            "main default group contains 95 entries after the circuit exchange update");
+                .size() == 112,
+            "base group includes the cat box, eleven charms, three supplies and two coffee ingredients");
         check(
             !JarAssetManifest.readJsonResource("assets/gtit/bqquests/index.json")
                 .toString()

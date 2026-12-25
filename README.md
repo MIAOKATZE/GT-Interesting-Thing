@@ -32,7 +32,7 @@ English · [简体中文](./README.zh-CN.md)
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependencies** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, VendingMachine `0.4.103+` |
+| **Required Dependencies** | **[MIAOKATZE Core 1.0.27+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, VendingMachine `0.4.103+` |
 
 ---
 
@@ -210,6 +210,8 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 ---
 
 ## License &amp; Credits
+
+Starting with v2.2.0, the [compiled Latte resource bundle](LICENSES/Latte-ARR.md) inside the runtime JAR reserves all rights in its original artwork, audio and arrangement. The code keeps its existing license. The public tree builds without models or private media. See the credits for CC0 exceptions.
 
 Code is licensed under [AGPLv3](LICENSE) with [reasonable additional terms](AGPL-ADDITIONAL-TERMS.md); designated standalone assets are licensed under [CC BY-NC-ND 4.0](ASSET-LICENSE.md). Both licenses apply separately starting from v2.0.5; existing valid grants remain unaffected. [Attribution, Third-Party Exceptions &amp; Compliance Notice](NOTICE.md) · [Asset Scope](LICENSES/asset-scope.json)
 

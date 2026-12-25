@@ -4,6 +4,8 @@
 
 本许可安排从GT-Interesting-Thing v2.1.11开始采用；不撤回既有有效授权。作者/发布标识为MIAOKATZE，实际其他作者和第三方通知继续保留。规范源码地址：https://github.com/MIAOKATZE/GT-Interesting-Thing 。具体素材逐项以随附asset-scope.json为准。
 
+自 v2.2.0 起，仅对[拿铁系列独立素材及随 JAR 分发的资源编译包](LICENSES/Latte-ARR.md)中的原创素材、原创选取与编排保留所有权利（ARR），该范围优先于通用贴图及音效条目。原始猫录音仍为 CC0，来源见同一文件。
+
 ## 1. 分层许可
 
 1. 本项目有权按本方案授权的代码，采用GNU AGPL version 3（AGPL-3.0-only），并适用随附AGPL-ADDITIONAL-TERMS.md中的合理附加条件。标准AGPL正文保留原样。

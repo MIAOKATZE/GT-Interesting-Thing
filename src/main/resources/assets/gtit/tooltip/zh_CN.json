@@ -1475,6 +1475,1424 @@
           }
         ]
       }
+    },
+    {
+      "id": "gtit:latte_box",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "放好猫箱，§a右键§r打开就能接回小拿铁。"
+          },
+          {
+            "type": "line",
+            "text": "每人只能领养一只。已有拿铁时，猫箱会保留。"
+          },
+          {
+            "type": "line",
+            "text": "空手右键拿铁打开手册，潜行时空手右键摸摸头。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "handbook"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "放好猫箱，§a右键§r打开就能接回小拿铁。"
+          },
+          {
+            "type": "line",
+            "text": "每人只能领养一只。已有拿铁时，猫箱会保留。"
+          },
+          {
+            "type": "dynamic",
+            "binding": "handbook"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_bell",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿着铃铛§a右键拿铁§r，陪伴时间积累§b加快 25%§r。"
+          },
+          {
+            "type": "line",
+            "text": "每 48 分钟攒够 1 小时，最多攒 2 小时。"
+          },
+          {
+            "type": "line",
+            "text": "攒满一小时，互动、吃饭、同行里任选两类，就能留下一份回忆。"
+          },
+          {
+            "type": "line",
+            "text": "结伴步行 256 米、共同御敌，或让拿铁看你钓到东西，都算同行。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "猫猫售货机默认售价为 1 枚闪烁猫猫币。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿着铃铛§a右键拿铁§r，陪伴时间积累§b加快 25%§r。"
+          },
+          {
+            "type": "line",
+            "text": "每 48 分钟攒够 1 小时，最多攒 2 小时。"
+          },
+          {
+            "type": "line",
+            "text": "攒满一小时，互动、吃饭、同行里任选两类，就能留下一份回忆。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_ribbon",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿着缎带§a右键拿铁§r，为她戴上。"
+          },
+          {
+            "type": "line",
+            "text": "日常近战的基础伤害增加 §b5 点§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿着缎带§a右键拿铁§r，为她戴上。"
+          },
+          {
+            "type": "line",
+            "text": "日常近战的基础伤害增加 §b5 点§r。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_star",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿着星坠§a右键拿铁§r，为她戴上。"
+          },
+          {
+            "type": "line",
+            "text": "下次救援后的冷却从 5 分钟缩短到 §b3 分钟§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能救你脱离致命摔伤和怪物攻击。虚空和指令伤害除外。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿着星坠§a右键拿铁§r，为她戴上。"
+          },
+          {
+            "type": "line",
+            "text": "下次救援后的冷却从 5 分钟缩短到 §b3 分钟§r。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_magnet",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "自动拾取的水平半径从 2.5 格扩大到 §b4 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "自动拾取的水平半径从 2.5 格扩大到 §b4 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_plume",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "脱离战斗后，拿铁跟随你的速度提高 §b20%§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "脱离战斗后，拿铁跟随你的速度提高 §b20%§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_knot",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁救你时，你的抗性提升效果多持续 §b2 秒§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁救你时，你的抗性提升效果多持续 §b2 秒§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_basket",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁只会自动拾取行囊里已有的物品。"
+          },
+          {
+            "type": "line",
+            "text": "物品种类、子类型和标签都要相同。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁只会自动拾取行囊里已有的物品。"
+          },
+          {
+            "type": "line",
+            "text": "物品种类、子类型和标签都要相同。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_dew",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁救你时，清除你的§a中毒、凋零和失明§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁救你时，清除你的§a中毒、凋零和失明§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_pearl",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁救你时，你会获得 §b45 秒§r水下呼吸和夜视。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁救你时，你会获得 §b45 秒§r水下呼吸和夜视。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_lens",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "日常战斗中，拿铁能继续追击离你 §b24 格§r内的目标。"
+          },
+          {
+            "type": "line",
+            "text": "原本只会追到离你 18 格处。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "日常战斗中，拿铁能继续追击离你 §b24 格§r内的目标。"
+          },
+          {
+            "type": "line",
+            "text": "原本只会追到离你 18 格处。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_clover",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "摸头时，拿铁恢复 §b6 点§r生命值。每 30 秒可恢复一次。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "摸头时，拿铁恢复 §b6 点§r生命值。每 30 秒可恢复一次。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_scarf",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁受到的火焰和摔落伤害降低 §b50%§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁受到的火焰和摔落伤害降低 §b50%§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_maple",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁跟随你时，相距 12 格内每走 4 米，同行额外记 §b1 米§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "猫猫售货机默认售价为 24 枚猫猫币。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁跟随你时，相距 12 格内每走 4 米，同行额外记 §b1 米§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_pouch",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "每轮自动拾取的上限从 4 堆提高到 §b8 堆§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "每轮自动拾取的上限从 4 堆提高到 §b8 堆§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_honey",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "每次喂食拿铁，你也恢复 §b2 点§r饥饿值。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "每次喂食拿铁，你也恢复 §b2 点§r饥饿值。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_brewer",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "给拿铁戴上，在手册里请她煮一壶§a咖啡§r。"
+          },
+          {
+            "type": "line",
+            "text": "你的背包里需有 GT 空保温壶、水瓶和 GT 咖啡粉各 1 份。"
+          },
+          {
+            "type": "line",
+            "text": "冲泡后返还玻璃瓶。加 1 份糖可做甜咖啡。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "给拿铁戴上，在手册里请她煮一壶§a咖啡§r。"
+          },
+          {
+            "type": "line",
+            "text": "你的背包里需有 GT 空保温壶、水瓶和 GT 咖啡粉各 1 份。"
+          },
+          {
+            "type": "line",
+            "text": "冲泡后返还玻璃瓶。加 1 份糖可做甜咖啡。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_grinder",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机§r，没有 GT 咖啡粉时每壶改用 1 份烘焙豆。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "猫猫售货机默认售价为 16 枚猫猫币。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机§r，没有 GT 咖啡粉时每壶改用 1 份烘焙豆。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_frother",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机§r，加 1 份奶粉包就能做拿铁咖啡。"
+          },
+          {
+            "type": "line",
+            "text": "再加 1 份糖，可做甜拿铁。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "猫猫售货机默认售价为 32 枚猫猫币。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机§r，加 1 份奶粉包就能做拿铁咖啡。"
+          },
+          {
+            "type": "line",
+            "text": "再加 1 份糖，可做甜拿铁。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_flask",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁的饥饿值消耗速度降低 §b25%§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁的饥饿值消耗速度降低 §b25%§r。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_roast",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机和手摇磨豆机§r，"
+          },
+          {
+            "type": "line",
+            "text": "没有 GT 咖啡粉时，每壶改用 1 份烘焙豆。"
+          },
+          {
+            "type": "line",
+            "text": "3 份咖啡作物、1 张纸和 1 块木炭可烘焙 §b6 份§r。"
+          },
+          {
+            "type": "line",
+            "text": "猫猫售货机默认每 4 枚猫猫币换 4 份。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机和手摇磨豆机§r，"
+          },
+          {
+            "type": "line",
+            "text": "没有 GT 咖啡粉时，每壶改用 1 份烘焙豆。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_cream",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机和迷你奶泡器§r，"
+          },
+          {
+            "type": "line",
+            "text": "冲泡时加 1 包就能做拿铁咖啡。"
+          },
+          {
+            "type": "line",
+            "text": "工作台一次制成 3 包，返还空桶。也能做牛乳布丁。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "配合§a便携咖啡机和迷你奶泡器§r，"
+          },
+          {
+            "type": "line",
+            "text": "冲泡时加 1 包就能做拿铁咖啡。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_dried",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b4 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "她饿了会在战斗结束后自己吃。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b4 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_fillet",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b5 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "她饿了会在战斗结束后自己吃。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b5 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_custard",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b6 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "她饿了会在战斗结束后自己吃。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b6 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_roll",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b7 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "她饿了会在战斗结束后自己吃。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b7 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_onigiri",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b8 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "她饿了会在战斗结束后自己吃。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b8 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_wafer",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b3 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "她饿了会在战斗结束后自己吃。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁专属零食，每份为她恢复 §b3 点饥饿值§r。"
+          },
+          {
+            "type": "line",
+            "text": "手持§a右键拿铁§r喂食，或放进她的副手或行囊。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_shield",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁副手专用。正面受到的非穿甲物理伤害降低 §b50%§r。"
+          },
+          {
+            "type": "line",
+            "text": "每次成功格挡消耗 §b1 点§r耐久。"
+          },
+          {
+            "type": "line",
+            "text": "在手册的行装页放进副手栏。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁副手专用。正面受到的非穿甲物理伤害降低 §b50%§r。"
+          },
+          {
+            "type": "line",
+            "text": "每次成功格挡消耗 §b1 点§r耐久。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_cookie",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "成长值满 §b100§r，在成长树用一块让小拿铁长大。"
+          },
+          {
+            "type": "line",
+            "text": "再次攒满成长值，用 1 块饼干和§a守望徽章§r让她成为士兵。"
+          },
+          {
+            "type": "line",
+            "text": "长大和成为士兵后，成长值清零，好感保留。"
+          },
+          {
+            "type": "line",
+            "text": "在猫猫售货机的 GTIT 页兑换，放在你的物品栏里使用。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "成长值满 §b100§r，在成长树用一块让小拿铁长大。"
+          },
+          {
+            "type": "line",
+            "text": "再次攒满成长值，用 1 块饼干和§a守望徽章§r让她成为士兵。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_treat",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "在手册的§a外观§r页用 §b1 根§r猫条固定已解锁的外观。"
+          },
+          {
+            "type": "line",
+            "text": "恢复默认外貌§a免费§r。外貌不影响战斗能力。"
+          },
+          {
+            "type": "line",
+            "text": "把猫条放在你的物品栏里，右键拿铁打开手册。"
+          },
+          {
+            "type": "line",
+            "text": "在猫猫售货机的 GTIT 页兑换。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "在手册的§a外观§r页用 §b1 根§r猫条固定已解锁的外观。"
+          },
+          {
+            "type": "line",
+            "text": "恢复默认外貌§a免费§r。外貌不影响战斗能力。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_pack",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "放入拿铁的§a行囊槽§r，背包从 9 格扩至 §b18 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "在低压组装机中加固，能装 §b27 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "可在工作台缝制，也可在猫猫售货机的 GTIT 页兑换。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "放入拿铁的§a行囊槽§r，背包从 9 格扩至 §b18 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "在低压组装机中加固，能装 §b27 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_frame",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "放入拿铁的§a行囊槽§r，背包扩至 §b27 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "在低压组装机中加固拿铁的行囊即可制成。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "放入拿铁的§a行囊槽§r，背包扩至 §b27 格§r。"
+          },
+          {
+            "type": "line",
+            "text": "在低压组装机中加固拿铁的行囊即可制成。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_sentinel",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "解锁§a士兵拿铁§r，远程伤害§b提高 25%§r。"
+          },
+          {
+            "type": "line",
+            "text": "普通拿铁攒满 §b100 成长值§r 后，消耗本徽章和 1 块猫猫饼干。"
+          },
+          {
+            "type": "line",
+            "text": "把两件物品放在你的物品栏里，打开手册的成长树。"
+          },
+          {
+            "type": "line",
+            "text": "小拿铁也会用枪。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "解锁§a士兵拿铁§r，远程伤害§b提高 25%§r。"
+          },
+          {
+            "type": "line",
+            "text": "普通拿铁攒满 §b100 成长值§r 后，消耗本徽章和 1 块猫猫饼干。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
     }
   ]
 }

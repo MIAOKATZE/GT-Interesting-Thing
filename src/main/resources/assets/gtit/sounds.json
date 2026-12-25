@@ -41,5 +41,65 @@
         "stream": false
       }
     ]
+  },
+  "latte.hello": {
+    "category": "neutral",
+    "sounds": [
+      "gtit:latte/hello"
+    ]
+  },
+  "latte.pet": {
+    "category": "neutral",
+    "sounds": [
+      "gtit:latte/pet"
+    ]
+  },
+  "latte.bright": {
+    "category": "neutral",
+    "sounds": [
+      "gtit:latte/bright"
+    ]
+  },
+  "latte.worry": {
+    "category": "neutral",
+    "sounds": [
+      "gtit:latte/worry"
+    ]
+  },
+  "latte.open": {
+    "category": "neutral",
+    "sounds": [
+      "gtit:latte/open"
+    ]
+  },
+  "latte.type": {
+    "category": "neutral",
+    "sounds": [
+      "gtit:latte/type"
+    ]
+  },
+  "latte.end": {
+    "category": "neutral",
+    "sounds": [
+      "gtit:latte/end"
+    ]
+  },
+  "latte.laowu": {
+    "category": "hostile",
+    "sounds": [
+      "gtit:latte/laowu"
+    ]
+  },
+  "latte.hiss": {
+    "category": "hostile",
+    "sounds": [
+      "gtit:latte/hiss"
+    ]
+  },
+  "latte.gum": {
+    "category": "hostile",
+    "sounds": [
+      "gtit:latte/gum"
+    ]
   }
 }

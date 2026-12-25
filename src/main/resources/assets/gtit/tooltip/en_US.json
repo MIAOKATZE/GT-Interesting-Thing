@@ -1475,6 +1475,1424 @@
           }
         ]
       }
+    },
+    {
+      "id": "gtit:latte_box",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Place the box and §aright-click§r to adopt Little Latte."
+          },
+          {
+            "type": "line",
+            "text": "One per player. Spare boxes stay intact."
+          },
+          {
+            "type": "line",
+            "text": "Right-click Latte empty-handed to open her handbook. Sneak to pet her."
+          },
+          {
+            "type": "dynamic",
+            "binding": "handbook"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Place the box and §aright-click§r to adopt Little Latte."
+          },
+          {
+            "type": "line",
+            "text": "One per player. Spare boxes stay intact."
+          },
+          {
+            "type": "dynamic",
+            "binding": "handbook"
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_bell",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to equip. Time together adds up §b25% faster§r."
+          },
+          {
+            "type": "line",
+            "text": "Every 48 minutes counts as an hour. Store up to 2 hours."
+          },
+          {
+            "type": "line",
+            "text": "An hour together and two of play, meals or outings make a memory."
+          },
+          {
+            "type": "line",
+            "text": "Walk 256 m together, fight side by side or let her see a catch."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "The Neko Vending Machine normally charges 1 Shimmering Neko Coin."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to equip. Time together adds up §b25% faster§r."
+          },
+          {
+            "type": "line",
+            "text": "Every 48 minutes counts as an hour. Store up to 2 hours."
+          },
+          {
+            "type": "line",
+            "text": "An hour together and two of play, meals or outings make a memory."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_ribbon",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r with the ribbon to equip it."
+          },
+          {
+            "type": "line",
+            "text": "Adds §b5 base damage§r to normal melee attacks."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r with the ribbon to equip it."
+          },
+          {
+            "type": "line",
+            "text": "Adds §b5 base damage§r to normal melee attacks."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_star",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r with the star to equip it."
+          },
+          {
+            "type": "line",
+            "text": "Next rescue cooldown drops from 5 to §b3 minutes§r."
+          },
+          {
+            "type": "line",
+            "text": "Covers falls and mobs. Excludes void and commands."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r with the star to equip it."
+          },
+          {
+            "type": "line",
+            "text": "Next rescue cooldown drops from 5 to §b3 minutes§r."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_magnet",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Extends Latte's horizontal pickup radius from 2.5 to §b4 blocks§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Extends Latte's horizontal pickup radius from 2.5 to §b4 blocks§r."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_plume",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte follows you §b20% faster§r outside combat."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte follows you §b20% faster§r outside combat."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_knot",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Rescue grants you §b2 extra seconds§r of Resistance."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Rescue grants you §b2 extra seconds§r of Resistance."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_basket",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte only picks up items already in her satchel."
+          },
+          {
+            "type": "line",
+            "text": "The item, subtype and tags must all match."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte only picks up items already in her satchel."
+          },
+          {
+            "type": "line",
+            "text": "The item, subtype and tags must all match."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_dew",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Rescue clears §aPoison, Wither and Blindness§r from you."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Rescue clears §aPoison, Wither and Blindness§r from you."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_pearl",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Rescue gives you §b45 seconds§r of Water Breathing and Night Vision."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Rescue gives you §b45 seconds§r of Water Breathing and Night Vision."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_lens",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "In normal combat, Latte keeps her target up to §b24 blocks§r from you."
+          },
+          {
+            "type": "line",
+            "text": "Her usual limit is 18 blocks."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "In normal combat, Latte keeps her target up to §b24 blocks§r from you."
+          },
+          {
+            "type": "line",
+            "text": "Her usual limit is 18 blocks."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_clover",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Pet Latte to restore §b6 health§r to her once every 30 seconds."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Pet Latte to restore §b6 health§r to her once every 30 seconds."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_scarf",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte takes §b50% less§r fire and fall damage."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte takes §b50% less§r fire and fall damage."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_maple",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "With Latte following within 12 blocks, every 4 m counts as §b5 m§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "The Neko Vending Machine normally charges 24 Neko Coins."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "With Latte following within 12 blocks, every 4 m counts as §b5 m§r."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_pouch",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte can pick up §b8 stacks§r per sweep, up from 4."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte can pick up §b8 stacks§r per sweep, up from 4."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_honey",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Each time you feed Latte, you recover §b2 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Each time you feed Latte, you recover §b2 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_brewer",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Equip Latte and ask her to brew §acoffee§r in the handbook."
+          },
+          {
+            "type": "line",
+            "text": "Bring an empty GT thermos, a water bottle and GT Coffee Dust."
+          },
+          {
+            "type": "line",
+            "text": "You get the glass bottle back. Add sugar for sweet coffee."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Equip Latte and ask her to brew §acoffee§r in the handbook."
+          },
+          {
+            "type": "line",
+            "text": "Bring an empty GT thermos, a water bottle and GT Coffee Dust."
+          },
+          {
+            "type": "line",
+            "text": "You get the glass bottle back. Add sugar for sweet coffee."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_grinder",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "With the §aPortable Coffee Maker§r, use beans when out of GT Coffee Dust."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "The Neko Vending Machine normally charges 16 Neko Coins."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "With the §aPortable Coffee Maker§r, use beans when out of GT Coffee Dust."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_frother",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "With the §aPortable Coffee Maker§r, add a milk powder packet for a latte."
+          },
+          {
+            "type": "line",
+            "text": "Add sugar too for a sweet latte."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "The Neko Vending Machine normally charges 32 Neko Coins."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "With the §aPortable Coffee Maker§r, add a milk powder packet for a latte."
+          },
+          {
+            "type": "line",
+            "text": "Add sugar too for a sweet latte."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_flask",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte loses hunger points §b25% more slowly§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte loses hunger points §b25% more slowly§r."
+          },
+          {
+            "type": "line",
+            "text": "Latte's charm. One of each kind."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_roast",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Equip Latte with the §aPortable Coffee Maker and Hand Crank Grinder§r."
+          },
+          {
+            "type": "line",
+            "text": "When out of GT Coffee Dust, Latte uses one serving per brew."
+          },
+          {
+            "type": "line",
+            "text": "Craft §b6 servings§r with 3 coffee crops, 1 paper and 1 charcoal."
+          },
+          {
+            "type": "line",
+            "text": "The Neko Vending Machine normally sells 4 servings for 4 Neko Coins."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Equip Latte with the §aPortable Coffee Maker and Hand Crank Grinder§r."
+          },
+          {
+            "type": "line",
+            "text": "When out of GT Coffee Dust, Latte uses one serving per brew."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_cream",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Equip Latte with the §aPortable Coffee Maker and Mini Milk Frother§r."
+          },
+          {
+            "type": "line",
+            "text": "Add one packet to turn coffee into a latte."
+          },
+          {
+            "type": "line",
+            "text": "Craft three per batch and keep the empty bucket. Also used in milk pudding."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Equip Latte with the §aPortable Coffee Maker and Mini Milk Frother§r."
+          },
+          {
+            "type": "line",
+            "text": "Add one packet to turn coffee into a latte."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_dried",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b4 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "When hungry, she can eat on her own outside combat."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b4 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_fillet",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b5 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "When hungry, she can eat on her own outside combat."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b5 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_custard",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b6 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "When hungry, she can eat on her own outside combat."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b6 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_roll",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b7 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "When hungry, she can eat on her own outside combat."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b7 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_onigiri",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b8 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "When hungry, she can eat on her own outside combat."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b8 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_wafer",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b3 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "When hungry, she can eat on her own outside combat."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Only Latte can eat this snack. Restores §b3 hunger points§r."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to feed her or put it in her off hand or satchel."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_shield",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte's off hand only. Blocks §b50%§r of frontal physical damage."
+          },
+          {
+            "type": "line",
+            "text": "Armor-piercing hits bypass it. Each block costs §b1 durability§r."
+          },
+          {
+            "type": "line",
+            "text": "Equip it in Latte's off-hand slot in her handbook."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte's off hand only. Blocks §b50%§r of frontal physical damage."
+          },
+          {
+            "type": "line",
+            "text": "Armor-piercing hits bypass it. Each block costs §b1 durability§r."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_cookie",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "At §b100 XP§r, use one on the Growth tab to help Latte grow up."
+          },
+          {
+            "type": "line",
+            "text": "At 100 XP, a second biscuit and a §aSentinel Badge§r make her a Soldier."
+          },
+          {
+            "type": "line",
+            "text": "Both steps reset XP and keep her Bond."
+          },
+          {
+            "type": "line",
+            "text": "Buy on the GTIT tab of the Neko Vending Machine. Keep it in your inventory."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "At §b100 XP§r, use one on the Growth tab to help Latte grow up."
+          },
+          {
+            "type": "line",
+            "text": "At 100 XP, a second biscuit and a §aSentinel Badge§r make her a Soldier."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_treat",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "On the §aLooks§r tab, spend §b1 treat§r to pin an unlocked look."
+          },
+          {
+            "type": "line",
+            "text": "Restore her default look §afor free§r. Her skills stay the same."
+          },
+          {
+            "type": "line",
+            "text": "Keep it in your inventory and right-click Latte to open her handbook."
+          },
+          {
+            "type": "line",
+            "text": "Available on the GTIT tab of the Neko Vending Machine."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "On the §aLooks§r tab, spend §b1 treat§r to pin an unlocked look."
+          },
+          {
+            "type": "line",
+            "text": "Restore her default look §afor free§r. Her skills stay the same."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_pack",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Equip in Latte's §asatchel slot§r to expand storage from 9 to §b18 slots§r."
+          },
+          {
+            "type": "line",
+            "text": "Upgrade it in an LV Assembler for §b27 slots§r."
+          },
+          {
+            "type": "line",
+            "text": "Craft it or buy it on the GTIT tab of the Neko Vending Machine."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Equip in Latte's §asatchel slot§r to expand storage from 9 to §b18 slots§r."
+          },
+          {
+            "type": "line",
+            "text": "Upgrade it in an LV Assembler for §b27 slots§r."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_frame",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Equip in Latte's §asatchel slot§r for §b27 storage slots§r."
+          },
+          {
+            "type": "line",
+            "text": "Upgrade Latte's Satchel in an LV Assembler."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Equip in Latte's §asatchel slot§r for §b27 storage slots§r."
+          },
+          {
+            "type": "line",
+            "text": "Upgrade Latte's Satchel in an LV Assembler."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_sentinel",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Unlock §aLatte the Soldier§r for §b25% more ranged damage§r."
+          },
+          {
+            "type": "line",
+            "text": "Once grown, Latte needs §b100 XP§r, this badge and 1 Kitty Biscuit."
+          },
+          {
+            "type": "line",
+            "text": "Keep both items in your inventory and open the Growth tab."
+          },
+          {
+            "type": "line",
+            "text": "Latte can use guns even as a kitten."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Unlock §aLatte the Soldier§r for §b25% more ranged damage§r."
+          },
+          {
+            "type": "line",
+            "text": "Once grown, Latte needs §b100 XP§r, this badge and 1 Kitty Biscuit."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
     }
   ]
 }

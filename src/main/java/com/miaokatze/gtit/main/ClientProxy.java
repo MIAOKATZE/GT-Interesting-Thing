@@ -61,6 +61,7 @@ public class ClientProxy extends CommonProxy {
     public void init(FMLInitializationEvent event) {
         // 调用父类的 init 方法，确保通用逻辑正常执行
         super.init(event);
+        com.miaokatze.gtit.client.latte.LatteClient.install();
         TerminalGuiBridge.registerScreen(NekoRemoteVendingGui::createScreen);
         TestLabBootstrap.installClient();
         com.miaokatze.gtit.terminal.TerminalClientSession.install();
