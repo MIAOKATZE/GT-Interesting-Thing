@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.util;
 
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 
@@ -26,10 +27,27 @@ public final class RewardNbt {
         return decoded;
     }
 
-    public static void item(NBTTagCompound item) {
+    /** Only legacy mail lacks a GTIT quantity. Vanilla narrows Count to a byte, even for GT's int stacks. */
+    public static ItemStack readItem(NBTTagCompound item, String countKey) {
         optionalType(item, "id", 2);
-        optionalType(item, "Count", 1);
         optionalType(item, "Damage", 2);
         optionalType(item, "tag", 10);
+        long count;
+        if (countKey != null) {
+            // The native Count is redundant and may already have wrapped. Never infer a missing ledger amount.
+            optionalType(item, countKey, 3);
+            count = item.getInteger(countKey);
+        } else {
+            if (!item.hasKey("Count", 1) && !item.hasKey("Count", 2)
+                && !item.hasKey("Count", 3)
+                && !item.hasKey("Count", 4)) throw new IllegalArgumentException("Invalid legacy reward Count type");
+            count = item.getLong("Count");
+        }
+        if (count <= 0 || count > Integer.MAX_VALUE)
+            throw new IllegalArgumentException("Invalid saved reward quantity: " + count);
+        ItemStack stack = ItemStack.loadItemStackFromNBT(item);
+        if (stack == null) throw new IllegalArgumentException("Saved reward item is unavailable");
+        stack.stackSize = (int) count;
+        return stack;
     }
 }

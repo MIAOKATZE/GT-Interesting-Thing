@@ -187,21 +187,14 @@ public class Mail {
             throw new IllegalArgumentException("Too many saved mail attachments");
         for (int i = 0; i < attachList.tagCount(); i++) {
             NBTTagCompound itemTag = attachList.getCompoundTagAt(i);
-            RewardNbt.item(itemTag);
-            RewardNbt.optionalType(itemTag, "gtitMailCount", 3);
+            ItemStack stack = RewardNbt.readItem(itemTag, itemTag.hasKey("gtitMailCount") ? "gtitMailCount" : null);
             RewardNbt.optionalType(itemTag, "gtitMailRemaining", 3);
-            ItemStack stack = ItemStack.loadItemStackFromNBT(itemTag);
-            if (stack == null) throw new IllegalArgumentException("Saved mail attachment item is unavailable");
-            if (stack != null && mail.attachments.size() < MailManager.MAX_ATTACHMENTS) {
-                if (itemTag.hasKey("gtitMailCount", 3)) stack.stackSize = itemTag.getInteger("gtitMailCount");
-                if (stack.stackSize <= 0) throw new IllegalArgumentException("Invalid saved mail attachment count");
-                mail.attachments.add(stack);
-                int remaining = itemTag.hasKey("gtitMailRemaining", 3) ? itemTag.getInteger("gtitMailRemaining")
-                    : stack.stackSize;
-                if (remaining < 0 || remaining > stack.stackSize)
-                    throw new IllegalArgumentException("Invalid saved mail attachment remainder");
-                mail.remainingAmounts.add(remaining);
-            }
+            int remaining = itemTag.hasKey("gtitMailRemaining", 3) ? itemTag.getInteger("gtitMailRemaining")
+                : stack.stackSize;
+            if (remaining < 0 || remaining > stack.stackSize)
+                throw new IllegalArgumentException("Invalid saved mail attachment remainder");
+            mail.attachments.add(stack);
+            mail.remainingAmounts.add(remaining);
         }
         return mail;
     }

@@ -49,7 +49,13 @@ public class DailySignInHandler {
         DailySignInManager manager = DailySignInManager.INSTANCE;
 
         // 加载（或新建）数据并做断签/跨月修正，有改动立即落盘
-        DailySignInData data = manager.getSignInData(playerId);
+        DailySignInData data;
+        try {
+            data = manager.getSignInData(playerId);
+        } catch (IllegalStateException failure) {
+            LOG.error("登录时无法读取签到数据，已跳过本次签到同步: " + playerId, failure);
+            return;
+        }
         boolean dirty = manager.applyDateCorrections(data);
         // v1.7.6 G2③：首次登录自动写入 firstJoinDate（只写一次，旧存档补记为当天）
         dirty |= manager.ensureFirstJoinDate(data);

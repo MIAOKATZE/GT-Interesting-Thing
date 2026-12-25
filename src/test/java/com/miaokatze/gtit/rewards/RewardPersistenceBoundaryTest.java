@@ -41,11 +41,12 @@ public final class RewardPersistenceBoundaryTest {
         if (!MinecraftTestBootstrap.enter(RewardPersistenceBoundaryTest.class, args)) return;
         int failed = 0;
         for (String name : new String[] { "nativeWrongElementListReturnsEmpty",
-            "legacyAbsentAndEmptyFieldsRemainReadable", "mailRejectsWrongAttachmentListType",
-            "mailRejectsWrongAttachmentElementType", "mailRejectsWrongClaimType", "mailRejectsWrongRemainderType",
-            "mailRejectsWrongItemTagType", "mailboxRejectsWrongReceiptList", "signinRejectsWrongPendingListType",
-            "signinRejectsWrongPendingElementType", "signinRejectsWrongClaimList", "signinRejectsWrongDateType",
-            "mailManagerPreservesTypedCorruption", "signinManagerPreservesTypedCorruption",
+            "legacyAbsentAndEmptyFieldsRemainReadable", "wideCountsPreserveRewards", "invalidCountsAreRejected",
+            "mailRejectsWrongAttachmentListType", "mailRejectsWrongAttachmentElementType", "mailRejectsWrongClaimType",
+            "mailRejectsWrongRemainderType", "mailRejectsWrongItemTagType", "mailboxRejectsWrongReceiptList",
+            "signinRejectsWrongPendingListType", "signinRejectsWrongPendingElementType", "signinRejectsWrongClaimList",
+            "signinRejectsWrongDateType", "mailManagerPreservesTypedCorruption",
+            "signinManagerPreservesTypedCorruption", "globalMailRestoresLegacyCounts",
             "globalMailPreservesWrongListElements", "lotteryRejectsWrongPityContainer",
             "lotteryRejectsWrongCounterType", "lotteryRejectsNegativePity", "lotteryReadLoadsUnseenTeam",
             "lotterySnapshotLoadsUnseenTeam", "lotteryLogoutCannotOverwriteUnseenTeam",
@@ -118,6 +119,79 @@ public final class RewardPersistenceBoundaryTest {
                 .getCompoundTagAt(0)
                 .getInteger("gtitRewardCount") == 128,
             "Valid large pending quantities survive native byte Count");
+    }
+
+    private static void wideCountsPreserveRewards() {
+        NBTTagCompound mail = mail();
+        NBTTagCompound item = mail.getTagList("attachments", 10)
+            .getCompoundTagAt(0);
+        item.setInteger("Count", 1);
+        item.setInteger("gtitMailRemaining", 37);
+        NBTTagCompound saved = Mail.fromNBT(mail)
+            .writeToNBT()
+            .getTagList("attachments", 10)
+            .getCompoundTagAt(0);
+        check(
+            saved.getInteger("gtitMailCount") == 128 && saved.getInteger("gtitMailRemaining") == 37,
+            "GTIT totals and partial claims take precedence over native Count");
+
+        item.removeTag("gtitMailCount");
+        item.removeTag("gtitMailRemaining");
+        for (int count : new int[] { 1, 127, 128, 255, 256, 32767, 32768, Integer.MAX_VALUE }) {
+            if (count <= Short.MAX_VALUE) {
+                item.setShort("Count", (short) count);
+                check(
+                    Mail.fromNBT(mail)
+                        .getAttachments()
+                        .get(0).stackSize == count,
+                    "Legacy short Count");
+            }
+            item.setInteger("Count", count);
+            check(
+                Mail.fromNBT(mail)
+                    .getAttachments()
+                    .get(0).stackSize == count,
+                "Legacy int Count");
+            item.setLong("Count", count);
+            check(
+                Mail.fromNBT(mail)
+                    .getAttachments()
+                    .get(0).stackSize == count,
+                "Legacy long Count");
+        }
+
+        NBTTagCompound sign = signIn();
+        sign.getTagList("pendingRewardItems", 10)
+            .getCompoundTagAt(0)
+            .setInteger("Count", 1);
+        DailySignInData data = new DailySignInData();
+        data.readFromNBT(sign);
+        check(
+            data.writeToNBT()
+                .getTagList("pendingRewardItems", 10)
+                .getCompoundTagAt(0)
+                .getInteger("gtitRewardCount") == 128,
+            "Pending rewards keep their full count");
+    }
+
+    private static void invalidCountsAreRejected() {
+        NBTTagCompound mail = mail();
+        NBTTagCompound item = mail.getTagList("attachments", 10)
+            .getCompoundTagAt(0);
+        item.removeTag("gtitMailCount");
+        item.removeTag("gtitMailRemaining");
+        item.setString("gtitMailCount", "2");
+        item.setInteger("Count", 2);
+        rejects(() -> Mail.fromNBT(mail));
+        item.removeTag("gtitMailCount");
+        item.setString("Count", "2");
+        rejects(() -> Mail.fromNBT(mail));
+        item.setDouble("Count", 2.5);
+        rejects(() -> Mail.fromNBT(mail));
+        for (long count : new long[] { -255, 0, 4294967297L, Long.MIN_VALUE }) {
+            item.setLong("Count", count);
+            rejects(() -> Mail.fromNBT(mail));
+        }
     }
 
     private static void mailRejectsWrongAttachmentListType() {
@@ -228,6 +302,44 @@ public final class RewardPersistenceBoundaryTest {
         check(
             Arrays.equals(before, Files.readAllBytes(file)),
             "Malformed existing sign-in bytes cannot erase pending rewards");
+    }
+
+    private static void globalMailRestoresLegacyCounts() throws Exception {
+        MailManager manager = MailManager.INSTANCE;
+        Path file = Files.createTempFile(new java.io.File(".").toPath(), "global-reward-", ".dat");
+        try {
+            NBTTagCompound template = mail();
+            NBTTagCompound item = template.getTagList("attachments", 10)
+                .getCompoundTagAt(0);
+            item.removeTag("gtitMailCount");
+            item.removeTag("gtitMailRemaining");
+            item.setInteger("Count", 256);
+            NBTTagCompound record = new NBTTagCompound();
+            record.setTag("firstReward", template);
+            NBTTagCompound once = new NBTTagCompound();
+            once.setString("id", "once");
+            once.setTag("mail", template);
+            NBTTagList list = new NBTTagList();
+            list.appendTag(once);
+            record.setTag("onceRewards", list);
+            CompressedStreamTools.write(record, file.toFile());
+            set(manager, "globalFile", file.toFile());
+            set(manager, "sessionUnavailable", false);
+            invoke(manager, "loadGlobalData");
+            invoke(manager, "saveGlobalData");
+            invoke(manager, "loadGlobalData");
+            check(
+                manager.getFirstRewardTemplate()
+                    .getAttachments()
+                    .get(0).stackSize == 256
+                    && manager.getOnceRewards()
+                        .get("once")
+                        .getAttachments()
+                        .get(0).stackSize == 256,
+                "First and once-only rewards survive legacy Count migration");
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 
     private static void globalMailPreservesWrongListElements() throws Exception {
