@@ -561,7 +561,7 @@ public class MailManager {
     // ==================== 内部辅助 ====================
 
     /**
-     * 从磁盘读取玩家邮箱数据（文件不存在或损坏时返回 null）
+     * 从磁盘读取玩家邮箱数据（文件不存在时返回 null，读取失败时抛出异常）
      */
     private MailData loadFromDisk(UUID playerId) {
         if (saveDir == null) return null;

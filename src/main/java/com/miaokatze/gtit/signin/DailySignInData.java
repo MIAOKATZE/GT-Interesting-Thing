@@ -175,13 +175,7 @@ public class DailySignInData {
         if (pending.tagCount() > MAX_PENDING_REWARDS) throw new IllegalArgumentException("Too many pending rewards");
         for (int i = 0; i < pending.tagCount(); i++) {
             NBTTagCompound item = pending.getCompoundTagAt(i);
-            RewardNbt.item(item);
-            RewardNbt.optionalType(item, "gtitRewardCount", 3);
-            ItemStack stack = ItemStack.loadItemStackFromNBT(item);
-            int count = item.getInteger("gtitRewardCount");
-            if (stack == null || count <= 0) throw new IllegalArgumentException("Invalid pending reward item");
-            stack.stackSize = count;
-            pendingRewardItems.add(stack);
+            pendingRewardItems.add(RewardNbt.readItem(item, "gtitRewardCount"));
         }
         this.totalSignInDays = nbt.getInteger("totalSignInDays");
         this.consecutiveDays = nbt.getInteger("consecutiveDays");

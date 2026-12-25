@@ -54,9 +54,19 @@ public class MailHandler {
         MailManager manager = MailManager.INSTANCE;
 
         // 加载（或新建）数据，投递待发的首登/一次性奖励（内部有改动即落盘）
-        boolean delivered = manager.deliverPendingRewards(playerId);
-        // v1.7.6 G5：登录检测当日祝福（生日/纪念日/节日/节气），防重键拦截重复投递，投递成功内部落盘
-        delivered |= BlessingManager.INSTANCE.checkAndSend(player);
+        boolean delivered;
+        try {
+            delivered = manager.deliverPendingRewards(playerId);
+        } catch (IllegalStateException failure) {
+            // A failed load is never cached. Don't sync an empty inbox or abort the FML login handshake.
+            LOG.error("登录时无法处理玩家邮件，已跳过本次投递: " + playerId, failure);
+            return;
+        }
+        try {
+            delivered |= BlessingManager.INSTANCE.checkAndSend(player);
+        } catch (IllegalStateException | IllegalArgumentException failure) {
+            LOG.error("登录祝福投递失败，继续同步已有邮件: " + playerId, failure);
+        }
         if (delivered) {
             player.addChatMessage(new ChatComponentText(EnumChatFormatting.GOLD + "你收到了新邮件，请到猫猫售货机查看！"));
         }
