@@ -6,33 +6,69 @@ package com.miaokatze.gtit.client.latte;
 /** One event, one toy. The pivot stays in the local 128-pixel square, independent of GUI scale. */
 final class LatteToy {
 
+    static final int CHARGE = 0, RELEASE = 1, WHEEL = 2;
+    static final LatteProjection.Lens LENS = new LatteProjection.Lens(-18, 13, 64, 64);
     private static final long UNRELEASED = Long.MAX_VALUE;
 
     // Left and right pads at contact. Keep the ring on the floor as the wrist recoils.
     private final float[] left = new float[2], right = new float[2];
     private int kind, origin, side;
-    private long start, launch;
-    private boolean wheel, pinned, pulled;
-    private double charge, pullX, pullY;
-    int strip, cell;
-    double x, y, size;
+    private long start, landing, launch;
+    private boolean wheel, pinned, pulled, landed, forecasted, redirect;
+    private double charge, pullX, pullY, fromX, fromY;
+    int mode, strip, cell;
+    double phase, x, y, size, height;
+
+    int model() {
+        return LatteRig.TOY_BASE + kind - 1;
+    }
+
+    int origin() {
+        return origin;
+    }
 
     void clear() {
         kind = origin = 0;
-        pinned = pulled = false;
+        pinned = pulled = landed = forecasted = redirect = false;
         size = 0;
     }
 
     void start(int choice, int row, int turn, long now) {
+        boolean moving = turn != 0 && wheel && choice == kind && size > 0;
         clear();
+        if (moving) {
+            redirect = true;
+            fromX = x;
+            fromY = y;
+        }
         origin = row;
         kind = LatteGesture.paw(row) || row == LatteGesture.SPACE || row == LatteGesture.PAT ? choice : 0;
         start = now;
         wheel = turn != 0;
         boolean rightward = LatteGesture.right(row) || row == LatteGesture.SPACE || row == LatteGesture.PAT;
         side = wheel ? Integer.signum(turn) : rightward ? 1 : -1;
-        launch = wheel ? now : UNRELEASED;
+        landing = now + 60_000_000L;
+        launch = wheel ? landing : UNRELEASED;
         charge = wheel ? .65 : row == LatteGesture.SPACE || row == LatteGesture.FLANKS ? 1.2 : .52;
+    }
+
+    /** The gesture owns impact time, including a preview's long anticipation and a slow client's first contact. */
+    void align(int row, double phase, long now) {
+        if (kind == 0 || pulled || landed) return;
+        if (row != origin && !(origin == LatteGesture.PAT && row == LatteGesture.STALK)) {
+            clear();
+            return;
+        }
+        landed = row == origin && phase >= LatteGesture.CONTACT;
+        landing = landed ? now : UNRELEASED;
+        if (wheel) launch = landing;
+    }
+
+    /** A legacy pack without sockets must not provoke a new forecast every frame. */
+    boolean forecast() {
+        if (kind == 0 || pulled || landed || pinned || forecasted || origin == LatteGesture.SPACE) return false;
+        forecasted = true;
+        return true;
     }
 
     void contact(int row, double phase, LatteProjection projection, LatteMotion pose) {
@@ -46,16 +82,20 @@ final class LatteToy {
     }
 
     void pull(double dx, double dy, double vx, double vy, long now) {
-        if (kind == 0 || origin != LatteGesture.LEFT && origin != LatteGesture.PERCH_LEFT
-            && origin != LatteGesture.NAP_LEFT) return;
-        pulled = true;
-        // Leave the native inventory drag marker and cursor hotspot clear.
-        double distance = Math.hypot(dx, dy);
-        double scale = Math.min(49, Math.max(0, distance - 18)) / Math.max(1, distance);
-        pullX = dx * scale;
-        pullY = dy * scale;
-        if (Math.abs(vx) > 30) side = vx < 0 ? -1 : 1;
-        else if (Math.abs(pullX) > 6) side = pullX < 0 ? -1 : 1;
+        if (kind == 0
+            || origin != LatteGesture.LEFT && origin != LatteGesture.PERCH_LEFT && origin != LatteGesture.NAP_LEFT)
+            return;
+        if (!pulled) {
+            pulled = true;
+            landing = now;
+            launch = UNRELEASED;
+        }
+        // Drag along the paws, never diagonally across the face, even when pulling straight up.
+        pullX = Math.min(39, Math.max(-39, dx * .82));
+        double reach = unit((Math.abs(pullX) - 18) / 21);
+        pullY = 40 - reach * (3 + 6 * unit(-dy / 70));
+        if (Math.abs(pullX) > 6) side = pullX < 0 ? -1 : 1;
+        else if (Math.abs(vx) > 30) side = vx < 0 ? -1 : 1;
         charge = .46 + .34 * unit((now - start) / 650_000_000D) + .50 * unit(Math.hypot(vx, vy) / 610);
     }
 
@@ -66,27 +106,34 @@ final class LatteToy {
             return false;
         }
         double age = (now - start) / 1_000_000_000D;
-        if (launch == UNRELEASED && !pressed) {
-            launch = Math.max(now, start + 60_000_000L);
+        if (!wheel && launch == UNRELEASED && !pressed && landing != UNRELEASED) {
+            launch = Math.max(now, landing);
             if (!pulled) charge = Math.min(1.35, charge + .68 * unit(age / .56));
         }
         strip = kind - 1;
-        size = kind == 4 ? 51 : 42;
+        size = kind == 4 ? 51 : 48;
+        height = 0;
         float[] anchor = pad(side);
-        x = pulled ? 64 + pullX : origin == LatteGesture.SPACE ? 64
-            : anchor != null ? anchor[0] + side * 5 : 64 + side * (LatteGesture.flank(origin) ? 29 : 12);
+        x = pulled ? 64 + pullX
+            : origin == LatteGesture.SPACE ? 64
+                : anchor != null ? anchor[0] + side * 5 : 64 + side * (LatteGesture.flank(origin) ? 29 : 12);
         y = pulled ? 64 + pullY : anchor == null ? 107 : anchor[1] + 3;
-        if (now < launch) {
-            cell = (int) (15 * unit(age / .55));
+        if (!wheel && now < launch) {
+            mode = CHARGE;
+            phase = now < landing ? 0 : unit((now - landing) / 550_000_000D);
+            cell = (int) (15 * phase);
             size *= .6 + .4 * unit(age / .06);
         } else {
-            double t = (now - launch) / (wheel ? 550_000_000D : 740_000_000D);
+            double t = now <= launch ? 0 : (now - launch) / (wheel ? 490_000_000D : 740_000_000D);
             if (t >= 1) {
                 kind = 0;
                 size = 0;
                 return false;
             }
-            strip += wheel ? 10 : 5;
+            mode = wheel ? WHEEL : RELEASE;
+            phase = t;
+            // Only the legacy sheet indexes cells. The live model samples the unquantized clock.
+            strip += mode * 5;
             cell = (int) (16 * t);
             double glide = 1 - Math.pow(1 - t, 3);
             double arc = Math.sin(Math.PI * t);
@@ -101,7 +148,7 @@ final class LatteToy {
                     lift = 2 * Math.abs(dx) / 13;
                 }
                 case 3 -> {
-                    dx = 14 * glide + 4 * Math.sin(7 * t);
+                    dx = 24 * glide + 4 * Math.sin(7 * t);
                     lift = (wheel ? 52 : 37) * t;
                 }
                 case 4 -> {
@@ -114,12 +161,24 @@ final class LatteToy {
                 }
             }
             x += side * dx * charge;
-            y -= lift * charge;
+            // Turn excess lateral travel into a short rebound instead of sticking to the canvas edge.
+            double spill = Math.abs(x - 64) - 39;
+            if (spill > 0) x -= Math.copySign(spill * 1.48, x - 64);
+            height = lift * charge;
+            y = Math.max(92 - Math.max(0, Math.abs(x - 64) - 18), y - height);
             size *= Math.sqrt(unit((1 - t) / .26));
         }
-        // The sprites are padded. Leave the entire painted silhouette in the square.
-        x = Math.min(110, Math.max(18, x));
-        y = Math.min(111, Math.max(17, y));
+        if (redirect && age < .06) {
+            double u = unit(age / .06);
+            double blend = u * u * (3 - 2 * u);
+            x = fromX + (x - fromX) * blend;
+            y = fromY + (y - fromY) * blend;
+        }
+        if (pulled) size *= .83 + .17 * Math.min(1, now < launch ? 0 : phase * 6);
+        // Bound the whole projected quad, including its rim. Never escape into a neighbouring inventory slot.
+        double edge = Math.max(18, size * .5);
+        x = Math.min(128 - edge, Math.max(edge, x));
+        y = Math.min(128 - edge, Math.max(edge, y));
         return true;
     }
 

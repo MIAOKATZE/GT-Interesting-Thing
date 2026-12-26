@@ -35,7 +35,9 @@ class LatteCursorSettingsPropertyTest {
             assertFalse(s.responds(KEY_W, false));
             assertFalse(s.responds(KEY_RSHIFT, false));
             assertFalse(s.responds(KEY_E, true));
-            assertTrue(s.toggleKey(KEY_SPACE, true).responds(KEY_SPACE, true));
+            assertTrue(
+                s.toggleKey(KEY_SPACE, true)
+                    .responds(KEY_SPACE, true));
         }
     }
 

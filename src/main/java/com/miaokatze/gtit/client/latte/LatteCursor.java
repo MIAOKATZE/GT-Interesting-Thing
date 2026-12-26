@@ -6,6 +6,7 @@ package com.miaokatze.gtit.client.latte;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
@@ -19,6 +20,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 /** A local puppet only. No input is consumed and no gesture is sent to the server. */
 @SideOnly(Side.CLIENT)
 public final class LatteCursor {
+
+    public static final ResourceLocation TOY_SHEET = new ResourceLocation("gtit", "textures/latte/toys.png");
 
     private static final Minecraft MC = Minecraft.getMinecraft();
     private static final LatteCursorPath PATH = new LatteCursorPath();
@@ -146,8 +149,7 @@ public final class LatteCursor {
         if (s.toy != 0) {
             // A wheel detent has no matching up edge. Author a short side stroke.
             int row = sign > 0 ? LatteGesture.FLANK_RIGHT : LatteGesture.FLANK_LEFT;
-            LIVE.reset();
-            LIVE.begin(row, now, false);
+            if (!LIVE.flick(row, now)) return;
             PLAY.start(s.toy, row, sign, now);
         } else {
             if (!LIVE.wheel(sign, now)) return;
@@ -158,7 +160,8 @@ public final class LatteCursor {
 
     public static void tryPreview(boolean key) {
         long now = System.nanoTime();
-        boolean pet = !key && previewTap != 0 && now - previewTap < 350_000_000L
+        boolean pet = !key && previewTap != 0
+            && now - previewTap < 350_000_000L
             && !LatteCursorSettings.current().reducedMotion;
         previewTap = key || pet ? 0 : now;
         preview(key ? 0 : pet ? LatteGesture.PET : LatteGesture.LEFT);
@@ -209,7 +212,9 @@ public final class LatteCursor {
     private static void cue(int cue) {
         if (cue != 0) LatteSound.touch(
             LatteGesture.keyboard(cue),
-            LatteGesture.right(cue) || cue == LatteGesture.OTHER || cue == LatteGesture.SHIFT_RIGHT || cue == LatteGesture.PAT);
+            LatteGesture.right(cue) || cue == LatteGesture.OTHER
+                || cue == LatteGesture.SHIFT_RIGHT
+                || cue == LatteGesture.PAT);
     }
 
     private static void sample(long now) {

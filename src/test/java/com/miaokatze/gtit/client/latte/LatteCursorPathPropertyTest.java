@@ -38,7 +38,9 @@ class LatteCursorPathPropertyTest {
                 assertTrue(p.displayPhase() >= 0 && p.displayPhase() <= 1);
                 clips.add(p.displayRow());
             }
-            assertTrue(clips.containsAll(java.util.Set.of(0, 15, LatteGesture.SIT, LatteGesture.WASH, LatteGesture.LIE)));
+            assertTrue(
+                clips.containsAll(
+                    java.util.Arrays.asList(0, 15, LatteGesture.SIT, LatteGesture.WASH, LatteGesture.LIE)));
             assertEquals(15, p.resting());
             p.move(1D / hz, 461, 200, 64, 1000, 600, false, false, 2);
             assertEquals(LatteGesture.RISE, p.displayRow());

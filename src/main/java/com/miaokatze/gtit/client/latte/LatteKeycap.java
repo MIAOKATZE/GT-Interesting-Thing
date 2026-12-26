@@ -36,8 +36,8 @@ final class LatteKeycap {
         this.vertex = vertex;
     }
 
-    static void draw(int row, float phase, boolean glow, boolean quiet, boolean front, boolean portrait,
-        boolean impact, LatteToy toy) {
+    static void draw(int row, float phase, boolean glow, boolean quiet, boolean front, boolean portrait, boolean impact,
+        LatteToy toy) {
         if (!active(row, phase, quiet, front)) return;
         if (!portrait && LatteGesture.keyboard(row) && (!impact || !flash(phase, front, quiet))) return;
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT);

@@ -119,6 +119,19 @@ final class LatteGesture {
         return true;
     }
 
+    /** A burst of wheel ticks shares the current lift. Reversing selects the other paw without delaying impact. */
+    boolean flick(int row, long now) {
+        boolean lifting = !sustained && !heard
+            && (active == FLANK_LEFT || active == FLANK_RIGHT)
+            && now >= start
+            && now - start < 110_000_000L;
+        if (lifting && active == row) return false;
+        owner = 0;
+        reverse = false;
+        play(row, lifting ? start : now, false);
+        return true;
+    }
+
     double progress() {
         return active == ROLL && reverse ? 1 - phase : phase;
     }

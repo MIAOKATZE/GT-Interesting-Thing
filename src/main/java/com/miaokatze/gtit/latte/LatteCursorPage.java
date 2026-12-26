@@ -154,7 +154,8 @@ final class LatteCursorPage {
         if (!s.enabled) return label("previewOnly");
         if (!s.mui && !s.gui && !s.hud) return label("nowhere");
         if (s.mountedOnly && !v().mounted) return label("unmounted");
-        return label("shape." + (s.shape(v().appearance.ordinal()) + 1));
+        String shape = label("shape." + (s.shape(v().appearance.ordinal()) + 1));
+        return s.toy == 0 || s.reducedMotion ? shape : shape + " · " + label("toy." + s.toy);
     }
 
     private ParentWidget<?> display() {
@@ -199,25 +200,26 @@ final class LatteCursorPage {
         toggle(p, "glow", 0, 123, 130);
         toggle(p, "rescueSounds", 136, 123, 130);
         toggle(p, "reducedMotion", 0, 146, 130);
-        panel.controls
-            .button(
-                p,
-                "cursor-toy",
-                137,
-                146,
-                128,
-                null,
-                () -> label("toy") + "  " + label("toy." + current().toy),
-                NORMAL,
-                ALWAYS,
-                () -> {
-                    current().with("toy", (current().toy + 1) % 6)
-                        .apply();
-                    LatteCursor.tryToy();
-                })
-            .playClickSound(false)
-            .addTooltipLine(IKey.lang(KEY + "hint.toy"));
+        for (int i = 0; i <= 5; i++) toy(p, i);
         return p;
+    }
+
+    // The first frame of each row is a neutral pose baked from the same mesh as the live preview.
+    private void toy(ParentWidget<?> p, int option) {
+        ButtonWidget<?> b = tap(p, "cursor-toy-" + option, 136 + option * 22, 146, 20, 21, ALWAYS, () -> {
+            if (current().toy != option) current().with("toy", option)
+                .apply();
+            LatteCursor.tryToy();
+        });
+        b.playClickSound(false)
+            .background((ctx, x, y, w, h, t) -> {
+                boolean selected = current().toy == option;
+                int ink = panel.style.button(x, y, w, h, selected ? PRIMARY : NORMAL, true, b.isHovering());
+                if (option == 0) emptyMark(x + w / 2, y + h / 2, ink);
+                else icon(LatteCursor.TOY_SHEET, x + 1, y + 1, 18, 0, option - 1, 16, 16);
+            })
+            .addTooltipLine(IKey.lang(KEY + "toy." + option))
+            .addTooltipLine(IKey.lang(KEY + "hint.toy"));
     }
 
     private void toggle(ParentWidget<?> p, String key, int x, int y, int width) {
@@ -306,21 +308,25 @@ final class LatteCursorPage {
             boolean selected = option != 0 && current().accessory(group) == option;
             boolean active = available.getAsBoolean();
             int ink = panel.style.button(x, top, w, h, selected ? PRIMARY : NORMAL, active, active && b.isHovering());
-            if (option == 0) pixels(r -> {
-                for (int i = -3; i <= 3; i++) {
-                    box(r, x + 13 + i, top + 11 + i, 2, 2, ink);
-                    box(r, x + 13 - i, top + 11 + i, 2, 2, ink);
-                }
-            });
+            if (option == 0) emptyMark(x + w / 2, top + h / 2, ink);
             else icon(ORNAMENTS, x + 5, top + 3, 18, option - 1, group, 3, 4);
         })
             .addTooltipLine(IKey.lang(KEY + item(group, option)))
             .addTooltipLine(IKey.lang(KEY + "hint.accessory"));
     }
 
-    // Both atlases have 32 px cells. Sample inside the outer texels even at fractional GUI scales.
+    private static void emptyMark(int x, int y, int ink) {
+        pixels(r -> {
+            for (int i = -3; i <= 3; i++) {
+                box(r, x - 1 + i, y - 1 + i, 2, 2, ink);
+                box(r, x - 1 - i, y - 1 + i, 2, 2, ink);
+            }
+        });
+    }
+
+    // Sample within cell boundaries even at fractional GUI scales.
     private static void icon(ResourceLocation atlas, int x, int y, int size, int col, int row, int cols, int rows) {
-        float edge = 0.5F / 32;
+        float edge = .5F / (atlas == FACES ? 128 : atlas == ORNAMENTS ? 32 : 64);
         GL11.glColor4f(1, 1, 1, 1);
         GuiDraw.drawTexture(
             atlas,
