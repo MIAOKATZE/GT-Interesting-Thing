@@ -63,6 +63,7 @@ public final class LatteCompanionProbe {
     public static void start() {
         if (watching) return;
         muted = audible = 0;
+        LatteCursorProbe.begin();
         MinecraftForge.EVENT_BUS.register(OBSERVER);
         watching = true;
     }
@@ -76,6 +77,7 @@ public final class LatteCompanionProbe {
             return;
         var view = LatteClient.view();
         if (view == null) return;
+        LatteCursorProbe.observe(event.name);
         if (view.voice == 2) muted++;
         else audible++;
         System.out.println("[GTIT-LATTE-SOUND] " + event.name + " voice=" + view.voice + " pose=" + view.pose);

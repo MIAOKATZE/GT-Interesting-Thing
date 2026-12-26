@@ -20,8 +20,12 @@ import com.miaokatze.miaokatzecore.client.miaomodel.ModelBlock;
 /** Bounded, texture-independent MiaoVision geometry. Never evaluates model expressions or opens external paths. */
 final class LatteRig {
 
-    static final String[] NAMES = { "kitten", "companion", "soldier", "maodie" };
-    static final int TABBY_RIG = NAMES.length - 1;
+    static final String[] NAMES = { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion",
+        "paw_soldier", "paw_block", "paw_soft" };
+    static final int TABBY_RIG = 3;
+    static final int CURSOR_CLIPS = LatteGesture.SHIFT_RIGHT + 1;
+    static final int CURSOR_BASE = TABBY_RIG + 1;
+    static final int FLAT_CAT = CURSOR_BASE + 4;
     static final int FACE = 23; // normal and four xyz/uv tuples
     private static final int MAX_RAW = 12 << 20;
     private static final int MAX_PACKED = 6 << 20;
@@ -30,6 +34,7 @@ final class LatteRig {
     final Map<LattePose, Motion> clips = new java.util.EnumMap<>(LattePose.class);
     final float height;
     final int palm;
+    final Motion[] cursor = new Motion[CURSOR_CLIPS];
 
     static float visualHeight(int style) {
         return style == TABBY_RIG ? 3.35F : style == 0 ? 1.29F : 1.96F;
@@ -51,7 +56,9 @@ final class LatteRig {
 
     private LatteRig(int style, DataInputStream in) throws IOException {
         check(style >= 0 && style < NAMES.length);
-        texture = new ResourceLocation("gtit", "textures/latte/" + NAMES[style] + ".png");
+        int skin = style >= CURSOR_BASE ? style - CURSOR_BASE : style;
+        String name = style >= CURSOR_BASE + TABBY_RIG ? "paw" : NAMES[skin];
+        texture = new ResourceLocation("gtit", "textures/latte/" + name + ".png");
         int count = in.readUnsignedShort();
         check(count > 0 && count <= 512);
         height = number(in);
@@ -61,7 +68,7 @@ final class LatteRig {
         for (int i = 0; i < count; i++) {
             bones[i] = new Bone(in, i);
             faces += bones[i].mesh.length / FACE;
-            if (bones[i].mask == 64) {
+            if (bones[i].modifier == 3) {
                 check(socket == -1);
                 socket = i;
             }
@@ -77,6 +84,12 @@ final class LatteRig {
             names.put(key, new Motion(in, bones.length));
         }
         check(in.read() == -1 && names.containsKey("idle"));
+        for (int i = 0; i < cursor.length; ++i) cursor[i] = names.get("cursor_" + (i >= 3 && i <= 6 ? 2 : i));
+        // A mounted world model and older artwork still use the shared two-handed gesture.
+        for (int i = LatteGesture.ENTER; i <= LatteGesture.SHIFT_RIGHT; i++) {
+            if (cursor[i] == null)
+                cursor[i] = cursor[i == LatteGesture.SHIFT_RIGHT ? LatteGesture.OTHER : LatteGesture.KEY];
+        }
         for (LattePose pose : LattePose.values()) {
             String key = pose.clip;
             if (pose == LattePose.HELLO) key = switch (style) {
@@ -125,9 +138,8 @@ final class LatteRig {
             for (int j = 0; j < mesh.length; j++) mesh[j] = number(in);
         }
 
-        boolean visible(int gear, boolean rescue) {
+        boolean visible(int gear) {
             if (mask == 0) return true;
-            if (mask == 64) return rescue;
             return mask < 4 ? (gear & 3) == mask : (gear & mask) != 0;
         }
     }

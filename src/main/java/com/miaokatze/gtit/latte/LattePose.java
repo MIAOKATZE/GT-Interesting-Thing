@@ -48,7 +48,10 @@ public enum LattePose {
     TEASE_SEATED("tease_seated"),
     WATCH_FLOAT("idle");
 
-    public static final int TOTEM_CATCH = 23;
+    /** Ticks since the lethal hit. The save itself is immediate, before the landing. */
+    public static final int RESCUE_LAND = 6;
+    public static final int RESCUE_STAND = 26;
+    public static final int RESCUE_COOLDOWN = 120 * 20;
     public final String clip;
 
     LattePose(String clip) {

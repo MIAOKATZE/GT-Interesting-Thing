@@ -368,7 +368,7 @@ public final class TestLabRuntime {
                 closeTask();
                 resetting = true;
             }
-        } catch (Exception | LinkageError error) {
+        } catch (Exception | AssertionError | LinkageError error) {
             if (report != null) {
                 report.add("harness", "exception", "FAIL", error.toString());
                 closeTask();
@@ -406,7 +406,7 @@ public final class TestLabRuntime {
         if (task != null) {
             try {
                 task.close();
-            } catch (Exception | LinkageError error) {
+            } catch (Exception | AssertionError | LinkageError error) {
                 if (report != null) report.add("harness", "task-cleanup", "FAIL", error.toString());
             }
         }
@@ -482,7 +482,7 @@ public final class TestLabRuntime {
             try {
                 TestLabOwnership.get(loaded)
                     .clean(loaded, 4096);
-            } catch (Exception | LinkageError error) {
+            } catch (Exception | AssertionError | LinkageError error) {
                 if (INSTANCE.report != null)
                     INSTANCE.report.add("harness", "shutdown-cleanup", "FAIL", error.toString());
                 GTInterestingThing.LOG

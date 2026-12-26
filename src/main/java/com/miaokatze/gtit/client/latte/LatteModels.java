@@ -5,6 +5,7 @@ package com.miaokatze.gtit.client.latte;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.IntBuffer;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -17,6 +18,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtit.latte.LatteActor;
@@ -42,6 +44,7 @@ final class LatteModels {
 
     static final float BOOK_YAW = 3F;
     private static final ResourceLocation ATLAS = new ResourceLocation("gtit", "textures/latte/materials.png");
+    private static final ResourceLocation SWATCHES = new ResourceLocation("gtit", "textures/latte/paw.png");
     private static final ModelCache<Integer, LatteRig> RIGS = new ModelCache<>(LatteRig.NAMES.length, unused -> {});
     private static final boolean[] FAILED = new boolean[LatteRig.NAMES.length];
     private static final Map<Integer, Slot> ACTORS = new HashMap<>();
@@ -131,8 +134,25 @@ final class LatteModels {
         return true;
     }
 
+    static boolean project(Slot slot, LatteProjection.Lens lens, SceneViewport viewport, int cutoff) {
+        if (renderer == null) renderer = new MiaoVisionRenderer();
+        slot.lens = lens;
+        slot.crop = cutoff;
+        slot.viewport = viewport;
+        slot.submitted = false;
+        try {
+            renderer.render(EMPTY, lens.bounds, viewport, lens.camera, slot, ScenePresentation.VISIBLE);
+            return slot.submitted;
+        } finally {
+            slot.lens = null;
+            slot.viewport = null;
+            slot.crop = 0;
+        }
+    }
+
     static final class Slot implements SceneModelResolver {
 
+        private static final IntBuffer CLIP = BufferUtils.createIntBuffer(16);
         private static final SceneBounds BUST = new SceneBounds(-9, 14, -8, 9, 36, 8);
         private static final SceneBounds LAP = new SceneBounds(-9, 6, -8, 9, 28, 8);
         private static final SceneBounds REST = new SceneBounds(-9, 4.8, -8, 9, 26.8, 8);
@@ -143,6 +163,10 @@ final class LatteModels {
         private ModelInstance<LatteRig, LatteMotion> instance;
         private boolean entering;
         private boolean eating;
+        private LatteProjection.Lens lens;
+        private SceneViewport viewport;
+        private boolean submitted;
+        private int crop;
 
         Slot() {
             this(false);
@@ -183,8 +207,7 @@ final class LatteModels {
             return new SceneBounds(-9, height, -8, 9, height + 22, 8);
         }
 
-        boolean prepare(int form, LattePose pose, int outfit, float yaw, float pitch, float partial, int leadTicks,
-            boolean interested) {
+        private boolean bind(int form) {
             if (form < 0 || form >= FAILED.length || FAILED[form]) return false;
             if (entering || style != form || instance == null || !instance.valid()) {
                 close();
@@ -197,7 +220,23 @@ final class LatteModels {
                     GTInterestingThing.LOG.warn("Unable to load Latte model {}", LatteRig.NAMES[form], e);
                     return false;
                 }
-            } else if (batches != null) return true;
+            }
+            return true;
+        }
+
+        LatteMotion animate(int form, int row, double phase, float yaw, float pitch, float turn) {
+            if (!bind(form)) return null;
+            LatteRig rig = instance.resource();
+            if (rig.cursor[row] == null) return null;
+            LatteMotion motion = instance.pose();
+            motion.cursor(rig, rig.cursor[row], phase, yaw, pitch, turn);
+            return motion;
+        }
+
+        boolean prepare(int form, LattePose pose, int outfit, float yaw, float pitch, float partial, int leadTicks,
+            boolean interested) {
+            if (batches != null && !entering && style == form && instance != null && instance.valid()) return true;
+            if (!bind(form)) return false;
             LatteMotion motion = instance.pose();
             LatteRig rig = instance.resource();
             long now = clock(partial);
@@ -222,8 +261,8 @@ final class LatteModels {
 
         @Override
         public void beforeBodies(SceneSnapshot snapshot) {
+            submitted = true;
             draw(1F, eating && LatteClient.view() != null ? LatteClient.view().serving : null);
-            LatteTotem.hand(instance.resource(), instance.pose(), null, 0, 0, 0, 0, 1, 0);
         }
 
         void draw(float light, ItemStack serving) {
@@ -243,7 +282,21 @@ final class LatteModels {
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
                 GL11.glDepthMask(true);
                 GL11.glColor4f(1, 1, 1, 1);
-                for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light);
+                // Only the hands cross the top of the key. Keep the cuffs in front of its lip.
+                if (crop > 0) {
+                    GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+                    try {
+                        // Core has already intersected the viewport with its parent. Only raise the lower edge.
+                        GL11.glGetInteger(GL11.GL_SCISSOR_BOX, CLIP);
+                        int floor = Math.max(CLIP.get(1), viewport.y + crop);
+                        int remaining = Math.max(0, CLIP.get(1) + CLIP.get(3) - floor);
+                        GL11.glScissor(CLIP.get(0), floor, CLIP.get(2), remaining);
+                        for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light, false);
+                    } finally {
+                        GL11.glPopAttrib();
+                    }
+                }
+                for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light, crop > 0);
                 if (serving != null) LatteBite.draw(rig, motion, serving);
             } finally {
                 GL11.glPopAttrib();
@@ -251,17 +304,18 @@ final class LatteModels {
         }
 
         /** Only the fixed card poses retain geometry. Live poses always submit their current transforms. */
-        private void drawPass(LatteRig rig, LatteMotion motion, int pass, float light) {
+        private void drawPass(LatteRig rig, LatteMotion motion, int pass, float light, boolean hands) {
             Tessellator tess = Tessellator.instance;
             MiaoVisonLiteMaterialBatch.Frame frame = null;
             int vertices = 0;
             for (int i = 0; i < rig.bones.length; i++) {
                 LatteRig.Bone bone = rig.bones[i];
                 if (!motion.visible[i] || bone.palette != (pass == 1) || bone.mesh.length == 0) continue;
+                if (crop > 0 && (bone.modifier == 4) != hands) continue;
                 if (vertices == 0) {
                     Minecraft.getMinecraft()
                         .getTextureManager()
-                        .bindTexture(pass == 1 ? ATLAS : rig.texture);
+                        .bindTexture(pass == 1 ? (style >= LatteRig.CURSOR_BASE ? SWATCHES : ATLAS) : rig.texture);
                     if (batches != null) frame = MiaoVisonLiteMaterialBatch.currentFrame(tess);
                     tess.startDrawingQuads();
                     if (frame != null && batches[pass] != null) {
@@ -272,7 +326,7 @@ final class LatteModels {
                         }
                     }
                 }
-                geometry(tess, motion.transforms, i * 12, bone.mesh, light);
+                geometry(tess, motion.transforms, i * 12, bone.mesh, light, lens, style == LatteRig.FLAT_CAT);
                 vertices += bone.mesh.length / LatteRig.FACE * 4;
             }
             if (vertices == 0) return;
@@ -287,17 +341,22 @@ final class LatteModels {
         }
     }
 
-    private static void geometry(Tessellator tess, float[] m, int o, float[] mesh, float light) {
+    private static void geometry(Tessellator tess, float[] m, int o, float[] mesh, float light,
+        LatteProjection.Lens lens, boolean flat) {
         float a = m[o], b = m[o + 1], c = m[o + 2], tx = m[o + 3];
         float d = m[o + 4], e = m[o + 5], f = m[o + 6], ty = m[o + 7];
         float g = m[o + 8], h = m[o + 9], i = m[o + 10], tz = m[o + 11];
         for (int j = 0; j < mesh.length; j += LatteRig.FACE) {
             float nx = mesh[j], ny = mesh[j + 1], nz = mesh[j + 2];
-            float l = light * Math.min(
-                1.14F,
-                Math.max(
-                    .46F,
-                    .83F + .18F * (d * nx + e * ny + f * nz) + .09F * ((g - a) * nx + (h - b) * ny + (i - c) * nz)));
+            float l = flat ? 1F
+                : lens != null
+                    ? lens.light(a * nx + b * ny + c * nz, d * nx + e * ny + f * nz, g * nx + h * ny + i * nz)
+                    : light * Math.min(
+                        1.14F,
+                        Math.max(
+                            .46F,
+                            .83F + .18F * (d * nx + e * ny + f * nz)
+                                + .09F * ((g - a) * nx + (h - b) * ny + (i - c) * nz)));
             int gray = Math.min(255, (int) (l * 255));
             tess.setColorOpaque(gray, gray, gray);
             for (int k = j + 3; k < j + LatteRig.FACE; k += 5) {
@@ -324,6 +383,7 @@ final class LatteModels {
             int form = actor.style();
             // The entity watcher keeps the historical tabby id. Only live companions consume rig slots.
             if (form != LatteActor.TABBY && (form < 0 || form >= LatteRig.TABBY_RIG)) return;
+            if (LatteTotem.inTransit(actor)) return;
             Slot slot = ACTORS.computeIfAbsent(actor.getEntityId(), k -> new Slot());
             boolean owned = LatteClient.view() != null && LatteClient.view().actor == actor.getEntityId();
             int rigId = form == LatteActor.TABBY ? LatteRig.TABBY_RIG : form;
@@ -358,7 +418,14 @@ final class LatteModels {
                 renderManager.playerViewY,
                 renderManager.playerViewX);
             if (actor.pose() == LattePose.RESCUE) {
-                LatteTotem.hand(slot.instance.resource(), slot.instance.pose(), actor, x, y, z, yaw, scale, partial);
+                LatteTotem.summon(
+                    actor.getEntityId(),
+                    slot.instance.pose()
+                        .elapsedTicks(),
+                    x,
+                    y,
+                    z,
+                    partial);
             }
         }
 

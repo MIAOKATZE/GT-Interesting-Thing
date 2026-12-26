@@ -4,223 +4,193 @@
 package com.miaokatze.gtit.client.latte;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.PositionedSoundRecord;
-import net.minecraft.client.particle.EntityCritFX;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.Vec3;
 
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtit.latte.LatteActor;
 import com.miaokatze.gtit.latte.LattePose;
 
-/** Purely visual. Never create a dropped item, decrement a stack or decide whether the player survives. */
+/** The server has already rescued the owner. No inventory, world time or survival state is changed here. */
 final class LatteTotem {
 
-    private static final ResourceLocation USE = new ResourceLocation("minecraft_1.21.10", "item.totem.use");
     private static final ResourceLocation IDOL = new ResourceLocation("gtit", "textures/latte/ward.png");
-    private static final int IDOL_PIXELS = 16;
-    static final int RELEASE = 13, CATCH = LattePose.TOTEM_CATCH;
-    private static final int LIFE = 40;
-    private static final int STATE = GL11.GL_ENABLE_BIT | GL11.GL_TEXTURE_BIT
+    private static final int END = LattePose.RESCUE_STAND + 18;
+    static final int STATE = GL11.GL_ENABLE_BIT | GL11.GL_TEXTURE_BIT
         | GL11.GL_CURRENT_BIT
         | GL11.GL_COLOR_BUFFER_BIT
         | GL11.GL_DEPTH_BUFFER_BIT
         | GL11.GL_LIGHTING_BIT;
-
     private static int age = -1;
-    private static int rescuer;
+    private static int rescuer, impacts;
+    private static boolean shader;
+    private static boolean cold = true;
 
     private LatteTotem() {}
 
     static void start(int actor) {
         rescuer = actor;
         age = 0;
+        impacts = 0;
+        shader = false;
+        LatteSound.rescue(0);
+    }
+
+    public static boolean shaderUsed() {
+        return shader;
+    }
+
+    public static int worldImpact() {
+        return impacts;
     }
 
     static void reset() {
         age = -1;
+        impacts = 0;
+        shader = false;
     }
 
-    static void tick(Minecraft mc) {
+    static void reload() {
+        LatteRadiance.reload();
+        cold = true;
+    }
+
+    static void tick() {
         if (age < 0) return;
-        if (++age >= CATCH + LIFE) {
-            reset();
-            return;
-        }
-        if (age == CATCH) {
-            ResourceLocation sound = mc.getSoundHandler()
-                .getSound(USE) == null ? new ResourceLocation("random.levelup") : USE;
-            mc.getSoundHandler()
-                .playSound(PositionedSoundRecord.func_147674_a(sound, 1));
-        }
-        if (age < CATCH || age > CATCH + 12 || mc.gameSettings.particleSetting == 2) return;
-        EntityPlayer player = mc.thePlayer;
-        int count = mc.gameSettings.particleSetting == 1 ? 2 : 6;
-        for (int i = 0; i < count; i++) {
-            double a = (age * count + i) * 2.399963229728653;
-            double x = Math.sin(a), z = Math.cos(a);
-            EntityCritFX spark = new EntityCritFX(
-                mc.theWorld,
-                player.posX + .34 * x,
-                player.boundingBox.minY + .25
-                    + player.getRNG()
-                        .nextDouble() * 1.3,
-                player.posZ + .34 * z,
-                x * .45,
-                .35 + player.getRNG()
-                    .nextDouble() * .3,
-                z * .45);
-            spark.setRBGColorF((i & 1) == 0 ? 1F : .26F, .93F, .21F);
-            mc.effectRenderer.addEffect(spark.multipleParticleScaleBy(.45F));
-        }
+        if (++age >= END) age = -1;
+        else LatteSound.rescue(age);
     }
 
-    private static double element(float[] m, int o, float[] p) {
-        return m[o] * p[0] + m[o + 1] * p[1] + m[o + 2] * (p[2] + 1.45) + m[o + 3];
+    static boolean needsScene() {
+        return cold || active();
     }
 
-    /** Transform the actual palm socket from the animated rig, including body lean and forearm rotation. */
-    static void hand(LatteRig rig, LatteMotion motion, LatteActor actor, double x, double y, double z, float yaw,
-        float scale, float partial) {
-        float t = actor != null && actor.getEntityId() == rescuer && age >= 0 ? age + partial : motion.elapsedTicks();
-        if (t < 3 || t >= CATCH || (actor == null && t >= RELEASE) || rig.palm < 0 || !motion.visible[rig.palm]) return;
-        Vec3 point = palm(rig, motion, x, y, z, yaw, scale);
-        double f = smooth((t - RELEASE) / (CATCH - RELEASE));
-        double arc = Math.sin(f * Math.PI);
-        if (actor != null && f > 0) {
-            String owner = actor.owner();
-            for (Object candidate : actor.worldObj.playerEntities) {
-                if (!(candidate instanceof EntityPlayer player) || !player.getUniqueID()
-                    .toString()
-                    .equals(owner)) continue;
-                Vec3 look = player.getLook(partial);
-                double tx = x + delta(player.lastTickPosX - actor.lastTickPosX, player.posX - actor.posX, partial);
-                double ty = y + delta(player.lastTickPosY - actor.lastTickPosY, player.posY - actor.posY, partial)
-                    + player.boundingBox.minY
-                    - player.posY
-                    + 1.55;
-                double tz = z + delta(player.lastTickPosZ - actor.lastTickPosZ, player.posZ - actor.posZ, partial);
-                fly(point, f, arc, tx, ty, tz, look);
-                break;
+    static void scene(float partial) {
+        var settings = LatteCursorSettings.current();
+        if (cold) {
+            // The first owned HUD after resource reload pays the texture upload and driver compilation.
+            cold = false;
+            GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
+            try {
+                Minecraft.getMinecraft()
+                    .getTextureManager()
+                    .bindTexture(IDOL);
+            } finally {
+                GL11.glPopAttrib();
             }
+            if (!active() && settings.glow && !settings.reducedMotion) LatteRadiance.prepare();
         }
-        double size = (scale * 6 * (1 - f) + .24 * f) * smooth((t - 3) / 4);
-        GL11.glPushAttrib(STATE);
-        GL11.glPushMatrix();
-        try {
-            GL11.glTranslated(point.xCoord, point.yCoord, point.zCoord);
-            GL11.glRotatef(-yaw + (float) (360 * f), 0, 1, 0);
-            GL11.glRotated(8 - 27 * arc, 0, 0, 1);
-            GL11.glScaled(size, size, size);
-            item(false);
-        } finally {
-            GL11.glPopMatrix();
-            GL11.glPopAttrib();
-        }
+        if (active() && settings.glow && !settings.reducedMotion) shader |= LatteRadiance.draw(age + partial);
     }
 
-    static Vec3 palm(LatteRig rig, LatteMotion motion, double x, double y, double z, float yaw, float scale) {
-        float[] p = rig.bones[rig.palm].rest, m = motion.transforms;
-        int o = 12 * rig.palm;
-        double u = scale * element(m, o, p), v = scale * element(m, o + 4, p), w = scale * element(m, o + 8, p);
-        double angle = Math.toRadians(-yaw);
-        double px = x + u * Math.cos(angle) + w * Math.sin(angle);
-        double py = y + v;
-        double pz = z + w * Math.cos(angle) - u * Math.sin(angle);
-        return Vec3.createVectorHelper(px, py, pz);
+    static boolean active() {
+        return age >= 0;
     }
 
-    static void fly(Vec3 point, double f, double arc, double tx, double ty, double tz, Vec3 look) {
-        // Swing outward on her right, keeping the face visible before the catch.
-        point.xCoord += f * (tx + look.xCoord * .65 - point.xCoord) + .32 * arc * look.zCoord;
-        point.yCoord += f * (ty + look.yCoord * .65 - point.yCoord) + .11 * arc;
-        point.zCoord += f * (tz + look.zCoord * .65 - point.zCoord) - .32 * arc * look.xCoord;
+    /** A same-world teleport is interpolated from the distant chair. Only show the actual arrival. */
+    static boolean inTransit(LatteActor actor) {
+        if (age < 0 || age >= LattePose.RESCUE_LAND || actor.getEntityId() != rescuer) return false;
+        var player = Minecraft.getMinecraft().thePlayer;
+        return age < 2 || player == null
+            || player.getDistanceSqToEntity(actor) > 25
+            || player.getDistanceSq(actor.lastTickPosX, actor.lastTickPosY, actor.lastTickPosZ) > 25;
     }
 
-    private static double delta(double a, double b, float partial) {
-        return a + (b - a) * partial;
+    static void summon(int id, float elapsed, double x, double y, double z, float partial) {
+        boolean owner = id == rescuer && age >= 0;
+        float t = owner ? age + partial : elapsed;
+        if (t < 0 || t > LattePose.RESCUE_STAND) return;
+        var settings = LatteCursorSettings.current();
+        boolean full = settings.glow && !settings.reducedMotion;
+        if (owner && full && t >= LattePose.RESCUE_LAND) impacts++;
+        LatteSeal.world(t, x, y, z, full);
     }
 
-    static double smooth(double t) {
-        t = Math.max(0, Math.min(1, t));
-        return t * t * (3 - 2 * t);
+    static double ease(double f) {
+        f = Math.max(0, Math.min(1, f));
+        return f * f * (3 - 2 * f);
     }
 
-    /**
-     * Forty ticks of screen-space activation after physical contact. Use the same gold relief throughout the flight and
-     * catch.
-     */
     static void overlay(int width, int height, float partial) {
-        if (age < CATCH) return;
-        double t = Math.min(1, (age - CATCH + partial) / LIFE);
-        double pop = smooth(t * 5);
-        double settle = Math.sin(Math.PI * Math.min(1, t * 2.8));
-        double size = Math.min(height * .41, 112) * (.51 + .49 * pop + .32 * settle) * (1 - smooth((t - .77) / .23));
+        if (age < 0 || height <= 0 || width <= 0) return;
+        var settings = LatteCursorSettings.current();
+        boolean simple = settings.reducedMotion;
+        float t = age + partial;
+        boolean burst = !simple && settings.glow && t >= LattePose.RESCUE_LAND && t < LattePose.RESCUE_LAND + 16;
+        if (!burst && t >= 20) return;
         GL11.glPushAttrib(STATE);
         GL11.glPushMatrix();
         try {
-            GL11.glTranslated(width * .5, height * .5, 90);
             GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDepthMask(false);
-            if (Minecraft.getMinecraft().gameSettings.particleSetting != 2) sparks(t, height);
-            GL11.glTranslated(
-                (1 - pop) * width * .038,
-                height * (.04 * (1 - pop) - .038 * settle + .012 * Math.sin(t * 9)),
-                0);
-            GL11.glRotated(14 * Math.cos(7 * t) * (1 - t), 0, 0, 1);
-            GL11.glRotated(360 * smooth(t * 2.45) - 12 * Math.sin(11 * t), 0, 1, 0);
-            GL11.glScaled(size, -size, size);
-            item(true);
+            GL11.glTranslated(width * .5, height * .5, 0);
+            if (!simple && settings.glow && Minecraft.getMinecraft().gameSettings.particleSetting != 2) {
+                sparks(burst ? (t - LattePose.RESCUE_LAND) / 16. : t / 20., height, burst);
+            }
+            if (t >= 15) return;
+            // It is already active on the first frame. It clears the sightline as she drops in.
+            double retreat = ease((t - 3.5) / 7.5);
+            double diameter = Math.min(width, height)
+                * (simple ? .132 : (.332 + .079 * Math.sin(2.5 * ease(t / 3.5)) - .264 * retreat));
+            diameter *= 1 - ease((t - 11) / 4.);
+            if (diameter <= .25) return;
+            GL11.glTranslated(0, -height * (simple ? .25 : .316 * retreat), 0);
+            if (!simple) {
+                GL11.glRotated(-8 * Math.cos(.40 * t) * (1 - retreat), 0, 0, 1);
+                GL11.glRotated(26 * Math.cos(t * .63) + 360 * ease((t - 4.5) / 7.5), 0, 1, 0);
+            }
+            GL11.glScaled(diameter, -diameter, diameter);
+            item();
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
         }
     }
 
-    /** Deterministic spray. No per-frame RNG and no ticking particles retained by the overlay. */
-    private static void sparks(double t, int height) {
+    private static void sparks(double t, int height, boolean burst) {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
-        Tessellator tess = Tessellator.instance;
-        tess.startDrawingQuads();
-        int count = Minecraft.getMinecraft().gameSettings.particleSetting == 0 ? 72 : 28;
+        Tessellator out = Tessellator.instance;
+        out.startDrawingQuads();
+        int count = Minecraft.getMinecraft().gameSettings.particleSetting == 0 ? 84 : 30;
         for (int i = 0; i < count; i++) {
-            double k = (t - .014 * (i % 13)) * (1.1 + .09 * (i % 6));
-            if (k < 0 || k >= 1) continue;
-            double a = i * 2.399963229728653;
-            double r = height * (.075 + (.31 + (i % 7) * .05) * (1 - (1 - k) * (1 - k)));
-            double x = Math.cos(a) * r, y = Math.sin(a) * r + height * k * (.56 * k - .23);
-            double d = Math.max(1.3, height * (.005 + .002 * (i % 4))) * (1 - k * .7);
-            int color = (i % 4) < 2 ? 0xffdb45 : i % 4 == 2 ? 0x62ed3c : 0xd4ff6b;
-            tess.setColorRGBA_I(color, (int) (251 * (1 - smooth((k - .56) / .44))));
-            tess.addVertex(x - d, y, 0);
-            tess.addVertex(x, y + d * 1.3, 0);
-            tess.addVertex(x + d, y, 0);
-            tess.addVertex(x, y - d * 1.3, 0);
+            double f = (t - .009 * (i % 13)) * (1.12 + .085 * (i % 6));
+            if (f < 0 || f >= 1) continue;
+            double a = i * 2.3999632297;
+            double r = height * ((burst ? .18 : .085) + (.28 + i % 8 * .062) * (2 * f - f * f));
+            double dx = Math.cos(a), dy = Math.sin(a);
+            // The returning knight occupies the lower centre. Throw sparks to her sides, leaving her eyes clear.
+            if (burst && dy > 0 && Math.abs(dx) < .68) continue;
+            double x = dx * r, y = dy * r + height * f * (.24 * f - .13);
+            double w = Math.max(1.2, height * (.0035 + .0015 * (i % 4))) * (1 - f * .72);
+            double l = w * (1.55 + (burst ? 7 : 5) * (1 - f));
+            out.setColorRGBA_I(
+                i % 5 == 1 ? 0x5ce4e6 : i % 3 == 0 ? 0xffa040 : 0xffea93,
+                (int) (221 * (1 - ease((f - .36) / .64))));
+            out.addVertex(x - dx * l, y - dy * l, 0);
+            out.addVertex(x - dy * w, y + dx * w, 0);
+            out.addVertex(x + dx * l, y + dy * l, 0);
+            out.addVertex(x + dy * w, y - dx * w, 0);
         }
-        tess.draw();
+        out.draw();
     }
 
-    private static void item(boolean overlay) {
+    private static void item() {
         Minecraft.getMinecraft()
             .getTextureManager()
             .bindTexture(IDOL);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_ALPHA_TEST);
         GL11.glAlphaFunc(GL11.GL_GREATER, .45F);
-        if (!overlay) GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1, 1, 1, 1);
         GL11.glTranslatef(-.5F, -.5F, .04F);
-        ItemRenderer.renderItemIn2D(Tessellator.instance, 1, 0, 0, 1, IDOL_PIXELS, IDOL_PIXELS, .08F);
+        ItemRenderer.renderItemIn2D(Tessellator.instance, 1, 0, 0, 1, 16, 16, .08F);
     }
 }

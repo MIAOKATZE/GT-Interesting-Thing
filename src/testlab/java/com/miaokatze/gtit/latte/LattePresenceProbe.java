@@ -46,6 +46,8 @@ final class LattePresenceProbe {
     private int careBeforeChat, fish, junk, treasure;
     private long waiting, retrieved;
     private LatteWeaponProbe.Switching switching;
+    private LatteRescueProbe landing;
+    private LatteRescueProbe.Guard guard;
     private ItemStack[] mimic, previousAmmo;
     private final LatteRodProbe rod = new LatteRodProbe();
     private long castAt;
@@ -101,7 +103,9 @@ final class LattePresenceProbe {
         if (p.hurtTime > 0) p.hurtTime--;
         if (p.hurtResistantTime > 0) p.hurtResistantTime--;
         if (castAt != 0) rod.sample(s, time);
+        if (landing != null) landing.before(time);
         s.tick();
+        if (landing != null && landing.after(time)) landing = null;
         if (castAt != 0) rod.trace.append("->")
             .append(s.body.pose());
         if (returnAt > 0 && time < returnAt && (s.bond.stay || !s.returning()))
@@ -241,9 +245,11 @@ final class LattePresenceProbe {
                         && s.body.pose() != LattePose.WORRY_SEATED
                         && s.body.pose() != LattePose.WORRY,
                     "Absorption took the hit, the owner did not");
-                // Move the owner to the opposite corner of this owned platform.
-                p.setPosition(c.x(14) + .5, y, c.z(14) + .5);
+                // From (4,5) the squared distance is 149, leaving two owned cells for a rear attacker.
+                p.setPosition(c.x(14) + .5, y, c.z(12) + .5);
+                p.rotationYaw = 180;
                 s.bond.rescue = 0;
+                if (!s.canRescue(time)) throw new AssertionError("No available remote seat");
                 p.hurtResistantTime = 0;
                 p.setAbsorptionAmount(0);
                 p.setHealth(2);
@@ -264,6 +270,7 @@ final class LattePresenceProbe {
                     "return-saved",
                     copy.returnAt == returnAt && copy.x == s.bond.x && copy.z == s.bond.z,
                     "The emergency return survives a ledger round trip");
+                landing = new LatteRescueProbe(c, s);
                 at = returnAt - 8;
             }
             case 10 -> {
@@ -472,8 +479,10 @@ final class LattePresenceProbe {
                 s.appear(c.world(), c.x(5) + .5, y, c.z(13) + .5);
                 s.actions.run(Action.STAY);
                 if (!s.bond.stay) throw new AssertionError("No new seat");
-                p.setPosition(c.x(13) + .5, y, c.z(12) + .5);
+                p.setPosition(c.x(14) + .5, y, c.z(3) + .5);
+                p.rotationYaw = 0;
                 s.bond.rescue = 0;
+                if (!s.canRescue(time)) throw new AssertionError("No available remote seat after switching");
                 p.setHealth(0);
                 p.onDeath(DamageSource.fall);
                 returnAt = s.bond.returnAt;
@@ -595,6 +604,15 @@ final class LattePresenceProbe {
                 at = time + 8;
             }
             case 35 -> {
+                guard = new LatteRescueProbe.Guard(c, s);
+                at = time + 1;
+            }
+            case 36 -> {
+                guard.again();
+                at = time + 1;
+            }
+            case 37 -> {
+                guard.finish();
                 return true;
             }
             default -> throw new IllegalStateException("Unexpected probe stage");

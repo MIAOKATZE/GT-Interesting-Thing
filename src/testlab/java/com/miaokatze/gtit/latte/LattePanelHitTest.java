@@ -71,6 +71,11 @@ final class LattePanelHitTest {
         if (capture.startsWith("book-talk-")) frame = "book-talk";
         if (capture.startsWith("book-brew-")) frame = "book-brew";
         if (capture.startsWith("book-share-")) frame = "book-share";
+        if (frame.startsWith("book-cursor-")) {
+            var picker = (PagedWidget<?>) WidgetTree.findFirstWithName(panel, "latte-cursor-pages");
+            frame = com.miaokatze.gtit.client.latte.LatteCursorProbe
+                .check(frame.substring("book-cursor-".length()), picker.getCurrentPageIndex());
+        }
         long time = Minecraft.getMinecraft().theWorld.getWorldTime() % 24000L;
         String expected = night ? "miaoui:v8_nekonight" : "miaoui:v8_neko";
         String actual = ((LatteCanvas) panel).skin.skin()
@@ -87,6 +92,7 @@ final class LattePanelHitTest {
             case "book-share" -> 5;
             case "book-empty", "book-supplies", "book-pack", "book-gear", "book-carry", "book-frame", "book-ready" -> 5;
             case "book-album", "book-first", "book-walk" -> 6;
+            case "book-cursor-display", "book-cursor-looks", "book-cursor-keys" -> 7;
             default -> throw new AssertionError("Unknown handbook frame " + frame);
         };
         // The tray and the album share the same rectangle. A hidden meal must never intercept album clicks.
@@ -142,6 +148,9 @@ final class LattePanelHitTest {
             case "book-duet" -> "WITHDRAW";
             case "book-withdrawn" -> "DUET";
             case "book-settings" -> "mount";
+            case "book-cursor-display" -> "cursor-reducedMotion";
+            case "book-cursor-looks" -> "cursor-shape-5";
+            case "book-cursor-keys" -> "cursor-key-17";
             case "book-share" -> "gear-talk";
             case "book-frame" -> "pickup";
             case "book-album", "book-first", "book-walk" -> "album-back";

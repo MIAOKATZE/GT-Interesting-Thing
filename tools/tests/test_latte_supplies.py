@@ -152,7 +152,7 @@ class LatteSupplyTests(unittest.TestCase):
 
     @unittest.skipUnless(TEXTURES.is_dir(), "private Latte assets absent in public checkout")
     def test_private_icons_are_distinct_rgba_sprites(self):
-        # The cat box uses block faces in inventory. The same ward flies and activates on screen.
+        # The cat box uses block faces in inventory. The Cat Totem appears only on activation.
         paths = [f"items/latte/latte_{kind}.png" for kind in ITEMS]
         paths.extend(("blocks/latte/box.png", "blocks/latte/lid.png", "latte/ward.png"))
         self.assertEqual(36, len(paths))

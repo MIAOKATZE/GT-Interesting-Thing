@@ -10,8 +10,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import net.minecraft.util.Vec3;
-
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtit.latte.LattePose;
@@ -45,17 +43,23 @@ class LatteCameraPropertyTest {
     }
 
     @Test
-    void bothFiguresRemainSeparatedAndInFrameFromThePalmToTheCatch() {
-        assertEquals(23, LatteCamera.CATCH);
+    void bothFiguresRemainSeparatedAndInFrameFromLandingToCombat() {
+        assertEquals(26, LatteCamera.END);
+        for (double distance : new double[] { 2.2, 3, 3.71 }) {
+            framed(distance);
+        }
+    }
+
+    private static void framed(double distance) {
         for (int width : new int[] { 360, 640, 1280, 1920 }) {
             for (int degrees = 0; degrees < 360; degrees += 15) {
-                double dx = -2.2 * Math.sin(Math.toRadians(degrees));
-                double dz = 2.2 * Math.cos(Math.toRadians(degrees));
+                double dx = -distance * Math.sin(Math.toRadians(degrees));
+                double dz = distance * Math.cos(Math.toRadians(degrees));
                 for (int dy = -1; dy <= 1; dy++) {
                     var stage = new LatteRescueShot(0, 0, 0, dx, dy, dz);
                     for (int side : new int[] { 1, -1 }) {
-                        for (int tick = 3; tick <= LatteCamera.CATCH; tick++) {
-                            double t = (double) tick / LatteCamera.CATCH;
+                        for (int tick = 3; tick <= LatteCamera.END; tick++) {
+                            double t = (double) tick / LatteCamera.END;
                             WorldCameras.View shot = stage.frame(width, 720, stage.bearing(), side, t);
                             CameraBasis basis = new CameraBasis(shot.pose);
                             double gap = basis.rightX() * dx + basis.rightZ() * dz;
@@ -84,7 +88,7 @@ class LatteCameraPropertyTest {
     }
 
     @Test
-    void theActualMovingPalmAndTheFlightPathStayInBothShotsUntilTheCatch() throws IOException {
+    void everyRescueLandsOnTheImpactTickAndReturnsToTheGroundBeforeCombat() throws IOException {
         File root = new File("plan/latte/runtime/assets/gtit/latte");
         assumeTrue(root.isDirectory(), "Optional private runtime pack");
         for (int i = 0; i < LatteRig.TABBY_RIG; i++) {
@@ -92,32 +96,33 @@ class LatteCameraPropertyTest {
             try (var in = Files.newInputStream(new File(root, LatteRig.NAMES[i] + ".ltv").toPath())) {
                 rig = LatteRig.read(i, in);
             }
-            float scale = LatteRig.visualHeight(i) / rig.height;
-            for (int dy = -1; dy <= 1; dy++) {
-                var stage = new LatteRescueShot(0, 0, 0, 0, dy, 2.2);
-                var motion = new LatteMotion(rig);
-                assertTrue(rig.palm >= 0);
-                for (int tick = 0; tick <= LatteTotem.CATCH; tick++) {
-                    motion.update(rig, LattePose.RESCUE, 0, TimelineTimebase.fromLegacyTicks20(tick), 0, 0, 0, false);
-                    // The ward scale remains zero through tick 3.4. No icon may float above an empty palm.
-                    assertEquals(tick >= 4, motion.visible[rig.palm], LatteRig.NAMES[i] + " at " + tick);
-                    if (tick < 4) continue;
-                    Vec3 p = LatteTotem.palm(rig, motion, 0, dy, 2.2, 180F, scale);
-                    double f = LatteTotem
-                        .smooth((tick - LatteTotem.RELEASE) / (double) (LatteTotem.CATCH - LatteTotem.RELEASE));
-                    LatteTotem.fly(p, f, Math.sin(Math.PI * f), 0, 1.55, 0, Vec3.createVectorHelper(0, 0, 1));
-                    for (int side : new int[] { 1, -1 }) {
-                        var shot = stage.frame(1280, 720, stage.bearing(), side, (double) tick / LatteCamera.CATCH);
-                        inFrame(new CameraBasis(shot.pose).project(shot.projection, p.xCoord, p.yCoord, p.zCoord));
-                    }
-                    if (tick == LatteTotem.CATCH) {
-                        assertEquals(0, p.xCoord, 1e-6);
-                        assertEquals(1.55, p.yCoord, 1e-6);
-                        assertEquals(.65, p.zCoord, 1e-6);
-                    }
-                }
+            assertTrue(rig.palm >= 0);
+            assertEquals(
+                TimelineTimebase.fromLegacyTicks20(LattePose.RESCUE_STAND),
+                rig.clips.get(LattePose.RESCUE).duration);
+            var motion = new LatteMotion(rig);
+            motion.update(rig, LattePose.IDLE, 0, 0, 0, 0, 0, false);
+            double previous = Double.POSITIVE_INFINITY;
+            for (int tick = 0; tick <= LatteCamera.END; tick++) {
+                motion.update(rig, LattePose.RESCUE, 0, TimelineTimebase.fromLegacyTicks20(tick), 0, 0, 0, false);
+                double y = motion.transforms[7];
+                if (tick < LattePose.RESCUE_LAND) {
+                    assertTrue(y > 0 && y < previous);
+                    previous = y;
+                } else assertEquals(0, y, .0001);
+                assertTrue(motion.visible[rig.palm]);
             }
         }
+    }
+
+    @Test
+    void oneImpactAndTwoChimesWithoutRepeating() {
+        int count = 0;
+        for (int i = -1; i < 1000; ++i) if (LatteSound.effect(i) != null) count++;
+        assertEquals(3, count);
+        assertEquals("seal", LatteSound.effect(0));
+        assertEquals("landing", LatteSound.effect(LattePose.RESCUE_LAND - 4));
+        assertEquals("oath", LatteSound.effect(12));
     }
 
     private static void inFrame(ProjectedPoint point) {

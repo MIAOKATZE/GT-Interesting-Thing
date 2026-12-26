@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -16,6 +17,7 @@ import net.minecraft.util.DamageSource;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
@@ -200,6 +202,16 @@ public final class LatteService {
     }
 
     @SubscribeEvent
+    public void enteredChunk(EntityEvent.EnteringChunk event) {
+        if (event.entity instanceof LatteActor actor && !actor.worldObj.isRemote
+            && !actor.isDead
+            && actor.session != null
+            && actor.session.body == actor) {
+            actor.session.enteredChunk(event.newChunkX, event.newChunkZ);
+        }
+    }
+
+    @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || ONLINE.isEmpty()) return;
         // On 1.7.10 the MP player update is also driven by movement packets. A burst of packets must not
@@ -241,12 +253,23 @@ public final class LatteService {
         if (source == null || source.canHarmInCreative()
             || source.isDamageAbsolute()
             || source == DamageSource.outOfWorld
-            || source == DamageSource.generic
-            || source.getEntity() instanceof EntityPlayer
-            || source.getEntity() instanceof LatteActor) return false;
+            || source == DamageSource.generic) return false;
         return source == DamageSource.fall || source == DamageSource.fallingBlock
             || source == DamageSource.anvil
-            || source.getEntity() instanceof EntityLivingBase;
+            || assailant(source) != null;
+    }
+
+    /** Use this hit's attribution only. A previous attacker in the combat log did not necessarily cause a fall. */
+    static EntityLivingBase assailant(DamageSource source) {
+        Entity attacker = source.getEntity();
+        Entity direct = source.getSourceOfDamage();
+        if (attacker instanceof EntityPlayer || attacker instanceof LatteActor
+            || direct instanceof EntityPlayer
+            || direct instanceof LatteActor) return null;
+        Entity shooter = LatteWeapons.shooter(direct);
+        if (shooter instanceof EntityPlayer || shooter instanceof LatteActor) return null;
+        if (attacker instanceof EntityLivingBase living) return living;
+        return source.isProjectile() && shooter instanceof EntityLivingBase living ? living : null;
     }
 
     // Cancel before HIGH inventory/grave handlers publish a death for a rescued owner.

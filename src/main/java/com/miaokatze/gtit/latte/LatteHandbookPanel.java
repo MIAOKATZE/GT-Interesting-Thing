@@ -83,7 +83,8 @@ final class LatteHandbookPanel {
             .addPage(journey())
             .addPage(preferences())
             .addPage(new LatteGearPage(this).inventory())
-            .addPage(journal.album());
+            .addPage(journal.album())
+            .addPage(new LatteCursorPage(this).page());
         panel.body.child(pages);
         for (int i = 0; i < ORDER.length; i++) tab(i, ORDER[i]);
         ButtonWidget<?> exit = tap(panel.bar, "exit", 449, 3, 22, 21, this::freeHand, panel::closeIfOpen);
@@ -106,8 +107,9 @@ final class LatteHandbookPanel {
             return true;
         }
         if (forms.cancelPreview()) return true;
-        if (panel.page != 6) return false;
-        nav.setPage(0);
+        if (panel.page == LatteCursorPage.PAGE) nav.setPage(4);
+        else if (panel.page == 6) nav.setPage(0);
+        else return false;
         return true;
     }
 
@@ -117,7 +119,8 @@ final class LatteHandbookPanel {
             .size(69, TOP)
             .disableHoverBackground();
         tab.background((ctx, x, y, w, h, t) -> {
-            boolean selected = index == panel.page || index == 0 && panel.page == 6;
+            boolean selected = index == panel.page || index == 0 && panel.page == 6
+                || index == 4 && panel.page == LatteCursorPage.PAGE;
             boolean hot = tab.isHovering() && freeHand();
             if (selected || hot) {
                 drawVerticalGradientRect(
@@ -436,7 +439,7 @@ final class LatteHandbookPanel {
             .name("latte-settings-talk");
         p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 123, y + 31 + LatteClient.captionDrop()));
         ParentWidget<?> c = card(p);
-        surface(c, 13, 8, 198, 21, (ctx, x, y, w, h, t) -> {
+        surface(c, 13, 6, 198, 21, (ctx, x, y, w, h, t) -> {
             panel.controls.heading(COG, tr("settings"), x, y, 109);
             text(
                 tr("shortcut", LatteClient.binding()),
@@ -452,7 +455,7 @@ final class LatteHandbookPanel {
                 c,
                 "mount",
                 12,
-                34,
+                27,
                 200,
                 PAW,
                 () -> tr("hud"),
@@ -464,7 +467,7 @@ final class LatteHandbookPanel {
             c,
             "voice",
             12,
-            58,
+            50,
             200,
             MUSIC,
             () -> act(Action.VOICE),
@@ -475,14 +478,27 @@ final class LatteHandbookPanel {
             c,
             "camera",
             12,
-            82,
+            73,
             200,
             CAMERA,
             () -> tr("cinema"),
             () -> v().camera,
             KEY + "hint.camera",
             () -> send(Action.CAMERA));
-        surface(c, 13, 110, 198, 22, (ctx, x, y, w, h, t) -> {
+        panel.controls
+            .button(
+                c,
+                "cursor",
+                13,
+                98,
+                198,
+                PAW,
+                () -> LatteCursorPage.label("title"),
+                NORMAL,
+                this::freeHand,
+                () -> nav.setPage(LatteCursorPage.PAGE))
+            .addTooltipLine(IKey.lang("gtit.latte.cursor.hint.title"));
+        surface(c, 13, 124, 198, 22, (ctx, x, y, w, h, t) -> {
             panel.style.rule(x, y, w);
             text(tr("gestures"), x + 3, y + 3, 65, 19, panel.style.ink);
             TOTEM.at(x + w - 115, y + 4);
@@ -495,10 +511,10 @@ final class LatteHandbookPanel {
                 panel.style.muted,
                 Alignment.CenterRight);
         }).addTooltipLine(IKey.lang(KEY + "hint.rescue"));
-        action(c, 13, 141, 96, PAW, Action.WAVE, LatteHandbookPanel::close);
-        action(c, 115, 141, 96, BOW, Action.BOW, LatteHandbookPanel::close);
-        action(c, 13, 169, 96, FEATHER, Action.STRETCH, LatteHandbookPanel::close);
-        action(c, 115, 169, 96, STAR, Action.POSE, LatteHandbookPanel::close);
+        action(c, 13, 149, 96, PAW, Action.WAVE, LatteHandbookPanel::close);
+        action(c, 115, 149, 96, BOW, Action.BOW, LatteHandbookPanel::close);
+        action(c, 13, 176, 96, FEATHER, Action.STRETCH, LatteHandbookPanel::close);
+        action(c, 115, 176, 96, STAR, Action.POSE, LatteHandbookPanel::close);
         return p;
     }
 }

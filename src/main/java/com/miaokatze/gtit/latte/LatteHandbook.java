@@ -58,6 +58,11 @@ public final class LatteHandbook implements IGuiHolder<GuiData> {
     }
 
     @SideOnly(Side.CLIENT)
+    public static boolean showingCursor() {
+        return page() == LatteCursorPage.PAGE;
+    }
+
+    @SideOnly(Side.CLIENT)
     private static int page() {
         ModularScreen screen = ModularScreen.getCurrent();
         return screen != null && !screen.getPanelManager()

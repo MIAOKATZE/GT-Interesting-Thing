@@ -101,5 +101,35 @@
     "sounds": [
       "gtit:latte/gum"
     ]
+  },
+  "latte.seal": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/seal"
+    ]
+  },
+  "latte.landing": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/landing"
+    ]
+  },
+  "latte.oath": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/oath"
+    ]
+  },
+  "latte.key": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/key"
+    ]
+  },
+  "latte.paw": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/paw"
+    ]
   }
 }

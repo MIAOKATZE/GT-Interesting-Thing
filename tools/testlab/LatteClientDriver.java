@@ -40,8 +40,10 @@ public final class LatteClientDriver {
     private static final boolean HOME = !"full".equals(System.getenv("GTIT_TESTLAB_LATTE_VISIT"));
     private static final boolean LAKE = HOME && "lake".equalsIgnoreCase(System.getenv("GTIT_TESTLAB_LATTE_TERRAIN"));
     private static final List<String> PAGES = HOME
-        ? Arrays.asList("book","book-frame","book-growth","book-looks","book-album","book-settings")
-        : Arrays.asList("book","book-frame","book-growth","book-looks","book-album","book-route","book-settings");
+        ? Arrays.asList("book","book-frame","book-growth","book-looks","book-album","book-settings",
+            "book-cursor-display","book-cursor-looks","book-cursor-keys")
+        : Arrays.asList("book","book-frame","book-growth","book-looks","book-album","book-route","book-settings",
+            "book-cursor-display","book-cursor-looks","book-cursor-keys");
     private static final Viewport[] VIEWS = {
         new Viewport("zh_CN", 720, 540, 2), new Viewport("zh_CN", 1920, 1080, 4),
         new Viewport("en_US", 1280, 720, 2), new Viewport("en_US", 720, 540, 2)
@@ -53,6 +55,7 @@ public final class LatteClientDriver {
     };
     private final HostClientQa host;
     private final Set<String> seen = new LinkedHashSet<>();
+    private final Set<String> projections = new LinkedHashSet<>();
     private final Set<String> extra = new LinkedHashSet<>();
     private final Set<String> mealIssues = new LinkedHashSet<>();
     private PageCapture page;
@@ -187,11 +190,12 @@ public final class LatteClientDriver {
                         && seen.contains("book-memory") && seen.contains("book-carry-before")
                         && seen.contains("book-carry-night") && seen.contains("book-carry")
                         && seen.contains("book-pack") && seen.contains("book-looks")
-                        && seen.contains("flight") && seen.contains("activation") && seen.contains("home-seat")
+                        && seen.contains("rescue") && seen.contains("activation") && seen.contains("knight")
+                        && !seen.contains("flight") && seen.contains("home-seat")
                         && seen.contains("nap"),seen.toString());
                     if (HOME) host.check("latte-home", seen.containsAll(Arrays.asList("welcome","kitten-hud","inv-kitten",
                         "book-share-talk","book-share-pet","book-share-toy","book-share-drag","book-share-click",
-                        "inv-distance","home-feather","crossdim-rescue","crossdim-home"))
+                        "inv-distance","home-feather","crossdim-rescue","crossdim-home","guard"))
                         && !seen.contains("duet") && !seen.contains("soldier"), "Adoption and independent home visit");
                     else host.check("latte-arena", seen.containsAll(Arrays.asList("duet","hiss","pounce","gum","stagger",
                         "duet-retry","book-duet","book-withdrawn")), "Synchronized opponent and voluntary match controls");
@@ -202,6 +206,15 @@ public final class LatteClientDriver {
                         "World snack, steak feeding, both extra tray tabs and a served sweet latte");
                     host.check("latte-day-night", PAGES.stream().allMatch(n -> seen.contains(n)
                         && seen.contains(n + "-night")), "Same " + PAGES.size() + " pages at night and after dawn");
+                    host.check("latte-cursor-settings",seen.containsAll(Arrays.asList("book-cursor-off",
+                        "book-cursor-keytap","book-cursor-mouse","book-cursor-bound","book-cursor-kitten",
+                        "book-cursor-regular","book-cursor-looks","book-cursor-block","book-cursor-sketch")),
+                        "Actual settings controls and preview frames, no synthesized desktop input");
+                    host.check("latte-cursor-contact",seen.containsAll(Arrays.asList("book-cursor-kitten-hit",
+                        "book-cursor-regular-hit","book-cursor-soldier-hit","book-cursor-block-hit","book-cursor-sketch-hit")),
+                        "Five timed key contact frames");
+                    host.check("latte-cursor-projections", projections.contains("book-settings")
+                        && projections.contains("portrait-hud"),projections.toString());
                     List<String> forms = HOME ? Arrays.asList("kitten","companion") : Arrays.asList("kitten","companion","soldier");
                     host.check("latte-conversations", forms.stream().allMatch(form -> seen.contains("book-greet-"+form) && seen.contains("book-talk-"+form)
                             && seen.contains("kitten".equals(form) ? "book-brew" : "book-brew-"+form))
@@ -589,6 +602,73 @@ public final class LatteClientDriver {
             && Boolean.TRUE.equals(call(type(CORE + "LattePlaythrough"), "verifyFrame", name));
     }
 
+    private int rescueAge = -1, rescueStart, peakImpact;
+    private boolean rescueShader;
+
+    /** Sample the effect's own clock. No server round trip, simulated game tick, or change of input focus. */
+    private String rescueBeat() throws Exception {
+        Class<?> effect = type(CLIENT + "LatteTotem");
+        int age = (Integer)field(effect, "age");
+        rescueShader |= Boolean.TRUE.equals(call(effect, "shaderUsed"));
+        if (age >= 6 && age < 26)
+            peakImpact = Math.max(peakImpact, (Integer)call(effect, "worldImpact"));
+        if (age < 0 && rescueAge < 0) {
+            if (host.ticks - since > 45) throw new AssertionError("No client activation after the rescue");
+            return null;
+        }
+        if (rescueAge < 0) rescueStart = (Integer)field(type(CLIENT+"LatteClient"), "clock") - age;
+        if (age >= 0 && age < rescueAge) throw new AssertionError("Rescue effect restarted at " + age);
+        if (age >= 0) rescueAge = age;
+        if (!seen.contains("activation")) return beat("activation", age, 2, 4);
+        if (!seen.contains("rescue")) return beat("rescue", age, 7, 9);
+        if (!seen.contains("knight")) return beat("knight", age, 14, 16);
+        if (age >= 44 || age < 0) {
+            int lifetime = (Integer)field(type(CLIENT+"LatteClient"), "clock") - rescueStart;
+            if (lifetime < 44) throw new AssertionError("Rescue ended early after " + lifetime + " client ticks");
+            String audio = (String)call(type(CLIENT+"LatteCursorProbe"), "checkSounds");
+            host.check("latte-totem-audio", true, audio);
+            boolean expected = (Boolean)call(type(CLIENT+"LatteCursorProbe"), "shaderExpected");
+            host.check("latte-totem-shader", expected == rescueShader,
+                "Expected shader=" + expected + " observed=" + rescueShader);
+            host.check("latte-totem-impact", peakImpact > 0,
+                "Observed impact count=" + peakImpact + " shader=" + rescueShader + " lastAge=" + rescueAge
+                + " lifetime=" + lifetime);
+            pending = "rescue";
+        }
+        return null;
+    }
+
+    private String beat(String name, int age, int low, int high) {
+        if (age < 0 || age > high)
+            throw new AssertionError("Missed " + name + " at ticks " + low + ".." + high + ", age=" + age);
+        return age >= low ? name : null;
+    }
+
+    private long tapTime;
+    private int attempts;
+
+    /** Only retry if the renderer produced no frame in the contact interval. A rejected action must fail. */
+    private boolean contact(String name) throws Exception {
+        if (paintedGui == null || field(host.mc,"currentScreen|field_71462_r") != paintedGui) return false;
+        if (tapTime == 0) {
+            if (host.ticks < nextInput) return false;
+            String button = "book-cursor-mouse".equals(name) ? "cursor-preview" : "cursor-try";
+            if (!Boolean.TRUE.equals(call(type(CORE+"LattePlaythrough"),"press",button)))
+                throw new AssertionError("No preview press for " + name);
+            tapTime = System.nanoTime();
+            attempts++;
+            nextInput = host.ticks + 6;
+            return false;
+        }
+        long elapsed = System.nanoTime() - tapTime;
+        if (elapsed < 68_000_000L) return false;
+        System.out.println("[GTIT-LATTE-CONTACT] " + name + " attempt=" + attempts + " ns=" + elapsed);
+        if (elapsed <= 140_000_000L) return true;
+        if (attempts == 3) throw new AssertionError("Lost contact window on " + name);
+        tapTime = 0;
+        return false;
+    }
+
     @SubscribeEvent
     public void render(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
@@ -611,21 +691,16 @@ public final class LatteClientDriver {
                 snackHud = "snack".equals(name);
                 waiting=name;
                 since=host.ticks;
-                return;
+                tapTime=0;
+                attempts=0;
+                if (!"rescue".equals(name)) return;
             }
             boolean rescuing = "rescue".equals(name);
             if (rescuing) {
-                int age=((Number)field(type(CLIENT+"LatteTotem"),"age")).intValue();
-                if (age<10) return;
-                if (age>=51 && seen.contains("activation")) {
-                    pending="rescue";
-                    return;
-                }
-                if (age>=41) name="activation";
-                else if (age>=17) name="flight";
-                if (seen.contains(name)) return;
+                name = rescueBeat();
+                if (name == null) return;
             } else if ("book-feed".equals(name)) {
-                // A meal is one action. Render both beats against its local clock, just like the totem flight.
+                // A meal is one action. Render both beats against its local clock, just like the rescue.
                 // A terrain tick on the integrated server can outlast the whole caption between two requests.
                 Object reply=field(type(CLIENT+"LatteClient"),"BUBBLE");
                 if (!"FEED".equals(String.valueOf(field(reply,"current")))
@@ -638,7 +713,10 @@ public final class LatteClientDriver {
                     if (age<6) return;
                     name="book-bite";
                 } else if (age<Math.max(14,firstBite+4)) return;
-            } else if (host.ticks-since < 4) return;
+            } else if ("book-cursor-keytap".equals(name) || "book-cursor-mouse".equals(name)
+                || name.startsWith("book-cursor-") && name.endsWith("-hit")) {
+                if (!contact(name)) return;
+            } else if (host.ticks-since < ("guard".equals(name) ? 2 : 4)) return;
             if ("book-memory".equals(name) && mealTiming != null) return;
             if(landmark){
                 String file="latte-"+name+".png";
@@ -737,7 +815,36 @@ public final class LatteClientDriver {
                 }
                 System.out.println("[GTIT-LATTE-DUEL] "+name+" "+pose+" left="+remaining+" hp="+field(state,"health"));
             }
-            if ("crossdim-rescue".equals(name) && !"RESCUE".equals(call(live,"pose").toString())) return;
+            if ("crossdim-rescue".equals(name)) {
+                if (!"RESCUE".equals(call(live,"pose").toString())) return;
+                Class<?> effect = type(CLIENT+"LatteTotem");
+                int age = (Integer)field(effect,"age");
+                if (age < 0) {
+                    if (host.ticks-since>18) throw new AssertionError("No cross-dimensional rescue");
+                    return;
+                }
+                boolean reduced = (Boolean)call(type(CLIENT+"LatteCursorProbe"),"reduced");
+                boolean shader = (Boolean)call(effect,"shaderUsed");
+                int impact = (Integer)call(effect,"worldImpact");
+                String camera = "com.miaokatze.miaokatzecore.client.camera.";
+                boolean shown = call(type(camera+"WorldCameraHooks"),"frame","gtit:latte",world)!=null;
+                host.check("latte-totem-reduced", reduced && !shader && impact == 0 && !shown,
+                    "Reduced motion="+reduced+" age="+age+" shader="+shader+" impact="+impact+" camera="+shown);
+            }
+            if ("guard".equals(name)) {
+                Object pose = call(live, "pose");
+                int age = (Integer)field(type(CLIENT+"LatteTotem"), "age");
+                if ("RESCUE".equals(pose.toString()) || age >= 0 ||
+                    (Boolean)call(type(CLIENT+"LatteCursorProbe"),"reduced"))
+                    throw new AssertionError("Unexpected totem during ordinary guard: age="+age+" pose="+pose);
+                System.out.println("[GTIT-LATTE-GUARD] pose="+pose+" view="+field(state,"pose")+" totem="+age);
+            }
+            if (rescuing) {
+                Object pose = call(live, "pose");
+                if (!"RESCUE".equals(pose.toString()) || !pose.equals(field(state,"pose"))) return;
+                System.out.println("[GTIT-LATTE-RESCUE] " + name + " age=" + rescueAge + " pose=" + pose
+                    + " view=" + field(state,"pose") + " shader=" + rescueShader + " impact=" + peakImpact + " id=" + field(state,"actor"));
+            }
             if ("welcome".equals(name) && !"HELLO".equals(call(live,"pose").toString())) return;
             if ("nap".equals(name) && !"NAP".equals(call(live,"pose").toString())) return;
             if ("home-seat".equals(name) || "nap".equals(name)) {
@@ -772,6 +879,18 @@ public final class LatteClientDriver {
             if (("snack".equals(name) || name.startsWith("book-brew"))
                 && !Boolean.TRUE.equals(call(type(CORE+"LattePlaythrough"),"eating",name,live,state))) {
                 if (host.ticks-since > 20) throw new AssertionError("Missing synchronized serving on "+name);
+                return;
+            }
+            if (("book-settings".equals(name) || "portrait-hud".equals(name)) && !projections.contains(name)) {
+                boolean hud = "portrait-hud".equals(name);
+                String observed = (String) call(type(CLIENT+"LatteCursorProbe"), "projection", hud);
+                if (observed == null) return;
+                String id = "latte-cursor-"+(hud ? "mirror" : "mui")+(observed.startsWith("direct ") ? "-direct" : "-live");
+                System.out.println("[GTIT-LATTE-PROJECTION] "+id+" "+observed);
+                host.captureFramebuffer(id+".png");
+                host.check(id, Files.isRegularFile(host.out.resolve("screenshots/"+id+".png")), observed);
+                projections.add(name);
+                // Keep the normal frame separate, after Minecraft has rendered it again without our sample.
                 return;
             }
             String file="latte-"+name+".png";

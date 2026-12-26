@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
+import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Items;
@@ -161,7 +162,10 @@ public final class LattePlaythrough implements ProbeScenario {
             LattePanelHitTest.portraitGesture(widget, control, id.startsWith("drag:"), id.startsWith("pet:") ? 1 : 0);
             return true;
         }
+        boolean cursorControl = id.startsWith("cursor-");
+        int strokes = cursorControl ? com.miaokatze.gtit.client.latte.LatteCursorProbe.strokes() : 0;
         var result = id.startsWith("tab-") ? control.onMousePressed(0) : control.onMouseTapped(0);
+        if (cursorControl) com.miaokatze.gtit.client.latte.LatteCursorProbe.tapped(id, strokes);
         if (carrying && !com.cleanroommc.modularui.widget.WidgetTree.findFirstWithName(panel, "latte-cargo-0")
             .areAncestorsEnabled()) throw new AssertionError("Changed page with a held stack");
         if (!id.startsWith("tab-") && result != com.cleanroommc.modularui.api.widget.Interactable.Result.SUCCESS)
@@ -311,6 +315,8 @@ public final class LattePlaythrough implements ProbeScenario {
         int quietMemories;
         boolean napped;
         LatteLakeProbe lake;
+        EntityIronGolem assailant;
+        float beforeBlow;
         int sticks, feathers, fruit, carrots, blank, initialApples, mixedPhase, dragPhase;
         long appleCooldown;
         ModularUIContainer legacy;
@@ -360,7 +366,7 @@ public final class LattePlaythrough implements ProbeScenario {
         void shoot(String name, String... input) {
             // Night uses one native 1280x720 frame per page. Keep the original bilingual matrix in daylight.
             switch (name) {
-                case "book", "book-frame", "book-growth", "book-looks", "book-album", "book-route", "book-settings", "book-carry" -> {
+                case "book", "book-frame", "book-growth", "book-looks", "book-album", "book-route", "book-settings", "book-carry", "book-cursor-display", "book-cursor-looks", "book-cursor-keys" -> {
                     cycle = new DayNight(name, input);
                     if (name.equals("book-carry")) cycle.freeze(11999, "-before");
                     else cycle.freeze(12000, "-night");
@@ -621,6 +627,67 @@ public final class LattePlaythrough implements ProbeScenario {
             if (!net.minecraft.world.World.doesBlockHaveSolidTopSurface(w, px, ground - 1, pz)) return false;
             for (int dy = 0; dy < height; dy++) if (!w.isAirBlock(px, ground + dy, pz)) return false;
             return true;
+        }
+
+        /** Find an open spot beyond her seat. Do not flatten the terrain or cross the actor tracking boundary. */
+        private void leaveHome() {
+            if (!HOME) {
+                // Keep the optional arena route inside the verified open courtyard.
+                p.playerNetServerHandler.setPlayerLocation(x + .5, ground, z - 15.5, 0, 8);
+                return;
+            }
+            int first = net.minecraft.util.MathHelper.floor_double(seatZ) - z + 37;
+            for (int dz = first; dz < first + 10; dz++) {
+                for (int dx = -6; dx <= 6; dx++) {
+                    boolean clear = true;
+                    for (int i = -3; clear && i <= 3; i++) {
+                        for (int j = -3; clear && j <= 3; j++) clear = walkable(dx + i, dz + j, 4);
+                    }
+                    if (!clear) continue;
+                    p.playerNetServerHandler.setPlayerLocation(x + dx + .5, ground, z + dz + .5, 180, 8);
+                    return;
+                }
+            }
+            throw new IllegalStateException("Missing open rescue site beyond the home visit");
+        }
+
+        private void clearRescueEffects() {
+            for (Potion effect : new Potion[] { Potion.field_76434_w, Potion.regeneration, Potion.damageBoost,
+                Potion.resistance, Potion.field_76444_x, Potion.fireResistance }) p.removePotionEffect(effect.id);
+            p.setAbsorptionAmount(0);
+            p.hurtResistantTime = 0;
+        }
+
+        private boolean active(Potion effect, int ticks) {
+            PotionEffect applied = p.getActivePotionEffect(effect);
+            return applied != null && applied.getAmplifier() == 4 && applied.getDuration() == ticks;
+        }
+
+        /** Resolve through the registered death handler before waiting for any client acknowledgement. */
+        private void lethalFall(String name) {
+            clearRescueEffects();
+            if (!s.canRescue(s.now())) throw new AssertionError("Not eligible for " + name);
+            p.setHealth(2);
+            p.attackEntityFrom(DamageSource.fall, 400);
+            int ward = 200 + g.guard / 5 + (s.bond.charm(LatteCharm.Kind.KNOT) ? 40 : 0);
+            c.check(
+                name + "-effects",
+                p.isEntityAlive()
+                    && Math.abs(p.getHealth() - p.getMaxHealth() * (s.bond.charm(LatteCharm.Kind.STAR) ? .5F : .3F))
+                        < .001F
+                    && s.bond.rescue - s.now() == 2400
+                    && active(Potion.field_76434_w, 1200)
+                    && active(Potion.regeneration, 1200)
+                    && active(Potion.damageBoost, 1200)
+                    && active(Potion.resistance, ward)
+                    && !p.isPotionActive(Potion.fireResistance)
+                    && !p.isPotionActive(Potion.field_76444_x),
+                "Cooldown=" + (s.bond.rescue - s.now())
+                    + ", HP="
+                    + p.getHealth()
+                    + ", effects="
+                    + p.getActivePotionEffects());
+            if (!p.isEntityAlive() || s.bond.rescue <= s.now()) throw new AssertionError("No rescue after fall");
         }
 
         private void verifyCourtClearance() {
@@ -1508,7 +1575,63 @@ public final class LattePlaythrough implements ProbeScenario {
                 case 30 -> {
                     if (age < 7 || g.pinned >= 0) break;
                     c.check("skin-release", g.appearance() == g.form(), "Cleared the pin for free");
-                    shoot("book-settings", "voice", "tab-0", "chat");
+                    shoot("book-settings", "cursor");
+                    step = 110;
+                }
+                // The driver taps the actual preview button on the rendered page, so server latency and
+                // framebuffer writes do not consume the short contact window.
+                case 110 -> shoot("book-cursor-display");
+                case 111 -> shoot("book-cursor-keytap");
+                case 112 -> shoot("book-cursor-mouse", "cursor-enabled");
+                case 113 -> shoot("book-cursor-off", "cursor-enabled", "cursor-looks", "cursor-shape-1");
+                case 114 -> shoot("book-cursor-kitten");
+                case 115 -> shoot("book-cursor-kitten-hit", "cursor-shape-2");
+                case 116 -> shoot("book-cursor-regular");
+                case 117 -> shoot("book-cursor-regular-hit", "cursor-shape-3", "cursor-accessory-0-1");
+                case 118 -> shoot("book-cursor-looks");
+                case 119 -> shoot(
+                    "book-cursor-soldier-hit",
+                    "cursor-shape-4",
+                    "cursor-accessory-1-2",
+                    "cursor-accessory-2-2",
+                    "cursor-accessory-3-1");
+                case 120 -> shoot("book-cursor-block");
+                case 121 -> shoot(
+                    "book-cursor-block-hit",
+                    "cursor-shape-5",
+                    "cursor-accessory-0-0",
+                    "cursor-accessory-1-0",
+                    "cursor-accessory-2-0",
+                    "cursor-accessory-3-0");
+                case 122 -> shoot("book-cursor-sketch");
+                case 123 -> shoot(
+                    "book-cursor-sketch-hit",
+                    "cursor-shape-0",
+                    "cursor-accessory-0-2",
+                    "cursor-accessory-1-1",
+                    "cursor-accessory-2-1",
+                    "cursor-accessory-3-2",
+                    "cursor-accessory-0-3",
+                    "cursor-accessory-1-3",
+                    "cursor-accessory-2-3",
+                    "cursor-accessory-3-3",
+                    "cursor-accessory-0-0",
+                    "cursor-accessory-1-0",
+                    "cursor-accessory-2-0",
+                    "cursor-accessory-3-0",
+                    "cursor-keys");
+                case 124 -> shoot("book-cursor-keys", "cursor-key-17");
+                case 125 -> {
+                    shoot(
+                        "book-cursor-bound",
+                        "cursor-reset-keys",
+                        "cursor-display",
+                        "cursor-hud",
+                        "cursor-back",
+                        "voice",
+                        "tab-0",
+                        "chat");
+                    step = 31;
                 }
                 case 31 -> {
                     if (!quiet) {
@@ -1554,19 +1677,20 @@ public final class LattePlaythrough implements ProbeScenario {
                     shoot("worry");
                 }
                 case 36 -> {
-                    seatX = s.bond.x;
-                    seatY = s.bond.y;
-                    seatZ = s.bond.z;
-                    p.playerNetServerHandler.setPlayerLocation(x + .5, ground, z + (HOME ? 14.5 : 9.5), 180, 8);
-                    p.hurtResistantTime = 0;
-                    p.setHealth(2);
-                    p.attackEntityFrom(DamageSource.fall, 400);
-                    if (!p.isEntityAlive() || s.bond.rescue <= s.now())
-                        throw new IllegalStateException("No rescue after fall");
-                    next();
-                }
-                case 37 -> {
-                    if (age < 4) break;
+                    if (age == 1) {
+                        seatX = s.bond.x;
+                        seatY = s.bond.y;
+                        seatZ = s.bond.z;
+                        leaveHome();
+                    }
+                    if (age < 26) break;
+                    double separation = Math.sqrt(p.getDistanceSqToEntity(s.body));
+                    c.metric("rescueDistance", separation);
+                    c.check(
+                        "remote-seat",
+                        s.bond.stay && !s.together() && s.ticketed() && separation > (HOME ? 36 : 12) && p.onGround,
+                        "Physical distance from the seated companion before the fall: " + separation);
+                    lethalFall("remote");
                     if (HOME) {
                         promisedReturn = s.bond.returnAt;
                         c.check(
@@ -1576,14 +1700,20 @@ public final class LattePlaythrough implements ProbeScenario {
                                 && s.body.getDistanceSqToEntity(p) < 25
                                 && promisedReturn > s.now(),
                             "The waiting companion came in person to prevent a lethal fall; owner HP=" + p.getHealth());
-                        capture("rescue");
-                        step = 76;
-                        break;
                     }
-                    // The driver executes inputs after the rescue, flight and activation frames. Reuse the gear
+                    capture("rescue");
+                    step = HOME ? 76 : 37;
+                }
+                case 37 -> {
+                    if (age == 1) {
+                        p.playerNetServerHandler.setPlayerLocation(x + .5, ground, z + 8.5, 180, 8);
+                        s.request(Action.RECALL);
+                    }
+                    if (age < 16 || !s.canManage()) break;
+                    // The driver executes inputs after the rescue. Reuse the gear
                     // returned by the earlier equipment test and let the client make both ordinary Shift clicks.
                     shoot(
-                        "rescue",
+                        "return-to-court",
                         "open",
                         "tab-5",
                         shiftExisting(Items.bow),
@@ -2272,13 +2402,7 @@ public final class LattePlaythrough implements ProbeScenario {
                         "Restored a remote seat in the owned dimension while the owner stayed in the overworld");
                     previousBody = s.body;
                     s.bond.rescue = 0;
-                    p.removePotionEffect(Potion.resistance.id);
-                    p.removePotionEffect(Potion.regeneration.id);
-                    p.removePotionEffect(Potion.field_76444_x.id);
-                    p.setAbsorptionAmount(0);
-                    p.hurtResistantTime = 0;
-                    p.setHealth(2);
-                    p.attackEntityFrom(DamageSource.fall, 400);
+                    lethalFall("crossdim");
                     promisedReturn = s.bond.returnAt;
                     c.check(
                         "crossdim-rescue",
@@ -2324,9 +2448,83 @@ public final class LattePlaythrough implements ProbeScenario {
                             && !s.bond.stay
                             && !s.returning(),
                         "Explicit recall brought one live companion back");
-                    shoot("crossdim-home");
+                    shoot(
+                        "crossdim-home",
+                        "open",
+                        "tab-4",
+                        "cursor",
+                        "cursor-hud",
+                        "cursor-reducedMotion",
+                        "cursor-back",
+                        "close");
                 }
                 case 83 -> {
+                    // A living, untamed neutral actor also works on the peaceful integrated preset.
+                    // The hit goes through the owner's normal Forge hurt event and armor calculation.
+                    if (age == 1) {
+                        if (!HOME || !LabWorldPolicy.owns(w)) throw new AssertionError("Not in the owned home world");
+                        clearRescueEffects();
+                        s.bond.rescue = 0;
+                        p.setHealth(p.getMaxHealth());
+                        p.playerNetServerHandler.setPlayerLocation(x + .5, ground, z + 8.5, 180, 8);
+                        assailant = new EntityIronGolem(w);
+                        assailant.setLocationAndAngles(x + .5, ground, z + 4.5, 0, 0);
+                        c.onCleanup(assailant::setDead);
+                        LabWorldPolicy.withFixtureSpawns(
+                            () -> {
+                                if (!w.spawnEntityInWorld(assailant)) throw new AssertionError("No live guard target");
+                            });
+                    }
+                    if (age == 9) {
+                        beforeBlow = p.getHealth();
+                        // Peaceful zeroes direct mob damage in EntityPlayer before LivingHurt is posted.
+                        // An indirect arrow source keeps the real shooter without changing world difficulty.
+                        if (w.difficultySetting == net.minecraft.world.EnumDifficulty.PEACEFUL) {
+                            EntityArrow arrow = new EntityArrow(w);
+                            arrow.shootingEntity = assailant;
+                            try {
+                                p.attackEntityFrom(DamageSource.causeArrowDamage(arrow, assailant), 4);
+                            } finally {
+                                arrow.setDead();
+                            }
+                        } else p.attackEntityFrom(DamageSource.causeMobDamage(assailant), 4);
+                    }
+                    if (age < 10 || age < 13 && !s.retaliating(assailant)) break;
+                    double yaw = Math.toRadians(s.body.rotationYaw);
+                    double away = (s.body.posZ - p.posZ) * Math.cos(yaw) - (s.body.posX - p.posX) * Math.sin(yaw);
+                    double toward = (assailant.posZ - s.body.posZ) * Math.cos(yaw)
+                        - (assailant.posX - s.body.posX) * Math.sin(yaw);
+                    c.check(
+                        "guard-intercept",
+                        s.retaliating(assailant) && !s.bond.stay
+                            && !s.returning()
+                            && p.getHealth() < beforeBlow
+                            && away > 0
+                            && toward > 0
+                            && s.bond.rescue == 0
+                            && s.body.pose() != LattePose.RESCUE
+                            && !p.isPotionActive(Potion.resistance)
+                            && !p.isPotionActive(Potion.field_76434_w),
+                        "Guard after " + (age - 9)
+                            + " ticks, owner HP "
+                            + beforeBlow
+                            + " -> "
+                            + p.getHealth()
+                            + ", away="
+                            + away
+                            + ", toward="
+                            + toward
+                            + ", pose="
+                            + s.body.pose()
+                            + ", source="
+                            + (w.difficultySetting == net.minecraft.world.EnumDifficulty.PEACEFUL ? "owned arrow"
+                                : "direct mob"));
+                    capture("guard");
+                    step = 106;
+                }
+                case 106 -> {
+                    if (age == 1) assailant.setDead();
+                    if (age < 12 || s.busy() || s.poseRemaining() > 0) break;
                     return !LAKE || finishOnShore();
                 }
                 case 84 -> {
@@ -2420,7 +2618,15 @@ public final class LattePlaythrough implements ProbeScenario {
                             && p.getHeldItem().stackSize == 1
                             && p.openContainer == p.inventoryContainer,
                         "The seated world actor answered a right click without consuming the held feather");
-                    shoot("home-feather", "open", "tab-4", "mount", "close");
+                    shoot(
+                        "home-feather",
+                        "open",
+                        "tab-4",
+                        "mount",
+                        "cursor",
+                        "cursor-reducedMotion",
+                        "cursor-back",
+                        "close");
                 }
                 case 95 -> {
                     if (age < 34) break;
