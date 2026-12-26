@@ -37,7 +37,7 @@ final class LatteKeycap {
     }
 
     static void draw(int row, float phase, boolean glow, boolean quiet, boolean front, boolean portrait, boolean impact,
-        LatteToy toy) {
+        LatteToy toy, int code) {
         if (!active(row, phase, quiet, front)) return;
         if (!portrait && LatteGesture.keyboard(row) && (!impact || !flash(phase, front, quiet))) return;
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT);
@@ -49,7 +49,7 @@ final class LatteKeycap {
             GL11.glShadeModel(GL11.GL_SMOOTH);
             Tessellator out = Tessellator.instance;
             out.startDrawingQuads();
-            PAINTER.paint(row, phase, glow, quiet, front, portrait, impact, toy);
+            PAINTER.paint(row, phase, glow, quiet, front, portrait, impact, toy, code);
             out.draw();
         } finally {
             GL11.glPopAttrib();
@@ -73,11 +73,11 @@ final class LatteKeycap {
     }
 
     void paint(int row, float phase, boolean glow, boolean quiet, boolean front, boolean portrait, boolean impact) {
-        paint(row, phase, glow, quiet, front, portrait, impact, null);
+        paint(row, phase, glow, quiet, front, portrait, impact, null, 0);
     }
 
     void paint(int row, float phase, boolean glow, boolean quiet, boolean front, boolean portrait, boolean impact,
-        LatteToy toy) {
+        LatteToy toy, int code) {
         if (!active(row, phase, quiet, front)) return;
         if (!portrait && LatteGesture.keyboard(row)) {
             if (impact && flash(phase, front, quiet)) {
@@ -101,7 +101,7 @@ final class LatteKeycap {
             return;
         }
         boolean keyboard = LatteGesture.keyboard(row);
-        if (keyboard) cap(row, frame, glow && impact, quiet, front);
+        if (keyboard) cap(row, frame, glow && impact, quiet, front, code);
         if (!impact) return;
         if (frame < 2 || frame >= 6) return;
         double t = (frame - 2) / 4;
@@ -120,7 +120,7 @@ final class LatteKeycap {
         };
     }
 
-    private void cap(int row, double f, boolean glow, boolean quiet, boolean front) {
+    private void cap(int row, double f, boolean glow, boolean quiet, boolean front, int code) {
         double alpha = smooth(min(f / .84, (7 - f) / 1.55));
         double push = smooth((f - 1.15) / .85) * (1 - smooth(f - 2));
         double spring = smooth(f - 2) * (1 - smooth(f - 3));
@@ -128,12 +128,17 @@ final class LatteKeycap {
         double x = 64 + shake;
         boolean enter = row == LatteGesture.ENTER, space = row == LatteGesture.SPACE;
         boolean shift = row == LatteGesture.SHIFT_LEFT || row == LatteGesture.SHIFT_RIGHT;
+        float[] mark = code == 0 || enter || space ? null : LatteKeyLegend.get(code, shift);
+        // The portrait's cuffs meet in the middle. Extend the printable face toward the
+        // viewer, keeping even the widest labels below the fingertips throughout contact.
+        boolean deep = shift || mark != null;
+        double depth = deep ? 34 : 20;
         double w = space ? 54 : shift ? 35.1 : enter ? 52 : 27;
         double y = quiet ? 86 + 2.5 * push : 81 + 8 * push - 1.8 * spring;
         if (front) {
-            double mark = space ? 21 : 9;
-            bevel(x, 112, mark, 4, 1.5, COCOA, COCOA, .75 * alpha);
-            bevel(x, 112, mark - 1.5, 2, .8, WHITE, CREAM, alpha);
+            double lip = deep ? 121 : 112, half = space ? 21 : 9;
+            bevel(x, lip, half, 4, 1.5, COCOA, COCOA, .75 * alpha);
+            bevel(x, lip, half - 1.5, 2, .8, WHITE, CREAM, alpha);
             return;
         }
         double base = max(42, w + 5);
@@ -144,9 +149,9 @@ final class LatteKeycap {
         if (enter) bevel(stem, y - 24, 12, 36, 5, COCOA, COCOA, alpha);
         bevel(x, y, w, 120 - y, 5, COCOA, COCOA, alpha);
         bevel(x, y + 2, w - 2, 116 - y, 4, WHITE, CARAMEL, alpha);
-        bevel(x, y, w, 20, 5, COCOA, COCOA, alpha);
+        bevel(x, y, w, depth, 5, COCOA, COCOA, alpha);
         if (enter) bevel(stem, y - 22, 10, 32, 3, WHITE, WHITE, alpha);
-        bevel(x, y + 2, w - 2, 16, 3, WHITE, WHITE, alpha);
+        bevel(x, y + 2, w - 2, depth - 4, 3, WHITE, WHITE, alpha);
         bevel(x, y + 2, w - 2, 16, 3, WHITE, CARAMEL, push * alpha * .28);
         if (enter) {
             bevel(stem, y - 22, 7, 2, .75, 0xFFFFFF, WHITE, alpha);
@@ -154,13 +159,19 @@ final class LatteKeycap {
             returnArrow(stem, y + 11, alpha);
         } else {
             bevel(x, y + 2, w - 6, 2, .75, 0xFFFFFF, WHITE, alpha);
-            if (shift) {
-                strip(x, y + 4, y + 11, 0, 7, INK, INK, alpha);
-                strip(x, y + 10, y + 16, 3, 3, INK, INK, alpha);
+            if (mark != null) {
+                for (int i = 0; i < mark.length; i += 4) {
+                    double cx = x + 7 * (mark[i] + mark[i + 2]);
+                    double half = 7 * (mark[i + 2] - mark[i]);
+                    strip(cx, y + 25 + 5 * mark[i + 1], y + 25 + 5 * mark[i + 3], half, half, INK, INK, alpha);
+                }
+            } else if (shift) {
+                strip(x, y + 19, y + 26, 0, 7, INK, INK, alpha);
+                strip(x, y + 25, y + 31, 3, 3, INK, INK, alpha);
             } else if (space) bevel(x, y + 11, 15, 2, .8, INK, INK, alpha);
             else sparkle(x, y + 10, 5.5, INK, alpha);
         }
-        if (glow && !quiet) bevel(x, y + 20, w - 5, 2, 1, WHITE, GOLD, push * alpha);
+        if (glow && !quiet) bevel(x, y + depth, w - 5, 2, 1, WHITE, GOLD, push * alpha);
     }
 
     private void returnArrow(double stem, double y, double alpha) {

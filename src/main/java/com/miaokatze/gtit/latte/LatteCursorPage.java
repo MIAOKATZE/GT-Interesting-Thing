@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.latte;
 
+import static com.miaokatze.gtit.client.latte.LatteCursorSettings.LOOKS;
 import static com.miaokatze.gtit.client.latte.LatteCursorSettings.current;
 import static com.miaokatze.gtit.latte.LatteCanvas.*;
 import static com.miaokatze.gtit.latte.LatteCanvas.Glyph.*;
@@ -13,6 +14,7 @@ import static com.miaokatze.gtit.latte.LatteHandbookPanel.v;
 import static com.miaokatze.miaoui.core.PixelFrame.*;
 import static com.miaokatze.miaoui.template.MiaoPageStyle.Tone.*;
 
+import java.util.BitSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -32,6 +34,7 @@ import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.miaokatze.gtit.client.latte.LatteCursor;
 import com.miaokatze.gtit.client.latte.LatteCursorKeys;
 import com.miaokatze.gtit.client.latte.LatteCursorSettings;
+import com.miaokatze.gtit.client.latte.LatteKeyLayout;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -49,7 +52,7 @@ final class LatteCursorPage {
     private final LatteCanvas panel;
     private final PagedWidget.Controller tabs = new PagedWidget.Controller();
     private int section;
-    private long bound;
+    private BitSet bound = new BitSet();
 
     LatteCursorPage(LatteHandbookPanel menu) {
         this.menu = menu;
@@ -239,20 +242,21 @@ final class LatteCursorPage {
 
     private ParentWidget<?> looks() {
         ParentWidget<?> p = section();
-        for (int i = 0; i < 6; i++) portrait(p, i);
+        for (int i = 0; i <= LOOKS; i++) portrait(p, i);
         surface(p, 2, 62, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
         for (int i = 0; i < 4; i++) accessories(p, i);
         return p;
     }
 
     private void portrait(ParentWidget<?> p, int shape) {
+        boolean follow = shape == 0;
         ButtonWidget<?> b = tap(
             p,
             "cursor-shape-" + shape,
-            1 + shape % 3 * 89,
-            1 + shape / 3 * 30,
+            follow ? 1 : 90 + (shape - 1) % 2 * 89,
+            follow ? 1 : 1 + (shape - 1) / 2 * 30,
             86,
-            28,
+            follow ? 58 : 28,
             ALWAYS,
             () -> {
                 if (current().shape != shape) current().with("shape", shape)
@@ -261,12 +265,16 @@ final class LatteCursorPage {
         b.background((ctx, x, y, w, h, t) -> {
             boolean selected = current().shape == shape;
             int ink = panel.style.button(x, y, w, h, selected ? PRIMARY : NORMAL, true, b.isHovering());
-            if (shape == 0) PAW.at(x + 6, y + 5, 18);
-            else icon(FACES, x + 3, y + 2, 24, shape - 1, 0, 5, 1);
-            text(label("shape." + shape), x + 29, y, w - 33, h - 1, ink, Alignment.Center);
-            if (selected) pixels(r -> box(r, x + 51, y + h - 5, 7, 1, ink));
+            if (follow) {
+                PAW.at(x + w / 2 - 12, y + 6, 24);
+                text(label("shape.0"), x + 3, y + 30, w - 6, 22, ink, Alignment.Center);
+            } else {
+                icon(FACES, x + 3, y + 2, 24, shape - 1, 0, LOOKS, 1);
+                text(label("shape." + shape), x + 29, y, w - 33, h - 1, ink, Alignment.Center);
+            }
+            if (selected) pixels(r -> box(r, x + (follow ? w / 2 - 3 : 51), y + h - 5, 7, 1, ink));
         })
-            .addTooltipLine(IKey.lang(KEY + (shape == 0 ? "hint.auto" : "hint.shape")));
+            .addTooltipLine(IKey.lang(KEY + (follow ? "hint.auto" : "hint.shape")));
     }
 
     private static String item(int group, int option) {
@@ -343,42 +351,98 @@ final class LatteCursorPage {
 
     private ParentWidget<?> keys() {
         ParentWidget<?> p = section();
-        surface(p, 2, 0, 164, 21, (ctx, x, y, w, h, t) -> {
-            boolean active = current().keyboard;
-            text(label(active ? "lit" : "keyboardOff"), x, y, w, h, active ? panel.style.ink : panel.style.negative);
-        });
-        panel.controls
-            .button(
+        PagedWidget<?> board = new PagedWidget<>().name("latte-cursor-key-groups")
+            .pos(0, 23)
+            .size(WIDTH_INNER, 103);
+        for (LatteKeyLayout layout : LatteKeyLayout.values()) {
+            int index = layout.ordinal();
+            choice(
                 p,
-                "cursor-reset-keys",
-                169,
+                "keys-" + layout.id,
+                67 * index,
                 0,
-                96,
-                null,
-                () -> label("reset"),
-                NORMAL,
-                ALWAYS,
-                () -> current().resetKeys()
-                    .apply())
-            .addTooltipLine(IKey.lang(KEY + "hint.reset"));
-        int[] row = { Keyboard.KEY_1, Keyboard.KEY_Q, Keyboard.KEY_A, Keyboard.KEY_Z };
-        for (int i = 0; i < row.length; i++) {
-            for (int j = 0; j < 10; j++) key(p, row[i] + j, 4 + j * 26, 26 + i * 21, 24);
+                65,
+                19,
+                () -> label("keys." + layout.id),
+                () -> board.getCurrentPageIndex() == index,
+                () -> board.setPage(index));
+            board.addPage(keyGroup(layout));
         }
-        key(p, Keyboard.KEY_LSHIFT, 4, 110, 63);
-        key(p, Keyboard.KEY_SPACE, 70, 110, 73);
-        key(p, Keyboard.KEY_RETURN, 146, 110, 50);
-        key(p, Keyboard.KEY_RSHIFT, 199, 110, 63);
-        surface(p, 2, 135, WIDTH_INNER - 4, 36, (ctx, x, y, w, h, t) -> {
+        p.child(board);
+        toggle(p, "legends", 0, 129, 103);
+        keyAction(
+            p,
+            "all",
+            107,
+            46,
+            () -> current().allKeys(true)
+                .apply());
+        keyAction(
+            p,
+            "clear",
+            156,
+            46,
+            () -> current().allKeys(false)
+                .apply());
+        keyAction(
+            p,
+            "reset",
+            205,
+            60,
+            () -> current().resetKeys()
+                .apply());
+        surface(p, 2, 153, WIDTH_INNER - 4, 19, (ctx, x, y, w, h, t) -> {
+            boolean active = current().keyboard;
             panel.style.rule(x, y, w);
-            text(label("binding"), x + 2, y + 2, w - 4, 16, panel.style.ink);
-            text(label("privacy"), x + 2, y + 18, w - 4, 16, panel.style.muted);
+            text(
+                label(active ? "lit" : "keyboardOff"),
+                x + 2,
+                y + 1,
+                w - 4,
+                h - 1,
+                active ? panel.style.muted : panel.style.negative);
         });
         return p;
     }
 
+    private void keyAction(ParentWidget<?> p, String name, int x, int w, Runnable action) {
+        panel.controls.button(p, "cursor-" + name + "-keys", x, 130, w, null, () -> label(name), NORMAL, ALWAYS, action)
+            .addTooltipLine(IKey.lang(KEY + "hint." + name));
+    }
+
+    private ParentWidget<?> keyGroup(LatteKeyLayout layout) {
+        ParentWidget<?> group = new ParentWidget<>().pos(0, 0)
+            .size(WIDTH_INNER, 103);
+        int top = (5 - layout.rowCount()) * 21 / 2;
+        for (int row = 0; row < layout.rowCount(); row++) {
+            int[] codes = layout.codes(row);
+            int span = 0;
+            for (int code : codes) span += keyWidth(layout, codes.length, code);
+            int x = (WIDTH_INNER - span + 2) / 2;
+            for (int code : codes) {
+                int width = keyWidth(layout, codes.length, code);
+                if (code != Keyboard.KEY_NONE) key(group, code, x, top + row * 21, width - 2);
+                x += width;
+            }
+        }
+        return group;
+    }
+
+    private static int keyWidth(LatteKeyLayout layout, int columns, int code) {
+        if (layout == LatteKeyLayout.PAD) return code == Keyboard.KEY_NUMPAD0 ? 96 : 48;
+        if (layout != LatteKeyLayout.MAIN) return Math.min(56, WIDTH_INNER / columns);
+        return switch (code) {
+            case Keyboard.KEY_BACK, Keyboard.KEY_LSHIFT, Keyboard.KEY_RSHIFT, Keyboard.KEY_TAB, Keyboard.KEY_RETURN -> 32;
+            case Keyboard.KEY_CAPITAL -> 36;
+            case Keyboard.KEY_LCONTROL, Keyboard.KEY_RCONTROL, Keyboard.KEY_APPS -> 28;
+            case Keyboard.KEY_LMENU, Keyboard.KEY_RMENU, Keyboard.KEY_LMETA, Keyboard.KEY_RMETA -> 26;
+            case Keyboard.KEY_SPACE -> 78;
+            default -> columns == 12 ? 20 : 18;
+        };
+    }
+
     private void key(ParentWidget<?> p, int code, int x, int y, int w) {
-        BooleanSupplier linked = () -> (bound & 1L << code) != 0;
+        BooleanSupplier linked = () -> bound.get(code);
         BooleanSupplier chosen = () -> current().responds(code, linked.getAsBoolean());
         ButtonWidget<?> b = choice(p, "key-" + code, x, y, w, 19, () -> keyName(code), chosen, () -> {
             current().toggleKey(code, linked.getAsBoolean())
@@ -387,6 +451,7 @@ final class LatteCursorPage {
         });
         b.playClickSound(false)
             .tooltipBuilder(t -> {
+                t.addLine(IKey.dynamic(() -> keyHint(code)));
                 t.addLine(IKey.lang(KEY + (chosen.getAsBoolean() ? "hint.ignore" : "hint.react")));
                 if (linked.getAsBoolean()) t.addLine(IKey.lang(KEY + "hint.bound"));
             });
@@ -394,14 +459,24 @@ final class LatteCursorPage {
 
     private static String keyName(int code) {
         return switch (code) {
+            case Keyboard.KEY_LSHIFT, Keyboard.KEY_RSHIFT -> "Shift";
+            case Keyboard.KEY_LMENU, Keyboard.KEY_RMENU -> "Alt";
+            case Keyboard.KEY_LCONTROL, Keyboard.KEY_RCONTROL -> "Ctrl";
+            case Keyboard.KEY_LMETA, Keyboard.KEY_RMETA -> "Win";
+            case Keyboard.KEY_BACK -> label("backspace");
+            case Keyboard.KEY_SPACE -> label("spacebar");
+            case Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> label("enter");
+            default -> LatteCursorKeys.label(code);
+        };
+    }
+
+    private static String keyHint(int code) {
+        return switch (code) {
             case Keyboard.KEY_LSHIFT -> label("leftShift");
             case Keyboard.KEY_RSHIFT -> label("rightShift");
-            case Keyboard.KEY_SPACE -> label("spacebar");
-            case Keyboard.KEY_RETURN -> label("enter");
-            case Keyboard.KEY_SEMICOLON -> ";";
-            case Keyboard.KEY_COMMA -> ",";
-            case Keyboard.KEY_PERIOD -> ".";
-            case Keyboard.KEY_SLASH -> "/";
+            case Keyboard.KEY_BACK -> "Backspace";
+            case Keyboard.KEY_LMENU, Keyboard.KEY_RMENU, Keyboard.KEY_LCONTROL, Keyboard.KEY_RCONTROL, Keyboard.KEY_LMETA, Keyboard.KEY_RMETA -> LatteCursorKeys
+                .label(code);
             default -> GameSettings.getKeyDisplayString(code);
         };
     }

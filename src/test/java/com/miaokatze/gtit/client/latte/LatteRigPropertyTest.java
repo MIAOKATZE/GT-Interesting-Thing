@@ -29,7 +29,7 @@ class LatteRigPropertyTest {
         assumeTrue(root.isDirectory(), "Optional private runtime pack");
         assertArrayEquals(
             new String[] { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion", "paw_soldier",
-                "paw_block", "paw_soft", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" },
+                "paw_block", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" },
             LatteRig.NAMES);
         assertEquals(LatteRig.NAMES.length, root.listFiles((dir, file) -> file.endsWith(".ltv")).length);
         for (int i = 0; i < LatteRig.NAMES.length; i++) {

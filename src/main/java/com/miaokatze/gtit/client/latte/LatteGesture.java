@@ -16,7 +16,7 @@ final class LatteGesture {
     private static final float REBOUND = 3F / 7;
 
     private long start, lift, impact;
-    private int active, queued, owner;
+    private int active, queued, owner, legend;
     private boolean reverse, sustained;
     private boolean heard;
     private boolean alternate;
@@ -24,7 +24,7 @@ final class LatteGesture {
     float phase;
 
     void reset() {
-        active = queued = owner = 0;
+        active = queued = owner = legend = 0;
         reverse = false;
         heard = false;
         phase = 0;
@@ -84,8 +84,14 @@ final class LatteGesture {
         return holding() && active == row;
     }
 
+    int legend() {
+        return legend;
+    }
+
     boolean hold(int row, long now) {
-        return special(row) && down(row, row, now);
+        if (!special(row) || !down(row, row, now)) return false;
+        legend = 0;
+        return true;
     }
 
     // Positive tokens are physical LWJGL positions, negative tokens are mouse buttons.
@@ -102,6 +108,9 @@ final class LatteGesture {
         owner = token;
         reverse = false;
         play(row, approach ? start : now, false);
+        // A quick tap may already be up by the first draw. Retain only the print
+        // on this one cap until it leaves the screen or another pose replaces it.
+        if (token > 0 && keyboard(row)) legend = token;
         return true;
     }
 
@@ -136,6 +145,13 @@ final class LatteGesture {
         return active == ROLL && reverse ? 1 - phase : phase;
     }
 
+    void previewKey(int code, long now) {
+        int row = LatteCursorKeys.gesture(code);
+        if (row == 0) key(now, true);
+        else begin(row, now, true);
+        legend = code;
+    }
+
     void key(long now, boolean preview) {
         if (holding()) return;
         alternate = !alternate;
@@ -159,6 +175,7 @@ final class LatteGesture {
 
     private void play(int row, long now, boolean preview) {
         active = row;
+        legend = 0;
         start = now;
         lift = now + (preview ? 141_000_000L : 89_000_000L);
         queued = 0;

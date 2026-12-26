@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.BufferUtils;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLContext;
@@ -34,9 +35,12 @@ final class LatteCursorCanvas {
     private static final LatteLayer ACTOR = new LatteLayer(SIZE);
     private static final LatteModels.Slot CURSOR = new LatteModels.Slot();
     private static final LatteModels.Slot PORTRAIT = new LatteModels.Slot();
+    private static final LatteKeyLegend.Bounds PRINT = new LatteKeyLegend.Bounds();
     private static final float[] PIN = new float[2];
     private static LatteProjection[] projections;
     private static ShaderProgram shader;
+    private static int printRegion;
+    private static boolean filtering;
     private static boolean unavailable, noShaders, outlined;
     private static int renderedToy, visibleToy;
     private static long lastRender = -1;
@@ -54,7 +58,7 @@ final class LatteCursorCanvas {
         if (shader != null && shader.getProgram() != 0) shader.close();
         projections = null;
         shader = null;
-        unavailable = noShaders = outlined = false;
+        unavailable = noShaders = outlined = filtering = false;
         renderedToy = visibleToy = 0;
         lastRender = -1;
         lastPose = null;
@@ -105,6 +109,24 @@ final class LatteCursorCanvas {
 
     static boolean draw(int look, int row, double phase, boolean flip, float yaw, float pitch, double centerX,
         double centerY, double side, boolean portrait, long now, float heading) {
+        return draw(
+            look,
+            row,
+            phase,
+            flip,
+            yaw,
+            pitch,
+            centerX,
+            centerY,
+            side,
+            portrait,
+            now,
+            heading,
+            LatteCursor.gesture());
+    }
+
+    static boolean draw(int look, int row, double phase, boolean flip, float yaw, float pitch, double centerX,
+        double centerY, double side, boolean portrait, long now, float heading, LatteGesture gesture) {
         if (!portrait) {
             outlined = false;
             renderedToy = visibleToy = 0;
@@ -115,11 +137,18 @@ final class LatteCursorCanvas {
         LatteProjection.Lens lens = portrait ? LatteProjection.PORTRAIT : projection.views[row];
         LatteModels.Slot slot = portrait ? PORTRAIT : CURSOR;
         LatteCursorSettings options = LatteCursorSettings.current();
-        boolean contact = LatteGesture.paw(row) || LatteGesture.keyboard(row) || row == LatteGesture.ROLL;
+        boolean keyboard = LatteGesture.keyboard(row);
+        int code = keyboard && row == gesture.row() ? gesture.legend() : 0;
+        // Return, Space, Shift and Backspace retain their structural marks.
+        if (!options.legends && code != Keyboard.KEY_BACK) code = 0;
+        boolean printed = !portrait && code != 0;
+        boolean contact = LatteGesture.paw(row) || keyboard || row == LatteGesture.ROLL;
         boolean offscreen = ACTOR.available() && OpenGlHelper.isFramebufferEnabled();
         long period = contact ? 8_000_000L : row == 0 || row == 15 ? 33_000_000L : 16_000_000L;
         // A move across the screen only changes the final placement. Reuse the last film cell between pose changes.
-        boolean cached = offscreen && ACTOR.ready()
+        // Consecutive keys can share every pose parameter while their printed face changes.
+        boolean cached = !keyboard && offscreen
+            && ACTOR.ready()
             && model == lastModel
             && lastRow == row
             && now >= lastRender
@@ -133,7 +162,14 @@ final class LatteCursorCanvas {
         if (!cached) {
             lastRender = -1;
             lastPose = null;
-            if (offscreen) offscreen = ACTOR.render(slot, lens, portrait ? LatteGesture.cutoff(row, t, SIZE) : 0, 0);
+            if (offscreen) {
+                slot.legend(code, printed ? PRINT.reset() : null);
+                try {
+                    offscreen = ACTOR.render(slot, lens, portrait ? LatteGesture.cutoff(row, t, SIZE) : 0, 0);
+                } finally {
+                    slot.legend(0);
+                }
+            }
             if (offscreen) {
                 lastRender = now;
                 lastModel = model;
@@ -159,7 +195,7 @@ final class LatteCursorCanvas {
             GL11.glColor4f(1, 1, 1, 1);
             SceneViewport direct = offscreen ? null : directViewport();
             if (!offscreen && direct == null) return false;
-            if (flip && offscreen) {
+            if (flip && offscreen && !keyboard) {
                 GL11.glTranslatef(128, 0, 0);
                 GL11.glScalef(-1, 1, 1);
             }
@@ -167,7 +203,6 @@ final class LatteCursorCanvas {
             if (!portrait && !back) decorate(options, projection, pose, look, row, 3);
             // The cursor's paws and cap share a depth buffer. Only the world portrait
             // needs a separate key and a mask in front of its lower body.
-            LatteGesture gesture = LatteCursor.gesture();
             boolean impact = gesture.showImpact(now);
             LatteToy toy = portrait ? null : LatteCursor.toy();
             if (toy != null) {
@@ -180,15 +215,23 @@ final class LatteCursorCanvas {
                 toy.contact(row, phase, projection, pose);
             }
             float accent = LatteGesture.paw(row) && impact ? gesture.accent(now) : t;
-            LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, false, portrait, impact, toy);
-            if (offscreen) present(!portrait);
-            else if (!LatteModels
-                .project(slot, lens, direct, portrait ? LatteGesture.cutoff(row, t, direct.height) : 0)) return false;
+            LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, false, portrait, impact, toy, code);
+            if (offscreen) present(!portrait, printed && PRINT.left < PRINT.right);
+            else {
+                slot.legend(code);
+                try {
+                    if (!LatteModels
+                        .project(slot, lens, direct, portrait ? LatteGesture.cutoff(row, t, direct.height) : 0))
+                        return false;
+                } finally {
+                    slot.legend(0);
+                }
+            }
             if (!portrait) {
                 if (back) decorate(options, projection, pose, look, row, 3);
                 for (int i = back ? 1 : 2; i >= 0; i--) decorate(options, projection, pose, look, row, i);
             }
-            LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, true, portrait, impact, toy);
+            LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, true, portrait, impact, toy, code);
             if (toy != null && toy.step(options.reducedMotion ? 0 : options.toy, LatteCursor.held(), now)) {
                 if (offscreen && LatteToyCanvas.render(toy, flip, options.glow, now)) {
                     renderedToy = visibleToy = options.toy;
@@ -200,7 +243,7 @@ final class LatteCursorCanvas {
         }
     }
 
-    private static boolean shader() {
+    private static boolean shader(boolean printed) {
         if (noShaders || !UiClock.shadersEnabled() || !GLContext.getCapabilities().OpenGL20) return false;
         try {
             if (shader == null) {
@@ -211,7 +254,11 @@ final class LatteCursorCanvas {
                 }
                 shader.use();
                 GL20.glUniform1i(shader.getUniformLocation("silhouette"), 0);
+                printRegion = shader.getUniformLocation("printRegion");
             } else shader.use();
+            if (printed) GL20.glUniform4f(printRegion, PRINT.left, PRINT.bottom, PRINT.right, PRINT.top);
+            else if (filtering) GL20.glUniform4f(printRegion, 0, 0, 0, 0);
+            filtering = printed;
             return true;
         } catch (RuntimeException badShader) {
             noShaders = true;
@@ -221,11 +268,11 @@ final class LatteCursorCanvas {
         }
     }
 
-    private static void present(boolean outline) {
+    private static void present(boolean outline, boolean printed) {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         ACTOR.bind();
         GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        boolean ink = outline && shader();
+        boolean ink = outline && shader(printed);
         if (outline) outlined = ink;
         try {
             if (outline && !ink) {

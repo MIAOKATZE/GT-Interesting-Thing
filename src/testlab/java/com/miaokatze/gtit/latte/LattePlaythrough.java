@@ -1612,14 +1612,6 @@ public final class LattePlaythrough implements ProbeScenario {
                 case 120 -> shoot("book-cursor-block");
                 case 121 -> shoot(
                     "book-cursor-block-hit",
-                    "cursor-shape-5",
-                    "cursor-accessory-0-0",
-                    "cursor-accessory-1-0",
-                    "cursor-accessory-2-0",
-                    "cursor-accessory-3-0");
-                case 122 -> shoot("book-cursor-sketch");
-                case 123 -> shoot(
-                    "book-cursor-sketch-hit",
                     "cursor-shape-0",
                     "cursor-accessory-0-2",
                     "cursor-accessory-1-1",
@@ -1634,8 +1626,23 @@ public final class LattePlaythrough implements ProbeScenario {
                     "cursor-accessory-2-0",
                     "cursor-accessory-3-0",
                     "cursor-keys");
-                case 124 -> shoot("book-cursor-keys", "cursor-key-17");
+                case 122 -> shoot("book-cursor-keys", "cursor-clear-keys");
+                // Exercise each key group through real controls, including the shared wide key.
+                case 123 -> shoot("book-cursor-key-14-hit");
+                case 124 -> shoot("book-cursor-key-54-hit", "cursor-keys-fn");
                 case 125 -> {
+                    shoot("book-cursor-key-64-hit", "cursor-keys-pad");
+                    step = 133;
+                }
+                case 133 -> shoot("book-cursor-key-79-hit", "cursor-keys-extra");
+                case 134 -> shoot("book-cursor-key-112-hit", "cursor-keys-main", "cursor-legends", "cursor-clear-keys");
+                case 135 -> shoot(
+                    "book-cursor-key-33-hit",
+                    "cursor-legends",
+                    "cursor-all-keys",
+                    "cursor-reset-keys",
+                    "cursor-key-17");
+                case 136 -> {
                     shoot(
                         "book-cursor-bound",
                         "cursor-reset-keys",

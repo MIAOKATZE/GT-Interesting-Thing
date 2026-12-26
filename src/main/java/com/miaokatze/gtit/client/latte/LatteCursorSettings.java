@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.BitSet;
 import java.util.Properties;
 
 import org.lwjgl.input.Keyboard;
@@ -21,12 +22,14 @@ import cpw.mods.fml.common.Loader;
 /** Local preferences. Only a click in the handbook can change or publish a snapshot. */
 public final class LatteCursorSettings {
 
+    public static final int LOOKS = 4;
     public final boolean enabled, mui, gui, hud, mountedOnly, mirror, keyboard, mouse, reducedMotion;
-    public final boolean glow, rescueSounds, cursorSounds;
+    public final boolean glow, rescueSounds, cursorSounds, legends;
     public final int shape, size, intensity, toy, accessories;
 
     private final Properties options = new Properties();
-    private final long allow, ignore;
+    private final BitSet allow = new BitSet(Keyboard.KEYBOARD_SIZE);
+    private final BitSet ignore = new BitSet(Keyboard.KEYBOARD_SIZE);
 
     LatteCursorSettings(Properties source) {
         enabled = flag(source, "enabled", true);
@@ -36,29 +39,27 @@ public final class LatteCursorSettings {
         mountedOnly = flag(source, "mountedOnly", false);
         mirror = flag(source, "mirror", true);
         keyboard = flag(source, "keyboard", true);
+        legends = flag(source, "legends", true);
         mouse = flag(source, "mouse", true);
         reducedMotion = flag(source, "reducedMotion", false);
         glow = flag(source, "glow", true);
         rescueSounds = flag(source, "rescueSounds", true);
         cursorSounds = flag(source, "cursorSounds", true);
-        shape = number(source, "shape", 0, 5, 1, 0);
+        shape = number(source, "shape", 0, LOOKS, 1, 0);
         size = number(source, "size", 75, 150, 25, 100);
         toy = number(source, "toy", 0, 5, 1, 0);
         intensity = number(source, "intensity", 1, 3, 1, 2);
         accessories = number(source, "accessories", 0, 255, 1, 0);
 
-        long yes = 0, no = 0;
-        for (int code = Keyboard.KEY_1; code <= Keyboard.KEY_SPACE; code++) {
+        for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
             if (!supported(code)) continue;
             String name = "key." + code;
             String choice = source.getProperty(name);
-            if ("true".equalsIgnoreCase(choice)) yes |= 1L << code;
-            else if ("false".equalsIgnoreCase(choice)) no |= 1L << code;
+            if ("true".equalsIgnoreCase(choice)) allow.set(code);
+            else if ("false".equalsIgnoreCase(choice)) ignore.set(code);
             else continue;
             options.setProperty(name, choice);
         }
-        allow = yes;
-        ignore = no;
     }
 
     public static LatteCursorSettings current() {
@@ -89,15 +90,9 @@ public final class LatteCursorSettings {
         return with("accessories", (accessories & ~(3 << shift)) | choice << shift);
     }
 
-    // All four rows and the bottom keys fit the same LWJGL 2 key-position mask.
     static boolean supported(int key) {
-        return key >= Keyboard.KEY_1 && key <= Keyboard.KEY_0 || key >= Keyboard.KEY_Q && key <= Keyboard.KEY_P
-            || key >= Keyboard.KEY_A && key <= Keyboard.KEY_SEMICOLON
-            || key >= Keyboard.KEY_Z && key <= Keyboard.KEY_SLASH
-            || key == Keyboard.KEY_RETURN
-            || key == Keyboard.KEY_LSHIFT
-            || key == Keyboard.KEY_RSHIFT
-            || key == Keyboard.KEY_SPACE;
+        return !LatteKeyLayout.label(key)
+            .isEmpty();
     }
 
     public boolean accepts(int keyCode, boolean typing, boolean actionBound) {
@@ -107,9 +102,7 @@ public final class LatteCursorSettings {
     /** The keycap shows the chosen response even when the master switch is off. */
     public boolean responds(int keyCode, boolean actionBound) {
         if (!supported(keyCode)) return false;
-        long bit = 1L << keyCode;
-        if ((allow & bit) != 0) return true;
-        return (ignore & bit) == 0 && automatic(keyCode, actionBound);
+        return allow.get(keyCode) || !ignore.get(keyCode) && automatic(keyCode, actionBound);
     }
 
     private static boolean automatic(int keyCode, boolean actionBound) {
@@ -127,6 +120,14 @@ public final class LatteCursorSettings {
         boolean desired = !responds(keyCode, actionBound);
         if (desired == automatic(keyCode, actionBound)) next.remove(name);
         else next.setProperty(name, Boolean.toString(desired));
+        return new LatteCursorSettings(next);
+    }
+
+    public LatteCursorSettings allKeys(boolean enabled) {
+        Properties next = copy();
+        for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
+            if (supported(code)) next.setProperty("key." + code, Boolean.toString(enabled));
+        }
         return new LatteCursorSettings(next);
     }
 

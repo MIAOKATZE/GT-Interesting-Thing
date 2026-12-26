@@ -176,6 +176,17 @@ final class LatteModels {
         private boolean submitted;
         private int crop;
         private int material;
+        private int legend;
+        private LatteKeyLegend.Bounds print;
+
+        void legend(int code) {
+            legend(code, null);
+        }
+
+        void legend(int code, LatteKeyLegend.Bounds bounds) {
+            legend = code;
+            print = bounds;
+        }
 
         Slot() {
             this(false);
@@ -356,17 +367,7 @@ final class LatteModels {
                         }
                     }
                 }
-                geometry(
-                    tess,
-                    motion.transforms,
-                    i * 12,
-                    bone.mesh,
-                    light,
-                    lens,
-                    style == LatteRig.FLAT_CAT,
-                    toy,
-                    bone.film);
-                vertices += bone.mesh.length / LatteRig.FACE * 4;
+                vertices += geometry(tess, motion.transforms, i * 12, bone, light, lens, toy, legend, print);
             }
             if (vertices == 0) return;
             if (frame != null && batches[pass] == null) {
@@ -380,25 +381,30 @@ final class LatteModels {
         }
     }
 
-    private static void geometry(Tessellator tess, float[] m, int o, float[] mesh, float light,
-        LatteProjection.Lens lens, boolean flat, boolean toy, boolean film) {
+    private static int geometry(Tessellator tess, float[] m, int o, LatteRig.Bone bone, float light,
+        LatteProjection.Lens lens, boolean toy, int legend, LatteKeyLegend.Bounds print) {
+        float[] mesh = bone.mesh;
+        boolean film = bone.film;
+        LatteRig.KeyTop top = bone.keyTop;
+        boolean wide = bone.modifier == LatteRig.Bone.WIDE;
+        float[] mark = legend == 0 || top == null ? null : LatteKeyLegend.get(legend, wide);
+        int end = mark == null ? mesh.length : top.emblem;
         float a = m[o], b = m[o + 1], c = m[o + 2], tx = m[o + 3];
         float d = m[o + 4], e = m[o + 5], f = m[o + 6], ty = m[o + 7];
         float g = m[o + 8], h = m[o + 9], i = m[o + 10], tz = m[o + 11];
-        for (int j = 0; j < mesh.length; j += LatteRig.FACE) {
+        for (int j = 0; j < end; j += LatteRig.FACE) {
             float nx = mesh[j], ny = mesh[j + 1], nz = mesh[j + 2];
             if (toy) {
                 if (!film) normal(tess, a * nx + b * ny + c * nz, d * nx + e * ny + f * nz, g * nx + h * ny + i * nz);
             } else {
-                float l = flat ? 1F
-                    : lens != null
-                        ? lens.light(a * nx + b * ny + c * nz, d * nx + e * ny + f * nz, g * nx + h * ny + i * nz)
-                        : light * Math.min(
-                            1.14F,
-                            Math.max(
-                                .46F,
-                                .83F + .18F * (d * nx + e * ny + f * nz)
-                                    + .09F * ((g - a) * nx + (h - b) * ny + (i - c) * nz)));
+                float l = lens != null
+                    ? lens.light(a * nx + b * ny + c * nz, d * nx + e * ny + f * nz, g * nx + h * ny + i * nz)
+                    : light * Math.min(
+                        1.14F,
+                        Math.max(
+                            .46F,
+                            .83F + .18F * (d * nx + e * ny + f * nz)
+                                + .09F * ((g - a) * nx + (h - b) * ny + (i - c) * nz)));
                 int gray = Math.min(255, (int) (l * 255));
                 tess.setColorOpaque(gray, gray, gray);
             }
@@ -423,6 +429,31 @@ final class LatteModels {
                     mesh[k + 4]);
             }
         }
+        int vertices = end / LatteRig.FACE * 4;
+        if (mark == null) return vertices;
+        // Replace the relief instead of layering over it. Reuse the cap's pose, swatch and
+        // depth pass so the paws naturally pass in front of the print as the key travels.
+        tess.setColorOpaque(212, 212, 212);
+        float yaw = lens == null ? 0 : lens.yaw * .008F;
+        for (int j = 0; j < mark.length; j += 4) {
+            for (int p = 0; p < 4; p++) {
+                float x = (wide ? .54F : .9F) * mark[j + (p >= 2 ? 2 : 0)];
+                float v = mark[j + (p == 1 || p == 2 ? 3 : 1)];
+                // Set the print ahead of the paws. Correct the foreshortened outer
+                // letters on the concave keys. The wide symbol rests on a flat plane.
+                float z = wide ? .47F * v + .5F : .5F * v + .35F;
+                if (!wide) z = Math.min(.98F, z + .16F * LatteRig.KeyTop.curve(x, z) + yaw * x);
+                float y = top.height(x, z);
+                x *= top.width;
+                z *= top.depth;
+                float vx = a * x + b * y + c * z + tx;
+                float vy = d * x + e * y + f * z + ty;
+                float vz = g * x + h * y + i * z + tz;
+                if (print != null) print.include(lens, vx, vy, vz);
+                tess.addVertexWithUV(vx, vy, vz, top.u, top.v);
+            }
+        }
+        return vertices + mark.length;
     }
 
     private static int channel(float coordinate) {

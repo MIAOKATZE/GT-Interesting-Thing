@@ -7,7 +7,6 @@ assets/gtit/latte/paw.pads
 assets/gtit/latte/paw_block.ltv
 assets/gtit/latte/paw_companion.ltv
 assets/gtit/latte/paw_kitten.ltv
-assets/gtit/latte/paw_soft.ltv
 assets/gtit/latte/paw_soldier.ltv
 assets/gtit/latte/soldier.ltv
 assets/gtit/latte/toy_bubble.ltv

@@ -147,7 +147,7 @@ public final class LatteCursorProbe {
             GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
             long now = System.nanoTime();
             var gesture = new LatteGesture();
-            gesture.key(now - 75_000_000L, false);
+            gesture.down(Keyboard.KEY_F10, 0, now - 75_000_000L);
             int row = gesture.sample(now);
             if (row != gesture.row() || gesture.phase != LatteGesture.CONTACT || gesture.sample(now) != 0)
                 throw new AssertionError("The two projections did not share one contact");
@@ -193,17 +193,21 @@ public final class LatteCursorProbe {
         }
     }
 
-    /** Four opt-in keys, each sampled once for the pointer and the portrait. Never enable a host key binding. */
+    /**
+     * The modeled key variants, each sampled once for the pointer and the portrait. Never enable a host key binding.
+     */
     private static String specialPairs(Minecraft mc, int w, int h, int look, int appearance, long now) {
-        int[] keys = { Keyboard.KEY_RETURN, Keyboard.KEY_SPACE, Keyboard.KEY_LSHIFT, Keyboard.KEY_RSHIFT };
+        int[] keys = { Keyboard.KEY_RETURN, Keyboard.KEY_SPACE, Keyboard.KEY_LSHIFT, Keyboard.KEY_RSHIFT,
+            Keyboard.KEY_BACK };
         double cell = w / (2D * keys.length);
         double side = Math.min(cell - 2, h * .22);
         StringBuilder pixels = new StringBuilder(" pairedPixels=");
         for (int i = 0; i < keys.length; i++) {
-            int key = keys[i], row = LatteGesture.ENTER + i;
+            int key = keys[i], row = i == 4 ? LatteGesture.SHIFT_RIGHT : LatteGesture.ENTER + i;
             var pose = new LatteGesture();
             if (!pose.down(key, LatteCursorKeys.gesture(key), now - 75_000_000L) || pose.sample(now) != row
-                || pose.phase != LatteGesture.CONTACT) throw new AssertionError("No contact for key " + key);
+                || pose.phase != LatteGesture.CONTACT
+                || pose.legend() != key) throw new AssertionError("No contact for key " + key);
             double x = (2 * i + .5) * cell, y = side * .5 + 2;
             int cursor = ink(mc, w, h, look, pose, x, y, side, false, now);
             if (pose.sample(now) != 0 || pose.row() != row || pose.phase != LatteGesture.CONTACT)
@@ -229,7 +233,8 @@ public final class LatteCursorProbe {
         ByteBuffer before = BufferUtils.createByteBuffer(width * height * 4);
         ByteBuffer after = BufferUtils.createByteBuffer(before.capacity());
         GL11.glReadPixels(left, bottom, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, before);
-        if (!LatteCursorCanvas.draw(look, pose.row(), pose.phase, false, 0, 0, x, y, side, mirror, now))
+        if (!LatteCursorCanvas
+            .draw(look, pose.row(), pose.phase, false, 0, 0, x, y, side, mirror, now, Float.NaN, pose))
             throw new AssertionError("Could not render cursor, portrait=" + mirror);
         GL11.glReadPixels(left, bottom, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, after);
         int changed = 0;
@@ -316,6 +321,13 @@ public final class LatteCursorProbe {
             if (LatteCursorSettings.current()
                 .accessory(group) != choice) throw new AssertionError("Missed " + id);
         }
+        if ("cursor-clear-keys".equals(id) || "cursor-all-keys".equals(id)) {
+            boolean selected = "cursor-all-keys".equals(id);
+            for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
+                if (LatteCursorSettings.supported(code) && LatteCursorKeys.accepts(code, false) != selected)
+                    throw new AssertionError("Key " + code + " missed " + id);
+            }
+        }
         if ("cursor-reset-keys".equals(id) && LatteCursorKeys.accepts(Keyboard.KEY_W, false))
             throw new AssertionError("W remained opted in after reset");
     }
@@ -351,10 +363,10 @@ public final class LatteCursorProbe {
             case "regular" -> 2;
             case "looks", "soldier" -> 3;
             case "block" -> 4;
-            case "sketch" -> 5;
             default -> 0;
         };
-        boolean keys = "keys".equals(frame) || "bound".equals(frame);
+        int key = model.startsWith("key-") ? Integer.parseInt(model.substring(4)) : 0;
+        boolean keys = key != 0 || "keys".equals(frame) || "bound".equals(frame);
         int expectedPage = keys ? 2 : shape == 0 ? 0 : 1;
         int expectedAccessories = switch (shape) {
             case 3 -> 1; // bow
@@ -394,7 +406,14 @@ public final class LatteCursorProbe {
             || settings.enabled == "off".equals(frame)
             || LatteCursorKeys.accepts(Keyboard.KEY_W, false) != "bound".equals(frame)
             || LatteCursorKeys.accepts(Keyboard.KEY_W, true)) throw new AssertionError(sample);
-        if ((strike || "keytap".equals(frame)) && action != 11 && action != 12)
+        if (key != 0) {
+            int row = LatteCursorKeys.gesture(key);
+            if (LatteCursor.gesture()
+                .legend() != key || !LatteCursorKeys.accepts(key, false)
+                || LatteCursorKeys.accepts(key, true)
+                || (row == 0 ? action != LatteGesture.KEY && action != LatteGesture.OTHER : action != row)
+                || settings.legends != (key != Keyboard.KEY_F)) throw new AssertionError("Key mismatch on " + sample);
+        } else if ((strike || "keytap".equals(frame)) && action != 11 && action != 12)
             throw new AssertionError("Missing paw stroke on " + sample);
         if (shape != 0 && !strike && action >= 9 && action <= 13)
             throw new AssertionError("Expected resting paws on " + sample);
