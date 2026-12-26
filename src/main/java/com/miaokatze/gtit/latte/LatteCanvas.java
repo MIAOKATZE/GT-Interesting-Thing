@@ -43,6 +43,7 @@ final class LatteCanvas extends ModularPanel {
     private static final ResourceLocation LAKE = new ResourceLocation("gtit", "textures/latte/lakeside.png");
     private static final ResourceLocation ART = new ResourceLocation("gtit", "textures/latte/symbols.png");
 
+    private static final ResourceLocation WARD = new ResourceLocation("gtit", "textures/latte/ward.png");
     private static final ResourceLocation COURT = new ResourceLocation("gtit", "textures/latte/court_badge.png");
 
     static void court(int x, int y) {
@@ -95,6 +96,11 @@ final class LatteCanvas extends ModularPanel {
         }
 
         void at(int x, int y, int n) {
+            if (this == TOTEM) {
+                GL11.glColor4f(1, 1, 1, 1);
+                GuiDraw.drawTexture(WARD, x, y, x + n, y + n, 0F, 0F, 1F, 1F, true);
+                return;
+            }
             if (this == CHAT) {
                 pixels(b -> {
                     int outline = 0xFF4C2A35;

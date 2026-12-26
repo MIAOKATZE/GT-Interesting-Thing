@@ -18,7 +18,10 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.IEntityOwnable;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
+import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.passive.EntityHorse;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.entity.projectile.EntityFireball;
@@ -189,12 +192,21 @@ public final class LatteWeapons {
     }
 
     static boolean hostile(LatteSession s, EntityLivingBase mob) {
-        if (!(mob instanceof IMob) || mob instanceof EntityPlayer
+        // A neutral mob is eligible only while it is the actual assailant being answered.
+        return (mob instanceof IMob || s.retaliating(mob)) && opponent(s, mob);
+    }
+
+    static boolean opponent(LatteSession s, EntityLivingBase mob) {
+        if (mob == null || mob instanceof EntityPlayer
             || mob instanceof LatteActor
             || !mob.isEntityAlive()
+            || s.body == null
             || mob.worldObj != s.body.worldObj
             || s.owner.isOnSameTeam(mob)
-            || s.body.isOnSameTeam(mob)) return false;
+            || s.body.isOnSameTeam(mob)
+            || mob instanceof EntityTameable animal && animal.isTamed()
+            || mob instanceof EntityHorse horse && horse.isTame()
+            || mob instanceof EntityIronGolem golem && golem.isPlayerCreated()) return false;
         if (mob instanceof IEntityOwnable pet) {
             String owner = pet.func_152113_b();
             if (owner != null && !owner.isEmpty() || pet.getOwner() != null) return false;
@@ -216,11 +228,16 @@ public final class LatteWeapons {
         if (!source.isProjectile()) return false;
         Entity shot = source.getSourceOfDamage();
         if (attacker != null && attacker != shot) return false;
-        if (shot instanceof EntityArrow arrow) attacker = arrow.shootingEntity;
-        else if (shot instanceof EntityFireball fireball) attacker = fireball.shootingEntity;
-        else if (shot instanceof EntityThrowable thrown) attacker = thrown.getThrower();
-        else if (shot instanceof IThrowableEntity thrown) attacker = thrown.getThrower();
+        attacker = shooter(shot);
         return attacker instanceof EntityPlayer && attacker != owner;
+    }
+
+    static Entity shooter(Entity shot) {
+        if (shot instanceof EntityArrow arrow) return arrow.shootingEntity;
+        if (shot instanceof EntityFireball fireball) return fireball.shootingEntity;
+        if (shot instanceof EntityThrowable thrown) return thrown.getThrower();
+        if (shot instanceof IThrowableEntity thrown) return thrown.getThrower();
+        return null;
     }
 
     /** LatteActor handles incoming hits itself, outside Forge's ordinary LivingAttackEvent path. */
@@ -541,7 +558,7 @@ public final class LatteWeapons {
                 if (committed == Fire.DRAW) return committed;
             } else if (k.gun()) LatteGuns.sound(s.body, k);
             else s.body.worldObj.playSoundAtEntity(s.body, "random.bow", 1, 1);
-            if (!duet && s.body.pose() != LattePose.RESCUE) s.act(LattePose.ATTACK, 9, Cue.SYNC);
+            if (!duet && !s.handingTotem(time)) s.act(LattePose.ATTACK, 9, Cue.SYNC);
             return Fire.RELEASE;
         } catch (Throwable error) {
             failed(s, k, time, error);

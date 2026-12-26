@@ -43,8 +43,96 @@ public final class LatteTransferProbe {
             .stream()
             .filter(t -> GTInterestingThing.MODID.equals(t.getModId()))
             .findFirst()
-            .orElseThrow(() -> new AssertionError("No companion lease before the move"));
+            .orElseThrow(() -> new IllegalStateException("No companion lease before the move. " + trace()));
         previous = s.body;
+        checkBoundary();
+    }
+
+    private String trace() {
+        LatteActor a = s.body;
+        StringBuilder ticketPositions = new StringBuilder();
+        for (var entry : world.getPersistentChunks()
+            .entries()) {
+            if (GTInterestingThing.MODID.equals(
+                entry.getValue()
+                    .getModId())) {
+                ticketPositions.append(entry.getKey())
+                    .append(" -> ")
+                    .append(
+                        entry.getValue()
+                            .getChunkList());
+            }
+        }
+        return "tick=" + s.now()
+            + " phase="
+            + (s.now() & 3)
+            + " actor="
+            + a.getEntityId()
+            + " pos="
+            + a.posX
+            + ","
+            + a.posY
+            + ","
+            + a.posZ
+            + " physical="
+            + location()
+            + " registered="
+            + a.addedToChunk
+            + ":"
+            + a.chunkCoordX
+            + ","
+            + a.chunkCoordZ
+            + " tickets="
+            + ticketPositions;
+    }
+
+    /** Cross two chunk edges between consecutive manager updates. Only vanilla runs the chunk handoff. */
+    private void checkBoundary() {
+        long start = s.now();
+        ChunkCoordIntPair home = location();
+        double x = previous.posX, y = previous.posY, z = previous.posZ;
+        int minX = home.chunkXPos << 4, minZ = home.chunkZPos << 4;
+        for (int side = 0; side < 4; side++) {
+            double destX = side == 0 ? minX - .5 : side == 1 ? minX + 16.5 : x;
+            double destZ = side == 2 ? minZ - .5 : side == 3 ? minZ + 16.5 : z;
+            if (!world.blockExists(
+                MathHelper.floor_double(destX),
+                MathHelper.floor_double(y),
+                MathHelper.floor_double(destZ))) continue;
+            var box = previous.boundingBox.getOffsetBoundingBox(destX - x, 0, destZ - z);
+            if (world.isAnyLiquid(box) || !world.getCollidingBoundingBoxes(previous, box)
+                .isEmpty()) continue;
+            String there;
+            boolean moved;
+            ChunkCoordIntPair next;
+            try {
+                previous.setPosition(destX, y, destZ);
+                world.updateEntityWithOptionalForce(previous, false);
+                next = location();
+                there = trace();
+                moved = !next.equals(home) && registered(next)
+                    && leased()
+                    && !world.getPersistentChunks()
+                        .containsEntry(home, lease);
+            } finally {
+                previous.setPosition(x, y, z);
+                world.updateEntityWithOptionalForce(previous, false);
+            }
+            boolean returned = s.now() == start && registered(home)
+                && leased()
+                && !world.getPersistentChunks()
+                    .containsEntry(next, lease);
+            c.check("bank-chunk-handoff", moved && returned, there + " | returned " + trace());
+            if (!returned) throw new IllegalStateException("Lease did not return to the original chunk. " + trace());
+            return;
+        }
+        throw new IllegalStateException("No loaded clear neighbor for the boundary probe. " + trace());
+    }
+
+    private boolean registered(ChunkCoordIntPair chunk) {
+        return s.body == previous && previous.addedToChunk
+            && previous.chunkCoordX == chunk.chunkXPos
+            && previous.chunkCoordZ == chunk.chunkZPos;
     }
 
     private ChunkCoordIntPair location() {

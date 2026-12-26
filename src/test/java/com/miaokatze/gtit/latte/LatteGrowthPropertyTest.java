@@ -78,8 +78,8 @@ class LatteGrowthPropertyTest {
     void guardExtendsProtectionForEveryStage(@ForAll @IntRange(min = 0, max = 100) int guard) {
         LatteGrowth g = new LatteGrowth();
         g.guard = guard;
-        assertEquals(60 + guard / 5, g.protectionTicks());
-        assertTrue(g.protectionTicks() >= 60 && g.protectionTicks() <= 80);
+        assertEquals(200 + guard / 5, g.protectionTicks());
+        assertTrue(g.protectionTicks() >= 200 && g.protectionTicks() <= 220);
     }
 
     private static final int HOUR = 60 * 60 * 4;

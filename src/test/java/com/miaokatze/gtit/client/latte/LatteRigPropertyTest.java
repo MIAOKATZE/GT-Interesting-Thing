@@ -27,7 +27,10 @@ class LatteRigPropertyTest {
     void everyDistributedRigDecodesAndCanBeSampledWithoutOpenGl() throws IOException {
         File root = new File("plan/latte/runtime/assets/gtit/latte");
         assumeTrue(root.isDirectory(), "Optional private runtime pack");
-        assertArrayEquals(new String[] { "kitten", "companion", "soldier", "maodie" }, LatteRig.NAMES);
+        assertArrayEquals(
+            new String[] { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion", "paw_soldier",
+                "paw_block", "paw_soft" },
+            LatteRig.NAMES);
         assertEquals(LatteRig.NAMES.length, root.listFiles((dir, file) -> file.endsWith(".ltv")).length);
         for (int i = 0; i < LatteRig.NAMES.length; i++) {
             String name = LatteRig.NAMES[i];
@@ -39,12 +42,12 @@ class LatteRigPropertyTest {
             for (LattePose key : LattePose.values()) {
                 LatteRig.Motion motion = rig.clips.get(key);
                 assertNotNull(motion);
-                if (i != LatteRig.TABBY_RIG && key == LattePose.WATCH_FLOAT) {
+                if (i < LatteRig.TABBY_RIG && key == LattePose.WATCH_FLOAT) {
                     // Breathing loops under the procedural downward gaze. The initial greeting remains a one-shot.
                     assertSame(idle, motion, name);
                     assertTrue(motion.loop, name);
                     assertFalse(rig.clips.get(LattePose.FISH).loop, name);
-                } else if (i != LatteRig.TABBY_RIG && (key.seated() || key.ordinal() >= LattePose.PET.ordinal()
+                } else if (i < LatteRig.TABBY_RIG && (key.seated() || key.ordinal() >= LattePose.PET.ordinal()
                     || key == LattePose.SIT
                     || key == LattePose.ATTACK
                     || key == LattePose.RESCUE
@@ -59,6 +62,17 @@ class LatteRigPropertyTest {
                 for (long time : new long[] { 0, motion.duration / 3, motion.duration, Long.MAX_VALUE }) {
                     motion.sample(time, pose);
                     for (float x : pose) if (!Float.isFinite(x)) fail(name + "/" + key);
+                }
+            }
+            if (i != LatteRig.TABBY_RIG) {
+                for (int row = 0; row < LatteRig.CURSOR_CLIPS; row++) {
+                    if (i < LatteRig.CURSOR_BASE && (row < 9 || row > 13)) continue;
+                    var clip = rig.cursor[row];
+                    assertNotNull(clip, name + " cursor row " + row);
+                    for (int k = 0; k <= 8; k++) {
+                        clip.sample((long) clip.duration * k / 8, pose);
+                        for (float value : pose) if (!Float.isFinite(value)) fail(name + "/" + row);
+                    }
                 }
             }
             int style = i;

@@ -31,28 +31,43 @@ final class LatteLanding {
         return inWorld(x, y, z, height) && clear(world, space(x, y, z, height), except);
     }
 
-    /** Prefer the front for a handoff and the rear for travel. Never aim the totem through a wall. */
+    /** Prefer the front for a rescue and the rear for travel. */
     static Vec3 beside(EntityPlayerMP owner, LatteActor body, Form form, boolean emergency) {
-        World world = owner.worldObj;
-        double x = owner.posX, y = owner.boundingBox.minY, z = owner.posZ;
-        if (!inWorld(x, y, z, 0) || !Float.isFinite(owner.rotationYaw)) return null;
+        if (emergency && Float.isFinite(owner.rotationYaw)
+            && inWorld(owner.posX, owner.boundingBox.minY, owner.posZ, 0)) {
+            // Leave the kneeling silhouette clear of the hotbar. In a doorway keep the usual close fallback.
+            Vec3 front = spot(owner, body, form, owner.rotationYaw, 3);
+            if (front != null) return front;
+        }
+        return beside(owner, body, form, owner.rotationYaw + (emergency ? 0 : 180));
+    }
+
+    /** Interpose on the attacker's side. A close attacker can already occupy the first choice. */
+    static Vec3 beside(EntityPlayerMP owner, LatteActor body, Form form, double bearing) {
+        if (!inWorld(owner.posX, owner.boundingBox.minY, owner.posZ, 0) || !Double.isFinite(bearing)) return null;
         for (int ring = 0; ring < 2; ring++) {
             double radius = ring == 0 ? 2.2 : 1.25;
             for (int i = 0; i < 8; i++) {
                 int turn = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 45;
-                double a = Math.toRadians(owner.rotationYaw + (emergency ? 0 : 180) + turn);
-                double px = floor(x - radius * Math.sin(a)) + .5;
-                double pz = floor(z + radius * Math.cos(a)) + .5;
-                if ((px - x) * (px - x) + (pz - z) * (pz - z) < .81 || !loaded(world, x, z, px, pz)) continue;
-                double py = surface(world, px, y, pz);
-                if (!free(world, px, py, pz, form, body)) continue;
-                Vec3 eye = Vec3.createVectorHelper(x, owner.posY + owner.getEyeHeight(), z);
-                Vec3 hand = Vec3.createVectorHelper(px, py + LatteActor.height(form) * .6, pz);
-                if (world.func_147447_a(eye, hand, false, true, false) == null)
-                    return Vec3.createVectorHelper(px, py, pz);
+                Vec3 place = spot(owner, body, form, bearing + turn, radius);
+                if (place != null) return place;
             }
         }
         return null;
+    }
+
+    private static Vec3 spot(EntityPlayerMP owner, LatteActor body, Form form, double bearing, double radius) {
+        World world = owner.worldObj;
+        double x = owner.posX, z = owner.posZ;
+        double a = Math.toRadians(bearing);
+        double px = floor(x - radius * Math.sin(a)) + .5;
+        double pz = floor(z + radius * Math.cos(a)) + .5;
+        if ((px - x) * (px - x) + (pz - z) * (pz - z) < .81 || !loaded(world, x, z, px, pz)) return null;
+        double py = surface(world, px, owner.boundingBox.minY, pz);
+        if (!free(world, px, py, pz, form, body)) return null;
+        Vec3 eye = Vec3.createVectorHelper(x, owner.posY + owner.getEyeHeight(), z);
+        Vec3 hand = Vec3.createVectorHelper(px, py + LatteActor.height(form) * .6, pz);
+        return world.func_147447_a(eye, hand, false, true, false) == null ? Vec3.createVectorHelper(px, py, pz) : null;
     }
 
     private static boolean loaded(World world, double x, double z, double px, double pz) {

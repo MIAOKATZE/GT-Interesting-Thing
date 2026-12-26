@@ -104,6 +104,9 @@ public final class LatteNativeScenario implements ProbeScenario {
             private boolean served;
             private long hurtAt;
             private LattePresenceProbe presence;
+            private LatteActor arriving;
+            private int arrivalAge;
+            private long placedAt, lastSeatTick;
 
             @Override
             public boolean tick() {
@@ -115,8 +118,22 @@ public final class LatteNativeScenario implements ProbeScenario {
                     return false;
                 }
                 if (presence != null) {
-                    if (!presence.tick()) return false;
-                    checkSessionEnds(c, s);
+                    if (arriving == null) {
+                        if (!presence.tick()) return false;
+                        prepareSeat(c, s);
+                        arriving = s.body;
+                        arrivalAge = arriving.ticksExisted;
+                        lastSeatTick = placedAt = s.now();
+                        return false;
+                    }
+                    long time = s.now();
+                    if (time == lastSeatTick) return false;
+                    lastSeatTick = time;
+                    s.tick();
+                    // Teleport clears velocity. The first living update applies gravity, the next tests the floor.
+                    int elapsed = arriving.ticksExisted - arrivalAge;
+                    if (time - placedAt < 8 && s.body == arriving && (elapsed < 2 || !arriving.onGround)) return false;
+                    checkSessionEnds(c, s, arriving, elapsed);
                     return true;
                 }
                 if (tick == 11 && s.now() == hurtAt) return false;
@@ -243,39 +260,36 @@ public final class LatteNativeScenario implements ProbeScenario {
                             "worry-at-home",
                             s.body.pose() == LattePose.WORRY_SEATED && s.bond.stay,
                             "Concern without leaving home");
+                        LatteRescueProbe.seat(c, s);
+                        p.setPosition(s.body.posX + 12, s.body.posY, s.body.posZ);
+                        c.check(
+                            "rescue-visit",
+                            s.together() && !s.rescue(DamageSource.fall) && s.bond.stay && !s.returning(),
+                            "A seat exactly twelve blocks away is still a visit");
+                        LatteRescueProbe.away(c, s);
                         c.check(
                             "excluded-rescue",
                             !s.rescue(DamageSource.outOfWorld) && !s.rescue(DamageSource.generic)
                                 && !s.rescue(DamageSource.causePlayerDamage(c.player("other"))),
                             "Void, generic and PvP excluded");
-                        p.setPosition(c.x(10) + .5, c.y(2), c.z(8) + .5);
                         excludedDeaths(c, s);
                         p.setHealth(0);
                         p.onDeath(DamageSource.fall);
                         c.check(
                             "natural-death-hook",
                             p.isEntityAlive() && !s.bond.stay
-                                && s.bond.rescue == s.now() + 3600
+                                && s.bond.rescue == s.now() + 2400
                                 && s.body.pose() == LattePose.RESCUE
                                 && !s.rescue(DamageSource.fall),
-                            "Forge death cancellation, one rescue, Homeward Star cooldown");
+                            "Forge death cancellation, one rescue and a fixed two-minute cooldown with the Star");
+                        LatteRescueProbe.effects(c, s);
                         c.check(
                             "rescue-remembers-home",
                             s.returning() && s.bond.returnAt > s.now(),
                             "Emergency recall retains a pending return to the original seat");
                         s.actions.run(Action.FOLLOW);
                         c.check("follow-overrides-return", !s.returning() && !s.bond.stay, "Explicit follow wins");
-                        s.bond.rescue = 0;
-                        EntityZombie foe = new EntityZombie(w);
-                        foe.setPosition(c.x(11) + .5, c.y(2), c.z(8) + .5);
-                        p.setHealth(0);
-                        p.onDeath(DamageSource.causeMobDamage(foe));
-                        c.check(
-                            "joins-fight",
-                            p.isEntityAlive() && s.threat == foe && !s.returning(),
-                            "Rescue assigns the attacker as a target");
-                        foe.setDead();
-                        s.threat = null;
+                        LatteRescueProbe.priority(c, s);
                         ItemStack cargo = c.mark(new ItemStack(Items.dye, 7, 11).setStackDisplayName("home"));
                         s.bond.pack.set(LattePack.CARGO, cargo);
                         NBTTagCompound saved = s.bond.write();
@@ -310,6 +324,7 @@ public final class LatteNativeScenario implements ProbeScenario {
                     case 13 -> {
                         s.threat = null;
                         s.bond.stay = false;
+                        p.setPosition(c.x(10) + .5, c.y(2), c.z(8) + .5);
                         s.appear(w, c.x(7) + .5, c.y(2), c.z(9) + .5);
                         s.body.onGround = true;
                         s.body.pose(LattePose.IDLE);
@@ -896,7 +911,7 @@ public final class LatteNativeScenario implements ProbeScenario {
         float hp = p.getHealth();
         long cooldown = s.bond.rescue;
         var actor = s.body;
-        if (cooldown > s.now() || !s.bond.stay) throw new AssertionError("Rescue exclusion needs a ready seat");
+        if (!s.canRescue(s.now())) throw new AssertionError("Rescue exclusion needs a distant, ready seat");
         var service = listener();
         EntityPlayerMP visitor = c.player("other");
         var arrow = new net.minecraft.entity.projectile.EntityArrow(c.world());
@@ -922,13 +937,69 @@ public final class LatteNativeScenario implements ProbeScenario {
         }
     }
 
-    private static void checkSessionEnds(ProbeContext c, LatteSession s) {
+    private static void prepareSeat(ProbeContext c, LatteSession s) {
+        // After the interception probe, stand beside (not in front of) the owner on our restored floor.
+        s.owner.setLocationAndAngles(c.x(8) + .5, c.y(2), c.z(13) + .5, 0, 0);
+        if (c.world()
+            .getBlock(c.x(5), c.y(1), c.z(13)) != Blocks.stone
+            || !s.appear(c.world(), c.x(5) + .5, c.y(2), c.z(13) + .5)
+            || s.body == null
+            || s.bond.stay
+            || !s.canManage()) throw new AssertionError("Cannot prepare the post-guard seat: " + seatState(s));
+    }
+
+    private static String seatState(LatteSession s) {
+        LatteActor a = s.body;
+        return "ownerHP=" + s.owner.getHealth()
+            + ", stay="
+            + s.bond.stay
+            + ", manage="
+            + s.canManage()
+            + ", ticket="
+            + s.ticketed()
+            + ", trial="
+            + s.growth.trial
+            + ", threat="
+            + s.threat
+            + (a == null ? ", missing body"
+                : ", id=" + a.getEntityId()
+                    + ", xyz="
+                    + a.posX
+                    + "/"
+                    + a.posY
+                    + "/"
+                    + a.posZ
+                    + ", ground="
+                    + a.onGround
+                    + ", water="
+                    + a.isInWater()
+                    + ", vy="
+                    + a.motionY
+                    + ", distanceSq="
+                    + a.getDistanceSqToEntity(s.owner)
+                    + ", pose="
+                    + a.pose());
+    }
+
+    private static void checkSessionEnds(ProbeContext c, LatteSession s, LatteActor arriving, int elapsed) {
         EntityPlayerMP p = s.owner;
         WorldServer world = c.world();
-        p.setPosition(c.x(8) + .5, c.y(2), c.z(13) + .5);
-        s.appear(world, c.x(5) + .5, c.y(2), c.z(13) + .5);
-        if (!s.bond.stay) s.actions.run(Action.STAY);
-        if (!s.bond.stay || !s.canManage()) throw new AssertionError("Missing nearby seat after fishing");
+        boolean grounded = elapsed >= 2 && s.body == arriving
+            && arriving.worldObj == world
+            && world.getEntityByID(arriving.getEntityId()) == arriving
+            && arriving.onGround
+            && !arriving.isInWater()
+            && arriving.getDistanceSq(c.x(5) + .5, c.y(2), c.z(13) + .5) < .01
+            && s.ticketed()
+            && s.canManage()
+            && !s.bond.stay;
+        c.check("post-guard-grounded", grounded, "Native body ticks=" + elapsed + ", " + seatState(s));
+        if (!grounded) throw new AssertionError("Unsettled post-guard seat: " + seatState(s));
+        s.actions.run(Action.STAY);
+        if (!s.bond.stay || !s.canManage()
+            || !s.ticketed()
+            || arriving.getDistanceSq(s.bond.x, s.bond.y, s.bond.z) >= .01)
+            throw new AssertionError("Stay order failed after landing: " + seatState(s));
         fullDisconnect(c, s, Exit.ORIGINAL);
         LatteService.connect(p);
         s = LatteService.active(p);
@@ -976,6 +1047,7 @@ public final class LatteNativeScenario implements ProbeScenario {
                 "Unknown saved coordinates did not cause new terrain generation");
         } else c.metric("seatRegionAlreadyExists", 1);
         unsafeOpening(c, s);
+        LatteRescueProbe.seat(c, s);
         fullDisconnect(c, s, Exit.SPLIT_RESCUE);
     }
 
@@ -1222,7 +1294,9 @@ public final class LatteNativeScenario implements ProbeScenario {
         ItemStack before = held.copy();
         s.bond.rescue = 0;
         float hp = owner.getHealth();
-        owner.setHealth(2);
+        double x = owner.posX, y = owner.posY, z = owner.posZ;
+        if (saving) LatteRescueProbe.away(c, s);
+        owner.setHealth(saving ? 0 : 2);
         var event = new LivingDeathEvent(owner, saving ? DamageSource.fall : DamageSource.generic);
         listener().death(event);
         if (saving) {
@@ -1234,13 +1308,14 @@ public final class LatteNativeScenario implements ProbeScenario {
                     && owner.getHealth() == Math.max(1, owner.getMaxHealth() * .30F)
                     && s.bond.rescue > s.now()
                     && s.body.pose() == LattePose.RESCUE,
-                "Owner HP 2 -> " + owner.getHealth()
+                "Owner HP 0 -> " + owner.getHealth()
                     + ", canceled="
                     + event.isCanceled()
                     + ", handbook remains open with "
                     + held.stackSize
                     + " stones");
             owner.closeContainer();
+            owner.setPosition(x, y, z);
         } else c.check(
             "unsaved-releases-cursor",
             !event.isCanceled() && owner.openContainer == owner.inventoryContainer
@@ -1447,7 +1522,7 @@ public final class LatteNativeScenario implements ProbeScenario {
         }
     }
 
-    /** Four paths must still work with a simulated player who is not present in world.playerEntities. */
+    /** Test placement with a disconnected owner who is not present in world.playerEntities. */
     private static void checkLanding(ProbeContext c, LatteSession s) {
         EntityPlayerMP p = s.owner;
         double x = p.posX, y = p.posY, z = p.posZ;
@@ -1477,13 +1552,34 @@ public final class LatteNativeScenario implements ProbeScenario {
             // Only change our already-owned flat platform, not the two nearby adoption cells.
             for (int u = 2; u <= 8; u++) for (int v = 2; v <= 7; v++)
                 if (!c.setBlock(u, 1, v, Blocks.stone_slab, 0)) throw new AssertionError("No lower slab");
+            // The three-block arrival is one cell beyond the original apron, directly south of the owner.
+            if (!c.setBlock(5, 1, 8, Blocks.stone_slab, 0)) throw new AssertionError("No front landing slab");
             p.setPosition(p.posX, c.y(1) + .5, p.posZ);
             for (boolean emergency : new boolean[] { false, true }) {
                 Vec3 chosen = LatteLanding.beside(p, s.body, form, emergency);
                 c.check(
                     emergency ? "beside-slab-rescue" : "beside-slab-recall",
-                    legalSpot(p, chosen, form) && Math.abs(chosen.yCoord - p.posY) < .001,
+                    legalSpot(p, chosen, form) && Math.abs(chosen.yCoord - p.posY) < .001
+                        && (!emergency
+                            || Math.abs(chosen.xCoord - p.posX) < .001 && Math.abs(chosen.zCoord - p.posZ - 3) < .001),
                     "Free feet on a lower slab, owner y=" + p.posY + ", chosen=" + chosen);
+            }
+            // Restore the original stone first so even a small body cannot fit under the obstacle.
+            if (!c.setBlock(5, 1, 8, Blocks.stone, 0) || !c.world()
+                .isAirBlock(c.x(5), c.y(2), c.z(8)) || !c.setBlock(5, 2, 8, Blocks.stone, 0))
+                throw new AssertionError("No rescue obstacle");
+            try {
+                // Offset the owner so the 2.2-block sample lands at a cell center.
+                p.setPosition(p.posX, p.posY, c.z(5) + .3);
+                Vec3 near = LatteLanding.beside(p, s.body, form, true);
+                c.check(
+                    "beside-slab-rescue-near",
+                    legalSpot(p, near, form) && Math.abs(near.yCoord - p.posY) < .001
+                        && Math.abs(near.xCoord - p.posX) < .001
+                        && Math.abs(near.zCoord - p.posZ - 2.2) < .001,
+                    "Blocked distant slab, expected forward fallback at 2.2 blocks, chosen=" + near);
+            } finally {
+                if (!c.setBlock(5, 2, 8, Blocks.air, 0)) throw new AssertionError("Lost rescue obstacle ownership");
             }
             for (int u = 2; u <= 8; u++) for (int v = 2; v <= 7; v++)
                 if (!c.setBlock(u, 1, v, Blocks.stone, 0)) throw new AssertionError("Lost slab ownership");

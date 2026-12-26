@@ -143,7 +143,7 @@ public final class ProbeContext {
             try {
                 cleanup.get(i)
                     .run();
-            } catch (Exception | LinkageError error) {
+            } catch (Exception | AssertionError | LinkageError error) {
                 check("cleanup", false, error.toString());
             }
         }
@@ -153,7 +153,7 @@ public final class ProbeContext {
                 player.closeScreen();
                 player.inventory.clearInventory(null, -1);
                 player.setDead();
-            } catch (Exception | LinkageError error) {
+            } catch (Exception | AssertionError | LinkageError error) {
                 check("actor-cleanup", false, error.toString());
             }
         }

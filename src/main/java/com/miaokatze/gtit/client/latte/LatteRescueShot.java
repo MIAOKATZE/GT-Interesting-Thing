@@ -10,7 +10,7 @@ import com.miaokatze.miaokatzecore.api.camera.CameraRay;
 import com.miaokatze.miaokatzecore.api.camera.OrthographicProjection;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
 
-/** Feet of the player and her companion, in world coordinates. One shoulder is chosen for the whole handoff. */
+/** Feet of the player and her companion, in world coordinates. One shoulder is chosen for the entire arrival. */
 @Desugar
 record LatteRescueShot(double x, double y, double z, double sx, double sy, double sz) {
 
@@ -37,7 +37,7 @@ record LatteRescueShot(double x, double y, double z, double sx, double sy, doubl
     }
 
     private boolean open(int side, double companionHeight, Visibility sight) {
-        // Probe the two faces and the exchange halfway between them before asking Core for a lease.
+        // Check both sight lines and the landing point before asking Core for a lease.
         // Orthographic sightlines through a world point are independent of the viewport aspect.
         for (int key = 0; key <= 2; key++) {
             var view = frame(16, 9, bearing(), side, key * .5);
@@ -56,17 +56,20 @@ record LatteRescueShot(double x, double y, double z, double sx, double sy, doubl
     }
 
     WorldCameras.View frame(int width, int height, double bearing, int side, double t) {
-        // Shoot across both hands. Keep the bearing fixed instead of following small changes in entity yaw.
+        // Follow the descent into a low angle. The camera returns to a wider view before the release.
         double arc = Math.sin(Math.PI * t);
+        double arrival = LatteTotem.ease(t * LatteCamera.END / 8);
+        double rise = LatteTotem.ease((t * LatteCamera.END - 17) / 8);
+        double kneeling = arrival * (1 - rise);
         double ease = t * t * (3 - 2 * t);
         double distance = Math.hypot(sx - x, sz - z);
-        double span = Math.max(3.45 - .28 * arc + Math.abs(sy - y), (distance + 1.9) * height / width);
+        double span = Math.max(3.50 - .33 * arc - .32 * kneeling + Math.abs(sy - y), (distance + 1.9) * height / width);
         CameraPose pose = new CameraPose(
             (x + sx) * .5,
-            (y + sy) * .5 + 1.06 + .09 * arc,
+            (y + sy) * .5 + 1.08 + .24 * (1 - arrival) - .14 * kneeling,
             (z + sz) * .5,
-            bearing + side * (119 + 12 * ease),
-            10 - 5 * ease);
+            bearing + side * (115 + 14 * arc + 3 * ease),
+            9 - 8 * kneeling - 3 * rise);
         OrthographicProjection projection = new OrthographicProjection(
             span * width / height / 2,
             span / 2,

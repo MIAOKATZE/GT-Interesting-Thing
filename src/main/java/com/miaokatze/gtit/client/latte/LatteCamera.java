@@ -24,8 +24,7 @@ import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
 /** Brief, revocable shots. A higher priority camera always wins. Never moves the player. */
 final class LatteCamera implements WorldCameras.Source {
 
-    // Match LatteTotem's physical flight. Its subsequent activation overlay needs no camera.
-    static final int CATCH = LattePose.TOTEM_CATCH;
+    static final int END = LattePose.RESCUE_STAND;
     private static final CameraSettings SHOT = CameraSettings.builder()
         .guiPolicy(WorldCameras.GuiPolicy.RELEASE)
         .render(
@@ -71,7 +70,7 @@ final class LatteCamera implements WorldCameras.Source {
 
     void tick() {
         if (owner == null) return;
-        if (++age >= CATCH || interrupted(Minecraft.getMinecraft())) {
+        if (++age >= END || LatteCursorSettings.current().reducedMotion || interrupted(Minecraft.getMinecraft())) {
             stop();
             return;
         }
@@ -171,7 +170,7 @@ final class LatteCamera implements WorldCameras.Source {
             stop();
             return null;
         }
-        return shot.frame(width, height, bearing, side, Math.min(1, (age + partial) / CATCH));
+        return shot.frame(width, height, bearing, side, Math.min(1, (age + partial) / END));
     }
 
     private boolean clearRay(CameraRay ray, double x, double y, double z) {

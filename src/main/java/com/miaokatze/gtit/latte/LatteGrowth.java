@@ -135,7 +135,7 @@ public final class LatteGrowth {
     }
 
     int protectionTicks() {
-        return 60 + guard / 5;
+        return 200 + guard / 5;
     }
 
     // At full attributes the diary still turns pages. No bank grows once the diary counter is exhausted.

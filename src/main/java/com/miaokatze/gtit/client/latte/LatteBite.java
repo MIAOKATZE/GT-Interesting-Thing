@@ -27,9 +27,9 @@ final class LatteBite {
 
     /** Called inside Slot.draw's model-space depth, alpha, texture and color scope. */
     static void draw(LatteRig rig, LatteMotion motion, ItemStack serving) {
-        // Ward is rescue-only. Its parent is the hand locator shared by all companion forms.
+        // The three hand locators point to the centre of the food on each bite.
         if (rig.palm < 0 || serving.getItem() == null || motion.elapsedTicks() < 3) return;
-        int socket = rig.bones[rig.palm].parent;
+        int socket = rig.palm;
         if (socket < 0 || !motion.visible[socket]) return;
         int offset = socket * 12;
         float[] m = motion.transforms, p = rig.bones[socket].rest;

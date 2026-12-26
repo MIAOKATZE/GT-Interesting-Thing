@@ -92,18 +92,42 @@ final class LatteMotion {
         LatteRig.Motion motion = rig.clips.get(next);
         motion.sample(elapsed, pose);
         long fade = TimelineTimebase.fromMilliseconds(135);
-        if (elapsed < fade && !Float.isNaN(from[0])) {
+        if (next != LattePose.RESCUE && elapsed < fade && !Float.isNaN(from[0])) {
             float mix = (float) elapsed / fade;
             mix = mix * mix * (3 - 2 * mix);
             for (int i = 0; i < pose.length; i++) pose[i] = from[i] + (pose[i] - from[i]) * mix;
         }
         gaze.track(next, first ? -1 : at - last, yaw, pitch, interested);
         last = at;
+        compose(rig, gear);
+    }
+
+    void cursor(LatteRig rig, LatteRig.Motion state, double progress, float yaw, float pitch) {
+        cursor(rig, state, progress, yaw, pitch, 0);
+    }
+
+    void cursor(LatteRig rig, LatteRig.Motion state, double progress, float yaw, float pitch, float turn) {
+        state.sample(Math.round(Math.max(0, Math.min(1, progress)) * state.duration), pose);
+        // Orbit the authored root and its camera offset together. The rest of the rig stays in local space.
+        if (turn != 0) {
+            double radians = Math.toRadians(turn);
+            float sin = (float) Math.sin(radians), cos = (float) Math.cos(radians);
+            float x = pose[3], z = pose[5];
+            pose[1] += turn;
+            pose[3] = cos * x + sin * z;
+            pose[5] = cos * z - sin * x;
+        }
+        gaze.track(LattePose.IDLE, -1, yaw, pitch, false);
+        // The cursor has its own clock. Never fade from its last contact into a world gesture.
+        active = null;
+        compose(rig, 0);
+    }
+
+    private void compose(LatteRig rig, int gear) {
         for (int i = 0; i < rig.bones.length; i++) {
             LatteRig.Bone bone = rig.bones[i];
             int q = i * 9;
-            boolean rescue = next == LattePose.RESCUE && elapsed < motion.duration * 0.86;
-            visible[i] = (bone.parent < 0 || visible[bone.parent]) && bone.visible(gear, rescue)
+            visible[i] = (bone.parent < 0 || visible[bone.parent]) && bone.visible(gear)
                 && Math.abs(pose[q + 6]) > 0.00001F
                 && Math.abs(pose[q + 7]) > 0.00001F
                 && Math.abs(pose[q + 8]) > 0.00001F;

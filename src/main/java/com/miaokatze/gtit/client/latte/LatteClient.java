@@ -10,6 +10,7 @@ import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
@@ -29,6 +30,7 @@ import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -56,6 +58,7 @@ public final class LatteClient {
         ClientRegistry.registerKeyBinding(BOOK);
         LatteModels.install();
         LatteCompanion.install();
+        LatteCursorInput.install();
         FMLCommonHandler.instance()
             .bus()
             .register(events);
@@ -63,6 +66,8 @@ public final class LatteClient {
         if (MC.getResourceManager() instanceof IReloadableResourceManager manager)
             manager.registerReloadListener(resources -> {
                 LatteModels.clear();
+                LatteCursor.clear();
+                LatteTotem.reload();
                 LatteChatClearance.clear();
             });
     }
@@ -117,10 +122,16 @@ public final class LatteClient {
         if (!e.world.isRemote) return;
         CAMERA.stop();
         LatteTotem.reset();
+        LatteCursor.clear();
         BUBBLE.clear();
         LatteCompanion.clear();
         LatteChatClearance.clear();
         LatteModels.clear();
+    }
+
+    @SubscribeEvent
+    public void frame(TickEvent.RenderTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) LatteCursor.beginFrame();
     }
 
     @SubscribeEvent
@@ -133,13 +144,14 @@ public final class LatteClient {
             freshEntry = 0;
             LatteChannel.clearView();
             LatteTotem.reset();
+            LatteCursor.clear();
             BUBBLE.clear();
             LatteCompanion.clear();
         }
         if (BUBBLE.bookReply() && !LatteHandbook.showingCompanion()) clearBookReply();
         if (MC.thePlayer == null || MC.theWorld == null || MC.isGamePaused()) return;
         clock++;
-        LatteTotem.tick(MC);
+        LatteTotem.tick();
         LatteCompanion.tick();
         View incoming;
         while ((incoming = LatteChannel.nextView()) != null) apply(incoming);
@@ -158,7 +170,7 @@ public final class LatteClient {
         if (state.cue == Cue.MEMORY) freshEntry = state.memories;
         if (state.cue == Cue.RESCUE) {
             LatteTotem.start(state.actor);
-            if (state.camera) CAMERA.start(state);
+            if (state.camera && !LatteCursorSettings.current().reducedMotion) CAMERA.start(state);
         }
         if (!state.camera) CAMERA.stop();
         // Consume action replies here. The next packet can already be the resulting memory or a plain sync.
@@ -249,13 +261,24 @@ public final class LatteClient {
     }
 
     private static boolean showPortrait() {
-        return view != null && view.mounted && freeView();
+        return view != null && view.mounted && !LatteTotem.active() && freeView();
     }
 
     private static boolean freeView() {
         return MC.currentScreen == null && !MC.gameSettings.hideGUI
             && !MC.gameSettings.showDebugInfo
             && WorldCameras.currentOwnerId() == null;
+    }
+
+    @SubscribeEvent
+    public void beforeHud(RenderGameOverlayEvent.Pre e) {
+        if (e.type != RenderGameOverlayEvent.ElementType.ALL || !LatteTotem.needsScene()
+            || MC.currentScreen != null
+            || MC.gameSettings.hideGUI
+            || MC.thePlayer == null
+            || MC.theWorld == null
+            || view == null) return;
+        LatteTotem.scene(e.partialTicks);
     }
 
     @SubscribeEvent
@@ -283,8 +306,14 @@ public final class LatteClient {
             || MC.thePlayer == null
             || MC.theWorld == null) return;
         int w = e.resolution.getScaledWidth(), h = e.resolution.getScaledHeight();
+        LatteCursor.hud(w, h);
         if (view.trial.duelling()) bar(w);
         LatteTotem.overlay(w, h, e.partialTicks);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void afterGui(GuiScreenEvent.DrawScreenEvent.Post e) {
+        LatteCursor.screen(e.gui, e.mouseX, e.mouseY);
     }
 
     private static float clamp(float value, float cap) {
@@ -301,7 +330,7 @@ public final class LatteClient {
         double sx = (double) MC.displayWidth / width, sy = (double) MC.displayHeight / height;
         int left = (int) Math.round(frame.x() * sx);
         int bottom = (int) Math.round((height - frame.y() - frame.height()) * sy);
-        if (!LatteModels.portrait(
+        if (!LatteCursor.mirror(frame, pose(), view.appearance.ordinal()) && !LatteModels.portrait(
             view.appearance.ordinal(),
             pose(),
             LatteCompanion.interested(hint),
