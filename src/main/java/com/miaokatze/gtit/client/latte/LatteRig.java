@@ -21,12 +21,11 @@ import com.miaokatze.miaokatzecore.client.miaomodel.ModelBlock;
 final class LatteRig {
 
     static final String[] NAMES = { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion",
-        "paw_soldier", "paw_block", "paw_soft", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" };
+        "paw_soldier", "paw_block", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" };
     static final int TABBY_RIG = 3;
     static final int CURSOR_CLIPS = LatteGesture.PET + 1;
     static final int CURSOR_BASE = TABBY_RIG + 1;
-    static final int FLAT_CAT = CURSOR_BASE + 4;
-    static final int TOY_BASE = FLAT_CAT + 1;
+    static final int TOY_BASE = CURSOR_BASE + LatteProjection.LOOKS;
     static final int TOY_CLIPS = 3;
     static final ResourceLocation TOY_PALETTE = new ResourceLocation("gtit", "textures/latte/toy.png");
     static final int FACE = 23; // normal and four xyz/uv tuples
@@ -147,6 +146,7 @@ final class LatteRig {
 
     static final class Bone {
 
+        static final int LETTER = 5, WIDE = 6;
         final int parent;
         final boolean palette;
         final boolean film;
@@ -154,6 +154,7 @@ final class LatteRig {
         final int modifier;
         final float[] rest = new float[6];
         final float[] mesh;
+        final KeyTop keyTop;
 
         Bone(DataInputStream in, int index, boolean toy) throws IOException {
             parent = in.readShort();
@@ -166,6 +167,7 @@ final class LatteRig {
             check(faces <= 16000 && faces * FACE * 4 <= in.available());
             mesh = new float[faces * FACE];
             for (int j = 0; j < mesh.length; j++) mesh[j] = number(in);
+            keyTop = modifier == LETTER || modifier == WIDE ? new KeyTop(mesh) : null;
             // Row 3 is a thin shell. Its own bones let us submit it after all opaque details.
             film = toy && faces > 0 && (int) (mesh[7] * 16) == 3;
             if (toy) {
@@ -179,6 +181,64 @@ final class LatteRig {
         boolean visible(int gear) {
             if (mask == 0) return true;
             return mask < 4 ? (gear & 3) == mask : (gear & mask) != 0;
+        }
+    }
+
+    /**
+     * The last two single-paint runs on a printable key are the dish and its default emblem.
+     * Fit the ink to the local surface once so cap travel needs no screen offsets.
+     */
+    static final class KeyTop {
+
+        final int emblem;
+        final float width, depth, slope, center, rim, u, v;
+
+        KeyTop(float[] mesh) throws IOException {
+            emblem = run(mesh, mesh.length);
+            int dish = run(mesh, emblem);
+            u = mesh[emblem + 6];
+            v = mesh[emblem + 7];
+            int front = dish + 3, back = front;
+            float span = 0;
+            for (int i = dish; i < emblem; i += FACE) {
+                for (int p = i + 3; p < i + FACE; p += 5) {
+                    span = Math.max(span, Math.abs(mesh[p]));
+                    if (mesh[p + 2] > mesh[front + 2]) front = p;
+                    if (mesh[p + 2] < mesh[back + 2]) back = p;
+                }
+            }
+            width = span;
+            depth = (mesh[front + 2] - mesh[back + 2]) * .5F;
+            check(width > 0 && depth > 0);
+            slope = (mesh[front + 1] - mesh[back + 1]) / (2 * depth);
+            check(Math.abs(slope) <= 1);
+            float low = Float.POSITIVE_INFINITY, high = Float.NEGATIVE_INFINITY;
+            for (int i = dish; i < emblem; i += FACE) {
+                for (int p = i + 3; p < i + FACE; p += 5) {
+                    float y = mesh[p + 1] - mesh[p + 2] * slope;
+                    low = Math.min(low, y);
+                    high = Math.max(high, y);
+                }
+            }
+            center = low + depth * .02F;
+            rim = high - low;
+        }
+
+        private static int run(float[] mesh, int end) throws IOException {
+            check(end >= FACE);
+            int i = end - FACE;
+            while (i >= FACE && mesh[i - FACE + 6] == mesh[i + 6] && mesh[i - FACE + 7] == mesh[i + 7]) i -= FACE;
+            return i;
+        }
+
+        static float curve(float x, float z) {
+            // The dish follows a rounded square. The extra rise at the corners keeps
+            // diagonal strokes above the lip of both the wide and the regular caps.
+            return Math.max(x * x, z * z) + .2F * Math.min(x * x, z * z);
+        }
+
+        float height(float x, float z) {
+            return center + slope * z * depth + rim * curve(x, z);
         }
     }
 

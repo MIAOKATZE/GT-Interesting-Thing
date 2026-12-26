@@ -6,10 +6,56 @@ package com.miaokatze.gtit.client.latte;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
+import org.lwjgl.input.Keyboard;
 
 class LatteGesturePropertyTest {
 
     private static final long MS = 1_000_000L;
+
+    @Test
+    void everyNamedKeyKeepsItsPrintUntilTheCapRetracts() {
+        LatteGesture g = new LatteGesture();
+        for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
+            if (!LatteCursorSettings.supported(code)) continue;
+            int row = LatteCursorKeys.gesture(code);
+            assertTrue(g.down(code, row, 0));
+            assertTrue(LatteGesture.keyboard(g.row()));
+            if (row != 0) assertEquals(row, g.row());
+            g.release(code, MS);
+            assertEquals(0, g.owner());
+            assertEquals(g.row(), g.sample(65 * MS));
+            assertEquals(code, g.legend());
+            assertEquals(0, g.sample(65 * MS));
+            g.sample(170 * MS);
+            g.sample(370 * MS);
+            assertEquals(0, g.legend());
+            g.previewKey(code, 0);
+            assertEquals(code, g.legend());
+            assertTrue(g.down(-1, LatteGesture.LEFT, 70 * MS));
+            assertEquals(0, g.legend());
+            g.reset();
+        }
+    }
+
+    @Test
+    void switchingPrintsOnTheSameWideKeyCannotReplayAnEarlierPress() {
+        int shift = Keyboard.KEY_RSHIFT, erase = Keyboard.KEY_BACK;
+        LatteGesture g = new LatteGesture();
+        assertTrue(g.down(shift, LatteCursorKeys.gesture(shift), 0));
+        assertTrue(g.down(erase, LatteCursorKeys.gesture(erase), 24 * MS));
+        assertFalse(g.down(erase, LatteCursorKeys.gesture(erase), 40 * MS));
+        g.release(shift, 45 * MS);
+        assertEquals(erase, g.owner());
+        assertEquals(LatteGesture.SHIFT_RIGHT, g.sample(61 * MS));
+        assertEquals(erase, g.legend());
+        g.release(erase, 85 * MS);
+        assertEquals(0, g.sample(95 * MS));
+        assertEquals(erase, g.legend());
+        assertTrue(g.down(Keyboard.KEY_F6, 0, 120 * MS));
+        assertEquals(Keyboard.KEY_F6, g.legend());
+        g.reset();
+        assertEquals(0, g.legend());
+    }
 
     @Test
     void everyVisibleStrikeGetsOneAudibleContactEvenAtLowFrameRates() {

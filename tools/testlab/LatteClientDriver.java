@@ -208,11 +208,13 @@ public final class LatteClientDriver {
                         && seen.contains(n + "-night")), "Same " + PAGES.size() + " pages at night and after dawn");
                     host.check("latte-cursor-settings",seen.containsAll(Arrays.asList("book-cursor-off",
                         "book-cursor-keytap","book-cursor-mouse","book-cursor-bound","book-cursor-kitten",
-                        "book-cursor-regular","book-cursor-looks","book-cursor-block","book-cursor-sketch")),
+                        "book-cursor-regular","book-cursor-looks","book-cursor-block")),
                         "Actual settings controls and preview frames, no synthesized desktop input");
                     host.check("latte-cursor-contact",seen.containsAll(Arrays.asList("book-cursor-kitten-hit",
-                        "book-cursor-regular-hit","book-cursor-soldier-hit","book-cursor-block-hit","book-cursor-sketch-hit")),
-                        "Five timed key contact frames");
+                        "book-cursor-regular-hit","book-cursor-soldier-hit","book-cursor-block-hit","book-cursor-key-14-hit",
+                        "book-cursor-key-54-hit","book-cursor-key-64-hit","book-cursor-key-79-hit",
+                        "book-cursor-key-112-hit","book-cursor-key-33-hit")),
+                        "Four character contacts, four key groups, Shift, Backspace and hidden legends");
                     host.check("latte-cursor-projections", projections.contains("book-settings")
                         && projections.contains("portrait-hud"),projections.toString());
                     List<String> forms = HOME ? Arrays.asList("kitten","companion") : Arrays.asList("kitten","companion","soldier");
@@ -653,6 +655,12 @@ public final class LatteClientDriver {
         if (tapTime == 0) {
             if (host.ticks < nextInput) return false;
             String button = "book-cursor-mouse".equals(name) ? "cursor-preview" : "cursor-try";
+            if (name.startsWith("book-cursor-key-")) {
+                button = name.substring("book-".length(), name.length() - "-hit".length());
+                // A missed contact window may have left this toggle selected.
+                if (attempts > 0 && !Boolean.TRUE.equals(call(type(CORE+"LattePlaythrough"),"press","cursor-clear-keys")))
+                    throw new AssertionError("Could not retry " + button);
+            }
             if (!Boolean.TRUE.equals(call(type(CORE+"LattePlaythrough"),"press",button)))
                 throw new AssertionError("No preview press for " + name);
             tapTime = System.nanoTime();

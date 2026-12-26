@@ -8,7 +8,10 @@ import static org.lwjgl.input.Keyboard.*;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.BitSet;
+import java.util.HashSet;
 import java.util.Properties;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -47,7 +50,8 @@ class LatteCursorSettingsPropertyTest {
         assertTrue(s.visible(true, true, false));
         assertFalse(s.visible(false, true, true));
         assertFalse(s.visible(false, false, true));
-        assertTrue(s.enabled && s.keyboard && s.mouse && s.mirror && s.glow && s.rescueSounds && s.cursorSounds);
+        assertTrue(
+            s.enabled && s.keyboard && s.legends && s.mouse && s.mirror && s.glow && s.rescueSounds && s.cursorSounds);
         assertFalse(s.reducedMotion || s.mountedOnly);
         for (int mask = 0; mask < 32; mask++) {
             LatteCursorSettings views = s.with("enabled", (mask & 1) != 0)
@@ -65,9 +69,10 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
-    void followLatteTracksHerAppearanceWhileEachOfFiveFixedLooksStaysSelected() throws IOException {
+    void followLatteTracksHerAppearanceWhileEachOfFourFixedLooksStaysSelected() throws IOException {
         assertEquals(0, defaults().shape);
-        for (int shape = 0; shape <= 5; shape++) {
+        assertEquals(4, LatteCursorSettings.LOOKS);
+        for (int shape = 0; shape <= LatteCursorSettings.LOOKS; shape++) {
             LatteCursorSettings s = roundTrip(
                 defaults().with("shape", shape)
                     .withAccessory(2, 1));
@@ -131,7 +136,7 @@ class LatteCursorSettingsPropertyTest {
                         .accepts(code, false, bound));
             }
         }
-        assertEquals(44, choices);
+        assertEquals(130, choices);
         for (int code : new int[] { KEY_W, KEY_A, KEY_S, KEY_D, KEY_LSHIFT, KEY_RSHIFT, KEY_SPACE }) {
             assertFalse(s.accepts(code, false, false));
             assertTrue(
@@ -142,22 +147,86 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
+    void everyNamedPositionHasOneEditorButtonAndASeparatePhysicalLegend() {
+        BitSet buttons = new BitSet(KEYBOARD_SIZE);
+        Set<String> labels = new HashSet<>();
+        for (LatteKeyLayout layout : LatteKeyLayout.values()) {
+            for (int row = 0; row < layout.rowCount(); row++) {
+                for (int code : layout.codes(row)) {
+                    if (code == KEY_NONE) continue;
+                    assertFalse(buttons.get(code), "Duplicate button " + code);
+                    buttons.set(code);
+                    String label = LatteCursorKeys.label(code);
+                    assertFalse(label.isEmpty());
+                    assertTrue(labels.add(label), "Duplicate legend " + label);
+                }
+            }
+        }
+        for (int code = 0; code < KEYBOARD_SIZE; code++) {
+            assertEquals(buttons.get(code), LatteCursorSettings.supported(code));
+        }
+        assertEquals(130, buttons.cardinality());
+        assertEquals("", LatteCursorKeys.label(KEY_NONE));
+        assertEquals("", LatteCursorKeys.label(-1));
+        assertEquals("", LatteCursorKeys.label(Integer.MAX_VALUE));
+        assertEquals("⌫", LatteCursorKeys.label(KEY_BACK));
+        assertEquals("F19", LatteCursorKeys.label(KEY_F19));
+        assertEquals("N7", LatteCursorKeys.label(KEY_NUMPAD7));
+        assertEquals("←", LatteCursorKeys.label(KEY_LEFT));
+        assertEquals("\\", LatteCursorKeys.label(KEY_BACKSLASH));
+    }
+
+    @Test
+    void bulkChoicesRespectTypingAndHighCodesCannotChangeOtherPositions() throws IOException {
+        for (boolean on : new boolean[] { false, true }) {
+            LatteCursorSettings selected = roundTrip(
+                defaults().with("legends", false)
+                    .allKeys(on));
+            assertFalse(selected.legends);
+            for (int code = 0; code < KEYBOARD_SIZE; code++) {
+                boolean expected = on && LatteCursorSettings.supported(code);
+                assertEquals(expected, selected.accepts(code, false, true));
+                assertEquals(expected, selected.accepts(code, false, false));
+                assertFalse(selected.accepts(code, true, false));
+            }
+            for (int changed : new int[] { KEY_F6, KEY_F7, KEY_NUMPAD2, KEY_CIRCUMFLEX, KEY_LEFT, KEY_DOWN,
+                KEY_SLEEP }) {
+                LatteCursorSettings edited = roundTrip(selected.toggleKey(changed, on));
+                for (int code = 1; code < KEYBOARD_SIZE; code++) {
+                    assertEquals(
+                        (code == changed) ^ selected.accepts(code, false, on),
+                        edited.accepts(code, false, on));
+                }
+            }
+            LatteCursorSettings automatic = roundTrip(selected.resetKeys());
+            assertFalse(automatic.legends || automatic.responds(KEY_DOWN, true) || automatic.responds(KEY_W, false));
+            assertTrue(automatic.responds(KEY_DOWN, false));
+        }
+    }
+
+    @Test
     void enterFollowsBindingsAndEachShiftHasItsOwnOptInAndPose() throws IOException {
         LatteCursorSettings s = defaults();
         assertTrue(s.accepts(KEY_RETURN, false, false));
         assertFalse(s.accepts(KEY_RETURN, false, true));
         assertFalse(s.accepts(KEY_RETURN, true, false));
-        assertFalse(s.accepts(KEY_NUMPADENTER, false, false));
+        assertTrue(s.accepts(KEY_NUMPADENTER, false, false));
+        assertTrue(s.accepts(KEY_BACK, false, false));
         assertEquals(LatteGesture.ENTER, LatteCursorKeys.gesture(KEY_RETURN));
+        assertEquals(LatteGesture.ENTER, LatteCursorKeys.gesture(KEY_NUMPADENTER));
         assertEquals(LatteGesture.SPACE, LatteCursorKeys.gesture(KEY_SPACE));
         assertEquals(LatteGesture.SHIFT_LEFT, LatteCursorKeys.gesture(KEY_LSHIFT));
         assertEquals(LatteGesture.SHIFT_RIGHT, LatteCursorKeys.gesture(KEY_RSHIFT));
-        for (int code = KEY_1; code <= KEY_SPACE; code++) {
-            if (code != KEY_RETURN && code != KEY_SPACE && code != KEY_LSHIFT && code != KEY_RSHIFT)
-                assertEquals(0, LatteCursorKeys.gesture(code));
+        assertEquals(LatteGesture.SHIFT_RIGHT, LatteCursorKeys.gesture(KEY_BACK));
+        for (int code = 1; code < KEYBOARD_SIZE; code++) {
+            if (code != KEY_RETURN && code != KEY_SPACE
+                && code != KEY_LSHIFT
+                && code != KEY_RSHIFT
+                && code != KEY_NUMPADENTER
+                && code != KEY_BACK) assertEquals(0, LatteCursorKeys.gesture(code));
         }
-        int[] keys = { KEY_LSHIFT, KEY_RSHIFT, KEY_SPACE, KEY_RETURN };
-        for (int mask = 0; mask < 16; mask++) {
+        int[] keys = { KEY_LSHIFT, KEY_RSHIFT, KEY_SPACE, KEY_RETURN, KEY_NUMPADENTER, KEY_BACK };
+        for (int mask = 0; mask < 1 << keys.length; mask++) {
             LatteCursorSettings chosen = s;
             for (int i = 0; i < keys.length; i++) {
                 if ((mask & 1 << i) != 0) chosen = chosen.toggleKey(keys[i], false);
@@ -165,7 +234,7 @@ class LatteCursorSettingsPropertyTest {
             LatteCursorSettings saved = roundTrip(chosen);
             for (int i = 0; i < keys.length; i++) {
                 int code = keys[i];
-                assertEquals((code == KEY_RETURN) ^ ((mask & 1 << i) != 0), saved.accepts(code, false, false));
+                assertEquals(s.accepts(code, false, false) ^ ((mask & 1 << i) != 0), saved.accepts(code, false, false));
                 assertFalse(saved.accepts(code, true, false));
             }
         }
@@ -189,12 +258,12 @@ class LatteCursorSettingsPropertyTest {
     void onlyValidatedPreferencesAndExplicitChoicesReachDisk() throws IOException {
         Properties raw = new Properties();
         raw.setProperty("size", "83");
-        raw.setProperty("shape", "6");
+        raw.setProperty("shape", "5");
         raw.setProperty("intensity", "high");
         raw.setProperty("accessories", "256");
         raw.setProperty("enabled", "broken");
         raw.setProperty("hud", "true");
-        raw.setProperty("key." + KEY_ESCAPE, "true");
+        raw.setProperty("key." + KEY_NONE, "true");
         raw.setProperty("unknown", "not a preference");
         LatteCursorSettings s = new LatteCursorSettings(raw);
         assertEquals(100, s.size);
@@ -202,7 +271,7 @@ class LatteCursorSettingsPropertyTest {
         assertEquals(2, s.intensity);
         assertEquals(0, s.accessories);
         assertTrue(s.enabled && s.hud);
-        assertFalse(s.accepts(KEY_ESCAPE, false, false));
+        assertFalse(s.accepts(KEY_NONE, false, false));
         LatteCursorSettings edited = s.with("size", 125)
             .with("rescueSounds", false)
             .with("glow", false)
@@ -211,7 +280,7 @@ class LatteCursorSettingsPropertyTest {
         Properties saved = new Properties();
         saved.load(new ByteArrayInputStream(edited.encode()));
         assertFalse(saved.containsKey("unknown"));
-        assertFalse(saved.containsKey("key." + KEY_ESCAPE));
+        assertFalse(saved.containsKey("key." + KEY_NONE));
         assertEquals("true", saved.getProperty("key." + KEY_W));
         LatteCursorSettings restored = roundTrip(edited.resetKeys());
         assertEquals(125, restored.size);

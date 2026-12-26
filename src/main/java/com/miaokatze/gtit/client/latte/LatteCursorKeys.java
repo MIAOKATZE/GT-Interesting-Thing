@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.latte;
 
+import java.util.BitSet;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 
@@ -16,16 +18,20 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class LatteCursorKeys {
 
-    private static final int[] SPECIAL = { Keyboard.KEY_RETURN, Keyboard.KEY_SPACE, Keyboard.KEY_LSHIFT,
-        Keyboard.KEY_RSHIFT };
-
     private LatteCursorKeys() {}
 
+    public static String label(int code) {
+        return LatteKeyLayout.label(code);
+    }
+
     static int gesture(int code) {
-        for (int i = 0; i < SPECIAL.length; i++) {
-            if (code == SPECIAL[i]) return LatteGesture.ENTER + i;
-        }
-        return 0;
+        return switch (code) {
+            case Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> LatteGesture.ENTER;
+            case Keyboard.KEY_SPACE -> LatteGesture.SPACE;
+            case Keyboard.KEY_LSHIFT -> LatteGesture.SHIFT_LEFT;
+            case Keyboard.KEY_RSHIFT, Keyboard.KEY_BACK -> LatteGesture.SHIFT_RIGHT;
+            default -> 0;
+        };
     }
 
     /** A closed or replaced screen can miss the release. Never start a gesture by polling. */
@@ -47,12 +53,12 @@ public final class LatteCursorKeys {
     }
 
     /** Recompute the legend on opening the key editor, not for every key on every frame. */
-    public static long bindings() {
-        long mask = 0;
+    public static BitSet bindings() {
+        BitSet mask = new BitSet(Keyboard.KEYBOARD_SIZE);
         for (KeyBinding binding : Minecraft.getMinecraft().gameSettings.keyBindings) {
             if (binding == null) continue;
             int code = binding.getKeyCode();
-            if (LatteCursorSettings.supported(code)) mask |= 1L << code;
+            if (LatteCursorSettings.supported(code)) mask.set(code);
         }
         return mask;
     }

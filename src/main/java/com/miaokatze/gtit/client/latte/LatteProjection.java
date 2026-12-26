@@ -13,7 +13,7 @@ import com.miaokatze.miaokatzecore.client.miaovision.SceneCamera;
 /** Authored lenses and decoration sockets, loaded from the private pack after the model is available. */
 final class LatteProjection {
 
-    static final int LOOKS = 5;
+    static final int LOOKS = LatteCursorSettings.LOOKS;
     static final int SIZE = 128;
     // Keep CAM2 readable by the previous GTIT client. Additional performances
     // use one of the same calibrated floor planes, in motion-index order.
@@ -40,7 +40,7 @@ final class LatteProjection {
         return result;
     }
 
-    /** Optional sidecar. Validate all five looks before publishing any extra sockets. */
+    /** Optional sidecar. Validate all looks before publishing any extra sockets. */
     static void readPads(InputStream source, LatteProjection[] views) throws IOException {
         DataInputStream in = new DataInputStream(source);
         if (in.readInt() != 0x50414431) throw new IOException("Invalid pad header");

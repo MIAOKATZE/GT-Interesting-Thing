@@ -2,10 +2,23 @@
 #version 120
 
 uniform sampler2D silhouette;
+uniform vec4 printRegion;
 varying vec2 uv;
 void main() {
+    vec2 footprint = fwidth(uv);
     vec4 base = texture2D(silhouette, uv);
     if (base.a > .995) {
+        // A single sample can land between both strokes of '=' when the cursor is tiny.
+        // Four quarter-pixel taps cover the print without resampling the silhouette.
+        float pixel = max(footprint.x, footprint.y);
+        if (base.a == 1.0 && pixel > 1.0 / 128.0
+            && all(greaterThan(uv, printRegion.xy)) && all(lessThan(uv, printRegion.zw))) {
+            vec2 q = .25 * footprint;
+            vec2 r = vec2(q.x, -q.y);
+            vec4 mean = .25 * (texture2D(silhouette, uv + q) + texture2D(silhouette, uv - q)
+                            + texture2D(silhouette, uv + r) + texture2D(silhouette, uv - r));
+            if (mean.a == 1.0) base.rgb = mix(base.rgb, mean.rgb, smoothstep(1.0 / 128.0, 1.0 / 110.0, pixel));
+        }
         gl_FragColor = base;
         return;
     }

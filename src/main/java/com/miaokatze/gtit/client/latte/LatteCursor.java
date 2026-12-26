@@ -174,13 +174,18 @@ public final class LatteCursor {
     }
 
     public static void tryKey(int code) {
-        preview(LatteCursorKeys.gesture(code));
+        if (LatteCursorSettings.supported(code)) preview(0, code);
     }
 
     private static void preview(int row) {
+        preview(row, 0);
+    }
+
+    private static void preview(int row, int code) {
         if (!LatteHandbook.showingCursor()) return;
         long now = System.nanoTime();
-        if (row == 0) DEMO.key(now, true);
+        if (code != 0) DEMO.previewKey(code, now);
+        else if (row == 0) DEMO.key(now, true);
         else DEMO.begin(row, now, true);
         int origin = row == LatteGesture.STALK ? LatteGesture.PAT : DEMO.row();
         PREVIEW.start(LatteCursorSettings.current().toy, origin, 0, now);

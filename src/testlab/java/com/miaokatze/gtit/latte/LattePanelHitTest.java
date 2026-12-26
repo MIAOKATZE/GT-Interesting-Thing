@@ -150,8 +150,10 @@ final class LattePanelHitTest {
             case "book-settings" -> "mount";
             case "book-cursor-display" -> capture.startsWith("book-cursor-toy-") ? capture.substring("book-".length())
                 .replace("-repeat", "") : "cursor-reducedMotion";
-            case "book-cursor-looks" -> "cursor-shape-5";
-            case "book-cursor-keys" -> "cursor-key-17";
+            case "book-cursor-looks" -> "cursor-shape-4";
+            case "book-cursor-keys" -> capture.startsWith("book-cursor-key-")
+                ? capture.substring("book-".length(), capture.length() - "-hit".length())
+                : "cursor-key-17";
             case "book-share" -> "gear-talk";
             case "book-frame" -> "pickup";
             case "book-album", "book-first", "book-walk" -> "album-back";
