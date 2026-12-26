@@ -24,11 +24,15 @@ public final class LatteCursor {
     private static final LatteCursorPath PATH = new LatteCursorPath();
     private static final LatteGesture LIVE = new LatteGesture();
     private static final LatteGesture DEMO = new LatteGesture();
-    private static long last, previewStart;
+    private static final LatteToy PLAY = new LatteToy();
+    private static final LatteToy PREVIEW = new LatteToy();
+    private static long last, previewStart, previewTap;
     private static boolean sampled, mirrored, drawn;
     private static int strokes, action, shape;
     private static boolean previewed, dragging, wasScreen;
     private static double hudX, hudY;
+    private static double grabX, grabY;
+    private static boolean pulled;
 
     private LatteCursor() {}
 
@@ -36,7 +40,8 @@ public final class LatteCursor {
         hide();
         beginFrame();
         DEMO.reset();
-        previewStart = 0;
+        PREVIEW.clear();
+        previewStart = previewTap = 0;
         previewed = false;
         strokes = shape = action = 0;
         LatteCursorCanvas.clear();
@@ -47,15 +52,17 @@ public final class LatteCursor {
             PATH.reset();
             LIVE.reset();
             last = 0;
-            sampled = false;
-            dragging = false;
+            sampled = dragging = pulled = false;
+            PLAY.clear();
         }
     }
 
     static void beginFrame() {
         sampled = mirrored = drawn = false;
         if (LIVE.holding()) {
-            if (!LatteCursorSettings.current().keyboard || !available()) hide();
+            LatteCursorSettings options = LatteCursorSettings.current();
+            boolean enabled = LIVE.owner() > 0 ? options.keyboard : options.mouse;
+            if (!enabled || !available()) hide();
             else LatteCursorKeys.releaseMissing(LIVE, System.nanoTime());
         }
     }
@@ -99,42 +106,68 @@ public final class LatteCursor {
     static boolean press(int code, boolean down) {
         int row = LatteCursorKeys.gesture(code);
         if (!down) {
-            if (row != 0) LIVE.release(row, System.nanoTime());
+            LIVE.release(code, System.nanoTime());
             return false;
         }
         if (!available() || !LatteCursorKeys.accepts(code, false)) return false;
         long now = System.nanoTime();
-        if (row == 0) LIVE.key(now, false);
-        else if (!LIVE.hold(row, now)) return false;
+        if (!LIVE.down(code, row, now)) return false;
+        dragging = pulled = false;
+        PLAY.start(LatteCursorSettings.current().toy, LIVE.row(), 0, now);
         strokes++;
         return true;
     }
 
     static void tap(int button) {
-        if (button < 0 || button > 2 || !LatteCursorSettings.current().mouse || !available()) return;
-        int row = switch (button) {
-            case 0 -> LatteGesture.LEFT;
-            case 1 -> LatteGesture.RIGHT;
-            default -> LatteGesture.BOTH;
-        };
-        if (button == 0 && MC.currentScreen != null) dragging = true;
-        LIVE.begin(row, System.nanoTime(), false);
+        if (!LatteCursorSettings.current().mouse || !available()) return;
+        int row = LatteGesture.button(button, PATH.resting());
+        long now = System.nanoTime();
+        if (row == 0 || !LIVE.down(-1 - button, row, now)) return;
+        PLAY.start(LatteCursorSettings.current().toy, row, 0, now);
+        dragging = button == 0 && MC.currentScreen != null;
+        pulled = false;
+        if (dragging) {
+            grabX = Mouse.getEventX();
+            grabY = Mouse.getEventY();
+        }
         strokes++;
     }
 
     static void release(int button) {
-        if (button == 0) dragging = false;
+        LIVE.release(-1 - button, System.nanoTime());
+        if (button == 0) dragging = pulled = false;
     }
 
     static void wheel(int sign) {
         LatteCursorSettings s = LatteCursorSettings.current();
-        if (sign == 0 || !s.mouse || s.reducedMotion || !available() || LIVE.row() == LatteGesture.ROLL) return;
-        LIVE.begin(LatteGesture.ROLL, System.nanoTime(), false);
+        if (sign == 0 || !s.mouse || s.reducedMotion || !available() || pulled) return;
+        long now = System.nanoTime();
+        dragging = false;
+        if (s.toy != 0) {
+            // A wheel detent has no matching up edge. Author a short side stroke.
+            int row = sign > 0 ? LatteGesture.FLANK_RIGHT : LatteGesture.FLANK_LEFT;
+            LIVE.reset();
+            LIVE.begin(row, now, false);
+            PLAY.start(s.toy, row, sign, now);
+        } else {
+            if (!LIVE.wheel(sign, now)) return;
+            PLAY.clear();
+        }
         strokes++;
     }
 
     public static void tryPreview(boolean key) {
-        preview(key ? 0 : LatteGesture.LEFT);
+        long now = System.nanoTime();
+        boolean pet = !key && previewTap != 0 && now - previewTap < 350_000_000L
+            && !LatteCursorSettings.current().reducedMotion;
+        previewTap = key || pet ? 0 : now;
+        preview(key ? 0 : pet ? LatteGesture.PET : LatteGesture.LEFT);
+    }
+
+    public static void tryToy() {
+        LatteCursorSettings settings = LatteCursorSettings.current();
+        previewTap = 0;
+        preview(settings.toy == 0 || settings.reducedMotion ? LatteGesture.LEFT : LatteGesture.STALK);
     }
 
     public static void tryKey(int code) {
@@ -146,6 +179,8 @@ public final class LatteCursor {
         long now = System.nanoTime();
         if (row == 0) DEMO.key(now, true);
         else DEMO.begin(row, now, true);
+        int origin = row == LatteGesture.STALK ? LatteGesture.PAT : DEMO.row();
+        PREVIEW.start(LatteCursorSettings.current().toy, origin, 0, now);
         strokes++;
     }
 
@@ -154,6 +189,7 @@ public final class LatteCursor {
         int look = look();
         if (look + 1 != shape || previewStart == 0) {
             DEMO.reset();
+            PREVIEW.clear();
             previewStart = now;
         }
         cue(DEMO.sample(now));
@@ -173,7 +209,7 @@ public final class LatteCursor {
     private static void cue(int cue) {
         if (cue != 0) LatteSound.touch(
             LatteGesture.keyboard(cue),
-            cue == LatteGesture.RIGHT || cue == LatteGesture.OTHER || cue == LatteGesture.SHIFT_RIGHT);
+            LatteGesture.right(cue) || cue == LatteGesture.OTHER || cue == LatteGesture.SHIFT_RIGHT || cue == LatteGesture.PAT);
     }
 
     private static void sample(long now) {
@@ -183,8 +219,16 @@ public final class LatteCursor {
         cue(LIVE.sample(now));
     }
 
-    static boolean showImpact(long now) {
-        return LIVE.showImpact(now);
+    static LatteGesture gesture() {
+        return LatteHandbook.showingCursor() ? DEMO : LIVE;
+    }
+
+    static LatteToy toy() {
+        return LatteHandbook.showingCursor() ? PREVIEW : PLAY;
+    }
+
+    static boolean held() {
+        return LatteHandbook.showingCursor() ? DEMO.winding() : LIVE.holding() || dragging && pulled;
     }
 
     static boolean mirror(LatteCompanion.Frame frame, LattePose pose, int appearance) {
@@ -217,8 +261,9 @@ public final class LatteCursor {
         if (MC.currentScreen != screen) return;
         if (!LatteHandbook.showingCursor()) {
             DEMO.reset();
+            PREVIEW.clear();
             previewed = false;
-            previewStart = 0;
+            previewStart = previewTap = 0;
         }
         draw(screen.width, screen.height, mx, my, true);
     }
@@ -250,21 +295,30 @@ public final class LatteCursor {
             hudY = clamp(hudY - MC.mouseHelper.deltaY * .16, height * .23, height * .78);
             mx = hudX;
             my = hudY;
-            dragging = false;
+            dragging = pulled = false;
         }
-        if (dragging && (!s.mouse || !Mouse.isButtonDown(0))) dragging = false;
-        PATH.move(dt, mx, my, size, width, height, dragging, s.reducedMotion, s.intensity);
+        if (dragging && (!s.mouse || s.reducedMotion || !Mouse.isButtonDown(0))) dragging = pulled = false;
+        if (dragging && !pulled && Math.hypot(Mouse.getX() - grabX, Mouse.getY() - grabY) > 5) {
+            pulled = true;
+            if (LIVE.owner() == -1) LIVE.reset();
+        }
+        boolean tow = dragging && pulled;
+        PATH.move(dt, mx, my, size, width, height, tow, s.reducedMotion, s.intensity);
         sample(now);
-        int row = LIVE.row() == 0 ? PATH.row : LIVE.row();
-        double phase = LIVE.row() == 0 ? PATH.phase : LIVE.phase;
+        int row = LIVE.row() == 0 ? PATH.displayRow() : LIVE.row();
+        double phase = LIVE.row() == 0 ? PATH.displayPhase() : LIVE.progress();
         boolean follow = LIVE.row() == 0;
-        float heading = follow && row >= 2 && row <= 7 && !s.reducedMotion ? PATH.heading : Float.NaN;
-        if (dragging && !s.reducedMotion && Math.hypot(PATH.x - mx, PATH.y - my) > size * .34) thread(mx, my, size);
+        boolean turn = follow && (row >= 2 && row <= 7 || row == LatteGesture.WALK) && !s.reducedMotion;
+        float heading = turn ? PATH.heading : Float.NaN;
+        if (tow && s.toy != 0) {
+            double k = LatteProjection.SIZE / size;
+            PLAY.pull((mx - PATH.x) * k, (my - PATH.y) * k, PATH.vx * k, PATH.vy * k, now);
+        } else if (tow && Math.hypot(PATH.x - mx, PATH.y - my) > size * .34) thread(mx, my, size);
         drawn = LatteCursorCanvas.draw(
             look(),
             row,
             phase,
-            follow && Float.isNaN(heading) && PATH.flip,
+            tow ? PATH.dragFlip : follow && !turn && PATH.flip,
             follow ? PATH.lookX : 0,
             follow ? PATH.lookY : 0,
             PATH.x,

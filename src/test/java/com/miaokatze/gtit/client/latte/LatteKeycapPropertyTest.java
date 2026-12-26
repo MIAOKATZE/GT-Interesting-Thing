@@ -54,12 +54,12 @@ class LatteKeycapPropertyTest implements LatteKeycap.Vertex {
 
     @Test
     void effectsStayInFrameAndQuietRollLeavesNoTrail() {
-        for (int action = -1; action <= LatteGesture.SHIFT_RIGHT + 1; action++) {
+        for (int action = -1; action <= LatteGesture.PET; action++) {
             for (int i = 0; i <= 140; i++) {
                 for (int bits = 0; bits < 8; bits++) {
                     boolean quiet = (bits & 4) != 0;
                     sample(action, i / 140F, (bits & 2) != 0, quiet, (bits & 1) != 0);
-                    if (action < 9 || action > 14 && !LatteGesture.keyboard(action)
+                    if (action < 9 || action > 14 && !LatteGesture.keyboard(action) && !LatteGesture.paw(action)
                         || action == 14 && quiet
                         || i == 0
                         || i == 140) assertEquals(0, count);
@@ -131,15 +131,15 @@ class LatteKeycapPropertyTest implements LatteKeycap.Vertex {
             float phase = frame / 7F;
             double y = frame == 1 ? 81 : frame == 2 ? 89 : 79.2;
             assertEquals(0, enterAt(phase, 64, y - 10));
-            assertEquals(0xFFFCEB, enterAt(phase, 88, y - 10));
+            assertEquals(0xFFFCEB, enterAt(phase, 98, y - 10));
             assertEquals(0xFFFCEB, enterAt(phase, 47, y + 8));
-            assertEquals(0xFFFCEB, enterAt(phase, 81, y + 8));
-            assertEquals(0x8B4631, enterAt(phase, 94, y - 10));
-            assertEquals(0x8B4631, enterAt(phase, 94, y + 11));
-            assertEquals(0x8B4631, enterAt(phase, 72, y + 11));
-            assertEquals(0x8B4631, enterAt(phase, 56, y + 11));
-            assertEquals(0x8B4631, enterAt(phase, 63, y + 7));
-            assertEquals(0xFFFCEB, enterAt(phase, 56, y + 7));
+            assertEquals(0xFFFCEB, enterAt(phase, 91, y + 8));
+            assertEquals(0x8B4631, enterAt(phase, 104, y - 10));
+            assertEquals(0x8B4631, enterAt(phase, 104, y + 11));
+            assertEquals(0x8B4631, enterAt(phase, 90, y + 11));
+            assertEquals(0x8B4631, enterAt(phase, 76, y + 11));
+            assertEquals(0x8B4631, enterAt(phase, 83, y + 7));
+            assertEquals(0xFFFCEB, enterAt(phase, 76, y + 7));
         }
     }
 

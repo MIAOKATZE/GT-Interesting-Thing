@@ -105,7 +105,7 @@ public final class LatteCursorProbe {
         }
         int row = LatteCursor.liveRow();
         float phase = LatteCursor.livePhase();
-        if (row != LatteGesture.RIGHT && !LatteGesture.keyboard(row))
+        if (!LatteGesture.right(row) && !LatteGesture.keyboard(row))
             throw new AssertionError("Missing live stroke " + state + " row=" + row);
         if (phase < LatteGesture.CONTACT && System.nanoTime() - strike < 250_000_000L) return null;
         if (mirrored != hud || phase < LatteGesture.CONTACT || phase >= 1)

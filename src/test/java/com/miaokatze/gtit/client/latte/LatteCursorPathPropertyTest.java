@@ -29,6 +29,41 @@ class LatteCursorPathPropertyTest {
     }
 
     @Test
+    void pausesHaveTransitionsAndAStoppedDragDoesNotWalkInPlace() {
+        for (int hz : new int[] { 20, 60, 144 }) {
+            LatteCursorPath p = start(460, 200);
+            java.util.Set<Integer> clips = new java.util.HashSet<>();
+            for (int i = 0; i < 8 * hz; i++) {
+                p.move(1D / hz, 460, 200, 64, 1000, 600, false, false, 2);
+                assertTrue(p.displayPhase() >= 0 && p.displayPhase() <= 1);
+                clips.add(p.displayRow());
+            }
+            assertTrue(clips.containsAll(java.util.Set.of(0, 15, LatteGesture.SIT, LatteGesture.WASH, LatteGesture.LIE)));
+            assertEquals(15, p.resting());
+            p.move(1D / hz, 461, 200, 64, 1000, 600, false, false, 2);
+            assertEquals(LatteGesture.RISE, p.displayRow());
+            for (int i = 0; i < 2 * hz; i++) p.move(1D / hz, 450, 340, 64, 1000, 600, true, false, 2);
+            assertEquals(LatteGesture.DRAG, p.displayRow());
+            double planted = p.displayPhase();
+            p.move(1D / hz, 450, 340, 64, 1000, 600, true, false, 2);
+            assertEquals(planted, p.displayPhase(), 1e-7);
+            assertFalse(p.dragFlip);
+            for (int i = 0; i < 2 * hz; i++) p.move(1D / hz, 990, 340, 64, 1000, 600, true, false, 2);
+            assertTrue(p.dragFlip);
+            p.move(.001, p.x - 1, p.y, 64, 1000, 600, true, false, 2);
+            assertTrue(p.dragFlip);
+            p.move(1D / hz, 140, 340, 64, 1000, 600, true, false, 2);
+            assertFalse(p.dragFlip);
+            p.reset();
+            p.move(0, 450, 200, 64, 1000, 600, false, true, 2);
+            for (int i = 0; i < 8 * hz; i++) {
+                p.move(1D / hz, 450, 200, 64, 1000, 600, false, true, 2);
+                assertEquals(p.row, p.displayRow());
+            }
+        }
+    }
+
+    @Test
     void aFixedGoalHasTheSamePositionAndVelocityAtDifferentFrameRates() {
         for (boolean quiet : new boolean[] { false, true }) {
             for (int energy = 1; energy <= 3; energy++) {

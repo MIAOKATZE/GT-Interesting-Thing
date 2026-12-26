@@ -3,6 +3,7 @@ assets/gtit/latte/companion.ltv
 assets/gtit/latte/kitten.ltv
 assets/gtit/latte/maodie.ltv
 assets/gtit/latte/paw.cam
+assets/gtit/latte/paw.pads
 assets/gtit/latte/paw_block.ltv
 assets/gtit/latte/paw_companion.ltv
 assets/gtit/latte/paw_kitten.ltv
@@ -73,4 +74,5 @@ assets/gtit/textures/latte/paw.png
 assets/gtit/textures/latte/portraits.png
 assets/gtit/textures/latte/soldier.png
 assets/gtit/textures/latte/symbols.png
+assets/gtit/textures/latte/toys.png
 assets/gtit/textures/latte/ward.png

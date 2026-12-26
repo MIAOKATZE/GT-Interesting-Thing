@@ -21,11 +21,11 @@ class LatteProjectionPropertyTest {
 
     @Test
     void rejectsTruncationTrailingDataInvalidScalesAndOutOfRangeSockets() throws IOException {
-        int bytes = 4 + LatteProjection.LOOKS * (LatteRig.CURSOR_CLIPS * 16 + LatteProjection.SOCKETS * 14);
+        int bytes = 4 + LatteProjection.LOOKS * (LatteProjection.CAM2_VIEWS * 16 + LatteProjection.SOCKETS * 14);
         ByteBuffer data = ByteBuffer.allocate(bytes + 1);
         data.putInt(0x43414D32);
         for (int i = 0; i < LatteProjection.LOOKS; i++) {
-            for (int j = 0; j < LatteRig.CURSOR_CLIPS; j++) {
+            for (int j = 0; j < LatteProjection.CAM2_VIEWS; j++) {
                 data.putFloat(0)
                     .putFloat(0)
                     .putFloat(32)
@@ -41,12 +41,63 @@ class LatteProjectionPropertyTest {
             assertThrows(IOException.class, () -> read(data, bytes));
         }
         data.putFloat(12, 32)
-            .putShort(4 + LatteRig.CURSOR_CLIPS * 16, (short) 512);
+            .putShort(4 + LatteProjection.CAM2_VIEWS * 16, (short) 512);
         assertThrows(IOException.class, () -> read(data, bytes));
     }
 
     private static LatteProjection[] read(ByteBuffer b, int length) throws IOException {
         return LatteProjection.read(new ByteArrayInputStream(b.array(), 0, length));
+    }
+
+    @Test
+    void optionalPadDataCannotPartiallyReplaceTheLegacyLayout() throws IOException {
+        LatteProjection[] lenses = pack();
+        byte[] source = Files.readAllBytes(PACK.resolve("paw.pads"));
+        assertEquals(4 + LatteProjection.LOOKS * 8, source.length);
+        for (int size = 0; size < source.length; size++) {
+            var truncated = new ByteArrayInputStream(source, 0, size);
+            assertThrows(IOException.class, () -> LatteProjection.readPads(truncated, lenses));
+        }
+        byte[] extra = java.util.Arrays.copyOf(source, source.length + 1);
+        assertThrows(IOException.class, () -> LatteProjection.readPads(new ByteArrayInputStream(extra), lenses));
+        ByteBuffer.wrap(source)
+            .putFloat(source.length - 4, Float.NaN);
+        assertThrows(IOException.class, () -> LatteProjection.readPads(new ByteArrayInputStream(source), lenses));
+        assertFalse(lenses[0].pad(0, 0, null, null));
+    }
+
+    @Test
+    void tapEffectsUseTheRealPadAndStayThereOnRecoil() throws IOException {
+        LatteProjection[] lenses = pack();
+        try (var stream = Files.newInputStream(PACK.resolve("paw.pads"))) {
+            LatteProjection.readPads(stream, lenses);
+        }
+        for (int i = 0; i < lenses.length; i++) {
+            LatteRig rig = rig(LatteRig.CURSOR_BASE + i);
+            LatteMotion motion = new LatteMotion(rig);
+            for (int row = LatteGesture.LEFT; row <= LatteGesture.NAP_RIGHT; row++) {
+                if (!LatteGesture.paw(row)) continue;
+                LatteToy toy = new LatteToy();
+                toy.start(1, row, 0, 0);
+                motion.cursor(rig, rig.cursor[row], LatteGesture.CONTACT, 0, 0);
+                toy.contact(row, LatteGesture.CONTACT, lenses[i], motion);
+                float[] left = toy.pad(-1), right = toy.pad(1);
+                String name = "Look " + i + " gesture " + row;
+                assertNotNull(left, name);
+                assertNotNull(right, name);
+                float[] planted = LatteGesture.right(row) ? right : left;
+                assertTrue(planted[0] >= 9 && planted[0] < 119, name + " x=" + planted[0]);
+                assertTrue(planted[1] >= 91 && planted[1] <= 125, name + " y=" + planted[1]);
+                if (LatteGesture.flank(row)) {
+                    if (row != LatteGesture.FLANK_RIGHT) assertTrue(left[0] <= 42, name + " left=" + left[0]);
+                    if (row != LatteGesture.FLANK_LEFT) assertTrue(right[0] >= 80, name + " right=" + right[0]);
+                }
+                float[] copy = left.clone();
+                motion.cursor(rig, rig.cursor[row], .75, 0, 0);
+                toy.contact(row, .75, lenses[i], motion);
+                assertArrayEquals(copy, toy.pad(-1));
+            }
+        }
     }
 
     @Test
@@ -113,7 +164,7 @@ class LatteProjectionPropertyTest {
             int id = LatteRig.CURSOR_BASE + i;
             LatteRig rig = rig(id);
             LatteMotion motion = new LatteMotion(rig);
-            for (int row : new int[] { 2, 7 }) {
+            for (int row : new int[] { 2, 7, LatteGesture.WALK }) {
                 LatteProjection.Lens lens = lenses[i].views[row];
                 // Rotating a point about Y sweeps a circle with radius hypot(X,Z).
                 // The projections of its horizontal and depth extrema bound the entire turn.
@@ -148,10 +199,9 @@ class LatteProjectionPropertyTest {
         for (int i = 0; i < LatteRig.NAMES.length; i++) {
             if (i == LatteRig.TABBY_RIG) continue;
             LatteRig rig = rig(i);
-            for (int row = LatteGesture.ENTER; row <= LatteGesture.SHIFT_RIGHT; row++) {
+            for (int row = LatteGesture.ENTER; row <= LatteGesture.FLANKS; row++) {
                 assertNotNull(rig.cursor[row]);
-                if (i < LatteRig.CURSOR_BASE) continue;
-                for (int other = LatteGesture.KEY; other < row; other++) {
+                for (int other = LatteGesture.LEFT; other < row; other++) {
                     assertNotSame(rig.cursor[other], rig.cursor[row], LatteRig.NAMES[i] + " row " + row);
                 }
             }
@@ -165,7 +215,8 @@ class LatteProjectionPropertyTest {
             if (i == LatteRig.TABBY_RIG) continue;
             LatteRig rig = rig(i);
             LatteMotion motion = new LatteMotion(rig);
-            for (int row = LatteGesture.KEY; row <= LatteGesture.OTHER; row++) {
+            for (int row = LatteGesture.KEY; row <= LatteGesture.SHIFT_RIGHT; row++) {
+                if (!LatteGesture.keyboard(row) || row > LatteGesture.OTHER && i >= LatteRig.CURSOR_BASE) continue;
                 LatteProjection.Lens lens = i < LatteRig.CURSOR_BASE ? LatteProjection.PORTRAIT
                     : lenses[i - LatteRig.CURSOR_BASE].views[row];
                 String label = LatteRig.NAMES[i] + " row " + row;
@@ -177,7 +228,7 @@ class LatteProjectionPropertyTest {
                     assertTrue(down[hand] >= 96 && down[hand] <= 111, label + " y=" + down[hand]);
                     assertTrue(raised[hand] + 4 < down[hand], label + " lift " + raised[hand] + " to " + down[hand]);
                 }
-                assertEquals(down[0], down[1], 3F, label);
+                assertEquals(down[0], down[1], row == LatteGesture.ENTER ? 1F : 3F, label);
             }
         }
     }
@@ -189,13 +240,22 @@ class LatteProjectionPropertyTest {
         for (int i = 0; i < rig.bones.length; i++) {
             LatteRig.Bone bone = rig.bones[i];
             if (!motion.visible[i] || bone.modifier != 4) continue;
+            // The Return key puts the right palm across the centre line. Identify
+            // portrait hands by the shoulder they belong to, even during a lean.
+            int arm = i;
+            while (rig.bones[arm].parent >= 0) {
+                int parent = rig.bones[arm].parent;
+                if (rig.bones[parent].modifier != 4 && rig.bones[parent].modifier != 3) break;
+                arm = parent;
+            }
+            boolean portrait = lens == LatteProjection.PORTRAIT;
             float[] mesh = bone.mesh;
             for (int face = 0; face < mesh.length; face += LatteRig.FACE) {
                 for (int v = face + 3; v < face + LatteRig.FACE; v += 5) {
                     int j = 12 * i;
                     lens.project(vertex(m, j, mesh, v), vertex(m, j + 4, mesh, v), vertex(m, j + 8, mesh, v), xy);
-                    int hand = xy[0] < 64 ? 0 : 1;
-                    if (Math.abs(xy[0] - 64) < 6 || Math.abs(xy[0] - 64) > 42) continue;
+                    int hand = (portrait ? rig.bones[arm].rest[0] : xy[0] - 64) < 0 ? 0 : 1;
+                    if (!portrait && (Math.abs(xy[0] - 64) < 6 || Math.abs(xy[0] - 64) > 42)) continue;
                     bottom[hand] = Math.max(bottom[hand], xy[1]);
                 }
             }

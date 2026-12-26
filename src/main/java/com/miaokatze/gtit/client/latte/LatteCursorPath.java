@@ -13,17 +13,22 @@ final class LatteCursorPath {
 
     double x, y, vx, vy, phase;
     int row;
-    boolean flip;
+    boolean flip, dragFlip;
     float lookX, lookY, heading;
 
     private boolean ready, left, below;
     private double rest, cooldown, turnFloor;
+    private double picturePhase, step;
+    private int picture;
+    private boolean walking;
 
     void reset() {
         x = y = vx = vy = phase = rest = cooldown = turnFloor = 0;
         lookX = lookY = heading = 0;
         row = 0;
-        ready = left = below = flip = false;
+        ready = left = below = flip = dragFlip = walking = false;
+        picture = 0;
+        picturePhase = step = 0;
     }
 
     void move(double dtSeconds, double targetX, double targetY, double side, int width, int height, boolean drag,
@@ -69,12 +74,69 @@ final class LatteCursorPath {
                 vx = vy = 0;
             }
         }
-        animate(dt, dx, distance, hypot(vx, vy) / side, drag, quiet);
+        double speed = hypot(vx, vy) / side;
+        // The authored drag faces left. Keep its current hand when the pointer
+        // crosses the centre by only a pixel or two.
+        if (drag && abs(px - x) > side * .04) dragFlip = px > x;
+        animate(dt, dx, distance, speed, drag, quiet);
+        performance(dt, speed, drag, quiet);
         double ease = 1 - exp(-dt * 11);
         double gazeX = row < 2 ? clamp((px - x) / side * 27, -12, 12) : 0;
         double gazeY = row < 2 ? clamp((py - y) / side * 18, -12, 12) : 0;
         lookX += (gazeX - lookX) * ease;
         lookY += (gazeY - lookY) * ease;
+    }
+
+    int resting() {
+        if (picture == 15) return 15;
+        return picture == 0 || picture == LatteGesture.WASH ? 0 : 1;
+    }
+
+    int displayRow() {
+        return picture;
+    }
+
+    double displayPhase() {
+        return picturePhase;
+    }
+
+    // Keep the five direction sectors independent of the gait. A change of
+    // speed midway through a step must not restart it on the opposite paw.
+    private void performance(double dt, double speed, boolean drag, boolean quiet) {
+        int previous = picture;
+        picture = row;
+        double oldPhase = picturePhase;
+        picturePhase = phase;
+        if (quiet || dt >= .35) {
+            walking = false;
+            return;
+        }
+        if (drag) {
+            picture = LatteGesture.DRAG;
+            if (speed > .025) step = (step + dt * Math.min(3.3, speed * 4.5)) % 1;
+            else step = Math.min(Math.ceil(step * 2) * .5, step + dt * 1.8) % 1;
+            picturePhase = step;
+        } else if (row >= 2 && row <= 6) {
+            walking = speed < (walking ? 1.67 : 1.06);
+            if (walking) picture = LatteGesture.WALK;
+            double pace = walking ? Math.min(2.8, speed * 3.05) : Math.min(4.35, speed * 1.42);
+            step = (step + Math.max(.53, pace) * dt) % 1;
+            picturePhase = step;
+        } else if ((previous == 15 || previous == LatteGesture.RISE && oldPhase < .88) && row != 15 && row != 7) {
+            picture = LatteGesture.RISE;
+            picturePhase = Math.min(1, (previous == 15 ? 0 : oldPhase) + dt * 3.8);
+        } else if (row == 0) {
+            if (rest >= .53 && rest < 1.02) {
+                picture = LatteGesture.SIT;
+                picturePhase = (rest - .53) / .49;
+            } else if (rest >= 2.45 && rest < 4.93) {
+                picture = LatteGesture.WASH;
+                picturePhase = (rest - 2.45) / 2.48;
+            } else if (rest >= 6.19) {
+                picture = LatteGesture.LIE;
+                picturePhase = .4 + .6 * (rest - 6.19) / .81;
+            }
+        }
     }
 
     private void bound(int width, int height, double halfX, double halfY) {

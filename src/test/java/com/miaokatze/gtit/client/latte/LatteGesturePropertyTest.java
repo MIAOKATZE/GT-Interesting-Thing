@@ -82,7 +82,7 @@ class LatteGesturePropertyTest {
         g.hold(LatteGesture.SHIFT_RIGHT, 10 * MS);
         g.release(LatteGesture.SHIFT_RIGHT, 20 * MS);
         g.release(LatteGesture.SHIFT_LEFT, 30 * MS);
-        assertEquals(LatteGesture.SHIFT_LEFT, g.sample(180 * MS));
+        assertEquals(LatteGesture.SHIFT_RIGHT, g.sample(180 * MS));
         assertEquals(LatteGesture.CONTACT, g.phase);
         assertEquals(0, g.sample(180 * MS));
         assertEquals(0, g.sample(360 * MS));
@@ -92,7 +92,7 @@ class LatteGesturePropertyTest {
     }
 
     @Test
-    void overlappingHoldsCanEndInEitherOrderAndLosingFocusDropsBoth() {
+    void releasingTheLatestKeyNeverRestoresTheEarlierKey() {
         for (int a = LatteGesture.ENTER; a <= LatteGesture.SHIFT_RIGHT; a++) {
             for (int b = LatteGesture.ENTER; b <= LatteGesture.SHIFT_RIGHT; b++) {
                 if (a == b) continue;
@@ -103,9 +103,11 @@ class LatteGesturePropertyTest {
                     g.hold(b, 70 * MS);
                     assertEquals(b, g.sample(130 * MS));
                     g.release(first, 155 * MS);
-                    assertEquals(first == a ? b : a, g.row());
+                    assertEquals(b, g.row());
+                    assertEquals(first == a, g.holding());
                     assertEquals(0, g.sample(2_000 * MS));
-                    assertEquals(LatteGesture.CONTACT, g.phase);
+                    assertEquals(first == a ? LatteGesture.CONTACT : 0, g.phase);
+                    assertEquals(first == a ? b : 0, g.row());
                     assertTrue(g.hold(first, 2_001 * MS));
                     g.reset();
                     assertFalse(g.held(a) || g.held(b));
@@ -114,6 +116,96 @@ class LatteGesturePropertyTest {
                 }
             }
         }
+    }
+
+    @Test
+    void ordinaryKeysAndMouseButtonsHaveOneOwnerEvenBetweenFrames() {
+        for (int a : new int[] { 17, 42, -1, -3, -4 }) {
+            for (int b : new int[] { 19, 54, -2, -5 }) {
+                LatteGesture g = new LatteGesture();
+                int row = b < 0 ? LatteGesture.button(-1 - b, 1) : b == 54 ? LatteGesture.SHIFT_RIGHT : 0;
+                assertTrue(g.down(a, a < 0 ? LatteGesture.button(-1 - a, 1) : 0, 0));
+                assertTrue(g.down(b, row, 11 * MS));
+                int last = g.row();
+                assertFalse(g.down(b, row, 21 * MS));
+                g.release(a, 25 * MS);
+                assertEquals(last, g.sample(78 * MS));
+                assertEquals(0, g.sample(12_000 * MS));
+                assertEquals(LatteGesture.CONTACT, g.phase);
+                assertFalse(g.showImpact(12_000 * MS));
+                g.release(b, 12_000 * MS);
+                assertFalse(g.holding());
+                assertEquals(0, g.sample(12_080 * MS));
+                assertEquals(0, g.sample(12_360 * MS));
+                assertEquals(0, g.row());
+            }
+        }
+    }
+
+    @Test
+    void middleAndExtraButtonsReachTheFlanksAndWheelsTurnBothWays() {
+        assertEquals(22, LatteGesture.button(2, 0));
+        assertEquals(20, LatteGesture.button(3, 15));
+        assertEquals(21, LatteGesture.button(4, 1));
+        assertEquals(0, LatteGesture.button(5, 0));
+        assertEquals(24, LatteGesture.button(0, 0));
+        assertEquals(27, LatteGesture.button(1, 15));
+        for (int sign : new int[] { -1, 1 }) {
+            LatteGesture g = new LatteGesture();
+            g.wheel(sign, 0);
+            g.sample(110 * MS);
+            assertEquals(sign < 0, g.progress() > .5);
+            assertTrue(g.down(-3, LatteGesture.FLANKS, 120 * MS));
+            assertEquals(LatteGesture.FLANKS, g.sample(190 * MS));
+        }
+    }
+
+    @Test
+    void overlappingPhysicalKeysDoNotKeepRewindingTheLift() {
+        LatteGesture g = new LatteGesture();
+        int count = 0;
+        for (int ms = 0; ms <= 1_000; ms += 5) {
+            if (ms % 15 == 0) {
+                int token = 10 + ms / 15 % 3;
+                assertTrue(g.down(token, token == 11 ? LatteGesture.SPACE : 0, ms * MS));
+                g.release(token == 10 ? 12 : token - 1, ms * MS);
+                assertEquals(token, g.owner());
+            }
+            int row = g.sample(ms * MS);
+            if (row == 0) continue;
+            count++;
+            assertEquals(g.row(), row);
+            assertEquals(LatteGesture.CONTACT, g.phase);
+            assertEquals(0, g.sample(ms * MS));
+        }
+        assertTrue(count >= 10 && count <= 17, "one impact per lift: " + count);
+        g.release(g.owner(), 1_001 * MS);
+        for (int ms = 1_010; ms < 1_600; ms += 10) g.sample(ms * MS);
+        assertEquals(0, g.row());
+    }
+
+    @Test
+    void previewWaitsForTheLowTapAndCanAlwaysBeInterrupted() {
+        LatteGesture g = new LatteGesture();
+        g.begin(LatteGesture.STALK, 0, true);
+        int sounds = 0;
+        for (int i = 0; i < 1_300; i++) {
+            int cue = g.sample(i * MS);
+            assertEquals(i < 720, g.winding());
+            if (cue != 0) {
+                sounds++;
+                assertEquals(LatteGesture.PAT, cue);
+                assertEquals(720, i);
+            }
+            assertTrue(g.phase >= 0 && g.phase < 1);
+        }
+        assertEquals(1, sounds);
+        assertEquals(0, g.row());
+        g.begin(LatteGesture.PET, 0, true);
+        assertEquals(0, g.sample(810 * MS));
+        assertEquals(.5, g.phase, .001);
+        g.begin(LatteGesture.ENTER, 811 * MS, true);
+        assertEquals(LatteGesture.ENTER, g.sample(871 * MS));
     }
 
     @Test
