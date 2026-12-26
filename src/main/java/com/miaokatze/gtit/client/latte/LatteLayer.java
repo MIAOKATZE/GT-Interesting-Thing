@@ -34,7 +34,7 @@ final class LatteLayer implements AutoCloseable {
         target.bindColorTexture();
     }
 
-    boolean render(LatteModels.Slot slot, LatteProjection.Lens lens, int crop, int material) {
+    boolean render(LatteModels.Slot slot, LatteProjection.Lens lens, int material) {
         if (unavailable) return false;
         try (MiaoVisonLiteRenderScope state = MiaoVisonLiteRenderScope.enter()) {
             state.useProgram(0);
@@ -57,7 +57,7 @@ final class LatteLayer implements AutoCloseable {
             if (!target.complete()) throw new IllegalStateException("Incomplete Latte framebuffer");
             GL11.glClearColor(0, 0, 0, 0);
             GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-            return LatteModels.project(slot, lens, square, crop, material);
+            return LatteModels.project(slot, lens, square, material);
         } catch (RuntimeException failure) {
             unavailable = true;
             GTInterestingThing.LOG.warn("Latte {}px layer unavailable, using fallback", square.width, failure);

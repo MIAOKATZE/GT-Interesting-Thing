@@ -198,11 +198,15 @@ final class LatteCursorPage {
         toggle(p, "mouse", 0, 72, 130);
         toggle(p, "keyboard", 136, 72, 130);
         toggle(p, "cursorSounds", 0, 95, 130);
-        toggle(p, "mirror", 136, 95, 130);
+        toggle(p, "rescueSounds", 136, 95, 130);
         surface(p, 2, 120, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
         toggle(p, "glow", 0, 123, 130);
-        toggle(p, "rescueSounds", 136, 123, 130);
-        toggle(p, "reducedMotion", 0, 146, 130);
+        toggle(p, "reducedMotion", 136, 123, 130);
+        surface(p, 4, 146, 126, 21, (ctx, l, top, w, h, t) -> {
+            int option = current().toy;
+            text(label("toy"), l, top, 37, h, panel.style.ink);
+            text(label("toy." + option), l + 40, top, w - 40, h, option == 0 ? panel.style.muted : panel.style.accent);
+        });
         for (int i = 0; i <= 5; i++) toy(p, i);
         return p;
     }

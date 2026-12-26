@@ -217,10 +217,9 @@ class LatteProjectionPropertyTest {
     }
 
     @Test
-    void extendedKeysHaveDedicatedTakesAndWorldPortraitsCanFollowThem() throws IOException {
+    void everyCursorHasDedicatedTakesForTheExtendedKeys() throws IOException {
         pack();
-        for (int i = 0; i < LatteRig.TOY_BASE; i++) {
-            if (i == LatteRig.TABBY_RIG) continue;
+        for (int i = LatteRig.CURSOR_BASE; i < LatteRig.TOY_BASE; i++) {
             LatteRig rig = rig(i);
             for (int row = LatteGesture.ENTER; row <= LatteGesture.FLANKS; row++) {
                 assertNotNull(rig.cursor[row]);
@@ -232,16 +231,13 @@ class LatteProjectionPropertyTest {
     }
 
     @Test
-    void bothHandsReachTheSameKeyOnEachShoulderAndInThePortrait() throws IOException {
+    void bothHandsReachTheSameKeyOnEitherSideOfTheCursor() throws IOException {
         LatteProjection[] lenses = pack();
-        for (int i = 0; i < LatteRig.TOY_BASE; i++) {
-            if (i == LatteRig.TABBY_RIG) continue;
+        for (int i = LatteRig.CURSOR_BASE; i < LatteRig.TOY_BASE; i++) {
             LatteRig rig = rig(i);
             LatteMotion motion = new LatteMotion(rig);
-            for (int row = LatteGesture.KEY; row <= LatteGesture.SHIFT_RIGHT; row++) {
-                if (!LatteGesture.keyboard(row) || row > LatteGesture.OTHER && i >= LatteRig.CURSOR_BASE) continue;
-                LatteProjection.Lens lens = i < LatteRig.CURSOR_BASE ? LatteProjection.PORTRAIT
-                    : lenses[i - LatteRig.CURSOR_BASE].views[row];
+            for (int row = LatteGesture.KEY; row <= LatteGesture.OTHER; row++) {
+                LatteProjection.Lens lens = lenses[i - LatteRig.CURSOR_BASE].views[row];
                 String label = LatteRig.NAMES[i] + " row " + row;
                 motion.cursor(rig, rig.cursor[row], 1D / 7, 0, 0);
                 float[] raised = bottomOfHands(rig, motion, lens);
@@ -251,34 +247,25 @@ class LatteProjectionPropertyTest {
                     assertTrue(down[hand] >= 96 && down[hand] <= 111, label + " y=" + down[hand]);
                     assertTrue(raised[hand] + 4 < down[hand], label + " lift " + raised[hand] + " to " + down[hand]);
                 }
-                assertEquals(down[0], down[1], row == LatteGesture.ENTER ? 1F : 3F, label);
+                assertEquals(down[0], down[1], 3F, label);
             }
         }
     }
 
-    /** Test the projected vertices that survive the key mask, independent of the art's part names. */
+    /** Measure the lower edge of each paw independent of the art's part names. */
     private static float[] bottomOfHands(LatteRig rig, LatteMotion motion, LatteProjection.Lens lens) {
         float[] bottom = new float[2], xy = new float[2];
         float[] m = motion.transforms;
         for (int i = 0; i < rig.bones.length; i++) {
             LatteRig.Bone bone = rig.bones[i];
             if (!motion.visible[i] || bone.modifier != 4) continue;
-            // The Return key puts the right palm across the centre line. Identify
-            // portrait hands by the shoulder they belong to, even during a lean.
-            int arm = i;
-            while (rig.bones[arm].parent >= 0) {
-                int parent = rig.bones[arm].parent;
-                if (rig.bones[parent].modifier != 4 && rig.bones[parent].modifier != 3) break;
-                arm = parent;
-            }
-            boolean portrait = lens == LatteProjection.PORTRAIT;
             float[] mesh = bone.mesh;
             for (int face = 0; face < mesh.length; face += LatteRig.FACE) {
                 for (int v = face + 3; v < face + LatteRig.FACE; v += 5) {
                     int j = 12 * i;
                     lens.project(vertex(m, j, mesh, v), vertex(m, j + 4, mesh, v), vertex(m, j + 8, mesh, v), xy);
-                    int hand = (portrait ? rig.bones[arm].rest[0] : xy[0] - 64) < 0 ? 0 : 1;
-                    if (!portrait && (Math.abs(xy[0] - 64) < 6 || Math.abs(xy[0] - 64) > 42)) continue;
+                    int hand = xy[0] < 64 ? 0 : 1;
+                    if (Math.abs(xy[0] - 64) < 6 || Math.abs(xy[0] - 64) > 42) continue;
                     bottom[hand] = Math.max(bottom[hand], xy[1]);
                 }
             }

@@ -23,7 +23,7 @@ import cpw.mods.fml.common.Loader;
 public final class LatteCursorSettings {
 
     public static final int LOOKS = 4;
-    public final boolean enabled, mui, gui, hud, mountedOnly, mirror, keyboard, mouse, reducedMotion;
+    public final boolean enabled, mui, gui, hud, mountedOnly, keyboard, mouse, reducedMotion;
     public final boolean glow, rescueSounds, cursorSounds, legends;
     public final int shape, size, intensity, toy, accessories;
 
@@ -37,7 +37,6 @@ public final class LatteCursorSettings {
         gui = flag(source, "gui", false);
         hud = flag(source, "hud", false);
         mountedOnly = flag(source, "mountedOnly", false);
-        mirror = flag(source, "mirror", true);
         keyboard = flag(source, "keyboard", true);
         legends = flag(source, "legends", true);
         mouse = flag(source, "mouse", true);

@@ -55,7 +55,7 @@ public final class LatteClientDriver {
     };
     private final HostClientQa host;
     private final Set<String> seen = new LinkedHashSet<>();
-    private final Set<String> projections = new LinkedHashSet<>();
+    private final Set<String> cursorScenes = new LinkedHashSet<>();
     private final Set<String> extra = new LinkedHashSet<>();
     private final Set<String> mealIssues = new LinkedHashSet<>();
     private PageCapture page;
@@ -212,11 +212,12 @@ public final class LatteClientDriver {
                         "Actual settings controls and preview frames, no synthesized desktop input");
                     host.check("latte-cursor-contact",seen.containsAll(Arrays.asList("book-cursor-kitten-hit",
                         "book-cursor-regular-hit","book-cursor-soldier-hit","book-cursor-block-hit","book-cursor-key-14-hit",
+                        "book-cursor-key-28-hit","book-cursor-key-57-hit","book-cursor-key-42-hit",
                         "book-cursor-key-54-hit","book-cursor-key-64-hit","book-cursor-key-79-hit",
                         "book-cursor-key-112-hit","book-cursor-key-33-hit")),
-                        "Four character contacts, four key groups, Shift, Backspace and hidden legends");
-                    host.check("latte-cursor-projections", projections.contains("book-settings")
-                        && projections.contains("portrait-hud"),projections.toString());
+                        "Four characters, four key groups, Return, Space, both Shifts, Backspace and hidden legends");
+                    host.check("latte-cursor-isolation", cursorScenes.contains("book-settings")
+                        && cursorScenes.contains("portrait-hud"),cursorScenes.toString());
                     List<String> forms = HOME ? Arrays.asList("kitten","companion") : Arrays.asList("kitten","companion","soldier");
                     host.check("latte-conversations", forms.stream().allMatch(form -> seen.contains("book-greet-"+form) && seen.contains("book-talk-"+form)
                             && seen.contains("kitten".equals(form) ? "book-brew" : "book-brew-"+form))
@@ -646,6 +647,27 @@ public final class LatteClientDriver {
         return age >= low ? name : null;
     }
 
+    /** Inspect the existing renderer, including its game clock. A cached portrait from an old tick cannot pass. */
+    private static String mountedPose(Object state, Object live) throws Exception {
+        Class<?> models = type(CLIENT+"LatteModels");
+        Object slot = field(models,"PORTRAIT");
+        Object instance = field(slot,"instance");
+        if (instance == null || !Boolean.TRUE.equals(field(slot,"submitted")))
+            throw new AssertionError("No mounted portrait submitted");
+        Object motion = call(instance,"pose");
+        Object portrait = field(motion,"active");
+        Object world = call(live,"pose");
+        long last = (Long)field(motion,"last");
+        int style = (Integer)field(slot,"style");
+        String observed = " mounted="+field(state,"mounted")+" worldPose="+world+" portraitPose="+portrait
+            +" portraitStyle="+style+" portraitClock="+last;
+        if (!Boolean.TRUE.equals(field(state,"mounted")) || world != field(state,"pose") || portrait != world
+            || style != ((Enum<?>)field(state,"appearance")).ordinal()
+            || last < (Long)call(models,"clock",0F) || last > (Long)call(models,"clock",1F))
+            throw new AssertionError("Mounted portrait did not render the current world pose:"+observed);
+        return observed;
+    }
+
     private long tapTime;
     private int attempts;
 
@@ -889,15 +911,20 @@ public final class LatteClientDriver {
                 if (host.ticks-since > 20) throw new AssertionError("Missing synchronized serving on "+name);
                 return;
             }
-            if (("book-settings".equals(name) || "portrait-hud".equals(name)) && !projections.contains(name)) {
+            if (("book-settings".equals(name) || "portrait-hud".equals(name)) && !cursorScenes.contains(name)) {
                 boolean hud = "portrait-hud".equals(name);
-                String observed = (String) call(type(CLIENT+"LatteCursorProbe"), "projection", hud);
+                if (hud && call(live,"pose") != field(state,"pose") && host.ticks-since < 12) return;
+                String mounted = hud ? mountedPose(state,live) : "";
+                String observed = (String) call(type(CLIENT+"LatteCursorProbe"), "cursorIsolation", hud);
+                if (hud && !mounted.equals(mountedPose(state,live)))
+                    throw new AssertionError("The cursor changed the mounted pose");
                 if (observed == null) return;
-                String id = "latte-cursor-"+(hud ? "mirror" : "mui")+(observed.startsWith("direct ") ? "-direct" : "-live");
-                System.out.println("[GTIT-LATTE-PROJECTION] "+id+" "+observed);
+                observed += mounted;
+                String id = "latte-cursor-"+(hud ? "hud" : "mui")+(observed.startsWith("direct ") ? "-direct" : "-live");
+                System.out.println("[GTIT-LATTE-CURSOR-ISOLATION] "+id+" "+observed);
                 host.captureFramebuffer(id+".png");
                 host.check(id, Files.isRegularFile(host.out.resolve("screenshots/"+id+".png")), observed);
-                projections.add(name);
+                cursorScenes.add(name);
                 // Keep the normal frame separate, after Minecraft has rendered it again without our sample.
                 return;
             }

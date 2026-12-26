@@ -12,7 +12,6 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtit.latte.LatteHandbook;
-import com.miaokatze.gtit.latte.LattePose;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -30,7 +29,7 @@ public final class LatteCursor {
     private static final LatteToy PLAY = new LatteToy();
     private static final LatteToy PREVIEW = new LatteToy();
     private static long last, previewStart, previewTap;
-    private static boolean sampled, mirrored, drawn;
+    private static boolean drawn;
     private static int strokes, action, shape;
     private static boolean previewed, dragging, wasScreen;
     private static double hudX, hudY;
@@ -55,23 +54,19 @@ public final class LatteCursor {
             PATH.reset();
             LIVE.reset();
             last = 0;
-            sampled = dragging = pulled = false;
+            dragging = pulled = false;
             PLAY.clear();
         }
     }
 
     static void beginFrame() {
-        sampled = mirrored = drawn = false;
+        drawn = false;
         if (LIVE.holding()) {
             LatteCursorSettings options = LatteCursorSettings.current();
             boolean enabled = LIVE.owner() > 0 ? options.keyboard : options.mouse;
             if (!enabled || !available()) hide();
             else LatteCursorKeys.releaseMissing(LIVE, System.nanoTime());
         }
-    }
-
-    static boolean mirrored() {
-        return mirrored;
     }
 
     static boolean drawn() {
@@ -205,7 +200,7 @@ public final class LatteCursor {
         action = DEMO.row();
         double t = action == 0 ? (now - previewStart) % 3_300_000_000L / 3_300_000_000D : DEMO.phase;
         previewed = LatteCursorCanvas
-            .draw(look, action, t, false, 0, 0, x + w * .5, y + h * .5, Math.min(w, h) - 2, false, now);
+            .draw(look, action, t, false, 0, 0, x + w * .5, y + h * .5, Math.min(w, h) - 2, now);
     }
 
     private static int look() {
@@ -222,13 +217,6 @@ public final class LatteCursor {
                 || cue == LatteGesture.PAT);
     }
 
-    private static void sample(long now) {
-        // A dense inventory can take longer than the entire impact to draw between the two passes.
-        if (sampled) return;
-        sampled = true;
-        cue(LIVE.sample(now));
-    }
-
     static LatteGesture gesture() {
         return LatteHandbook.showingCursor() ? DEMO : LIVE;
     }
@@ -239,32 +227,6 @@ public final class LatteCursor {
 
     static boolean held() {
         return LatteHandbook.showingCursor() ? DEMO.winding() : LIVE.holding() || dragging && pulled;
-    }
-
-    static boolean mirror(LatteCompanion.Frame frame, LattePose pose, int appearance) {
-        if (LIVE.row() == 0 || LIVE.row() == LatteGesture.ROLL || !LatteCursorSettings.current().mirror) return false;
-        if (pose.eating() || pose == LattePose.SERVE
-            || pose == LattePose.SERVE_SEATED
-            || pose == LattePose.RESCUE
-            || !available()) return false;
-        long now = System.nanoTime();
-        sample(now);
-        int row = LIVE.row();
-        if (row == 0 || row == LatteGesture.ROLL) return false;
-        int side = Math.min(frame.width(), frame.height());
-        mirrored = LatteCursorCanvas.draw(
-            appearance,
-            row,
-            LIVE.phase,
-            false,
-            0,
-            0,
-            frame.x() + frame.width() * .5,
-            frame.y() + frame.height() * .5,
-            side,
-            true,
-            now);
-        return mirrored;
     }
 
     static void screen(GuiScreen screen, int mx, int my) {
@@ -314,7 +276,7 @@ public final class LatteCursor {
         }
         boolean tow = dragging && pulled;
         PATH.move(dt, mx, my, size, width, height, tow, s.reducedMotion, s.intensity);
-        sample(now);
+        cue(LIVE.sample(now));
         int row = LIVE.row() == 0 ? PATH.displayRow() : LIVE.row();
         double phase = LIVE.row() == 0 ? PATH.displayPhase() : LIVE.progress();
         boolean follow = LIVE.row() == 0;
@@ -334,7 +296,6 @@ public final class LatteCursor {
             PATH.x,
             PATH.y,
             size,
-            false,
             now,
             heading);
     }

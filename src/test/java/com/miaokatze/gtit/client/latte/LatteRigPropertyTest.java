@@ -66,15 +66,17 @@ class LatteRigPropertyTest {
                     for (float x : pose) if (!Float.isFinite(x)) fail(name + "/" + key);
                 }
             }
-            if (i != LatteRig.TABBY_RIG) {
+            if (i < LatteRig.CURSOR_BASE) {
+                assertEquals(0, rig.cursor.length, name);
+            } else {
                 boolean toy = i >= LatteRig.TOY_BASE;
                 if (toy) {
                     assertTrue(idle.loop, name);
                     assertEquals(LatteRig.TOY_PALETTE, rig.texture);
                 }
                 int count = toy ? LatteRig.TOY_CLIPS : LatteRig.CURSOR_CLIPS;
+                assertEquals(count, rig.cursor.length, name);
                 for (int row = 0; row < count; row++) {
-                    if (i < LatteRig.CURSOR_BASE && (row < 9 || row > 13)) continue;
                     var clip = rig.cursor[row];
                     assertNotNull(clip, name + " cursor row " + row);
                     if (toy) {

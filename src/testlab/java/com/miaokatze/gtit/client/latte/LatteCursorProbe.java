@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.client.latte;
 
+import java.awt.Rectangle;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
@@ -62,7 +63,7 @@ public final class LatteCursorProbe {
     }
 
     /** Returns null until a new live frame is ready. No OS input, foreground requests or focus overrides. */
-    public static String projection(boolean hud) {
+    public static String cursorIsolation(boolean hud) {
         Minecraft mc = Minecraft.getMinecraft();
         var v = LatteClient.view();
         var options = LatteCursorSettings.current();
@@ -72,14 +73,12 @@ public final class LatteCursorProbe {
             || LatteHandbook.showingCursor()
             || LatteCursor.previewed()
             || LatteTotem.active()
-            || hud && (!v.mounted || !options.mirror))
-            throw new AssertionError("Wrong scene for cursor probe, hud=" + hud);
+            || hud && !v.mounted) throw new AssertionError("Wrong scene for cursor probe, hud=" + hud);
         boolean active = Display.isActive();
         boolean focused = active && (!hud || mc.inGameHasFocus);
         boolean visible = LatteCursorInput.visible(mc);
         boolean editing = LatteCursorInput.typing(mc);
         boolean drawn = LatteCursor.drawn();
-        boolean mirrored = LatteCursor.mirrored();
         String state = "hud=" + hud
             + " active="
             + active
@@ -90,10 +89,8 @@ public final class LatteCursorProbe {
             + " visible="
             + visible
             + " drawn="
-            + drawn
-            + " mirrored="
-            + mirrored;
-        if (editing || focused != visible || drawn != visible || (!focused || !hud) && mirrored)
+            + drawn;
+        if (editing || focused != visible || drawn != visible)
             throw new AssertionError("Unexpected production cursor " + state);
         if (!focused) {
             strike = 0;
@@ -118,8 +115,8 @@ public final class LatteCursorProbe {
         if (!LatteGesture.right(row) && !LatteGesture.keyboard(row))
             throw new AssertionError("Missing live stroke " + state + " row=" + row);
         if (phase < LatteGesture.CONTACT && System.nanoTime() - strike < 250_000_000L) return null;
-        if (mirrored != hud || phase < LatteGesture.CONTACT || phase >= 1)
-            throw new AssertionError("Missing live projection " + state + " phase=" + phase);
+        if (phase < LatteGesture.CONTACT || phase >= 1)
+            throw new AssertionError("Missing live cursor contact " + state + " phase=" + phase);
         strike = 0;
         return "live " + state + " row=" + row + " phase=" + phase;
     }
@@ -150,38 +147,63 @@ public final class LatteCursorProbe {
             gesture.down(Keyboard.KEY_F10, 0, now - 75_000_000L);
             int row = gesture.sample(now);
             if (row != gesture.row() || gesture.phase != LatteGesture.CONTACT || gesture.sample(now) != 0)
-                throw new AssertionError("The two projections did not share one contact");
+                throw new AssertionError("Expected one cursor contact");
             var path = new LatteCursorPath();
             double side = Math.min(Math.min(w, h), Math.min(64, Math.max(30, h * .115)) * s.size * .01);
             path.move(0, w * .8, h * .50, side, w, h, false, s.reducedMotion, s.intensity);
-            int cursorPixels = ink(mc, w, h, s.shape(appearance), gesture, path.x, path.y, side, false, now);
-            int mirrorPixels = 0;
-            String specials = "";
-            if (hud) {
-                // Leave the ordinary half portrait intact. Show the synchronized sample opposite the hotbar.
-                var frame = LatteCompanion.hud(w, h);
-                if (frame == null) throw new AssertionError("No room for mounted sample");
-                mirrorPixels = ink(
-                    mc,
-                    w,
-                    h,
-                    appearance,
-                    gesture,
-                    w - frame.x() - frame.width() * .5,
-                    frame.y() + frame.height() * .5,
-                    Math.min(frame.width(), frame.height()),
-                    true,
-                    now);
-                specials = specialPairs(mc, w, h, s.shape(appearance), appearance, now);
+            var frame = hud ? LatteCompanion.hud(w, h) : null;
+            if (hud && frame == null) throw new AssertionError("No room for the mounted portrait");
+            double sx = (double) mc.displayWidth / w, sy = (double) mc.displayHeight / h;
+            Rectangle portrait = frame == null ? null
+                : new Rectangle(
+                    (int) Math.round(frame.x() * sx),
+                    (int) Math.round((h - frame.y() - frame.height()) * sy),
+                    (int) Math.round(frame.width() * sx),
+                    (int) Math.round(frame.height() * sy));
+            int left = (int) Math.floor((path.x - side / 2) * sx);
+            int bottom = (int) Math.floor((h - path.y - side / 2) * sy);
+            Rectangle cursor = new Rectangle(
+                left,
+                bottom,
+                (int) Math.ceil((path.x + side / 2) * sx) - left,
+                (int) Math.ceil((h - path.y + side / 2) * sy) - bottom);
+            if (portrait != null && portrait.intersects(cursor))
+                throw new AssertionError("Cursor sample overlaps the mounted portrait");
+            ByteBuffer before = pixels(mc);
+            if (!LatteCursorCanvas.draw(
+                s.shape(appearance),
+                row,
+                gesture.phase,
+                false,
+                0,
+                0,
+                path.x,
+                path.y,
+                side,
+                now,
+                Float.NaN,
+                gesture)) throw new AssertionError("Could not draw the cursor");
+            ByteBuffer after = pixels(mc);
+            int changed = 0, outside = 0, mounted = 0;
+            // Same frame on both sides of a single cursor pass. Include the entire opposite side of the hotbar.
+            for (int i = 0; i < before.capacity(); i += 4) {
+                if (before.getInt(i) == after.getInt(i)) continue;
+                int x = i / 4 % mc.displayWidth, y = i / 4 / mc.displayWidth;
+                if (cursor.contains(x, y)) changed++;
+                else outside++;
+                if (portrait != null && portrait.contains(x, y)) mounted++;
             }
-            return "row=" + row
+            String result = "row=" + row
                 + " phase="
                 + gesture.phase
                 + " cursorPixels="
-                + cursorPixels
-                + " mirrorPixels="
-                + mirrorPixels
-                + specials;
+                + changed
+                + " outsidePixels="
+                + outside
+                + (hud ? " portraitChanged=" + mounted : "");
+            if (changed < Math.max(1, cursor.width * cursor.height / 100) || outside != 0 || mounted != 0)
+                throw new AssertionError("Expected a single isolated cursor: " + result);
+            return result;
         } finally {
             if (old == 0) target.unbindFramebuffer();
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
@@ -193,58 +215,10 @@ public final class LatteCursorProbe {
         }
     }
 
-    /**
-     * The modeled key variants, each sampled once for the pointer and the portrait. Never enable a host key binding.
-     */
-    private static String specialPairs(Minecraft mc, int w, int h, int look, int appearance, long now) {
-        int[] keys = { Keyboard.KEY_RETURN, Keyboard.KEY_SPACE, Keyboard.KEY_LSHIFT, Keyboard.KEY_RSHIFT,
-            Keyboard.KEY_BACK };
-        double cell = w / (2D * keys.length);
-        double side = Math.min(cell - 2, h * .22);
-        StringBuilder pixels = new StringBuilder(" pairedPixels=");
-        for (int i = 0; i < keys.length; i++) {
-            int key = keys[i], row = i == 4 ? LatteGesture.SHIFT_RIGHT : LatteGesture.ENTER + i;
-            var pose = new LatteGesture();
-            if (!pose.down(key, LatteCursorKeys.gesture(key), now - 75_000_000L) || pose.sample(now) != row
-                || pose.phase != LatteGesture.CONTACT
-                || pose.legend() != key) throw new AssertionError("No contact for key " + key);
-            double x = (2 * i + .5) * cell, y = side * .5 + 2;
-            int cursor = ink(mc, w, h, look, pose, x, y, side, false, now);
-            if (pose.sample(now) != 0 || pose.row() != row || pose.phase != LatteGesture.CONTACT)
-                throw new AssertionError("Duplicate or lost contact for key " + key);
-            int portrait = ink(mc, w, h, appearance, pose, x + cell, y, side, true, now);
-            pose.release(key, now);
-            if (pose.holding()) throw new AssertionError("Still held after release: " + key);
-            if (i > 0) pixels.append(',');
-            pixels.append(row)
-                .append(':')
-                .append(cursor)
-                .append('/')
-                .append(portrait);
-        }
-        return pixels.toString();
-    }
-
-    private static int ink(Minecraft mc, int w, int h, int look, LatteGesture pose, double x, double y, double side,
-        boolean mirror, long now) {
-        int left = (int) ((x - side / 2) * mc.displayWidth / w);
-        int bottom = (int) ((h - y - side / 2) * mc.displayHeight / h);
-        int width = (int) (side * mc.displayWidth / w), height = (int) (side * mc.displayHeight / h);
-        ByteBuffer before = BufferUtils.createByteBuffer(width * height * 4);
-        ByteBuffer after = BufferUtils.createByteBuffer(before.capacity());
-        GL11.glReadPixels(left, bottom, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, before);
-        if (!LatteCursorCanvas
-            .draw(look, pose.row(), pose.phase, false, 0, 0, x, y, side, mirror, now, Float.NaN, pose))
-            throw new AssertionError("Could not render cursor, portrait=" + mirror);
-        GL11.glReadPixels(left, bottom, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, after);
-        int changed = 0;
-        for (int i = 0; i < before.capacity(); i += 4) {
-            if (before.get(i) != after.get(i) || before.get(i + 1) != after.get(i + 1)
-                || before.get(i + 2) != after.get(i + 2)) changed++;
-        }
-        if (changed < width * height / 100)
-            throw new AssertionError("Blank cursor " + changed + ", portrait=" + mirror);
-        return changed;
+    private static ByteBuffer pixels(Minecraft mc) {
+        ByteBuffer rgba = BufferUtils.createByteBuffer(mc.displayWidth * mc.displayHeight * 4);
+        GL11.glReadPixels(0, 0, mc.displayWidth, mc.displayHeight, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
+        return rgba;
     }
 
     /** Forge suppresses PlaySoundEvent17 completely at zero master gain. Never change this host preference. */

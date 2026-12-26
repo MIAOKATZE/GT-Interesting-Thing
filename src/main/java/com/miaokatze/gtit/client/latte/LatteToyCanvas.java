@@ -95,7 +95,7 @@ final class LatteToyCanvas {
         surface.use();
         GL20.glUniform1f(sun, glow ? (float) Math.sin(2 * Math.PI * toy.phase) : 0);
         ShaderProgram.unbind();
-        if (!LAYER.render(MODEL, LatteToy.LENS, 0, surface.getProgram())) return false;
+        if (!LAYER.render(MODEL, LatteToy.LENS, surface.getProgram())) return false;
         sampled = now;
         lastModel = id;
         lastMode = toy.mode;
