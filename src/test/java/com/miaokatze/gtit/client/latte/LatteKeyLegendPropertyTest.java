@@ -11,10 +11,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -63,38 +61,6 @@ class LatteKeyLegendPropertyTest {
             }
         }
         assertTrue(drawn.size() > 100);
-    }
-
-    @Test
-    void portraitBackspaceUsesTheShiftShellAndAnIndependentMovingPrint() {
-        for (int step = 1; step < 28; step++) {
-            float phase = step / 28F;
-            Frame shift = new Frame(KEY_RSHIFT, phase);
-            Frame back = new Frame(KEY_BACK, phase);
-            assertEquals(shift.shell, back.shell);
-            assertNotEquals(shift.print, back.print);
-            assertEquals(LatteKeyLegend.get(KEY_BACK, true).length * 2, back.print.size());
-        }
-        assertNotEquals(new Frame(KEY_A, .3F).print, new Frame(KEY_F10, .3F).print);
-        assertNotEquals(new Frame(KEY_BACK, .14F).print, new Frame(KEY_BACK, LatteGesture.CONTACT).print);
-    }
-
-    private static final class Frame implements LatteKeycap.Vertex {
-
-        final List<Double> shell = new ArrayList<>(), print = new ArrayList<>();
-
-        Frame(int code, float phase) {
-            int row = LatteCursorKeys.gesture(code);
-            new LatteKeycap(this)
-                .paint(row == 0 ? LatteGesture.KEY : row, phase, false, false, false, true, false, null, code);
-        }
-
-        @Override
-        public void add(double x, double y, int rgb, int alpha) {
-            List<Double> points = rgb == 0x8B4631 ? print : shell;
-            points.add(x);
-            points.add(y);
-        }
     }
 
     @Test

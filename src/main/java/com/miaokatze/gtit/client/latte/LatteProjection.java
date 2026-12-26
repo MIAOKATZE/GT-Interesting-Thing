@@ -20,8 +20,6 @@ final class LatteProjection {
     static final int CAM2_VIEWS = 20;
     private static final int[] SHARED = { 13, 13, 13, 14, 0, 0, 15, 15, 0, 0, 15, 15, 2, 13, 13, 1 };
     static final int SOCKETS = 4;
-    // Keep the seated companion at the same eye line when she reaches forward to tap the glass.
-    static final Lens PORTRAIT = new Lens(0, 3.5F, 22, 35.5F * SIZE / 22);
     final Lens[] views = new Lens[LatteRig.CURSOR_CLIPS];
     private final int[] bone = new int[SOCKETS + 2];
     private boolean pads;

@@ -31,12 +31,13 @@ final class LatteRig {
     static final int FACE = 23; // normal and four xyz/uv tuples
     private static final int MAX_RAW = 12 << 20;
     private static final int MAX_PACKED = 6 << 20;
+    private static final Motion[] NO_CURSOR = new Motion[0];
     final ResourceLocation texture;
     final Bone[] bones;
     final Map<LattePose, Motion> clips = new java.util.EnumMap<>(LattePose.class);
     final float height;
     final int palm;
-    final Motion[] cursor = new Motion[CURSOR_CLIPS];
+    final Motion[] cursor;
 
     static float visualHeight(int style) {
         return style == TABBY_RIG ? 3.35F : style == 0 ? 1.29F : 1.96F;
@@ -87,6 +88,7 @@ final class LatteRig {
             names.put(key, new Motion(in, bones.length));
         }
         check(in.read() == -1 && names.containsKey("idle"));
+        cursor = style < CURSOR_BASE ? NO_CURSOR : new Motion[toy ? TOY_CLIPS : CURSOR_CLIPS];
         if (toy) {
             Motion idle = names.get("idle");
             check(idle.loop);
@@ -97,27 +99,7 @@ final class LatteRig {
             }
             return;
         }
-        for (int i = 0; i < cursor.length; ++i) cursor[i] = names.get("cursor_" + (i >= 3 && i <= 6 ? 2 : i));
-        // Older artwork can use the shared two-handed gesture for all key shapes.
-        for (int i = LatteGesture.ENTER; i <= LatteGesture.SHIFT_RIGHT; i++) {
-            if (cursor[i] == null)
-                cursor[i] = cursor[i == LatteGesture.SHIFT_RIGHT ? LatteGesture.OTHER : LatteGesture.KEY];
-        }
-        // Older private packs remain usable. The mounted portrait has its own
-        // lateral reach, but shares the forward gesture for quiet seated taps.
-        for (int i = LatteGesture.FLANK_LEFT; i < cursor.length; i++) {
-            if (cursor[i] != null) continue;
-            int fallback = switch (i) {
-                case LatteGesture.FLANK_LEFT, LatteGesture.PERCH_LEFT, LatteGesture.NAP_LEFT -> LatteGesture.LEFT;
-                case LatteGesture.FLANK_RIGHT, LatteGesture.PERCH_RIGHT, LatteGesture.NAP_RIGHT -> LatteGesture.RIGHT;
-                case LatteGesture.FLANKS -> LatteGesture.BOTH;
-                case LatteGesture.WALK -> 2;
-                case LatteGesture.WASH, LatteGesture.SIT -> 0;
-                case LatteGesture.LIE -> 15;
-                default -> 1;
-            };
-            cursor[i] = cursor[fallback];
-        }
+        if (style >= CURSOR_BASE) bindCursorClips(names);
         for (LattePose pose : LattePose.values()) {
             String key = pose.clip;
             if (pose == LattePose.HELLO) key = switch (style) {
@@ -131,6 +113,28 @@ final class LatteRig {
                 default -> "idle";
             };
             clips.put(pose, names.getOrDefault(key, names.get("idle")));
+        }
+    }
+
+    private void bindCursorClips(Map<String, Motion> names) {
+        for (int i = 0; i < cursor.length; ++i) cursor[i] = names.get("cursor_" + (i >= 3 && i <= 6 ? 2 : i));
+        // Older artwork can use the shared two-handed gesture for all key shapes.
+        for (int i = LatteGesture.ENTER; i <= LatteGesture.SHIFT_RIGHT; i++) {
+            if (cursor[i] == null)
+                cursor[i] = cursor[i == LatteGesture.SHIFT_RIGHT ? LatteGesture.OTHER : LatteGesture.KEY];
+        }
+        for (int i = LatteGesture.FLANK_LEFT; i < cursor.length; i++) {
+            if (cursor[i] != null) continue;
+            int fallback = switch (i) {
+                case LatteGesture.FLANK_LEFT, LatteGesture.PERCH_LEFT, LatteGesture.NAP_LEFT -> LatteGesture.LEFT;
+                case LatteGesture.FLANK_RIGHT, LatteGesture.PERCH_RIGHT, LatteGesture.NAP_RIGHT -> LatteGesture.RIGHT;
+                case LatteGesture.FLANKS -> LatteGesture.BOTH;
+                case LatteGesture.WALK -> 2;
+                case LatteGesture.WASH, LatteGesture.SIT -> 0;
+                case LatteGesture.LIE -> 15;
+                default -> 1;
+            };
+            cursor[i] = cursor[fallback];
         }
     }
 

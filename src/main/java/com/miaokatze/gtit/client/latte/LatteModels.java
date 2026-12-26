@@ -5,7 +5,6 @@ package com.miaokatze.gtit.client.latte;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.IntBuffer;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -18,7 +17,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 
@@ -135,31 +133,22 @@ final class LatteModels {
         return true;
     }
 
-    static boolean project(Slot slot, LatteProjection.Lens lens, SceneViewport viewport, int cutoff) {
-        return project(slot, lens, viewport, cutoff, 0);
-    }
-
-    static boolean project(Slot slot, LatteProjection.Lens lens, SceneViewport viewport, int cutoff, int material) {
+    static boolean project(Slot slot, LatteProjection.Lens lens, SceneViewport viewport, int material) {
         if (renderer == null) renderer = new MiaoVisionRenderer();
         slot.lens = lens;
-        slot.crop = cutoff;
         slot.material = material;
-        slot.viewport = viewport;
         slot.submitted = false;
         try {
             renderer.render(EMPTY, lens.bounds, viewport, lens.camera, slot, ScenePresentation.VISIBLE);
             return slot.submitted;
         } finally {
             slot.lens = null;
-            slot.viewport = null;
-            slot.crop = 0;
             slot.material = 0;
         }
     }
 
     static final class Slot implements SceneModelResolver {
 
-        private static final IntBuffer CLIP = BufferUtils.createIntBuffer(16);
         private static final SceneBounds BUST = new SceneBounds(-9, 14, -8, 9, 36, 8);
         private static final SceneBounds LAP = new SceneBounds(-9, 6, -8, 9, 28, 8);
         private static final SceneBounds REST = new SceneBounds(-9, 4.8, -8, 9, 26.8, 8);
@@ -172,9 +161,7 @@ final class LatteModels {
         private boolean entering;
         private boolean eating;
         private LatteProjection.Lens lens;
-        private SceneViewport viewport;
         private boolean submitted;
-        private int crop;
         private int material;
         private int legend;
         private LatteKeyLegend.Bounds print;
@@ -248,7 +235,7 @@ final class LatteModels {
         LatteMotion animate(int form, int row, double phase, float yaw, float pitch, float turn) {
             if (!bind(form)) return null;
             LatteRig rig = instance.resource();
-            if (rig.cursor[row] == null) return null;
+            if (row < 0 || row >= rig.cursor.length || rig.cursor[row] == null) return null;
             LatteMotion motion = instance.pose();
             motion.cursor(rig, rig.cursor[row], phase, yaw, pitch, turn);
             return motion;
@@ -257,7 +244,7 @@ final class LatteModels {
         /** A single forecast at the start of a stroke. Never alter the visible pose or its clock. */
         LatteMotion landing(int row) {
             LatteRig rig = instance.resource();
-            if (rig.cursor[row] == null) return null;
+            if (row < 0 || row >= rig.cursor.length || rig.cursor[row] == null) return null;
             if (strike == null) strike = new LatteMotion(rig);
             strike.cursor(rig, rig.cursor[row], LatteGesture.CONTACT, 0, 0);
             return strike;
@@ -319,21 +306,7 @@ final class LatteModels {
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
                 GL11.glDepthMask(true);
                 GL11.glColor4f(1, 1, 1, 1);
-                // Only the hands cross the top of the key. Keep the cuffs in front of its lip.
-                if (crop > 0) {
-                    GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
-                    try {
-                        // Core has already intersected the viewport with its parent. Only raise the lower edge.
-                        GL11.glGetInteger(GL11.GL_SCISSOR_BOX, CLIP);
-                        int floor = Math.max(CLIP.get(1), viewport.y + crop);
-                        int remaining = Math.max(0, CLIP.get(1) + CLIP.get(3) - floor);
-                        GL11.glScissor(CLIP.get(0), floor, CLIP.get(2), remaining);
-                        for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light, false);
-                    } finally {
-                        GL11.glPopAttrib();
-                    }
-                }
-                for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light, crop > 0);
+                for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light);
                 if (serving != null) LatteBite.draw(rig, motion, serving);
             } finally {
                 if (material != 0) GL20.glUseProgram(0);
@@ -342,7 +315,7 @@ final class LatteModels {
         }
 
         /** Only the fixed card poses retain geometry. Live poses always submit their current transforms. */
-        private void drawPass(LatteRig rig, LatteMotion motion, int pass, float light, boolean hands) {
+        private void drawPass(LatteRig rig, LatteMotion motion, int pass, float light) {
             Tessellator tess = Tessellator.instance;
             boolean toy = style >= LatteRig.TOY_BASE;
             MiaoVisonLiteMaterialBatch.Frame frame = null;
@@ -351,7 +324,6 @@ final class LatteModels {
                 LatteRig.Bone bone = rig.bones[i];
                 if (!motion.visible[i] || (toy ? bone.film : bone.palette) != (pass == 1) || bone.mesh.length == 0)
                     continue;
-                if (crop > 0 && (bone.modifier == 4) != hands) continue;
                 if (vertices == 0) {
                     Minecraft.getMinecraft()
                         .getTextureManager()

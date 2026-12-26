@@ -9,7 +9,7 @@ import org.lwjgl.input.Keyboard;
 
 import codegt.mui2.v7.modules.PixelDigitRenderer;
 
-/** Immutable ink runs shared by the moving 3D key and the portrait. No input text or event history. */
+/** Immutable ink runs for the moving 3D key. No input text or event history. */
 final class LatteKeyLegend {
 
     private static final float[][] STAMPS = new float[Keyboard.KEYBOARD_SIZE][];

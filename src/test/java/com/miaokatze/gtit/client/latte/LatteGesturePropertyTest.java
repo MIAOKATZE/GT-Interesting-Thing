@@ -284,19 +284,4 @@ class LatteGesturePropertyTest {
         assertEquals(0, g.sample(1_000 * MS));
         assertEquals(0, g.row());
     }
-
-    @Test
-    void theKeyOnlyMasksTheBodyBehindItsUpperEdge() {
-        for (int side : new int[] { 1, 24, 64, 128, 256, 511 }) {
-            for (int i = 0; i <= 512; i++) {
-                float phase = i / 512F;
-                int y = LatteGesture.cutoff(LatteGesture.KEY, phase, side);
-                assertTrue(y >= 0 && y <= side / 2);
-                assertEquals(y, LatteGesture.cutoff(LatteGesture.OTHER, phase, side));
-                assertEquals(0, LatteGesture.cutoff(LatteGesture.BOTH, phase, side));
-            }
-        }
-        assertEquals(39, LatteGesture.cutoff(LatteGesture.KEY, LatteGesture.CONTACT, 128));
-        assertEquals(0, LatteGesture.cutoff(LatteGesture.KEY, 1, 128));
-    }
 }

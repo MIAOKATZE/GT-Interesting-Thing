@@ -3,7 +3,7 @@
 
 package com.miaokatze.gtit.client.latte;
 
-/** One live button owns the stroke until release. Both projections sample the same contact. */
+/** One live button owns the cursor stroke until release. */
 final class LatteGesture {
 
     static final int LEFT = 9, RIGHT = 10, KEY = 11, OTHER = 12, BOTH = 13, ROLL = 14;
@@ -209,7 +209,7 @@ final class LatteGesture {
         return 0;
     }
 
-    /** Returns the sound cue once, even if the HUD and the pointer are both drawn this frame. */
+    /** Returns a single sound cue per contact. */
     int sample(long now) {
         if (active == 0) return 0;
         double ms = (now - start) / 1_000_000D;
@@ -240,19 +240,5 @@ final class LatteGesture {
         }
         if (phase >= 1) reset();
         return 0;
-    }
-
-    static int cutoff(int row, float phase, int height) {
-        if (!keyboard(row)) return 0;
-        double t = phase * 7;
-        double push = smooth((t - 1.15) / .85) * (1 - smooth(t - 2));
-        double spring = smooth(t - 2) * (1 - smooth(t - 3));
-        double hidden = (47 - 8 * push + 1.8 * spring) * smooth(Math.min(t / .63, (7 - t) / .81));
-        return (int) Math.round(height * hidden / LatteProjection.SIZE);
-    }
-
-    private static double smooth(double x) {
-        double t = Math.max(0, Math.min(1, x));
-        return t * t * (3 - 2 * t);
     }
 }

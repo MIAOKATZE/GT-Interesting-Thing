@@ -45,13 +45,34 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
+    void anObsoleteMirrorPreferenceCannotOverrideOrFollowVisibility() throws IOException {
+        for (boolean enabled : new boolean[] { false, true }) {
+            Properties previous = new Properties();
+            previous.setProperty("mirror", Boolean.toString(enabled));
+            previous.setProperty("mountedOnly", "true");
+            previous.setProperty("toy", "3");
+            LatteCursorSettings loaded = new LatteCursorSettings(previous);
+            assertFalse(loaded.visible(true, true, false));
+            assertTrue(loaded.visible(true, true, true));
+            assertEquals(3, loaded.toy);
+            assertThrows(IllegalArgumentException.class, () -> loaded.with("mirror", true));
+            Properties saved = new Properties();
+            saved.load(
+                new ByteArrayInputStream(
+                    loaded.with("mountedOnly", false)
+                        .encode()));
+            assertFalse(saved.containsKey("mirror"));
+            assertEquals("false", saved.getProperty("mountedOnly"));
+        }
+    }
+
+    @Test
     void onlyMuiStartsVisibleAndTheTwoOptionalViewsAreIndependent() {
         LatteCursorSettings s = defaults();
         assertTrue(s.visible(true, true, false));
         assertFalse(s.visible(false, true, true));
         assertFalse(s.visible(false, false, true));
-        assertTrue(
-            s.enabled && s.keyboard && s.legends && s.mouse && s.mirror && s.glow && s.rescueSounds && s.cursorSounds);
+        assertTrue(s.enabled && s.keyboard && s.legends && s.mouse && s.glow && s.rescueSounds && s.cursorSounds);
         assertFalse(s.reducedMotion || s.mountedOnly);
         for (int mask = 0; mask < 32; mask++) {
             LatteCursorSettings views = s.with("enabled", (mask & 1) != 0)

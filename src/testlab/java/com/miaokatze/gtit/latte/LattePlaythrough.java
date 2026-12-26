@@ -1627,22 +1627,25 @@ public final class LattePlaythrough implements ProbeScenario {
                     "cursor-accessory-3-0",
                     "cursor-keys");
                 case 122 -> shoot("book-cursor-keys", "cursor-clear-keys");
-                // Exercise each key group through real controls, including the shared wide key.
+                // Sample every modeled cap through its own control, outside the ordinary mounted HUD.
                 case 123 -> shoot("book-cursor-key-14-hit");
-                case 124 -> shoot("book-cursor-key-54-hit", "cursor-keys-fn");
+                case 124 -> shoot("book-cursor-key-28-hit");
                 case 125 -> {
-                    shoot("book-cursor-key-64-hit", "cursor-keys-pad");
+                    shoot("book-cursor-key-57-hit");
                     step = 133;
                 }
-                case 133 -> shoot("book-cursor-key-79-hit", "cursor-keys-extra");
-                case 134 -> shoot("book-cursor-key-112-hit", "cursor-keys-main", "cursor-legends", "cursor-clear-keys");
-                case 135 -> shoot(
+                case 133 -> shoot("book-cursor-key-42-hit");
+                case 134 -> shoot("book-cursor-key-54-hit", "cursor-keys-fn");
+                case 135 -> shoot("book-cursor-key-64-hit", "cursor-keys-pad");
+                case 136 -> shoot("book-cursor-key-79-hit", "cursor-keys-extra");
+                case 137 -> shoot("book-cursor-key-112-hit", "cursor-keys-main", "cursor-legends", "cursor-clear-keys");
+                case 138 -> shoot(
                     "book-cursor-key-33-hit",
                     "cursor-legends",
                     "cursor-all-keys",
                     "cursor-reset-keys",
                     "cursor-key-17");
-                case 136 -> {
+                case 139 -> {
                     shoot(
                         "book-cursor-bound",
                         "cursor-reset-keys",

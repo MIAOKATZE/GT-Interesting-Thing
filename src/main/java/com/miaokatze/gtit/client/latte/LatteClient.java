@@ -330,7 +330,7 @@ public final class LatteClient {
         double sx = (double) MC.displayWidth / width, sy = (double) MC.displayHeight / height;
         int left = (int) Math.round(frame.x() * sx);
         int bottom = (int) Math.round((height - frame.y() - frame.height()) * sy);
-        if (!LatteCursor.mirror(frame, pose(), view.appearance.ordinal()) && !LatteModels.portrait(
+        if (!LatteModels.portrait(
             view.appearance.ordinal(),
             pose(),
             LatteCompanion.interested(hint),
