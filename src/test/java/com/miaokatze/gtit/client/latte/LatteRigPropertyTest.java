@@ -29,7 +29,7 @@ class LatteRigPropertyTest {
         assumeTrue(root.isDirectory(), "Optional private runtime pack");
         assertArrayEquals(
             new String[] { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion", "paw_soldier",
-                "paw_block", "paw_soft" },
+                "paw_block", "paw_soft", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" },
             LatteRig.NAMES);
         assertEquals(LatteRig.NAMES.length, root.listFiles((dir, file) -> file.endsWith(".ltv")).length);
         for (int i = 0; i < LatteRig.NAMES.length; i++) {
@@ -39,7 +39,9 @@ class LatteRigPropertyTest {
             assertTrue(rig.bones.length > 0, name);
             float[] pose = new float[rig.bones.length * 9];
             LatteRig.Motion idle = rig.clips.get(LattePose.IDLE);
+            assertNotNull(idle, name);
             for (LattePose key : LattePose.values()) {
+                if (i >= LatteRig.TOY_BASE && key != LattePose.IDLE) continue;
                 LatteRig.Motion motion = rig.clips.get(key);
                 assertNotNull(motion);
                 if (i < LatteRig.TABBY_RIG && key == LattePose.WATCH_FLOAT) {
@@ -65,10 +67,24 @@ class LatteRigPropertyTest {
                 }
             }
             if (i != LatteRig.TABBY_RIG) {
-                for (int row = 0; row < LatteRig.CURSOR_CLIPS; row++) {
+                boolean toy = i >= LatteRig.TOY_BASE;
+                if (toy) {
+                    assertTrue(idle.loop, name);
+                    assertEquals(LatteRig.TOY_PALETTE, rig.texture);
+                }
+                int count = toy ? LatteRig.TOY_CLIPS : LatteRig.CURSOR_CLIPS;
+                for (int row = 0; row < count; row++) {
                     if (i < LatteRig.CURSOR_BASE && (row < 9 || row > 13)) continue;
                     var clip = rig.cursor[row];
                     assertNotNull(clip, name + " cursor row " + row);
+                    if (toy) {
+                        assertFalse(clip.loop, name);
+                        clip.sample(0, pose);
+                        float[] start = pose.clone();
+                        clip.sample(clip.duration / 4, pose);
+                        assertFalse(java.util.Arrays.equals(pose, start), name + " cursor row " + row);
+                        for (int j = 0; j < row; j++) assertNotSame(rig.cursor[j], clip, name);
+                    }
                     for (int k = 0; k <= 8; k++) {
                         clip.sample((long) clip.duration * k / 8, pose);
                         for (float value : pose) if (!Float.isFinite(value)) fail(name + "/" + row);

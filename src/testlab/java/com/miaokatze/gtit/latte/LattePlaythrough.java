@@ -1578,9 +1578,23 @@ public final class LattePlaythrough implements ProbeScenario {
                     shoot("book-settings", "cursor");
                     step = 110;
                 }
+                case 110 -> {
+                    shoot("book-cursor-display", "cursor-toy-3");
+                    step = 126;
+                }
+                // Select out of order, replay the yarn with shaders off, then verify the normal path again.
+                case 126 -> shoot("book-cursor-toy-3", "cursor-toy-1");
+                case 127 -> shoot("book-cursor-toy-1", "cursor-toy-5");
+                case 128 -> shoot("book-cursor-toy-5", "cursor-toy-5");
+                case 129 -> shoot("book-cursor-toy-5-repeat", "cursor-toy-2");
+                case 130 -> shoot("book-cursor-toy-2", "cursor-toy-4");
+                case 131 -> shoot("book-cursor-toy-4", "cursor-toy-0");
+                case 132 -> {
+                    shoot("book-cursor-toy-0");
+                    step = 111;
+                }
                 // The driver taps the actual preview button on the rendered page, so server latency and
                 // framebuffer writes do not consume the short contact window.
-                case 110 -> shoot("book-cursor-display");
                 case 111 -> shoot("book-cursor-keytap");
                 case 112 -> shoot("book-cursor-mouse", "cursor-enabled");
                 case 113 -> shoot("book-cursor-off", "cursor-enabled", "cursor-looks", "cursor-shape-1");

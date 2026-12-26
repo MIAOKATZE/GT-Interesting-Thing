@@ -21,11 +21,14 @@ import com.miaokatze.miaokatzecore.client.miaomodel.ModelBlock;
 final class LatteRig {
 
     static final String[] NAMES = { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion",
-        "paw_soldier", "paw_block", "paw_soft" };
+        "paw_soldier", "paw_block", "paw_soft", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" };
     static final int TABBY_RIG = 3;
     static final int CURSOR_CLIPS = LatteGesture.PET + 1;
     static final int CURSOR_BASE = TABBY_RIG + 1;
     static final int FLAT_CAT = CURSOR_BASE + 4;
+    static final int TOY_BASE = FLAT_CAT + 1;
+    static final int TOY_CLIPS = 3;
+    static final ResourceLocation TOY_PALETTE = new ResourceLocation("gtit", "textures/latte/toy.png");
     static final int FACE = 23; // normal and four xyz/uv tuples
     private static final int MAX_RAW = 12 << 20;
     private static final int MAX_PACKED = 6 << 20;
@@ -58,7 +61,8 @@ final class LatteRig {
         check(style >= 0 && style < NAMES.length);
         int skin = style >= CURSOR_BASE ? style - CURSOR_BASE : style;
         String name = style >= CURSOR_BASE + TABBY_RIG ? "paw" : NAMES[skin];
-        texture = new ResourceLocation("gtit", "textures/latte/" + name + ".png");
+        boolean toy = style >= TOY_BASE;
+        texture = toy ? TOY_PALETTE : new ResourceLocation("gtit", "textures/latte/" + name + ".png");
         int count = in.readUnsignedShort();
         check(count > 0 && count <= 512);
         height = number(in);
@@ -66,7 +70,7 @@ final class LatteRig {
         bones = new Bone[count];
         int faces = 0, socket = -1;
         for (int i = 0; i < count; i++) {
-            bones[i] = new Bone(in, i);
+            bones[i] = new Bone(in, i, toy);
             faces += bones[i].mesh.length / FACE;
             if (bones[i].modifier == 3) {
                 check(socket == -1);
@@ -84,6 +88,16 @@ final class LatteRig {
             names.put(key, new Motion(in, bones.length));
         }
         check(in.read() == -1 && names.containsKey("idle"));
+        if (toy) {
+            Motion idle = names.get("idle");
+            check(idle.loop);
+            clips.put(LattePose.IDLE, idle);
+            for (int i = 0; i < TOY_CLIPS; i++) {
+                cursor[i] = names.get("cursor_" + i);
+                check(cursor[i] != null);
+            }
+            return;
+        }
         for (int i = 0; i < cursor.length; ++i) cursor[i] = names.get("cursor_" + (i >= 3 && i <= 6 ? 2 : i));
         // Older artwork can use the shared two-handed gesture for all key shapes.
         for (int i = LatteGesture.ENTER; i <= LatteGesture.SHIFT_RIGHT; i++) {
@@ -135,12 +149,13 @@ final class LatteRig {
 
         final int parent;
         final boolean palette;
+        final boolean film;
         final int mask;
         final int modifier;
         final float[] rest = new float[6];
         final float[] mesh;
 
-        Bone(DataInputStream in, int index) throws IOException {
+        Bone(DataInputStream in, int index, boolean toy) throws IOException {
             parent = in.readShort();
             check(parent >= -1 && parent < index);
             palette = in.readBoolean();
@@ -151,6 +166,14 @@ final class LatteRig {
             check(faces <= 16000 && faces * FACE * 4 <= in.available());
             mesh = new float[faces * FACE];
             for (int j = 0; j < mesh.length; j++) mesh[j] = number(in);
+            // Row 3 is a thin shell. Its own bones let us submit it after all opaque details.
+            film = toy && faces > 0 && (int) (mesh[7] * 16) == 3;
+            if (toy) {
+                check(palette);
+                for (int i = 7; i < mesh.length; i += FACE) {
+                    check(((int) (mesh[i] * 16) == 3) == film);
+                }
+            }
         }
 
         boolean visible(int gear) {

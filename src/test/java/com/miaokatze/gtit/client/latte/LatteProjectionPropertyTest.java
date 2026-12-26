@@ -194,9 +194,32 @@ class LatteProjectionPropertyTest {
     }
 
     @Test
+    void allToyClipsFitTheSameArticulatedLensIncludingTheOutline() throws IOException {
+        pack();
+        for (int i = LatteRig.TOY_BASE; i < LatteRig.NAMES.length; i++) {
+            LatteRig rig = rig(i);
+            LatteMotion motion = new LatteMotion(rig);
+            boolean film = false;
+            for (LatteRig.Bone bone : rig.bones) {
+                assertTrue(bone.palette);
+                film |= bone.film;
+            }
+            assertEquals("toy_bubble".equals(LatteRig.NAMES[i]), film);
+            for (int row = 0; row < LatteRig.TOY_CLIPS; row++) {
+                for (int k = 0; k <= 56; k++) {
+                    motion.cursor(rig, rig.cursor[row], k / 56D, 0, 0);
+                    float margin = minimumMargin(rig, motion, LatteToy.LENS);
+                    String label = LatteRig.NAMES[i] + " row " + row + " frame " + k;
+                    assertTrue(Float.isFinite(margin) && margin >= 3, label + " margin=" + margin);
+                }
+            }
+        }
+    }
+
+    @Test
     void extendedKeysHaveDedicatedTakesAndWorldPortraitsCanFollowThem() throws IOException {
         pack();
-        for (int i = 0; i < LatteRig.NAMES.length; i++) {
+        for (int i = 0; i < LatteRig.TOY_BASE; i++) {
             if (i == LatteRig.TABBY_RIG) continue;
             LatteRig rig = rig(i);
             for (int row = LatteGesture.ENTER; row <= LatteGesture.FLANKS; row++) {
@@ -211,7 +234,7 @@ class LatteProjectionPropertyTest {
     @Test
     void bothHandsReachTheSameKeyOnEachShoulderAndInThePortrait() throws IOException {
         LatteProjection[] lenses = pack();
-        for (int i = 0; i < LatteRig.NAMES.length; i++) {
+        for (int i = 0; i < LatteRig.TOY_BASE; i++) {
             if (i == LatteRig.TABBY_RIG) continue;
             LatteRig rig = rig(i);
             LatteMotion motion = new LatteMotion(rig);

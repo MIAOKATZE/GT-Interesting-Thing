@@ -20,6 +20,7 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
 
 import com.miaokatze.gtit.latte.LatteActor;
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
@@ -135,9 +136,14 @@ final class LatteModels {
     }
 
     static boolean project(Slot slot, LatteProjection.Lens lens, SceneViewport viewport, int cutoff) {
+        return project(slot, lens, viewport, cutoff, 0);
+    }
+
+    static boolean project(Slot slot, LatteProjection.Lens lens, SceneViewport viewport, int cutoff, int material) {
         if (renderer == null) renderer = new MiaoVisionRenderer();
         slot.lens = lens;
         slot.crop = cutoff;
+        slot.material = material;
         slot.viewport = viewport;
         slot.submitted = false;
         try {
@@ -147,6 +153,7 @@ final class LatteModels {
             slot.lens = null;
             slot.viewport = null;
             slot.crop = 0;
+            slot.material = 0;
         }
     }
 
@@ -161,12 +168,14 @@ final class LatteModels {
         private final MiaoVisonLiteMaterialBatch[] batches;
         private int style = -1;
         private ModelInstance<LatteRig, LatteMotion> instance;
+        private LatteMotion strike;
         private boolean entering;
         private boolean eating;
         private LatteProjection.Lens lens;
         private SceneViewport viewport;
         private boolean submitted;
         private int crop;
+        private int material;
 
         Slot() {
             this(false);
@@ -190,6 +199,7 @@ final class LatteModels {
             }
             if (instance != null) instance.close();
             instance = null;
+            strike = null;
             style = -1;
         }
 
@@ -231,6 +241,15 @@ final class LatteModels {
             LatteMotion motion = instance.pose();
             motion.cursor(rig, rig.cursor[row], phase, yaw, pitch, turn);
             return motion;
+        }
+
+        /** A single forecast at the start of a stroke. Never alter the visible pose or its clock. */
+        LatteMotion landing(int row) {
+            LatteRig rig = instance.resource();
+            if (rig.cursor[row] == null) return null;
+            if (strike == null) strike = new LatteMotion(rig);
+            strike.cursor(rig, rig.cursor[row], LatteGesture.CONTACT, 0, 0);
+            return strike;
         }
 
         boolean prepare(int form, LattePose pose, int outfit, float yaw, float pitch, float partial, int leadTicks,
@@ -277,8 +296,15 @@ final class LatteModels {
                 GL11.glDisable(GL11.GL_LIGHTING);
                 GL11.glDisable(GL11.GL_CULL_FACE);
                 GL11.glEnable(GL11.GL_TEXTURE_2D);
-                GL11.glEnable(GL11.GL_ALPHA_TEST);
-                GL11.glAlphaFunc(GL11.GL_GREATER, 0.45F);
+                if (material != 0) {
+                    // Core clears the previous program when it sets up the scene camera.
+                    // Bind inside that scope so the thin shell can keep sub-cutout opacity.
+                    GL20.glUseProgram(material);
+                    GL11.glDisable(GL11.GL_ALPHA_TEST);
+                } else {
+                    GL11.glEnable(GL11.GL_ALPHA_TEST);
+                    GL11.glAlphaFunc(GL11.GL_GREATER, 0.45F);
+                }
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
                 GL11.glDepthMask(true);
                 GL11.glColor4f(1, 1, 1, 1);
@@ -299,6 +325,7 @@ final class LatteModels {
                 for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light, crop > 0);
                 if (serving != null) LatteBite.draw(rig, motion, serving);
             } finally {
+                if (material != 0) GL20.glUseProgram(0);
                 GL11.glPopAttrib();
             }
         }
@@ -306,16 +333,19 @@ final class LatteModels {
         /** Only the fixed card poses retain geometry. Live poses always submit their current transforms. */
         private void drawPass(LatteRig rig, LatteMotion motion, int pass, float light, boolean hands) {
             Tessellator tess = Tessellator.instance;
+            boolean toy = style >= LatteRig.TOY_BASE;
             MiaoVisonLiteMaterialBatch.Frame frame = null;
             int vertices = 0;
             for (int i = 0; i < rig.bones.length; i++) {
                 LatteRig.Bone bone = rig.bones[i];
-                if (!motion.visible[i] || bone.palette != (pass == 1) || bone.mesh.length == 0) continue;
+                if (!motion.visible[i] || (toy ? bone.film : bone.palette) != (pass == 1) || bone.mesh.length == 0)
+                    continue;
                 if (crop > 0 && (bone.modifier == 4) != hands) continue;
                 if (vertices == 0) {
                     Minecraft.getMinecraft()
                         .getTextureManager()
-                        .bindTexture(pass == 1 ? (style >= LatteRig.CURSOR_BASE ? SWATCHES : ATLAS) : rig.texture);
+                        .bindTexture(
+                            !toy && pass == 1 ? (style >= LatteRig.CURSOR_BASE ? SWATCHES : ATLAS) : rig.texture);
                     if (batches != null) frame = MiaoVisonLiteMaterialBatch.currentFrame(tess);
                     tess.startDrawingQuads();
                     if (frame != null && batches[pass] != null) {
@@ -326,7 +356,16 @@ final class LatteModels {
                         }
                     }
                 }
-                geometry(tess, motion.transforms, i * 12, bone.mesh, light, lens, style == LatteRig.FLAT_CAT);
+                geometry(
+                    tess,
+                    motion.transforms,
+                    i * 12,
+                    bone.mesh,
+                    light,
+                    lens,
+                    style == LatteRig.FLAT_CAT,
+                    toy,
+                    bone.film);
                 vertices += bone.mesh.length / LatteRig.FACE * 4;
             }
             if (vertices == 0) return;
@@ -342,25 +381,40 @@ final class LatteModels {
     }
 
     private static void geometry(Tessellator tess, float[] m, int o, float[] mesh, float light,
-        LatteProjection.Lens lens, boolean flat) {
+        LatteProjection.Lens lens, boolean flat, boolean toy, boolean film) {
         float a = m[o], b = m[o + 1], c = m[o + 2], tx = m[o + 3];
         float d = m[o + 4], e = m[o + 5], f = m[o + 6], ty = m[o + 7];
         float g = m[o + 8], h = m[o + 9], i = m[o + 10], tz = m[o + 11];
         for (int j = 0; j < mesh.length; j += LatteRig.FACE) {
             float nx = mesh[j], ny = mesh[j + 1], nz = mesh[j + 2];
-            float l = flat ? 1F
-                : lens != null
-                    ? lens.light(a * nx + b * ny + c * nz, d * nx + e * ny + f * nz, g * nx + h * ny + i * nz)
-                    : light * Math.min(
-                        1.14F,
-                        Math.max(
-                            .46F,
-                            .83F + .18F * (d * nx + e * ny + f * nz)
-                                + .09F * ((g - a) * nx + (h - b) * ny + (i - c) * nz)));
-            int gray = Math.min(255, (int) (l * 255));
-            tess.setColorOpaque(gray, gray, gray);
+            if (toy) {
+                if (!film) normal(tess, a * nx + b * ny + c * nz, d * nx + e * ny + f * nz, g * nx + h * ny + i * nz);
+            } else {
+                float l = flat ? 1F
+                    : lens != null
+                        ? lens.light(a * nx + b * ny + c * nz, d * nx + e * ny + f * nz, g * nx + h * ny + i * nz)
+                        : light * Math.min(
+                            1.14F,
+                            Math.max(
+                                .46F,
+                                .83F + .18F * (d * nx + e * ny + f * nz)
+                                    + .09F * ((g - a) * nx + (h - b) * ny + (i - c) * nz)));
+                int gray = Math.min(255, (int) (l * 255));
+                tess.setColorOpaque(gray, gray, gray);
+            }
             for (int k = j + 3; k < j + LatteRig.FACE; k += 5) {
                 float x = mesh[k], y = mesh[k + 1], z = mesh[k + 2];
+                // The swatch supplies colour. Preserve local coordinates in the otherwise unused RGB
+                // stream so fibres rotate with the feather and yarn instead of sliding over the surface.
+                if (toy) tess.setColorOpaque(channel(x), channel(y), channel(z));
+                if (film) {
+                    // The shell and each bead are local spheres. Use the cofactor matrix so the
+                    // reflection stays round even while the palm squashes a non-uniformly scaled bone.
+                    float sx = (e * i - f * h) * x + (f * g - d * i) * y + (d * h - e * g) * z;
+                    float sy = (c * h - b * i) * x + (a * i - c * g) * y + (b * g - a * h) * z;
+                    float sz = (b * f - c * e) * x + (c * d - a * f) * y + (a * e - b * d) * z;
+                    normal(tess, sx, sy, sz);
+                }
                 tess.addVertexWithUV(
                     a * x + b * y + c * z + tx,
                     d * x + e * y + f * z + ty,
@@ -369,6 +423,15 @@ final class LatteModels {
                     mesh[k + 4]);
             }
         }
+    }
+
+    private static int channel(float coordinate) {
+        return Math.max(0, Math.min(255, Math.round(128 + coordinate * 4)));
+    }
+
+    private static void normal(Tessellator tess, float x, float y, float z) {
+        float s = 1F / (float) Math.sqrt(Math.max(1e-10F, x * x + y * y + z * z));
+        tess.setNormal(x * s, y * s, z * s);
     }
 
     private static final class ActorRenderer extends Render {

@@ -10,6 +10,11 @@ assets/gtit/latte/paw_kitten.ltv
 assets/gtit/latte/paw_soft.ltv
 assets/gtit/latte/paw_soldier.ltv
 assets/gtit/latte/soldier.ltv
+assets/gtit/latte/toy_bubble.ltv
+assets/gtit/latte/toy_feather.ltv
+assets/gtit/latte/toy_fish.ltv
+assets/gtit/latte/toy_mouse.ltv
+assets/gtit/latte/toy_yarn.ltv
 assets/gtit/sounds/latte/bright.ogg
 assets/gtit/sounds/latte/end.ogg
 assets/gtit/sounds/latte/gum.ogg
@@ -74,5 +79,6 @@ assets/gtit/textures/latte/paw.png
 assets/gtit/textures/latte/portraits.png
 assets/gtit/textures/latte/soldier.png
 assets/gtit/textures/latte/symbols.png
+assets/gtit/textures/latte/toy.png
 assets/gtit/textures/latte/toys.png
 assets/gtit/textures/latte/ward.png

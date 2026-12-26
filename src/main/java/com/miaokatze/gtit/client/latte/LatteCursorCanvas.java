@@ -14,7 +14,6 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GLContext;
 import org.lwjgl.util.glu.GLU;
@@ -23,7 +22,6 @@ import com.gtnewhorizon.gtnhlib.client.renderer.shader.ShaderProgram;
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.miaokatzecore.client.miaovision.SceneViewport;
 import com.miaokatze.miaokatzecore.client.miaovisonlite.MiaoVisonLiteRenderScope;
-import com.miaokatze.miaokatzecore.client.miaovisonlite.MiaoVisonLiteTarget;
 import com.miaokatze.miaoui.core.UiClock;
 
 /** A bounded MiaoVision pass shared by the handbook, the live pointer and the local portrait. */
@@ -31,17 +29,16 @@ final class LatteCursorCanvas {
 
     private static final ResourceLocation CAMERAS = new ResourceLocation("gtit", "latte/paw.cam");
     private static final ResourceLocation PADS = new ResourceLocation("gtit", "latte/paw.pads");
-    private static final ResourceLocation TOYS = new ResourceLocation("gtit", "textures/latte/toys.png");
     private static final ResourceLocation BADGES = new ResourceLocation("gtit", "textures/latte/accessories.png");
     private static final int SIZE = 256;
-    private static final SceneViewport SQUARE = new SceneViewport(0, 0, SIZE, SIZE);
+    private static final LatteLayer ACTOR = new LatteLayer(SIZE);
     private static final LatteModels.Slot CURSOR = new LatteModels.Slot();
     private static final LatteModels.Slot PORTRAIT = new LatteModels.Slot();
     private static final float[] PIN = new float[2];
     private static LatteProjection[] projections;
-    private static MiaoVisonLiteTarget target;
     private static ShaderProgram shader;
-    private static boolean unavailable, noTarget, noShaders, toys;
+    private static boolean unavailable, noShaders, outlined;
+    private static int renderedToy, visibleToy;
     private static long lastRender = -1;
     private static int lastModel, lastRow;
     private static float lastPhase;
@@ -52,14 +49,28 @@ final class LatteCursorCanvas {
     static void clear() {
         CURSOR.close();
         PORTRAIT.close();
-        if (target != null) target.close();
+        ACTOR.close();
+        LatteToyCanvas.clear();
         if (shader != null && shader.getProgram() != 0) shader.close();
         projections = null;
-        target = null;
         shader = null;
-        unavailable = noTarget = noShaders = toys = false;
+        unavailable = noShaders = outlined = false;
+        renderedToy = visibleToy = 0;
         lastRender = -1;
         lastPose = null;
+    }
+
+    // The last pointer pass, independent of the mounted portrait drawn in the same frame.
+    static boolean shaderUsed() {
+        return outlined;
+    }
+
+    static int toyDrawn() {
+        return renderedToy;
+    }
+
+    static int toyVisible() {
+        return visibleToy;
     }
 
     private static boolean ready() {
@@ -78,16 +89,6 @@ final class LatteCursorCanvas {
                 // Older CAM1 and CAM2 packs have only decoration sockets.
                 GTInterestingThing.LOG.debug("No paw contact sockets, using default placement", missing);
             }
-            // Packs predating the interactive props still have usable actors and
-            // keys. Do not bind a missing-texture tile over them on every click.
-            try (InputStream sheet = Minecraft.getMinecraft()
-                .getResourceManager()
-                .getResource(TOYS)
-                .getInputStream()) {
-                toys = sheet.read() == 0x89;
-            } catch (IOException missing) {
-                GTInterestingThing.LOG.debug("No cursor toy atlas", missing);
-            }
             return true;
         } catch (IOException | RuntimeException e) {
             unavailable = true;
@@ -104,6 +105,10 @@ final class LatteCursorCanvas {
 
     static boolean draw(int look, int row, double phase, boolean flip, float yaw, float pitch, double centerX,
         double centerY, double side, boolean portrait, long now, float heading) {
+        if (!portrait) {
+            outlined = false;
+            renderedToy = visibleToy = 0;
+        }
         if (look < 0 || look >= LatteProjection.LOOKS || !ready() || side < 1) return false;
         int model = portrait ? look : look + LatteRig.CURSOR_BASE;
         LatteProjection projection = projections[look];
@@ -111,11 +116,10 @@ final class LatteCursorCanvas {
         LatteModels.Slot slot = portrait ? PORTRAIT : CURSOR;
         LatteCursorSettings options = LatteCursorSettings.current();
         boolean contact = LatteGesture.paw(row) || LatteGesture.keyboard(row) || row == LatteGesture.ROLL;
-        boolean offscreen = !noTarget && OpenGlHelper.isFramebufferEnabled();
+        boolean offscreen = ACTOR.available() && OpenGlHelper.isFramebufferEnabled();
         long period = contact ? 8_000_000L : row == 0 || row == 15 ? 33_000_000L : 16_000_000L;
         // A move across the screen only changes the final placement. Reuse the last film cell between pose changes.
-        boolean cached = offscreen && target != null
-            && target.sizeMatches(SIZE, SIZE)
+        boolean cached = offscreen && ACTOR.ready()
             && model == lastModel
             && lastRow == row
             && now >= lastRender
@@ -129,7 +133,7 @@ final class LatteCursorCanvas {
         if (!cached) {
             lastRender = -1;
             lastPose = null;
-            if (offscreen) offscreen = raster(slot, lens, portrait ? LatteGesture.cutoff(row, t, SIZE) : 0);
+            if (offscreen) offscreen = ACTOR.render(slot, lens, portrait ? LatteGesture.cutoff(row, t, SIZE) : 0, 0);
             if (offscreen) {
                 lastRender = now;
                 lastModel = model;
@@ -166,7 +170,15 @@ final class LatteCursorCanvas {
             LatteGesture gesture = LatteCursor.gesture();
             boolean impact = gesture.showImpact(now);
             LatteToy toy = portrait ? null : LatteCursor.toy();
-            if (toy != null) toy.contact(row, phase, projection, pose);
+            if (toy != null) {
+                toy.align(row, phase, now);
+                if (!options.reducedMotion && toy.forecast()) {
+                    int strike = toy.origin();
+                    LatteMotion landing = slot.landing(strike);
+                    if (landing != null) toy.contact(strike, LatteGesture.CONTACT, projection, landing);
+                }
+                toy.contact(row, phase, projection, pose);
+            }
             float accent = LatteGesture.paw(row) && impact ? gesture.accent(now) : t;
             LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, false, portrait, impact, toy);
             if (offscreen) present(!portrait);
@@ -177,40 +189,14 @@ final class LatteCursorCanvas {
                 for (int i = back ? 1 : 2; i >= 0; i--) decorate(options, projection, pose, look, row, i);
             }
             LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, true, portrait, impact, toy);
-            if (toy != null && toy.step(!toys || options.reducedMotion ? 0 : options.toy, LatteCursor.held(), now)) {
-                play(toy, flip && offscreen);
+            if (toy != null && toy.step(options.reducedMotion ? 0 : options.toy, LatteCursor.held(), now)) {
+                if (offscreen && LatteToyCanvas.render(toy, flip, options.glow, now)) {
+                    renderedToy = visibleToy = options.toy;
+                } else if (LatteToyCanvas.fallback(toy, flip && offscreen)) {
+                    visibleToy = options.toy;
+                }
             }
             return true;
-        }
-    }
-
-    private static boolean raster(LatteModels.Slot slot, LatteProjection.Lens lens, int crop) {
-        try (MiaoVisonLiteRenderScope state = MiaoVisonLiteRenderScope.enter()) {
-            state.useProgram(0);
-            state.cleanTextureUnits();
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glDisable(GL11.GL_STENCIL_TEST);
-            GL11.glColorMask(true, true, true, true);
-            GL11.glDepthMask(true);
-            if (target == null || !target.sizeMatches(SIZE, SIZE)) {
-                if (target != null) target.close();
-                target = new MiaoVisonLiteTarget(SIZE, SIZE);
-                target.bindColorTexture();
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-                GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
-                GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-            }
-            target.bind(true);
-            if (!target.complete()) throw new IllegalStateException("Incomplete cursor framebuffer");
-            GL11.glClearColor(0, 0, 0, 0);
-            GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
-            return LatteModels.project(slot, lens, SQUARE, crop);
-        } catch (RuntimeException failure) {
-            noTarget = true;
-            GTInterestingThing.LOG.warn("Drawing Latte directly in the GUI", failure);
-            return false;
         }
     }
 
@@ -237,9 +223,10 @@ final class LatteCursorCanvas {
 
     private static void present(boolean outline) {
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        target.bindColorTexture();
+        ACTOR.bind();
         GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
         boolean ink = outline && shader();
+        if (outline) outlined = ink;
         try {
             if (outline && !ink) {
                 // Fixed-function alpha mask for older renderers and shader-disabled packs.
@@ -264,19 +251,6 @@ final class LatteCursorCanvas {
             if (ink) ShaderProgram.unbind();
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         }
-    }
-
-    private static void play(LatteToy toy, boolean flip) {
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glColor4f(1, 1, 1, 1);
-        Minecraft.getMinecraft()
-            .getTextureManager()
-            .bindTexture(TOYS);
-        // Undo the actor mirror for the tether: it lives on the pointer's side of the square.
-        double x = (flip ? 128 - toy.x : toy.x) - toy.size * .5, y = toy.y - toy.size * .5;
-        double u = (toy.cell * 64 + .5) / 1024, v = (toy.strip * 64 + .5) / 1024, span = 63D / 1024;
-        boolean reverse = toy.mirrored() != flip;
-        quad(x, y, toy.size, toy.size, reverse ? u + span : u, v, reverse ? u : u + span, v + span);
     }
 
     private static void decorate(LatteCursorSettings settings, LatteProjection projection, LatteMotion pose, int shape,
@@ -319,7 +293,7 @@ final class LatteCursorCanvas {
             (v + 31.5) / 128);
     }
 
-    private static void quad(double x, double y, double w, double h, double u, double v, double endU, double endV) {
+    static void quad(double x, double y, double w, double h, double u, double v, double endU, double endV) {
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glTexCoord2d(u, v);
         GL11.glVertex2d(x, y);

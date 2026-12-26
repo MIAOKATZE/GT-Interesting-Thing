@@ -150,6 +150,7 @@ public final class LatteCompanionProbe {
     }
 
     public static void restore() {
+        LatteCursorProbe.restoreShaders();
         if (watching) {
             MinecraftForge.EVENT_BUS.unregister(OBSERVER);
             watching = false;
