@@ -30,6 +30,8 @@ import com.miaokatze.miaoui.core.UiClock;
 final class LatteCursorCanvas {
 
     private static final ResourceLocation CAMERAS = new ResourceLocation("gtit", "latte/paw.cam");
+    private static final ResourceLocation PADS = new ResourceLocation("gtit", "latte/paw.pads");
+    private static final ResourceLocation TOYS = new ResourceLocation("gtit", "textures/latte/toys.png");
     private static final ResourceLocation BADGES = new ResourceLocation("gtit", "textures/latte/accessories.png");
     private static final int SIZE = 256;
     private static final SceneViewport SQUARE = new SceneViewport(0, 0, SIZE, SIZE);
@@ -39,7 +41,7 @@ final class LatteCursorCanvas {
     private static LatteProjection[] projections;
     private static MiaoVisonLiteTarget target;
     private static ShaderProgram shader;
-    private static boolean unavailable, noTarget, noShaders;
+    private static boolean unavailable, noTarget, noShaders, toys;
     private static long lastRender = -1;
     private static int lastModel, lastRow;
     private static float lastPhase;
@@ -55,7 +57,7 @@ final class LatteCursorCanvas {
         projections = null;
         target = null;
         shader = null;
-        unavailable = noTarget = noShaders = false;
+        unavailable = noTarget = noShaders = toys = false;
         lastRender = -1;
         lastPose = null;
     }
@@ -67,6 +69,25 @@ final class LatteCursorCanvas {
             .getResource(CAMERAS)
             .getInputStream()) {
             projections = LatteProjection.read(input);
+            try (InputStream pads = Minecraft.getMinecraft()
+                .getResourceManager()
+                .getResource(PADS)
+                .getInputStream()) {
+                LatteProjection.readPads(pads, projections);
+            } catch (IOException missing) {
+                // Older CAM1 and CAM2 packs have only decoration sockets.
+                GTInterestingThing.LOG.debug("No paw contact sockets, using default placement", missing);
+            }
+            // Packs predating the interactive props still have usable actors and
+            // keys. Do not bind a missing-texture tile over them on every click.
+            try (InputStream sheet = Minecraft.getMinecraft()
+                .getResourceManager()
+                .getResource(TOYS)
+                .getInputStream()) {
+                toys = sheet.read() == 0x89;
+            } catch (IOException missing) {
+                GTInterestingThing.LOG.debug("No cursor toy atlas", missing);
+            }
             return true;
         } catch (IOException | RuntimeException e) {
             unavailable = true;
@@ -89,7 +110,7 @@ final class LatteCursorCanvas {
         LatteProjection.Lens lens = portrait ? LatteProjection.PORTRAIT : projection.views[row];
         LatteModels.Slot slot = portrait ? PORTRAIT : CURSOR;
         LatteCursorSettings options = LatteCursorSettings.current();
-        boolean contact = row >= LatteGesture.LEFT && (row <= LatteGesture.ROLL || LatteGesture.keyboard(row));
+        boolean contact = LatteGesture.paw(row) || LatteGesture.keyboard(row) || row == LatteGesture.ROLL;
         boolean offscreen = !noTarget && OpenGlHelper.isFramebufferEnabled();
         long period = contact ? 8_000_000L : row == 0 || row == 15 ? 33_000_000L : 16_000_000L;
         // A move across the screen only changes the final placement. Reuse the last film cell between pose changes.
@@ -142,8 +163,12 @@ final class LatteCursorCanvas {
             if (!portrait && !back) decorate(options, projection, pose, look, row, 3);
             // The cursor's paws and cap share a depth buffer. Only the world portrait
             // needs a separate key and a mask in front of its lower body.
-            boolean impact = LatteCursor.showImpact(now);
-            LatteKeycap.behind(row, t, options.glow, options.reducedMotion, portrait, impact);
+            LatteGesture gesture = LatteCursor.gesture();
+            boolean impact = gesture.showImpact(now);
+            LatteToy toy = portrait ? null : LatteCursor.toy();
+            if (toy != null) toy.contact(row, phase, projection, pose);
+            float accent = LatteGesture.paw(row) && impact ? gesture.accent(now) : t;
+            LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, false, portrait, impact, toy);
             if (offscreen) present(!portrait);
             else if (!LatteModels
                 .project(slot, lens, direct, portrait ? LatteGesture.cutoff(row, t, direct.height) : 0)) return false;
@@ -151,7 +176,10 @@ final class LatteCursorCanvas {
                 if (back) decorate(options, projection, pose, look, row, 3);
                 for (int i = back ? 1 : 2; i >= 0; i--) decorate(options, projection, pose, look, row, i);
             }
-            LatteKeycap.front(row, t, options.glow, options.reducedMotion, portrait, impact);
+            LatteKeycap.draw(row, accent, options.glow, options.reducedMotion, true, portrait, impact, toy);
+            if (toy != null && toy.step(!toys || options.reducedMotion ? 0 : options.toy, LatteCursor.held(), now)) {
+                play(toy, flip && offscreen);
+            }
             return true;
         }
     }
@@ -236,6 +264,19 @@ final class LatteCursorCanvas {
             if (ink) ShaderProgram.unbind();
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         }
+    }
+
+    private static void play(LatteToy toy, boolean flip) {
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1, 1, 1, 1);
+        Minecraft.getMinecraft()
+            .getTextureManager()
+            .bindTexture(TOYS);
+        // Undo the actor mirror for the tether: it lives on the pointer's side of the square.
+        double x = (flip ? 128 - toy.x : toy.x) - toy.size * .5, y = toy.y - toy.size * .5;
+        double u = (toy.cell * 64 + .5) / 1024, v = (toy.strip * 64 + .5) / 1024, span = 63D / 1024;
+        boolean reverse = toy.mirrored() != flip;
+        quad(x, y, toy.size, toy.size, reverse ? u + span : u, v, reverse ? u : u + span, v + span);
     }
 
     private static void decorate(LatteCursorSettings settings, LatteProjection projection, LatteMotion pose, int shape,

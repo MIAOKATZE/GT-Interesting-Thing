@@ -15,18 +15,23 @@ final class LatteProjection {
 
     static final int LOOKS = 5;
     static final int SIZE = 128;
+    // Keep CAM2 readable by the previous GTIT client. Additional performances
+    // use one of the same calibrated floor planes, in motion-index order.
+    static final int CAM2_VIEWS = 20;
+    private static final int[] SHARED = { 13, 13, 13, 14, 0, 0, 15, 15, 0, 0, 15, 15, 2, 13, 13, 1 };
     static final int SOCKETS = 4;
     // Keep the seated companion at the same eye line when she reaches forward to tap the glass.
     static final Lens PORTRAIT = new Lens(0, 3.5F, 22, 35.5F * SIZE / 22);
     final Lens[] views = new Lens[LatteRig.CURSOR_CLIPS];
-    private final int[] bone = new int[SOCKETS];
-    private final float[] sockets = new float[SOCKETS * 3];
+    private final int[] bone = new int[SOCKETS + 2];
+    private boolean pads;
+    private final float[] sockets = new float[(SOCKETS + 2) * 3];
 
     static LatteProjection[] read(InputStream source) throws IOException {
         DataInputStream in = new DataInputStream(source);
         int rows = switch (in.readInt()) {
             case 0x43414D31 -> 16;
-            case 0x43414D32 -> 20;
+            case 0x43414D32 -> CAM2_VIEWS;
             default -> throw new IOException("Invalid projection header");
         };
         LatteProjection[] result = new LatteProjection[LOOKS];
@@ -35,12 +40,44 @@ final class LatteProjection {
         return result;
     }
 
+    /** Optional sidecar. Validate all five looks before publishing any extra sockets. */
+    static void readPads(InputStream source, LatteProjection[] views) throws IOException {
+        DataInputStream in = new DataInputStream(source);
+        if (in.readInt() != 0x50414431) throw new IOException("Invalid pad header");
+        int[] ids = new int[LOOKS * 2];
+        float[] depth = new float[LOOKS];
+        for (int i = 0; i < LOOKS; i++) {
+            int a = in.readUnsignedShort(), b = in.readUnsignedShort();
+            if (a >= 512 || b >= 512 || a == b) throw new IOException("Invalid paw socket");
+            ids[2 * i] = a;
+            ids[2 * i + 1] = b;
+            depth[i] = number(in, 0, 32);
+        }
+        if (in.read() != -1) throw new IOException("Extra pad data");
+        for (int i = 0; i < LOOKS; i++) {
+            LatteProjection view = views[i];
+            for (int j = 0; j < 2; j++) {
+                int index = SOCKETS + j;
+                view.bone[index] = ids[2 * i + j];
+                view.sockets[3 * index + 1] = -depth[i];
+                view.sockets[3 * index + 2] = 3;
+            }
+            view.pads = true;
+        }
+    }
+
+    boolean pad(int side, int row, LatteMotion pose, float[] xy) {
+        return pads && pin(SOCKETS + side, row, pose, xy);
+    }
+
     private LatteProjection(DataInputStream in, int rows) throws IOException {
         for (int i = 0; i < rows; i++) {
             views[i] = new Lens(number(in, -360, 360), number(in, -80, 80), number(in, 4, 128), number(in, 0, SIZE));
         }
         for (int i = rows; i < views.length; i++) {
-            views[i] = views[i == LatteGesture.SHIFT_RIGHT ? LatteGesture.OTHER : LatteGesture.KEY];
+            int shared = i >= CAM2_VIEWS ? SHARED[i - CAM2_VIEWS]
+                : i == LatteGesture.SHIFT_RIGHT ? LatteGesture.OTHER : LatteGesture.KEY;
+            views[i] = views[shared];
         }
         for (int i = 0; i < SOCKETS; i++) {
             bone[i] = in.readUnsignedShort();

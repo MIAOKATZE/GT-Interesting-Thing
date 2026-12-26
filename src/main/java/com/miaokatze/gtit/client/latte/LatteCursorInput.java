@@ -157,11 +157,11 @@ public final class LatteCursorInput {
     }
 
     private static void pointer(GuiScreen source, int button, boolean down, int wheel) {
-        if ((button < 0 || button > 2) && wheel == 0) return;
+        if ((button < 0 || button > 4) && wheel == 0) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.currentScreen != source || !visible(mc) || !LatteCursorSettings.current().mouse || typing(mc)) return;
         if (wheel != 0) LatteCursor.wheel(Integer.signum(wheel));
-        if (button >= 0 && button <= 2) {
+        if (button >= 0 && button <= 4) {
             if (down) LatteCursor.tap(button);
             else LatteCursor.release(button);
         }

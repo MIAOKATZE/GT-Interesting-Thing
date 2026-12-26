@@ -26,6 +26,20 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
+    void toySelectionIsLocalBoundedAndDoesNotEnableAnyMovementKeys() throws IOException {
+        assertEquals(0, defaults().toy);
+        for (int i = -1; i <= 6; i++) {
+            LatteCursorSettings s = roundTrip(defaults().with("toy", i));
+            assertEquals(i >= 0 && i <= 5 ? i : 0, s.toy);
+            assertFalse(s.responds(KEY_SPACE, false));
+            assertFalse(s.responds(KEY_W, false));
+            assertFalse(s.responds(KEY_RSHIFT, false));
+            assertFalse(s.responds(KEY_E, true));
+            assertTrue(s.toggleKey(KEY_SPACE, true).responds(KEY_SPACE, true));
+        }
+    }
+
+    @Test
     void onlyMuiStartsVisibleAndTheTwoOptionalViewsAreIndependent() {
         LatteCursorSettings s = defaults();
         assertTrue(s.visible(true, true, false));

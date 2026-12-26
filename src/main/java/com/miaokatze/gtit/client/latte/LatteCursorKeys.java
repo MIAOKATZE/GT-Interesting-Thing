@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -29,10 +30,9 @@ public final class LatteCursorKeys {
 
     /** A closed or replaced screen can miss the release. Never start a gesture by polling. */
     static void releaseMissing(LatteGesture gesture, long now) {
-        for (int i = 0; i < SPECIAL.length; i++) {
-            int row = LatteGesture.ENTER + i;
-            if (gesture.held(row) && !Keyboard.isKeyDown(SPECIAL[i])) gesture.release(row, now);
-        }
+        int token = gesture.owner();
+        if (token == 0) return;
+        if (token > 0 ? !Keyboard.isKeyDown(token) : !Mouse.isButtonDown(-1 - token)) gesture.release(token, now);
     }
 
     public static boolean accepts(int keyCode, boolean typing) {

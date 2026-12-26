@@ -23,7 +23,7 @@ public final class LatteCursorSettings {
 
     public final boolean enabled, mui, gui, hud, mountedOnly, mirror, keyboard, mouse, reducedMotion;
     public final boolean glow, rescueSounds, cursorSounds;
-    public final int shape, size, intensity, accessories;
+    public final int shape, size, intensity, toy, accessories;
 
     private final Properties options = new Properties();
     private final long allow, ignore;
@@ -43,6 +43,7 @@ public final class LatteCursorSettings {
         cursorSounds = flag(source, "cursorSounds", true);
         shape = number(source, "shape", 0, 5, 1, 0);
         size = number(source, "size", 75, 150, 25, 100);
+        toy = number(source, "toy", 0, 5, 1, 0);
         intensity = number(source, "intensity", 1, 3, 1, 2);
         accessories = number(source, "accessories", 0, 255, 1, 0);
 

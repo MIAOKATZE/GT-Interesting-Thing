@@ -198,7 +198,25 @@ final class LatteCursorPage {
         surface(p, 2, 120, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
         toggle(p, "glow", 0, 123, 130);
         toggle(p, "rescueSounds", 136, 123, 130);
-        toggle(p, "reducedMotion", 0, 146, WIDTH_INNER);
+        toggle(p, "reducedMotion", 0, 146, 130);
+        panel.controls
+            .button(
+                p,
+                "cursor-toy",
+                137,
+                146,
+                128,
+                null,
+                () -> label("toy") + "  " + label("toy." + current().toy),
+                NORMAL,
+                ALWAYS,
+                () -> {
+                    current().with("toy", (current().toy + 1) % 6)
+                        .apply();
+                    LatteCursor.tryToy();
+                })
+            .playClickSound(false)
+            .addTooltipLine(IKey.lang(KEY + "hint.toy"));
         return p;
     }
 

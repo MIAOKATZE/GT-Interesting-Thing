@@ -23,7 +23,7 @@ final class LatteRig {
     static final String[] NAMES = { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion",
         "paw_soldier", "paw_block", "paw_soft" };
     static final int TABBY_RIG = 3;
-    static final int CURSOR_CLIPS = LatteGesture.SHIFT_RIGHT + 1;
+    static final int CURSOR_CLIPS = LatteGesture.PET + 1;
     static final int CURSOR_BASE = TABBY_RIG + 1;
     static final int FLAT_CAT = CURSOR_BASE + 4;
     static final int FACE = 23; // normal and four xyz/uv tuples
@@ -85,10 +85,25 @@ final class LatteRig {
         }
         check(in.read() == -1 && names.containsKey("idle"));
         for (int i = 0; i < cursor.length; ++i) cursor[i] = names.get("cursor_" + (i >= 3 && i <= 6 ? 2 : i));
-        // A mounted world model and older artwork still use the shared two-handed gesture.
+        // Older artwork can use the shared two-handed gesture for all key shapes.
         for (int i = LatteGesture.ENTER; i <= LatteGesture.SHIFT_RIGHT; i++) {
             if (cursor[i] == null)
                 cursor[i] = cursor[i == LatteGesture.SHIFT_RIGHT ? LatteGesture.OTHER : LatteGesture.KEY];
+        }
+        // Older private packs remain usable. The mounted portrait has its own
+        // lateral reach, but shares the forward gesture for quiet seated taps.
+        for (int i = LatteGesture.FLANK_LEFT; i < cursor.length; i++) {
+            if (cursor[i] != null) continue;
+            int fallback = switch (i) {
+                case LatteGesture.FLANK_LEFT, LatteGesture.PERCH_LEFT, LatteGesture.NAP_LEFT -> LatteGesture.LEFT;
+                case LatteGesture.FLANK_RIGHT, LatteGesture.PERCH_RIGHT, LatteGesture.NAP_RIGHT -> LatteGesture.RIGHT;
+                case LatteGesture.FLANKS -> LatteGesture.BOTH;
+                case LatteGesture.WALK -> 2;
+                case LatteGesture.WASH, LatteGesture.SIT -> 0;
+                case LatteGesture.LIE -> 15;
+                default -> 1;
+            };
+            cursor[i] = cursor[fallback];
         }
         for (LattePose pose : LattePose.values()) {
             String key = pose.clip;

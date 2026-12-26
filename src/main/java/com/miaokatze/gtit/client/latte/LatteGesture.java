@@ -3,23 +3,29 @@
 
 package com.miaokatze.gtit.client.latte;
 
-/** Only animation rows are retained. Both projections sample the same contact. */
+/** One live button owns the stroke until release. Both projections sample the same contact. */
 final class LatteGesture {
 
     static final int LEFT = 9, RIGHT = 10, KEY = 11, OTHER = 12, BOTH = 13, ROLL = 14;
     static final int ENTER = 16, SPACE = 17, SHIFT_LEFT = 18, SHIFT_RIGHT = 19;
+    static final int FLANK_LEFT = 20, FLANK_RIGHT = 21, FLANKS = 22, DRAG = 23;
+    static final int PERCH_LEFT = 24, PERCH_RIGHT = 25, NAP_LEFT = 26, NAP_RIGHT = 27;
+    static final int WASH = 28, SIT = 29, LIE = 30, RISE = 31, WALK = 32;
+    static final int STALK = 33, PAT = 34, PET = 35;
     static final float CONTACT = 2F / 7;
     private static final float REBOUND = 3F / 7;
 
     private long start, lift, impact;
-    private int active, queued, held, landed;
+    private int active, queued, owner;
+    private boolean reverse, sustained;
     private boolean heard;
     private boolean alternate;
     private boolean demo;
     float phase;
 
     void reset() {
-        active = queued = held = landed = 0;
+        active = queued = owner = 0;
+        reverse = false;
         heard = false;
         phase = 0;
     }
@@ -37,35 +43,84 @@ final class LatteGesture {
     }
 
     boolean holding() {
-        return held != 0;
+        return owner != 0;
     }
 
     boolean showImpact(long now) {
-        return !special(active) || heard && now >= impact && now - impact < 105_000_000L;
+        return heard && now >= impact && now - impact < 105_000_000L;
+    }
+
+    float accent(long now) {
+        return CONTACT + (float) Math.min(4D / 7, Math.max(0, now - impact) * 4D / 735_000_000L);
+    }
+
+    static boolean flank(int row) {
+        return row >= FLANK_LEFT && row <= FLANKS;
+    }
+
+    static boolean paw(int row) {
+        return row == LEFT || row == RIGHT || row == BOTH || flank(row) || row >= PERCH_LEFT && row <= NAP_RIGHT;
+    }
+
+    static boolean right(int row) {
+        return row == RIGHT || row == FLANK_RIGHT || row == PERCH_RIGHT || row == NAP_RIGHT;
+    }
+
+    static int button(int index, int rest) {
+        return switch (index) {
+            case 0, 1 -> (rest == 15 ? NAP_LEFT : rest == 0 ? PERCH_LEFT : LEFT) + index;
+            case 2 -> FLANKS;
+            case 3 -> FLANK_LEFT;
+            case 4 -> FLANK_RIGHT;
+            default -> 0;
+        };
+    }
+
+    int owner() {
+        return owner;
     }
 
     boolean held(int row) {
-        return special(row) && (held & 1 << row) != 0;
+        return holding() && active == row;
     }
 
     boolean hold(int row, long now) {
-        if (!special(row) || held(row)) return false;
-        held |= 1 << row;
-        play(row, now, false);
+        return special(row) && down(row, row, now);
+    }
+
+    // Positive tokens are physical LWJGL positions, negative tokens are mouse buttons.
+    // Keep just the current token to match its release, never a stack of earlier keys.
+    boolean down(int token, int row, long now) {
+        if (token == 0 || token == owner) return false;
+        if (row == 0) {
+            alternate = !alternate;
+            row = alternate ? KEY : OTHER;
+        }
+        // Rapid typing may change the cap several times during a single lift.
+        // Keep its deadline. Only the newest key can land or release.
+        boolean approach = keyboard(active) && keyboard(row) && !heard && now >= start && now - start < 105_000_000L;
+        owner = token;
+        reverse = false;
+        play(row, approach ? start : now, false);
         return true;
     }
 
-    void release(int row, long now) {
-        if (!held(row)) return;
-        held &= ~(1 << row);
-        landed &= held;
-        if (active != row) return;
-        if (holding()) {
-            // A second Shift may still be down. It may not have had a frame to land yet.
-            active = Integer.numberOfTrailingZeros(held);
-            heard = (landed & 1 << active) != 0;
-            phase = heard ? CONTACT : 0;
-        } else lift = Math.max(lift, now);
+    void release(int token, long now) {
+        if (owner != token || token == 0) return;
+        owner = 0;
+        lift = Math.max(lift, now);
+    }
+
+    boolean wheel(int sign, long now) {
+        if (sign == 0 || active == ROLL && reverse == (sign < 0)) return false;
+        owner = 0;
+        reverse = sign < 0;
+        play(ROLL, now, false);
+        return true;
+    }
+
+    double progress() {
+        return active == ROLL && reverse ? 1 - phase : phase;
     }
 
     void key(long now, boolean preview) {
@@ -97,24 +152,48 @@ final class LatteGesture {
         heard = false;
         phase = 0;
         demo = preview;
+        sustained = holding() || special(row);
+    }
+
+    boolean winding() {
+        return demo && (active == STALK || active == PAT && !heard);
+    }
+
+    /** Only the handbook asks for these deliberate, interruptible interactions. */
+    private int inspect(double ms, long now) {
+        if (ms < 0 || ms >= (active == PET ? 1620 : 1180)) {
+            reset();
+        } else if (active == PET) {
+            phase = (float) (ms / 1620);
+        } else if (ms < 500) {
+            phase = (float) (ms / 1160);
+        } else {
+            active = PAT;
+            phase = (float) ((ms - 500) / 680);
+            if (!heard && ms >= 720) {
+                heard = true;
+                impact = now;
+                return PAT;
+            }
+        }
+        return 0;
     }
 
     /** Returns the sound cue once, even if the HUD and the pointer are both drawn this frame. */
     int sample(long now) {
         if (active == 0) return 0;
         double ms = (now - start) / 1_000_000D;
-        boolean keycap = special(active);
-        if (ms < 0 || (keycap ? !holding() && now - lift >= 650_000_000L : ms >= 650)) {
+        if (demo && (active == STALK || active == PAT || active == PET)) return inspect(ms, now);
+        if (ms < 0 || (sustained ? !holding() && now - lift >= 650_000_000L : ms >= 650)) {
             reset();
             return 0;
         }
         // Even a slow frame must show the strike and its sound together before the next lift.
-        if (!heard && active != ROLL && ms >= 60 && (keycap || ms < (demo ? 426 : 269))) {
+        if (!heard && active != ROLL && ms >= 60 && (sustained || ms < (demo ? 426 : 269))) {
             heard = true;
             impact = now;
             phase = CONTACT;
-            if (holding()) landed |= 1 << active;
-            if (keycap) lift = Math.max(lift, now);
+            if (sustained) lift = Math.max(lift, now);
             return active;
         }
         if (queued != 0 && ms >= 110 && ms < 260) {
@@ -127,7 +206,7 @@ final class LatteGesture {
         else {
             // A brief tap can arrive entirely between two frames. Show the spring at least once.
             float next = CONTACT + (float) ((now - lift) * (1D - CONTACT) / (demo ? 285_000_000L : 180_000_000L));
-            phase = keycap && phase < REBOUND && next > REBOUND ? REBOUND : next;
+            phase = sustained && phase < REBOUND && next > REBOUND ? REBOUND : next;
         }
         if (phase >= 1) reset();
         return 0;
