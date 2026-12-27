@@ -14,11 +14,29 @@ import com.miaokatze.gtit.latte.LatteGrowth.Form;
 class LatteBubbleTimingPropertyTest {
 
     @Test
+    void bubbleMetricsRespectChatAndShrinkTheStampBeforeText() {
+        for (int available : new int[] { 36, 48, 62, 69, 112, 154, 188 }) {
+            int left = 73;
+            for (int text = 1; text <= 230; text++) {
+                int w = LatteBubble.widthFor(available, text, true);
+                assertTrue(w >= 32 && w <= available);
+                if (text + 14 <= available) assertTrue(w >= text + 14);
+                if (text + 28 <= available) assertTrue(w >= text + 28);
+                else assertEquals(LatteBubble.widthFor(available, text, false), w);
+                for (int center : new int[] { -1, 0, left, left + w / 2, left + w, left + 500 }) {
+                    int cursor = LatteBubble.tailAt(center, left, w);
+                    assertTrue(cursor >= left + 12 && cursor <= left + w - 12);
+                }
+            }
+        }
+    }
+
+    @Test
     void shortCallsMatchTheReviewedTimingsInClientTicks() {
-        row(Cue.WELCOME, Form.KITTEN, "喵~ 我叫拿铁。|箱子也能带走吗？", Tone.HELLO, 3, 18, 24, 32);
-        row(Cue.GROW, Form.COMPANION, "你走一步试试。|看，我跟得上了！", Tone.GROW, 3, 14, 20, 30);
-        row(Cue.PET, Form.COMPANION, "喵~ 手借我一下。|这次我自己蹭。", Tone.PET, 4, 11, 19, 32);
-        row(Cue.WORRY, Form.COMPANION, "刚才那一下，|吓了我一跳。", Tone.WORRY, 3, 13, 25);
+        row(Cue.WELCOME, Form.KITTEN, "喵~ 我叫拿铁！|刚才跳得高不高？", Tone.HELLO, 3, 18, 24, 32);
+        row(Cue.GROW, Form.COMPANION, "快看！|我是不是长高了？", Tone.GROW, 3, 10, 16, 24);
+        row(Cue.PET, Form.COMPANION, "喵~ 再摸一会儿嘛。", Tone.PET, 4, 11, 21);
+        row(Cue.WORRY, Form.COMPANION, "吓我一跳……", Tone.WORRY, 3, 15);
     }
 
     private static void row(Cue cue, Form form, String text, Tone call, int... beats) {

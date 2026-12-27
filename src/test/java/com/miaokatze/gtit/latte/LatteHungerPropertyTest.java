@@ -97,7 +97,12 @@ class LatteHungerPropertyTest {
     void repeatedMealsAndMalformedSavesCannotBankMoreThanFourPoints() {
         LatteHunger h = new LatteHunger();
         ItemStack snack = new ItemStack(new LatteCafe(LatteCafe.Kind.WAFER));
-        for (int i = 0; i < 8; i++) assertTrue(h.refill(snack, i * 1200L));
+        assertFalse(h.sated());
+        assertTrue(h.refill(snack, 0));
+        assertFalse(h.sated());
+        assertTrue(h.refill(snack, 1200));
+        assertTrue(h.sated());
+        for (int i = 2; i < 8; i++) assertFalse(h.refill(snack, i * 1200L));
         NBTTagCompound tag = new NBTTagCompound();
         h.write(tag);
         assertEquals(4, tag.getInteger("HungerReserve"));
@@ -145,6 +150,25 @@ class LatteHungerPropertyTest {
         assertFalse(b.hunger.advance(true, true, false));
         assertEquals(20, hunger(Integer.MAX_VALUE).level());
         assertEquals(0, hunger(Integer.MIN_VALUE).level());
+    }
+
+    @Property(tries = 60)
+    void aServingNeedsActualRoomAndAReserveDrainReopensIt(@ForAll @IntRange(min = 0, max = 4) int reserve) {
+        LatteHunger h = new LatteHunger();
+        NBTTagCompound saved = new NBTTagCompound();
+        saved.setInteger("Hunger", 20);
+        saved.setInteger("HungerReserve", reserve);
+        saved.setInteger("HungerProgress", LatteHunger.POINT - 16);
+        h.read(saved);
+        ItemStack wafer = new ItemStack(new LatteCafe(LatteCafe.Kind.WAFER));
+        assertEquals(reserve == 4, h.sated());
+        assertEquals(reserve < 4, h.refill(wafer, 10));
+        h.write(saved);
+        assertEquals(Math.min(4, reserve + 3), saved.getInteger("HungerReserve"));
+        assertFalse(h.advance(false, false, false));
+        assertEquals(20, h.level());
+        assertFalse(h.sated());
+        assertTrue(h.refill(wafer, 1210));
     }
 
     @Test

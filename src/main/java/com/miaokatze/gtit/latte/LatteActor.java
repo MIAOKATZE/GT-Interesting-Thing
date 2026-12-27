@@ -36,6 +36,7 @@ public final class LatteActor extends EntityCreature {
     private static final int BODY = 22;
     private static final int OWNER = 23;
     private static final int SERVING = 24;
+    private static final int BOX_TURN = 25;
     private static final LattePose[] POSES = LattePose.values();
 
     transient LatteSession session;
@@ -65,6 +66,7 @@ public final class LatteActor extends EntityCreature {
         dataWatcher.addObject(BODY, 0);
         dataWatcher.addObject(OWNER, "");
         dataWatcher.addObject(SERVING, 0);
+        dataWatcher.addObject(BOX_TURN, (byte) 0);
     }
 
     void bind(LatteSession owner, boolean tabby) {
@@ -86,7 +88,20 @@ public final class LatteActor extends EntityCreature {
         maxHurtTime = old.maxHurtTime;
         hurtResistantTime = old.hurtResistantTime;
         pose(old.pose());
+        if (old.pose() == LattePose.EMERGE)
+            dataWatcher.updateObject(BOX_TURN, old.dataWatcher.getWatchableObjectByte(BOX_TURN));
         serving(old.serving());
+    }
+
+    /** Lock the hinges to the placed block. They must not swivel if the player walks around it. */
+    void emerge(int axis) {
+        int nearest = Math.round((rotationYaw - axis * 90F) / 180F);
+        dataWatcher.updateObject(BOX_TURN, (byte) ((axis + 2 * nearest) & 3));
+        pose(LattePose.EMERGE);
+    }
+
+    public float boxYaw() {
+        return dataWatcher.getWatchableObjectByte(BOX_TURN) * 90F;
     }
 
     void style(int form, int physicalForm) {

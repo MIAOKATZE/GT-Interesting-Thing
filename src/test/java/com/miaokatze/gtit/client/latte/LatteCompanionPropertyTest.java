@@ -8,6 +8,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.IntRange;
+import net.minecraft.client.gui.GuiHopper;
+import net.minecraft.client.gui.inventory.GuiBrewingStand;
+import net.minecraft.client.gui.inventory.GuiChest;
+import net.minecraft.client.gui.inventory.GuiDispenser;
+import net.minecraft.client.gui.inventory.GuiFurnace;
+import net.minecraft.inventory.ContainerBrewingStand;
+import net.minecraft.inventory.ContainerChest;
+import net.minecraft.inventory.ContainerDispenser;
+import net.minecraft.inventory.ContainerFurnace;
+import net.minecraft.inventory.ContainerHopper;
+import net.minecraft.inventory.ContainerWorkbench;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +26,31 @@ import com.miaokatze.gtit.latte.LatteChannel.Cue;
 import com.miaokatze.gtit.latte.LattePose;
 
 class LatteCompanionPropertyTest {
+
+    @Test
+    void onlyMatchingStorageWindowsCanBeClosedForTheBook() {
+        Class<?>[] screens = { GuiChest.class, GuiHopper.class, GuiFurnace.class, GuiDispenser.class,
+            GuiBrewingStand.class };
+        Class<?>[] menus = { ContainerChest.class, ContainerHopper.class, ContainerFurnace.class,
+            ContainerDispenser.class, ContainerBrewingStand.class };
+        for (int i = 0; i < screens.length; i++) {
+            assertFalse(LatteCompanion.storage(screens[i], ContainerWorkbench.class));
+            for (int j = 0; j < menus.length; j++) assertEquals(i == j, LatteCompanion.storage(screens[i], menus[j]));
+        }
+    }
+
+    @Test
+    void firstBiteNamesTheTreatAndRepeatedHelpingsAlternate() {
+        LatteLines lines = new LatteLines();
+        assertTrue(lines.mentionTaste("wafer"));
+        assertFalse(lines.mentionTaste("wafer"));
+        assertTrue(lines.mentionTaste("wafer"));
+        assertTrue(lines.mentionTaste("dried"));
+        assertFalse(lines.mentionTaste(null));
+        assertTrue(lines.mentionTaste("dried"));
+        lines.reset();
+        assertTrue(lines.mentionTaste("dried"));
+    }
 
     @Property(tries = 200)
     void theClickableFrameNeverCrossesIntoChatOrSlots(@ForAll @IntRange(min = 200, max = 1700) int h,

@@ -1,52 +1,71 @@
-"""Install exact user-approved R4 pixels from the native sprite master."""
+"""Validate a complete ToolGT run before publishing the 32 public items."""
+
 import hashlib
-import io
 import json
+import struct
+from pathlib import Path
 
-from PIL import Image, ImageDraw
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
 
 
-def install(catalog, root, here, assets):
-    master = Image.open(here / 'approved_r4.png').convert('RGBA')
-    assert master.size == (192, 96) and len(catalog) == 32
-    assets.mkdir(parents=True, exist_ok=True)
-    preview_dir = root / 'build/ui-v1.8.97/icons'
-    preview_dir.mkdir(parents=True, exist_ok=True)
-    preview = Image.new('RGB', (8*128, 4*152), '#ded6c5')
-    draw = ImageDraw.Draw(preview)
-    manifest = []
-    for index, (key, english, chinese, _, _) in enumerate(catalog):
-        x, y = index % 8 * 24, index // 8 * 24
-        icon = master.crop((x, y, x+24, y+24))
-        assert icon.size == (24, 24) and icon.getbbox()
-        buffer = io.BytesIO()
-        icon.save(buffer, format='PNG')
-        data = buffer.getvalue()
-        destination = assets / (key + '.png')
-        destination.write_bytes(data)
-        # The approved sprites are static: stale eight-frame declarations are invalid.
-        metadata = assets / (key + '.png.mcmeta')
-        if metadata.exists():
-            metadata.unlink()
-        frame = icon.resize((96, 96), Image.Resampling.NEAREST)
-        px, py = index % 8 * 128 + 16, index // 8 * 152 + 5
-        preview.paste(frame, (px, py), frame)
-        draw.text((px, py+105), key, fill='#352f28')
-        manifest.append({'key':key, 'label_en':english, 'label_zh':chinese,
-                         'width':24, 'frame_height':24, 'frames':1, 'frametime':0,
-                         'resource':'gtit:gifts/'+key,
-                         'png':str(destination.relative_to(root)).replace('\\','/'),
-                         'motion':'static', 'material':'user-approved R4 pixel gift box',
-                         'sha256':hashlib.sha256(data).hexdigest()})
-    # Retain the old fallback file path with the same approved first-steps art.
-    (assets.parent / 'starter_gift.png').write_bytes((assets/'starter.png').read_bytes())
-    (here/'manifest.json').write_text(json.dumps({'generator':'approved R4 native 24px master extraction',
-        'provenance':'ImageGen concept followed by user-reviewed native pixel outline revisions R1-R4',
-        'master':'approved_r4.png', 'outline_width':0.5,
-        'outline_colors':['#2c2e30','#434547'], 'icons':manifest}, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
-    preview.save(preview_dir/'gift-icons-contactsheet.png')
-    summary={'icons':len(manifest), 'native_size':[24,24], 'static':32, 'animated':0,
-             'rgba':True, 'allDistinct':len({m['sha256'] for m in manifest})==32,
-             'source':'approved_r4.png', 'partial_alpha':'half-pixel outline coverage'}
-    (preview_dir/'validation.json').write_text(json.dumps(summary,indent=2)+'\n',encoding='utf-8')
-    print(json.dumps(summary))
+def publish(root, out, catalog, inspected, records, recipe, offset):
+    assets = root / "src/main/resources/assets/gtit/textures/items/gifts"
+    if len(catalog) != 32 or len(records) != 32 or len(inspected) != 32:
+        raise ValueError("Classic gift catalog incomplete")
+
+    files, icons = {}, []
+    for entry, model, row in zip(catalog, inspected, records):
+        key = entry["key"]
+        png = (out / entry["png"]).read_bytes()
+        digest = sha256(png)
+        source = out / entry["model"]
+        if not (
+            Path(model["source"]) == source == Path(row["source"])
+            and model["source_sha256"] == row["source_sha256"] == sha256(source.read_bytes())
+            and model["faces"] == row["faces"] > 0
+            and row["png"] == f"{key}.png"
+            and row["png_sha256"] == digest
+            and row["settings"] == recipe
+            and row["offset"] == offset
+            and row["bounds"] == [0, 0, 23, 23]
+            and png[:8] == b"\x89PNG\r\n\x1a\n"
+            and struct.unpack_from(">IIBB", png, 16) == (24, 24, 8, 6)
+        ):
+            raise ValueError(f"Inconsistent ToolGT files for {key}")
+        destination = assets / row["png"]
+        if destination.with_suffix(".png.mcmeta").exists():
+            raise ValueError(f"Stale animation metadata for static gift {key}")
+        files[destination] = png
+        icons.append(
+            {
+                "key": key,
+                "label_en": entry["label_en"],
+                "label_zh": entry["label_zh"],
+                "width": 24,
+                "frame_height": 24,
+                "frames": 1,
+                "frametime": 0,
+                "resource": "gtit:gifts/" + key,
+                "png": destination.relative_to(root).as_posix(),
+                "motion": "static",
+                "material": "paper, satin and relief",
+                "sha256": digest,
+            }
+        )
+
+    if len(set(files.values())) != 32:
+        raise ValueError("Duplicate classic gift icon")
+    files[assets.parent / "starter_gift.png"] = files[assets / "starter.png"]
+    manifest = {
+        "generator": "ToolGT classic gifts",
+        "provenance": "R4 paper colours. Folded gift wrap with individual enamel reliefs, rendered from geometry in ToolGT.",
+        "recipe": recipe,
+        "offset": offset,
+        "icons": icons,
+    }
+    files[Path(__file__).resolve().with_name("manifest.json")] = (
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+    ).encode("utf-8")
+    return files

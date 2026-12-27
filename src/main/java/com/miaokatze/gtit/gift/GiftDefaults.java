@@ -14,7 +14,10 @@ final class GiftDefaults {
 
     static final int VERSION = 2;
     static final int FORCED_VERSION = 0;
+    static final String WELCOME_ID = "gtit.latte_welcome";
     static final String[] IDS = { "starter", "steam", "lv", "mv", "hv", "ev", "iv", "luv" };
+    private static final String[] NAMES = { "新手礼包", "蒸汽礼盒", "低压礼盒", "中压礼盒", "高压礼盒", "超高压礼盒", "强导压礼盒", "剧差压礼盒" };
+    private static final String[] PREVIOUS_TIERS = { "", "蒸汽", "LV", "MV", "HV", "EV", "IV", "LuV" };
     // Verified against the GTNH 2.9.0-RC-2 DefaultQuests tier-entry quests, not legacy numeric guesses.
     private static final int[] QUESTS = { 0, 44, 88, 1148, 160, 176, 213, 1493 };
     // GT5U 5.09.54.205 IDMetaItem01: LuV motors deliberately skip metadata 32605.
@@ -23,8 +26,39 @@ final class GiftDefaults {
     private GiftDefaults() {}
 
     static boolean isBuiltIn(String id) {
+        if (WELCOME_ID.equals(id)) return true;
         for (String value : IDS) if (value.equals(id)) return true;
         return false;
+    }
+
+    /** A label-only migration must never reset the administrator's reward table or update decisions. */
+    static boolean renameLegacyTier(GiftDefinition gift) {
+        if (!gift.builtIn) return false;
+        for (int i = 1; i < IDS.length; i++) {
+            if (IDS[i].equals(gift.id) && (PREVIOUS_TIERS[i] + "时代礼包").equals(gift.name)) {
+                gift.name = NAMES[i];
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean isWelcomeLogin(GiftDefinition gift) {
+        return gift.builtIn && WELCOME_ID.equals(gift.id) && gift.trigger == GiftDefinition.Trigger.FIRST_LOGIN;
+    }
+
+    /** The ordinary cat box is issued next to the shell. Only the snacks belong to the opening snapshot. */
+    static GiftDefinition welcome() {
+        GiftDefinition gift = new GiftDefinition();
+        gift.id = WELCOME_ID;
+        gift.name = "猫猫零食礼包";
+        gift.builtIn = true;
+        gift.trigger = GiftDefinition.Trigger.FIRST_LOGIN;
+        gift.shellKey = gift.iconKey = GiftIconCatalog.CAT_SNACK;
+        gift.rewards.add(new ItemEntry("gtit:latte_wafer", 2, 0));
+        gift.rewards.add(new ItemEntry("gtit:latte_dried", 2, 0));
+        gift.rewards.add(new ItemEntry("gtit:latte_custard", 1, 0));
+        return gift;
     }
 
     static List<GiftDefinition> create() {
@@ -43,8 +77,7 @@ final class GiftDefaults {
             gift.iconKey = IDS[i];
             gift.shellKey = IDS[i];
             gift.icon = null;
-            gift.name = new String[] { "新手礼包", "蒸汽时代礼包", "LV时代礼包", "MV时代礼包", "HV时代礼包", "EV时代礼包", "IV时代礼包",
-                "LuV时代礼包" }[i];
+            gift.name = NAMES[i];
             gift.builtIn = true;
             gift.trigger = i == 0 ? GiftDefinition.Trigger.FIRST_LOGIN : GiftDefinition.Trigger.BQ_COMPLETE;
             gift.questId = i == 0 ? "" : "0:" + QUESTS[i];
@@ -66,6 +99,7 @@ final class GiftDefaults {
             }
             result.add(gift);
         }
+        result.add(welcome());
         return result;
     }
 

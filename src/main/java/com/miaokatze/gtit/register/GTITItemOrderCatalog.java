@@ -70,7 +70,7 @@ public final class GTITItemOrderCatalog {
                 if (entry.hasBeenSet()) take(result, remaining, entry.get(1));
             }
         }
-        // All 32 shells, including starter, follow the existing complete author-defined shell sequence.
+        // Keep the authored shell sequence, including starter and appended carriers.
         for (String key : GiftIconCatalog.keys()) {
             take(result, remaining, GiftShellCatalog.stack(key));
         }

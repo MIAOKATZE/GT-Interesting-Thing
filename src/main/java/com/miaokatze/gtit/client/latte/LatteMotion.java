@@ -9,6 +9,7 @@ import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
 /** Per-appearance timeline. Bones are composed parent-first; a zero scale hides the whole subtree. */
 final class LatteMotion {
 
+    static final int PARCEL = 1 << 7;
     private final float[] from;
     final float[] pose;
     private final float[] local = new float[12];
@@ -31,6 +32,7 @@ final class LatteMotion {
             float reach = switch (pose) {
                 case IDLE, SEATED -> 1;
                 case WALK, RUN -> .62F;
+                case EMERGE -> .75F;
                 case WATCH_FLOAT -> .28F;
                 case TALK, TALK_SEATED -> .35F;
                 case LISTEN, PET, PET_SEATED, TEASE, TEASE_SEATED -> .12F;
@@ -94,14 +96,22 @@ final class LatteMotion {
         LatteRig.Motion motion = rig.clips.get(next);
         motion.sample(elapsed, pose);
         long fade = TimelineTimebase.fromMilliseconds(135);
-        if (next != LattePose.RESCUE && elapsed < fade && !Float.isNaN(from[0])) {
+        if (next != LattePose.RESCUE && next != LattePose.EMERGE && elapsed < fade && !Float.isNaN(from[0])) {
             float mix = (float) elapsed / fade;
             mix = mix * mix * (3 - 2 * mix);
             for (int i = 0; i < pose.length; i++) pose[i] = from[i] + (pose[i] - from[i]) * mix;
         }
+        if (next == LattePose.EMERGE) {
+            // Hold her eyes above the front edge before turning them towards a diagonal caller.
+            float age = elapsed / (float) TimelineTimebase.UNITS_PER_LEGACY_TICK_20HZ;
+            float weight = (float) (LatteScroll.smooth((age - 11) / 7)
+                * (1 - LatteScroll.smooth((age - LattePose.EMERGE_RELEASE) / 9)));
+            yaw *= weight;
+            pitch *= weight;
+        }
         gaze.track(next, first ? -1 : at - last, yaw, pitch, interested);
         last = at;
-        compose(rig, gear);
+        compose(rig, next == LattePose.EMERGE ? PARCEL : gear & ~PARCEL);
     }
 
     void cursor(LatteRig rig, LatteRig.Motion state, double progress, float yaw, float pitch) {

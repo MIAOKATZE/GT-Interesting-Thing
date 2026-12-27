@@ -17,6 +17,11 @@ def required_messages():
         if topic != "NONE":
             for index in range(3):
                 yield f"line.after.{topic.lower()}.{index}"
+    cafe = (JAVA / "LatteCafe.java").read_text("utf-8")
+    for item in re.findall(r"([A-Z]+)\(GTITItemList\.Latte\w+, [1-9]\d*\)", cafe):
+        yield "line.taste." + item.lower()
+    for food in ("fish", "fruit", "crumb", "soup", "roast", "garden"):
+        yield "line.taste." + food
     for item in (
         "flower", "feather", "thread", "bell", "aroma", "sparkle", "reading", "outing",
         "ticking", "rod", "ball", "circuit",
@@ -41,9 +46,9 @@ def required_messages():
         yield f"line.worry.{side}.check"
         for index in range(4):
             yield f"line.talk.{side}.{index}"
-    for state in ("touch", "chat", "share", "unsafe", "play", "far", "busy", "full", "space", "pat"):
+    for state in ("touch", "chat", "share", "unsafe", "play", "far", "busy", "full", "space", "pat", "stow", "open"):
         yield f"cursor.{state}"
-    for cue in ("welcome", "follow", "stay", "coffee", "feed", "wave", "grow", "rescue", "appearance"):
+    for cue in ("welcome", "sated", "follow", "stay", "coffee", "feed", "wave", "grow", "rescue", "appearance"):
         yield f"line.{cue}"
     for src in (
         "LatteHandbookPanel.java", "LatteJournalPage.java", "LatteFormPages.java",
@@ -72,6 +77,9 @@ class LatteMessageTests(unittest.TestCase):
             for key, value in pairs:
                 self.assertTrue(value.strip(), (lang, key))
                 shape[key] = re.findall(r"%[ds]", value)
+                if re.fullmatch(r"book\.album\.\d+\.[01]", key):
+                    self.assertNotIn("|", value)
+                    self.assertLessEqual(len(value), limit, (lang, key))
                 if key.startswith("line."):
                     rows = value.split("|")
                     self.assertLessEqual(len(rows), 2, (lang, key))

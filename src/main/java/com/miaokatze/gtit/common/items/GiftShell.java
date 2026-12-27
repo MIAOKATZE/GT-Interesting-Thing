@@ -38,11 +38,6 @@ public class GiftShell extends Item {
     }
 
     @Override
-    public boolean hasEffect(ItemStack stack, int pass) {
-        return true;
-    }
-
-    @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List tooltip, boolean advanced) {
         for (int i = 0;; i++) {
             String key = "gtit.gift.shell.tooltip." + i;

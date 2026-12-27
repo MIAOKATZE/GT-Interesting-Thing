@@ -9,6 +9,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.PacketBuffer;
 
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
@@ -30,6 +31,8 @@ final class LatteMealProbe {
         int selected = p.inventory.currentItem;
         ItemStack cursor = p.inventory.getItemStack();
         long meal = s.bond.meal;
+        NBTTagCompound hunger = new NBTTagCompound();
+        s.bond.hunger.write(hunger);
         int care = s.growth.care;
         EntityLivingBase threat = s.threat;
         EntityZombie foe = new EntityZombie(c.world());
@@ -47,7 +50,7 @@ final class LatteMealProbe {
             p.inventory.setInventorySlotContents(34, raw);
             p.inventory.setInventorySlotContents(35, cooked);
             LatteMeal salmon = LatteMeal.takeFrom(p, 34);
-            s.bond.meal = 0;
+            LatteHungerProbe.nextMeal(s);
             c.check(
                 "meal-count",
                 count(p, raw) == 2 && count(p, cooked) == 3
@@ -87,7 +90,7 @@ final class LatteMealProbe {
                 "One matching serving from the main inventory shares the hand-feeding cooldown and memory");
 
             LatteCoffeeProbe.clearTable(s);
-            s.bond.meal = 0;
+            LatteHungerProbe.nextMeal(s);
             p.inventory.setInventorySlotContents(34, null);
             s.actions.run(Action.FEED, salmon);
             c.check(
@@ -101,7 +104,7 @@ final class LatteMealProbe {
                 "Explicit hand feeding still accepts the named fish");
 
             LatteCoffeeProbe.clearTable(s);
-            s.bond.meal = 0;
+            LatteHungerProbe.nextMeal(s);
             p.inventory.setInventorySlotContents(3, raw);
             ItemStack held = c.mark(new ItemStack(Items.fish, 3, 1));
             p.inventory.setInventorySlotContents(8, held);
@@ -112,8 +115,28 @@ final class LatteMealProbe {
                 "meal-hand-first",
                 held.stackSize == 2 && raw.stackSize == 1 && count(p, raw) == 3,
                 "A matching held stack is used before an earlier matching hotbar slot");
+
+            LatteCoffeeProbe.clearTable(s);
+            LatteHungerProbe.fill(s);
+            int priorCare = s.growth.care;
+            LatteMeal full = LatteMeal.takeFrom(p, 8);
+            if (full == null || full.find(p) != 8 || s.actions.heldAction() != Action.FEED)
+                throw new AssertionError("Missing eligible serving for the full-reserve probe");
+            s.actions.run(Action.FEED, full);
+            s.actions.run(s.actions.heldAction());
+            c.check(
+                "meal-sated",
+                s.bond.hunger.sated() && s.bond.meal == 0
+                    && s.growth.care == priorCare
+                    && p.getHeldItem() == held
+                    && held.stackSize == 2
+                    && raw.stackSize == 1
+                    && !s.body.pose()
+                        .eating(),
+                "Both explicit food choices and the held serving stay untouched at 20 plus four points");
         } finally {
             LatteCoffeeProbe.clearTable(s);
+            s.bond.hunger.read(hunger);
             s.threat = threat;
             foe.setDead();
             s.bond.meal = meal;

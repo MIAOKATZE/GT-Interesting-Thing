@@ -71,7 +71,12 @@ public final class LatteHandbook implements IGuiHolder<GuiData> {
 
     /** MUI closes the previous container on open. Never discard its cursor or a half-finished recipe. */
     public static boolean ready(EntityPlayer player) {
-        if (player.openContainer != player.inventoryContainer || player.inventory.getItemStack() != null) return false;
+        return player.openContainer == player.inventoryContainer && clearInventory(player);
+    }
+
+    /** Also check the player's crafting grid before closing another safe window to open this one. */
+    public static boolean clearInventory(EntityPlayer player) {
+        if (player.inventory.getItemStack() != null) return false;
         if (player.inventoryContainer instanceof ContainerPlayer inventory) {
             for (int i = 0; i < inventory.craftMatrix.getSizeInventory(); i++) {
                 if (inventory.craftMatrix.getStackInSlot(i) != null) return false;

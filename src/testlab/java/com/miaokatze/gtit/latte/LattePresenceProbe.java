@@ -72,7 +72,7 @@ final class LattePresenceProbe {
         s.cancelReturn();
         s.bond.mounted = true;
         s.bond.stay = false;
-        s.bond.meal = 0;
+        LatteHungerProbe.nextMeal(s);
         s.bond.affection = 0;
         p.setPosition(x + 2, y, z);
         s.appear(c.world(), x, y, z);
@@ -207,7 +207,13 @@ final class LattePresenceProbe {
                 at = time + 42;
             }
             case 7 -> {
-                s.bond.meal = 0;
+                LatteHungerProbe.fill(s);
+                reject("cursor-sated", offer(), FULL);
+                step = -7;
+            }
+            case -7 -> {
+                step = 8;
+                LatteHungerProbe.nextMeal(s);
                 var chest = new ContainerChest(p.inventory, new InventoryBasic("test", true, 9));
                 chest.windowId = 73;
                 p.openContainer = chest;

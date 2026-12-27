@@ -191,7 +191,7 @@ public final class LatteHandOffer {
         if (!food) return s.actions.play(stack) ? Result.OK : Result.BUSY;
         if (!s.allowOffer()) return Result.BUSY;
         long time = s.now();
-        if (time < s.bond.meal) return Result.FULL;
+        if (time < s.bond.meal || s.bond.hunger.sated()) return Result.FULL;
         ItemStack serving = LatteHunger.takeCursor(player.inventory, player.capabilities.isCreativeMode);
         if (serving == null) return Result.SPACE;
         s.actions.finishMeal(time, serving);

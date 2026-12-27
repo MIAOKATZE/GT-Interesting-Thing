@@ -12,6 +12,7 @@ import net.minecraft.network.PacketBuffer;
 
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
+import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.factory.GuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
@@ -26,6 +27,7 @@ import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.Dialog;
 import com.cleanroommc.modularui.widgets.ItemDisplayWidget;
+import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.SlotGroupWidget;
 import com.cleanroommc.modularui.widgets.layout.Flow;
@@ -69,7 +71,7 @@ final class GiftPanel {
         });
         StringSyncValue trigger = read(sm, "gift_selected_trigger", () -> {
             GiftDefinition gift = session.selected();
-            return gift == null ? "" : "gtit.gift.trigger." + gift.trigger.name();
+            return gift == null ? "" : gift.triggerKey(false);
         });
         StringSyncValue selectedStatus = read(sm, "gift_selected_status", () -> session.status(session.selected()));
         StringSyncValue selectedQuest = read(sm, "gift_selected_quest", () -> {
@@ -461,7 +463,7 @@ final class GiftPanel {
         PagedWidget.Controller pages = new PagedWidget.Controller();
         String[] titles = { "general", "required", "random" };
         for (int i = 0; i < 3; i++) panel.child(
-            new UtilityControls.Page(i, pages).leftRelOffset(i / 3f, 12)
+            new UtilityControls.Page(i, pages).leftRel(i / 3f, 12, 0f)
                 .top(34)
                 .widthRelOffset(1f / 3f, -16)
                 .height(24)
@@ -804,28 +806,36 @@ final class GiftPanel {
                 session.draft.randomCount = count;
             },
             3);
-        root.child(button(sm, session, "gift_trigger", "", 0, 116, 106, true, () -> {
+        root.child(button(sm, session, "gift_trigger", "", 0, 116, 218, true, () -> {
             GiftDefinition.Trigger[] values = GiftDefinition.Trigger.values();
             session.draft.trigger = values[(session.draft.trigger.ordinal() + 1) % values.length];
             session.dirty = true;
-        }).overlay(
-            IKey.lang(
-                read(
-                    sm,
-                    "gift_trigger_text",
-                    () -> "gtit.gift.trigger." + session.draft.trigger.name())::getStringValue)));
-        root.child(button(sm, session, "gift_policy", "", 112, 116, 106, true, () -> {
+        }).widthRelOffset(.5f, -10)
+            .height(20)
+            .overlay(
+                IKey.lang(read(sm, "gift_trigger_text", () -> session.draft.triggerKey(true))::getStringValue)
+                    .scale(.9f)));
+        root.child(button(sm, session, "gift_policy", "", 0, 139, 218, true, () -> {
             session.draft.updatePolicy = session.draft.updatePolicy == GiftDefinition.UpdatePolicy.FORCED
                 ? GiftDefinition.UpdatePolicy.RECOMMENDED
                 : GiftDefinition.UpdatePolicy.FORCED;
             session.dirty = true;
-        }).overlay(
-            IKey.lang(
-                read(
-                    sm,
-                    "gift_policy_text",
-                    () -> "gtit.gift.policy." + session.draft.updatePolicy.name())::getStringValue)));
-        root.child(button(sm, session, "gift_enabled", "", 0, 142, 82, true, () -> {
+        }).widthRelOffset(.5f, -10)
+            .height(20)
+            .overlay(
+                IKey.lang(
+                    read(
+                        sm,
+                        "gift_policy_text",
+                        () -> "gtit.gift.policy." + session.draft.updatePolicy.name())::getStringValue)
+                    .scale(.9f)));
+        // One anchor for the entire right column. Relative offsets on each child would also subtract
+        // a fraction of that child's width and move the grid over the input fields.
+        ParentWidget<?> shells = new ParentWidget<>().leftRel(.75f, 4, .5f)
+            .top(0)
+            .size(216, 160);
+        root.child(shells);
+        shells.child(button(sm, session, "gift_enabled", "", 96, 0, 88, true, () -> {
             session.draft.enabled = !session.draft.enabled;
             session.dirty = true;
         }).overlay(
@@ -834,71 +844,74 @@ final class GiftPanel {
                     sm,
                     "gift_enabled_text",
                     () -> session.draft.enabled ? "gtit.gift.ui.enabled" : "gtit.gift.ui.disabled")::getStringValue)));
-        root.child(
+        shells.child(
             IKey.lang("gtit.gift.ui.shell")
                 .asWidget()
-                .leftRelOffset(.5f, 8)
-                .top(2)
-                .size(148, 12)
-                .scale(0.75f));
+                .pos(0, 0)
+                .size(90, 18)
+                .scale(.85f));
         StringSyncValue boundShell = read(sm, "gift_bound_shell_key", session::shellKey);
         GenericSyncValue<net.minecraft.item.ItemStack, ?> shellItem = GiftItemSync.readOnly(session::shellStack);
         sm.syncValue("gift_bound_shell_item", shellItem);
-        root.child(
+        shells.child(
             new ItemDisplayWidget().item(shellItem)
-                .right(6)
+                .right(2)
                 .top(0)
                 .size(18)
                 .background(NekoVendingTheme.SLOT)
                 .addTooltipLine(IKey.lang("gtit.gift.ui.shell_hint")));
         String[] icons = GiftIconCatalog.keys();
-        // Stable, fixed identities for every registered carrier, independent of the custom list icon.
-        for (int i = 0; i < icons.length; i++) {
-            final String icon = icons[i];
-            int x = 236 + i % 8 * 27;
-            int y = 24 + i / 8 * 25;
-            root.child(
-                button(sm, session, "gift_icon_" + i, "", x, y, 24, true, () -> session.bindShell(icon))
-                    .leftRelOffset(.5f, 8 + i % 8 * 27)
-                    .height(22)
-                    .selected(() -> icon.equals(boundShell.getStringValue()))
-                    .tooltipBuilder(t -> {
-                        t.addLine(IKey.lang(GiftIconCatalog.labelKey(icon)));
-                        t.addLine(GiftShellCatalog.registryName(icon));
-                        t.addLine(IKey.lang("gtit.gift.ui.shell_hint"));
-                    }));
-            GenericSyncValue<net.minecraft.item.ItemStack, ?> carrier = GiftItemSync
-                .readOnly(() -> GiftShellCatalog.stack(icon));
-            sm.syncValue("gift_shell_choice_item_" + i, carrier);
-            root.child(
-                new UtilityControls.DecorativeItem().item(carrier)
-                    .leftRelOffset(.5f, 11 + i % 8 * 27)
-                    .top(y + 2)
-                    .size(18)
-                    .background(com.cleanroommc.modularui.api.drawable.IDrawable.EMPTY));
+        // Keep stable server IDs for every carrier. Only the grid scrolls, never the separate list-icon slot.
+        ListWidget<IWidget, ?> carriers = new ListWidget<>().pos(0, 24)
+            .size(216, 100)
+            .name("gift-shell-grid");
+        for (int start = 0; start < icons.length; start += 8) {
+            ParentWidget<?> row = new ParentWidget<>().size(206, 25);
+            for (int i = start; i < Math.min(start + 8, icons.length); i++) {
+                final String icon = icons[i];
+                int x = (i - start) * 26;
+                row.child(
+                    button(sm, session, "gift_icon_" + i, "", x, 0, 24, true, () -> session.bindShell(icon))
+                        .name("gift-shell-" + icon)
+                        .height(22)
+                        .selected(() -> icon.equals(boundShell.getStringValue()))
+                        .tooltipBuilder(t -> {
+                            t.addLine(IKey.lang(GiftIconCatalog.labelKey(icon)));
+                            t.addLine(GiftShellCatalog.registryName(icon));
+                            t.addLine(IKey.lang("gtit.gift.ui.shell_hint"));
+                        }));
+                GenericSyncValue<net.minecraft.item.ItemStack, ?> carrier = GiftItemSync
+                    .readOnly(() -> GiftShellCatalog.stack(icon));
+                sm.syncValue("gift_shell_choice_item_" + i, carrier);
+                row.child(
+                    new UtilityControls.DecorativeItem().item(carrier)
+                        .pos(x + 3, 2)
+                        .size(18)
+                        .background(com.cleanroommc.modularui.api.drawable.IDrawable.EMPTY));
+            }
+            carriers.child(row);
         }
-        root.child(
+        shells.child(carriers);
+        shells.child(
             IKey.lang("gtit.gift.ui.list_icon")
                 .asWidget()
-                .leftRelOffset(.5f, 8)
-                .top(143)
-                .size(78, 12)
-                .scale(0.75f));
-        root.child(
-            ghost(sm, session, 0).leftRelOffset(.5f, 90)
-                .top(139)
+                .pos(0, 139)
+                .size(78, 18)
+                .scale(.85f));
+        shells.child(
+            ghost(sm, session, 0).pos(82, 139)
                 .addTooltipLine(IKey.lang("gtit.gift.ui.icon_hint")));
-        root.child(
+        shells.child(
             button(
                 sm,
                 session,
                 "gift_reset_icon",
                 "gtit.gift.ui.reset_icon",
-                344,
+                108,
                 139,
-                107,
+                108,
                 true,
-                () -> session.clear(0)).right(5));
+                () -> session.clear(0)));
         return root;
     }
 

@@ -31,6 +31,13 @@ final class LatteLanding {
         return inWorld(x, y, z, height) && clear(world, space(x, y, z, height), except);
     }
 
+    /** Check both the real floor and the headroom without counting the unopened parcel as either. */
+    static boolean canOpen(World world, int x, int y, int z) {
+        double px = x + .5, pz = z + .5;
+        float height = LatteActor.height(Form.KITTEN);
+        return inWorld(px, y, pz, height) && clear(world, space(px, y, pz, height), null, true);
+    }
+
     /** Prefer the front for a rescue and the rear for travel. */
     static Vec3 beside(EntityPlayerMP owner, LatteActor body, Form form, boolean emergency) {
         if (emergency && Float.isFinite(owner.rotationYaw)
@@ -126,7 +133,16 @@ final class LatteLanding {
     }
 
     private static boolean clear(World world, AxisAlignedBB box, LatteActor except) {
-        // The block-only query also works before an actor exists. A player or a boat cannot serve as the floor.
+        return clear(world, box, except, false);
+    }
+
+    private static boolean clear(World world, AxisAlignedBB box, LatteActor except, boolean opening) {
+        // Neither a boat nor the parcel can act as the floor. The parcel occupies only its own block cell.
+        AxisAlignedBB above = opening
+            ? AxisAlignedBB.getBoundingBox(box.minX, box.minY + 1, box.minZ, box.maxX, box.maxY, box.maxZ)
+            : box;
+        AxisAlignedBB floor = AxisAlignedBB
+            .getBoundingBox(box.minX, box.minY - .05, box.minZ, box.maxX, box.minY, box.maxZ);
         return world.checkChunksExist(
             floor(box.minX),
             floor(box.minY) - 1,
@@ -136,9 +152,9 @@ final class LatteLanding {
             floor(box.maxZ)) && world.checkNoEntityCollision(box, except)
             && !world.isAnyLiquid(box)
             && !world.func_147470_e(box)
-            && world.func_147461_a(box)
+            && world.func_147461_a(above)
                 .isEmpty()
-            && !world.func_147461_a(box.getOffsetBoundingBox(0, -.05, 0))
+            && !world.func_147461_a(floor)
                 .isEmpty();
     }
 }

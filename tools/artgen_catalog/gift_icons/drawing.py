@@ -1,360 +1,425 @@
-"""Hand-authored gift boxes, drawn one native pixel at a time (no source images).
+"""Classic paper packages in right-handed coordinates, +Y up, +Z front.
 
-Every theme has a lid, wrapped body and bow. Material construction and front-face
-emblems distinguish themes even when viewed at Minecraft's usual small size.
+ToolGT consumes ordinary GLB 2.0 triangles. All surfaces (including the
+dark welts, folded satin, and embossed tags) are part of the model.
 """
-from PIL import ImageDraw
-from palette import P, ramp
+
+import json
+import struct
+from collections import defaultdict
+
+from math import cos, sin, tau
+
+from .enamel import Tag, bar, burst, oval, tint
+from .palette import fabric
+from .technology import TIERS, mark
+from .motifs import decorate
 
 
-def parcel(p, material, ribbon, shape="square", pattern=None):
-    """Stepped corners, a broad lid, offset ribbon and a shaded right face."""
-    mid, hi, lo = ramp(material)
-    if shape == "tall":
-        x, r, top, bottom = 7, 25, 12, 29
-    elif shape == "wide":
-        x, r, top, bottom = 3, 28, 14, 28
-    else:
-        x, r, top, bottom = 5, 26, 12, 28
-    if shape == "cut":
-        p.poly([(x+2,top),(r-2,top),(r,top+2),(r,bottom-2),
-                (r-2,bottom),(x+2,bottom),(x,bottom-2),(x,top+2)], material)
-        p.line([(x+1,top+3),(x+1,bottom-3),(x+3,bottom-1)], hi)
-    else:
-        p.box((x, top, r, bottom), material)
-    p.rect((r-3,top+2,r-1,bottom-2), lo)
-    p.line([(x+2,bottom-2),(r-4,bottom-2)], mid)
-    if pattern == "wood":
-        for y in (18,23):
-            p.line([(x+1,y),(r-4,y)], "copper_lo")
-        p.line([(x+2,20),(x+4,20)], "copper_hi")
-        p.line([(r-7,26),(r-5,26)], "copper_hi")
-    elif pattern == "weave":
-        for y in range(top+5,bottom-1,3):
-            p.line([(x+1,y),(r-4,y)], lo)
-        for xx in range(x+3,r-3,4):
-            p.line([(xx,top+5),(xx,bottom-2)], hi)
-    elif pattern == "metal":
-        p.rivets(x+2,top+5,r-2,bottom-2)
-        p.line([(r-3,top+6),(r-3,bottom-4)], hi)
-    elif pattern == "dots":
-        for xx, yy in ((7,18),(13,24),(23,17),(22,25),(15,17)):
-            p.rect((xx,yy,xx,yy), hi)
-    elif pattern == "stripe":
-        for xx in range(x+3,r-3,6):
-            p.line([(xx,top+5),(xx,bottom-2)], hi)
-    # The loose ribbon ends and raised knot make each silhouette read as a gift.
-    rm, rh, rl = ramp(ribbon)
-    rx = 10 if shape != "tall" else 11
-    p.rect((rx-1,top+2,rx+3,bottom-1), "ink")
-    p.rect((rx,top+2,rx+2,bottom-2), rm)
-    p.line([(rx,top+3),(rx,bottom-3)], rh)
-    p.rect((rx+2,top+4,rx+2,bottom-2), rl)
-    p.box((x-1,top-2,r+1,top+2), material)
-    p.rect((rx,top-1,rx+2,top+1), rm)
-    p.rect((rx,top-1,rx,top+1), rh)
-    p.poly([(13,9),(11,12),(9,12),(11,8)], rm)
-    p.poly([(17,9),(21,12),(18,12),(16,9)], rl)
-    p.bow(15, top-4, ribbon)
-    # One deliberately broken highlight is more like a drawn edge than a gradient.
-    p.line([(x+1,top-1),(rx-2,top-1)], hi)
-    p.rect((r-2,top,r-1,top), hi)
+def srgb(h):
+    v = int(h, 16) / 255
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
 
 
-def star(p,x,y,color="yellow_hi"):
-    p.poly([(x,y-4),(x+1,y-1),(x+4,y-1),(x+2,y+1),
-            (x+3,y+4),(x,y+2),(x-3,y+4),(x-2,y+1),(x-4,y-1),(x-1,y-1)],color)
+def lin(c):
+    return [srgb(c[i : i + 2]) for i in (0, 2, 4)] + [1.0]
 
 
-def leaf(p,x,y,color="green"):
-    p.poly([(x-4,y+2),(x-3,y-2),(x+3,y-5),(x+4,y-1),(x+1,y+3)],color)
-    p.line([(x-3,y+3),(x+2,y-3)],"green_hi")
-
-
-def snow(p,x,y):
-    p.line([(x,y-4),(x,y+4)],"white")
-    p.line([(x-4,y),(x+4,y)],"white")
-    p.line([(x-3,y-3),(x+3,y+3)],"blue_hi")
-    p.line([(x-3,y+3),(x+3,y-3)],"blue_hi")
-    p.rect((x-1,y-1,x+1,y+1),"white")
-
-
-def draw_gift(key, Pixel):
-    p = Pixel()
-    styles = {
-        "starter":("cloth","red","square","dots"),
-        "steam":("copper","red","wide","metal"),
-        "lv":("green","yellow","square","metal"),
-        "mv":("blue","steel","tall","metal"),
-        "hv":("steel","yellow","cut","metal"),
-        "ev":("purple","pink","cut","metal"),
-        "iv":("steel","teal","tall","metal"),
-        "luv":("blue","steel","cut","metal"),
-        "festival":("red","yellow","tall","dots"),
-        "mail":("cloth","blue","wide",None),
-        "team":("green","orange","wide","wood"),
-        "energy":("steel","yellow","tall","metal"),
-        "ae":("blue","purple","cut","metal"),
-        "decor":("pink","green","square","stripe"),
-        "mining":("wood","steel","wide","wood"),
-        "farming":("cloth","green","wide","weave"),
-        "food":("red","cloth","wide","weave"),
-        "tools":("copper","blue","wide","metal"),
-        "building":("red","steel","square","wood"),
-        "magic":("purple","yellow","tall",None),
-        "space":("steel","blue","cut","metal"),
-        "ocean":("teal","cloth","square","stripe"),
-        "forest":("green","wood","tall","wood"),
-        "winter":("blue","red","square","dots"),
-        "spring":("pink","green","wide","weave"),
-        "summer":("teal","orange","wide","stripe"),
-        "autumn":("orange","green","square",None),
-        "birthday":("pink","blue","tall","dots"),
-        "lottery":("purple","yellow","square","dots"),
-        "achievement":("yellow","red","tall","metal"),
-        "admin":("steel","red","square","metal"),
-        "trade":("wood","red","wide","wood"),
+def glb(path, faces):
+    doc = {
+        "asset": {"version": "2.0", "generator": "GTIT classic gift catalog"},
+        "scene": 0,
+        "scenes": [{"nodes": []}],
+        "nodes": [],
+        "meshes": [],
+        "materials": [],
+        "accessors": [],
+        "bufferViews": [],
+        "buffers": [],
     }
-    parcel(p,*styles[key])
-    # Front emblems are authored individually, with one-pixel ink separation.
-    if key == "starter":
-        p.cat(20,21,"cream")
-        p.rect((15,24,16,24),"pink_hi")
-    elif key == "steam":
-        p.ellipse((15,16,25,26),"copper_lo")
-        p.ellipse((16,17,24,25),"cream")
-        p.line([(20,21),(22,18)],"red")
-        for x,y in ((17,21),(20,18),(23,21)):
-            p.rect((x,y,x,y),"copper")
-        # Exposed pipe on the left differentiates the copper boiler wrapping.
-        p.box((2,17,5,24),"copper")
-        p.rect((3,18,3,22),"copper_hi")
-    elif key == "lv":
-        p.box((15,17,25,26),"green")
-        p.box((17,19,22,24),"steel")
-        for y in (20,23):
-            p.line([(15,y),(17,y)],"green_hi")
-            p.line([(22,y),(24,y)],"yellow_hi")
-        p.rect((19,20,20,22),"green_lo")
-        p.rect((19,20,19,21),"green_hi")
-    elif key == "mv":
-        p.box((15,16,24,26),"steel")
-        p.rect((16,17,23,24),"blue_lo")
-        p.line([(17,22),(19,20),(20,22),(22,19)],"blue_hi")
-        p.rect((18,26,21,27),"steel_hi")
-        p.rect((22,25,22,25),"yellow_hi")
-    elif key == "hv":
-        p.poly([(20,16),(26,26),(14,26)],"yellow")
-        p.poly([(20,18),(18,22),(20,22),(19,25),(23,20),(21,20)],"ink",None)
-        for y in (17,22,26):
-            p.line([(6,y),(8,y+2)],"yellow_hi")
-    elif key == "ev":
-        p.ellipse((14,16,26,27),"purple_lo")
-        p.diamond(20,21,"pink")
-        p.line([(14,19),(12,19)],"purple_hi")
-        p.rect((24,16,25,17),"pink_hi")
-    elif key == "iv":
-        p.diamond(20,21,"teal")
-        p.line([(16,25),(20,28),(24,25)],"white")
-        p.line([(23,16),(25,18)],"blue_hi")
-    elif key == "luv":
-        p.poly([(20,17),(25,20),(25,24),(20,27),(15,24),(15,20)],"white")
-        p.poly([(16,21),(19,23),(19,26),(16,24)],"blue",None)
-        p.poly([(21,23),(24,21),(24,24),(21,26)],"blue_lo",None)
-        p.line([(13,23),(17,25),(23,25),(27,22)],"teal_hi")
-        p.rect((14,23,14,23),"white")
-    elif key == "festival":
-        p.ellipse((15,16,24,25),"yellow_lo")
-        p.ellipse((16,17,23,24),"yellow")
-        p.line([(18,18),(18,23)],"yellow_hi")
-        p.rect((17,15,22,16),"copper_hi")
-        p.rect((18,25,21,25),"yellow_hi")
-        p.line([(20,26),(20,29)],"red_hi")
-        p.rect((19,29,21,29),"yellow")
-    elif key == "mail":
-        p.box((14,18,26,26),"cloth")
-        p.rect((15,19,25,25),"cream")
-        p.line([(15,19),(20,23),(25,19)],"copper")
-        p.line([(15,25),(18,22)],"copper")
-        p.line([(25,25),(22,22)],"copper")
-        p.rect((23,19,24,20),"red")
-        p.rect((20,23,20,23),"red_hi")
-    elif key == "team":
-        p.cat(16,19,"cream",tiny=True)
-        p.cat(24,19,"yellow_hi",tiny=True)
-        p.cat(20,24,"cream",tiny=True)
-        p.line([(16,23),(16,25),(17,25)],"green_hi")
-    elif key == "energy":
-        p.rect((18,16,21,16),"yellow_hi")
-        p.box((15,17,24,27),"steel")
-        p.rect((16,18,23,26),"steel_lo")
-        p.poly([(20,18),(17,22),(20,22),(18,26),(23,21),(20,21)],"yellow_hi",None)
-    elif key == "ae":
-        p.diamond(20,21,"purple")
-        p.line([(20,17),(17,20),(20,25)],"white")
-        p.line([(21,18),(23,20),(21,24)],"blue_hi")
-        p.line([(14,17),(14,21),(16,21)],"purple_hi")
-        p.line([(24,24),(25,24),(25,27)],"purple_hi")
-    elif key == "decor":
-        p.poly([(14,21),(20,16),(26,21)],"red")
-        p.box((16,21,24,27),"cloth")
-        p.rect((18,23,20,26),"wood")
-        p.rect((22,22,23,23),"blue_hi")
-        p.rect((22,16,23,18),"copper")
-    elif key == "mining":
-        p.line([(16,26),(23,17)],"ink",3)
-        p.line([(16,26),(23,17)],"copper_hi")
-        p.poly([(17,16),(21,15),(25,17),(27,20),(24,19),(21,17),(18,18)],"steel_hi")
-        p.poly([(15,23),(17,21),(19,23),(17,25)],"teal_hi")
-    elif key == "farming":
-        for x,y in ((17,18),(23,17)):
-            p.line([(x,y),(x-1,26)],"yellow_lo")
-            for dy in (0,3):
-                p.poly([(x,y+dy),(x-3,y+dy-2),(x-3,y+dy),(x,y+dy+2)],"yellow",None)
-                p.poly([(x,y+dy),(x+2,y+dy-2),(x+2,y+dy),(x,y+dy+2)],"yellow_hi",None)
-        p.line([(16,26),(23,26)],"green_lo")
-    elif key == "food":
-        p.poly([(14,22),(16,19),(23,19),(26,22),(24,26),(16,26)],"copper_lo")
-        p.ellipse((15,18,25,24),"cloth")
-        p.line([(18,20),(17,22)],"cream")
-        p.line([(21,20),(20,22)],"cream")
-        p.rect((23,18,23,18),"green_hi")
-    elif key == "tools":
-        p.line([(16,26),(23,18)],"ink",3)
-        p.line([(16,26),(23,18)],"steel_hi")
-        p.poly([(20,17),(21,15),(21,18),(23,19),(25,17),(25,20),(22,21)],"steel_hi")
-        p.line([(16,17),(24,26)],"ink",3)
-        p.line([(16,17),(24,26)],"copper_hi")
-        p.box((14,16,18,19),"steel")
-    elif key == "building":
-        p.box((14,17,25,26),"red")
-        p.line([(15,21),(24,21)],"cream")
-        p.line([(15,25),(24,25)],"cream")
-        p.line([(20,18),(20,20)],"cream")
-        p.line([(17,22),(17,24)],"cream")
-        p.line([(23,22),(23,24)],"cream")
-    elif key == "magic":
-        p.ellipse((15,17,23,25),"yellow_hi")
-        p.ellipse((18,16,25,23),"purple",None)
-        p.rect((23,17,23,19),"white")
-        p.rect((22,18,24,18),"white")
-        p.rect((16,27,16,27),"purple_hi")
-    elif key == "space":
-        p.poly([(20,16),(23,20),(23,24),(17,24),(17,20)],"white")
-        p.rect((19,19,21,21),"blue_lo")
-        p.rect((20,19,20,19),"blue_hi")
-        p.poly([(17,22),(15,26),(18,25)],"red")
-        p.poly([(23,22),(25,26),(22,25)],"red")
-        p.poly([(19,25),(21,25),(20,28)],"orange_hi",None)
-        p.rect((25,17,25,18),"yellow_hi")
-        p.rect((24,17,26,17),"yellow_hi")
-    elif key == "ocean":
-        p.poly([(14,23),(16,20),(19,20),(21,22),(25,22),(25,26),(14,26)],"blue_lo")
-        p.line([(14,23),(16,21),(18,21),(20,24),(23,24),(25,22)],"white")
-        p.poly([(20,17),(23,16),(25,18),(23,20)],"cream")
-        p.line([(23,17),(23,19)],"copper")
-    elif key == "forest":
-        leaf(p,20,21)
-        p.line([(15,27),(23,19)],"wood",2)
-        p.rect((23,18,23,18),"cream")
-        p.rect((25,25,25,25),"green_hi")
-    elif key == "winter":
-        snow(p,20,22)
-        p.rect((7,16,11,18),"cream")
-        p.rect((9,20,11,21),"cream")
-        p.rect((25,16,25,16),"white")
-    elif key == "spring":
-        for x,y,c in ((17,21,"pink_hi"),(24,23,"purple_hi")):
-            p.line([(x,y+1),(x,y+5)],"green_lo")
-            for dx,dy in ((-2,0),(2,0),(0,-2),(0,2)):
-                p.rect((x+dx,y+dy,x+dx,y+dy),c)
-            p.rect((x,y,x,y),"yellow_hi")
-        p.rect((18,25,20,25),"green_hi")
-    elif key == "summer":
-        p.ellipse((16,17,25,26),"green_lo")
-        p.ellipse((17,18,24,25),"yellow_hi")
-        for xy in ([(20,18),(20,25)],[(17,21),(24,21)],[(18,19),(23,24)]):
-            p.line(xy,"green")
-        p.rect((25,16,26,17),"white")
-    elif key == "autumn":
-        p.rect((19,16,20,18),"green_lo")
-        p.ellipse((14,19,25,27),"orange_lo")
-        p.ellipse((15,19,24,26),"orange_hi")
-        p.line([(18,20),(17,22),(18,25)],"orange")
-        p.line([(21,20),(22,22),(21,25)],"orange")
-        p.rect((19,19,20,25),"orange")
-        p.line([(22,16),(24,17)],"green_hi")
-    elif key == "birthday":
-        p.rect((19,17,20,20),"blue_hi")
-        p.poly([(20,14),(21,16),(20,17),(19,16)],"yellow_hi",None)
-        p.box((15,21,24,27),"pink")
-        p.rect((16,21,23,22),"cream")
-        p.rect((16,23,17,24),"cream")
-        p.rect((21,23,22,24),"cream")
-        p.rect((18,25,18,25),"red_hi")
-    elif key == "lottery":
-        p.box((14,17,25,26),"cloth")
-        p.rect((15,18,24,25),"yellow_hi")
-        p.rect((15,21,15,22),"purple")
-        p.rect((24,21,24,22),"purple")
-        star(p,20,21,"red_hi")
-    elif key == "achievement":
-        p.poly([(16,16),(19,16),(20,20),(17,22)],"red")
-        p.poly([(21,16),(24,16),(23,22),(20,20)],"blue")
-        p.ellipse((15,20,24,28),"yellow_lo")
-        p.ellipse((16,21,23,27),"yellow_hi")
-        p.rect((19,22,20,25),"copper")
-        p.rect((18,25,21,25),"copper")
-    elif key == "admin":
-        p.ellipse((16,16,24,24),"copper")
-        p.ellipse((18,18,22,22),"steel_lo")
-        p.box((15,21,25,27),"copper")
-        p.rect((19,23,21,24),"ink")
-        p.rect((20,25,20,25),"ink")
-    elif key == "trade":
-        p.ellipse((14,19,22,27),"copper_lo")
-        p.ellipse((15,20,21,26),"yellow")
-        p.ellipse((19,17,27,25),"copper_lo")
-        p.ellipse((20,18,26,24),"yellow_hi")
-        p.rect((22,19,23,22),"copper")
-        p.rect((17,21,17,24),"cream")
-    return p.im
+    data = bytearray()
+    for i, ((key, c), verts) in enumerate(faces.items()):
+        at = len(data)
+        for v in verts:
+            data.extend(struct.pack("<fff", *v))
+        doc["materials"].append(
+            {
+                "name": key + "_" + c,
+                "pbrMetallicRoughness": {
+                    "metallicFactor": 0,
+                    "roughnessFactor": 0.85,
+                    "baseColorFactor": lin(c),
+                },
+                "doubleSided": True,
+            }
+        )
+        doc["bufferViews"].append(
+            {"buffer": 0, "byteOffset": at, "byteLength": len(data) - at, "target": 34962}
+        )
+        doc["accessors"].append(
+            {
+                "bufferView": i,
+                "componentType": 5126,
+                "count": len(verts),
+                "type": "VEC3",
+                "min": [min(v[j] for v in verts) for j in range(3)],
+                "max": [max(v[j] for v in verts) for j in range(3)],
+            }
+        )
+        doc["meshes"].append({"name": key, "primitives": [{"attributes": {"POSITION": i}, "material": i}]})
+        doc["nodes"].append({"mesh": i, "name": f"{key}_{i:02d}"})
+        doc["scenes"][0]["nodes"].append(i)
+    doc["buffers"].append({"byteLength": len(data)})
+    meta = json.dumps(doc, separators=(",", ":")).encode("utf8")
+    meta += b" " * ((-len(meta)) % 4)
+    path.write_bytes(
+        struct.pack("<4sIIII", b"glTF", 2, 28 + len(meta) + len(data), len(meta), 0x4E4F534A)
+        + meta
+        + struct.pack("<II", len(data), 0x004E4942)
+        + data
+    )
 
 
-def animate_gift(key,base,frame,Pixel):
-    p = Pixel()
-    p.im = base.copy()
-    p.d = ImageDraw.Draw(p.im)
-    level = (0,1,2,3,3,2,1,0)[frame]
-    pulse = (P["blue"],P["blue_hi"],P["teal_hi"],P["white"])[level]
-    if key == "starter":
-        p.rect((10,16+frame,10,17+frame),(P["red"],P["red_hi"],P["pink_hi"],P["cream"])[level])
-    elif key == "steam":
-        p.ellipse((16,17,24,25),"cream")
-        needle = ((18,19),(19,18),(20,18),(22,18),(23,20),(22,18),(20,18),(19,18))[frame]
-        p.line([(20,21),needle],"red")
-        p.rect((3,18+frame%4,3,19+frame%4),"copper_hi")
-    elif key == "lv":
-        coords=((15,20),(16,20),(17,20),(18,20),(19,20),(19,21),(20,21),(21,21))
-        x,y=coords[frame]
-        p.rect((x,y,x,y),"white")
-    elif key == "mv":
-        p.rect((16,17+frame,16,17+frame),"white")
-        p.rect((22,25,22,25),pulse)
-    elif key == "hv":
-        p.rect((24,15+frame,24,16+frame),pulse)
-        if frame in (1,2,5,6):
-            p.line([(14,17),(13,19),(15,20),(13,22)],"blue_hi")
-    elif key == "ev":
-        p.line([(20,17),(18,20),(20,24)],(P["pink"],P["pink_hi"],P["cream"],P["white"])[level])
-        p.rect((12,18+frame%6,12,18+frame%6),pulse)
-    elif key == "iv":
-        p.line([(20,17),(17,20),(20,25)],pulse)
-        p.rect((24,19+frame%5,24,19+frame%5),"white")
-    elif key == "luv":
-        coords=((13,23),(15,24),(17,25),(20,25),(23,25),(25,24),(27,22),(25,23))
-        x,y=coords[frame]
-        p.rect((x,y,x,y),"white")
-        p.rect((20,19,20,21),pulse)
-    p.im.putalpha(base.getchannel("A"))
-    return p.im
+class Package:
+    def __init__(self):
+        self.faces = defaultdict(list)
+
+    def poly(self, m, points):
+        for a, b in zip(points[1:], points[2:]):
+            self.faces[m].extend((points[0], a, b))
+
+    def box(self, name, color, x, y, z, w, h, d, top=None, side=None):
+        points = [
+            (x + sx * w / 2, y + sy * h / 2, z + sz * d / 2)
+            for sz in (-1, 1)
+            for sy in (-1, 1)
+            for sx in (-1, 1)
+        ]
+        for ids, col in [
+            ([4, 5, 7, 6], color),
+            ([1, 0, 2, 3], color),
+            ([5, 1, 3, 7], side or color),
+            ([0, 4, 6, 2], side or color),
+            ([6, 7, 3, 2], top or color),
+            ([0, 1, 5, 4], color),
+        ]:
+            self.poly((name, col), [points[k] for k in ids])
+
+    def panel(self, name, contour, z, d, color, edge):
+        # Arbitrary simple front contour, triangulated without changing the visible boundary.
+        def area(a, b, c):
+            return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+        if sum(x * v - y * u for (x, y), (u, v) in zip(contour, contour[1:] + contour[:1])) < 0:
+            contour = contour[::-1]
+        xy = contour[:]
+        while len(xy) > 2:
+            for i in range(len(xy)):
+                a, b, c = xy[i - 1], xy[i], xy[(i + 1) % len(xy)]
+                if area(a, b, c) <= 1e-9:
+                    continue
+                if any(
+                    min(area(a, b, p), area(b, c, p), area(c, a, p)) >= -1e-9
+                    for p in xy
+                    if p not in (a, b, c)
+                ):
+                    continue
+                self.poly((name, color), [(x, y, z + d) for x, y in (a, b, c)])
+                self.poly((name, edge), [(x, y, z) for x, y in (c, b, a)])
+                xy.pop(i)
+                break
+            else:
+                raise ValueError(("non-simple polygon", xy))
+        for (x, y), (u, v) in zip(contour, contour[1:] + contour[:1]):
+            self.poly((name, edge), [(x, y, z), (u, v, z), (u, v, z + d), (x, y, z + d)])
+
+    def shoulder(self, name, colour, intervals):
+        # Continuous octagonal rims keep the folds visible on both the lid and the base.
+        last = None
+        for y, w, d, bevel, tone in intervals:
+            ring = [
+                (x, y, z)
+                for x, z in (
+                    (-w + bevel, d),
+                    (w - bevel, d),
+                    (w, d - bevel),
+                    (w, -d + bevel),
+                    (w - bevel, -d),
+                    (-w + bevel, -d),
+                    (-w, -d + bevel),
+                    (-w, d - bevel),
+                )
+            ]
+            if last is None:
+                self.poly((name, tint(colour, tone)), ring[::-1])
+            else:
+                for i, f in enumerate([1, 0.96, 1.01, 0.98, 1, 1.03, 1.01, 1.16]):
+                    j = (i + 1) % len(ring)
+                    self.poly((name, tint(colour, tone * f)), [last[i], last[j], ring[j], ring[i]])
+            last = ring
+        self.poly((name, tint(colour, 1.19)), ring)
+
+    def wing(self, sign, satin, knot, fold):
+        # A folded fabric loop with broad highlights and a shaded return. Both
+        # wings share the same bias, so the bow rests diagonally on the lid.
+        sections = [
+            (1.34, 22.48, 1.19, 1.92),
+            (2.35, 22.65, 1.65, 2.45),
+            (4.84, 24.4662, 3.59, 2.85),
+            (7.48, 24.3125, 3.60, 2.81),
+            (8.88, 23.45, 2.84, 2.49),
+            (9.39, 23.42, 1.80, 1.82),
+        ]
+        shades = [tint(fold, 0.51), tint(fold, 0.81), satin, knot, tint(knot, 1.13), tint(knot, 1.22)]
+        rails = [
+            (-0.72, 0.86),
+            (-0.35, 1.02),
+            (0.34, 1.03),
+            (0.88, 0.61),
+            (1.00, -0.22),
+            (0.71, -0.92),
+            (-0.42, -1.00),
+            (-1.00, -0.12),
+            (-0.91, 0.52),
+        ]
+        tones = [
+            [0, 1, 2, 3, 2, 1, 0, 0, 1],
+            [1, 3, 3, 3, 2, 1, 1, 0, 1],
+            [0, 2, 4, 5, 4, 2, 1, 0, 0],
+            [0, 2, 3, 4, 3, 2, 1, 0, 0],
+            [0, 1, 2, 3, 2, 1, 0, 0, 0],
+        ]
+
+        def frame(x, y, z):
+            return (x * sign * 0.9877 + 0.1564 * z, y, z * 0.9877 - 0.1564 * x * sign - 0.21)
+
+        for i, (x, y, h, d) in enumerate(sections):
+            loop = [frame(x, y + s * h, z * d) for s, z in rails]
+            if i:
+                for j, c in enumerate(tones[i - 1]):
+                    k = (j + 1) % len(loop)
+                    self.poly(("BowLoop", shades[c]), [prev[j], prev[k], loop[k], loop[j]])
+            else:
+                self.poly(("BowLoop", fold), loop)
+            prev = loop
+        lip = [frame(9.39, 23.42 + s * 1.14, z * 1.20) for s, z in rails]
+        inside = [frame(8.04, 23.42 + s * 1.12, z * 1.15) for s, z in rails]
+        for i in range(len(rails)):
+            self.poly(("BowReturn", shades[1]), [loop[i - 1], loop[i], lip[i], lip[i - 1]])
+            self.poly(("BowLining", shades[0]), [lip[i - 1], lip[i], inside[i], inside[i - 1]])
+        self.poly(("BowLining", tint(fold, 0.41)), inside[::-1])
+
+    def make(self, key, wrap):
+        paper, lid, top = wrap.paper, wrap.lid, wrap.top
+        fold = "ffbc10" if key == "achievement" else lid
+        band, side, edge, upper, front, ribbon, satin, loop, shade, tie, knot, light, gather = fabric(
+            wrap.ribbon
+        )
+        self.shoulder(
+            "GoldPaper",
+            paper,
+            [
+                (0, 11.2, 11.04, 0.6, 0.64),
+                (0.64, 11.6, 11.44, 0.55, 0.78),
+                (13.50, 11.6, 11.44, 0.55, 1),
+                (15.35, 11.6, 11.44, 0.55, 0.59),
+            ],
+        )
+        self.shoulder(
+            "SlipLid",
+            lid,
+            [
+                (15.0, 12.03, 11.89, 0.4, 0.75),
+                (15.32, 12.3, 12.08, 0.49, 0.96),
+                (20.4, 12.3, 12.08, 0.49, 1),
+                (20.83, 12.11, 11.89, 0.44, 1.10),
+            ],
+        )
+        self.box("GoldenFold", fold, 0, 20.803, 0, 23.89, 0.12, 23.57, top=top)
+        self.box("SideRibbon", band, 0, 7.46, 0, 23.54, 15.1, 4.76, side=side)
+        self.box("LidRibbon", edge, 0, 18.1, 0, 24.96, 5.86, 4.81, top=upper, side=side)
+        self.box("FrontRibbon", front, 0, 20.13, 0, 4.54, 1.99, 24.62, top=ribbon)
+        for sign in (-1, 1):
+            self.wing(sign, satin, loop, shade)
+        for material, verts in self.faces.items():
+            if material[0].startswith("Bow"):
+                verts[:] = [(x * 1.042, y + 0.18 - (abs(x) - 5) * 0.076, z + 0.105 * x) for x, y, z in verts]
+        self.box("Tie", tie, 0, 22.46, 0, 5.0, 3.55, 6.18)
+        self.box("Knot", knot, 0, 23.12, 0.14, 4.07, 3.69, 5.6, top=light)
+        self.box("Fold", gather, -0.62, 23.75, 3.01, 2.1, 1.5, 0.25)
+        if key == "achievement":
+            self.medal()
+        else:
+            self.box("BandTurn", band, 0, 17.17, 0, 4.54, 4.59, 24.68)
+            self.box("ClaspShadow", shade, 0, 14.95, 0, 4.58, 0.97, 24.37)
+            if key in TIERS:
+                mark(self, key)
+            else:
+                self.box("PendantTie", tint(band, 0.79), 0, 12.27, 11.77, 1.69, 5.48, 0.82)
+                self.pendant(key, wrap.mount)
+        return self
+
+    def medal(self):
+        self.box("LoopTie", "ffb20f", 0, 15.44, 12.14, 2.43, 5.23, 0.46)
+        self.box("Link", "865316", 0, 10.61, 12.07, 1.4, 2.56, 1.04)
+
+        def bezel(name, y, z, levels, colors, close=True):
+            rings = []
+            for x1, y1, d in levels:
+                rings.append([(a, b, d + z) for a, b in oval(0, y, x1, y1, 12)])
+            for u, v, c in zip(rings, rings[1:], colors):
+                for i in range(12):
+                    self.poly((name, c), [u[i - 1], u[i], v[i], v[i - 1]])
+            if close:
+                self.poly((name, colors[-1]), rings[-1])
+                self.poly((name, colors[0]), rings[0][::-1])
+
+        bezel(
+            "RedLoop",
+            15.38,
+            11.89,
+            [
+                (4.38, 4.25, 0),
+                (4.38, 4.25, 0.77),
+                (3.28, 3.37, 1.03),
+                (1.70, 2.53, 1.03),
+                (1.49, 2.37, 0.71),
+                (1.49, 2.37, 0),
+                (4.38, 4.25, 0),
+            ],
+            ["5e190d", "71100a", "b20c10", "8e0d08", "550f0a", "711306"],
+            False,
+        )
+        bezel(
+            "Medallion",
+            7.52,
+            11.58,
+            [(4.41, 4.45, 0), (4.41, 4.45, 0.64), (3.19, 3.43, 0.94), (2.88, 2.92, 1.02)],
+            ["71380c", "6c390f", "c1790d", "ffc131"],
+        )
+        self.panel(
+            "Glint",
+            [(-2.62, 7.2), (-1.2, 7.32), (1.20, 10.08), (-0.78, 10.01), (-2.44, 8.6)],
+            12.59,
+            0.065,
+            "ffed7d",
+            "ffdb5a",
+        )
+
+    def pendant(self, key, mount):
+        dx, dy, sc = mount
+        tag = Tag(self, 0.28 + dx * 0.5, 8.02 + dy * 0.44, 11.81, 0.96 * sc)
+        if key == "steam":
+            for k in range(8):
+                a = k * tau / 8
+                tag.shape(
+                    bar(cos(a) * 3.87, sin(a) * 3.87, cos(a) * 5.36, sin(a) * 5.36, 2.65),
+                    "ffdfb5",
+                    "6e2e1c",
+                    0.53,
+                )
+            tag.shape(oval(0, 0, 5.04, 5.11, 16), "ffe4c1")
+            tag.shape(oval(0, 0, 2.87, 2.88, 12), "af4422", "84351d", 0.63)
+        elif key == "energy":
+            tag.shape(
+                [
+                    (-0.45, 5.85),
+                    (4.93, 5.91),
+                    (0.75, 1.53),
+                    (4.83, 1.53),
+                    (-4.74, -6.17),
+                    (-1.04, -0.77),
+                    (-5.04, -0.77),
+                ],
+                "ffbe12",
+                "724600",
+                0.93,
+            )
+            tag.shape([(-0.45, 5.85), (4.93, 5.91), (-1.12, 1.50), (-4.4, -0.72)], "ffe552")
+        elif key in ("festival", "birthday", "decor"):
+            tag.scale = 0.99
+            decorate(tag, key)
+        elif key == "magic":
+            tag.shape(burst(5, 7.11, 3.13), "ffc221", "562543", 0.88)
+            tag.shape(
+                [(-6.12, 2.03), (-1.93, 2.45), (0, 6.49), (0.18, 0.52), (-4.15, -5.22), (-3.01, -0.91)],
+                "ffde6b",
+            )
+        elif key == "ae":
+            tag.shape([(0, 6.36), (5.01, 0), (0, -6.39), (-5.01, 0)], "9851db", "241634", 0.97)
+            tag.shape([(-4.12, 0), (0, 5.59), (0, -5.56)], "a574e2")
+            tag.shape([(-4.12, 0), (0, 5.59), (0, 1.27)], "c393f1")
+        elif key == "food":
+            tag.shape(
+                [
+                    (-5.73, 1.93),
+                    (-4.81, 4.23),
+                    (-2.67, 5.47),
+                    (0, 2.15),
+                    (2.46, 5.36),
+                    (4.82, 4.11),
+                    (5.65, 1.71),
+                    (5.45, -0.81),
+                    (0, -5.90),
+                    (-5.11, -1.01),
+                ],
+                "de0b19",
+                "781128",
+                0.9,
+            )
+            tag.shape([(-4.92, 1.33), (-4.18, 3.84), (-2.53, 4.26), (-1.22, 3.47), (-3.44, 1.18)], "ff6250")
+        elif key == "admin":
+            tag.shape(
+                [(-5.09, 3.60), (0, 5.51), (5.09, 3.60), (4.80, -1.99), (0, -6.18), (-4.80, -1.99)],
+                "ae5814",
+                "3c220e",
+                0.85,
+            )
+            tag.shape([(-5.09, 3.60), (0, 5.51), (0, -6.18), (-4.80, -1.99)], "ffd379")
+        elif key == "space":
+            tag.shape(burst(4, 6.71, 2.14), "cbd9ff", "131439", 0.8)
+            tag.shape([(0, 6.12), (-1.41, 1.41), (-6.13, 0), (-0.61, -0.55)], "fffafe")
+        elif key == "team":
+            for dx, dy in [(-4.16, -2.34), (3.77, 1.72)]:
+                tag.shape(oval(dx, dy - 0.52, 3.11, 2.67), "bcebff", "145498", 0.64)
+                for x, y in [(-2.32, 1.94), (0.02, 3.1), (2.29, 1.93)]:
+                    tag.shape(oval(x + dx, y + dy, 1.07, 1.42, 9), "c4eaff", "1c5297", 0.59)
+        elif key == "mail":
+            self.box("End", "b41115", 0, 3.64, 11.68, 4.2, 7.35, 0.44)
+            tag.shape(oval(0, 0, 5.75, 5.84, 14), "b01015", "5e0d17", 0.89)
+            tag.shape(oval(0, 0.15, 4.68, 4.78, 14), "d1121a")
+            tag.shape(oval(0, -1.04, 2.72, 1.78), "9b0a17")
+            for x, y in [(-2.38, 1.32), (0, 2.28), (2.32, 1.36)]:
+                tag.shape(oval(x, y, 1, 1.17, 9), "9b0a17")
+        elif key == "summer":
+            tag.shape(burst(8, 6.93, 4.03), "ffe138", "d28a05", 0.57)
+            tag.shape(oval(0, 0.13, 3.77, 3.83), "ffc519")
+            tag.shape(oval(-1.03, 1.14, 2.12, 2.07), "fff47e")
+        elif key == "lottery":
+            tag.shape(
+                [
+                    (-6.81, 1.53),
+                    (5.44, 5.59),
+                    (6.29, 3.68),
+                    (5.27, 2.51),
+                    (5.93, 0.78),
+                    (7.38, 0.63),
+                    (7.72, -1.61),
+                    (-5.18, -5.49),
+                    (-5.84, -3.44),
+                    (-4.71, -2.29),
+                    (-5.27, -0.65),
+                    (-6.77, -0.43),
+                ],
+                "ffb429",
+                "571438",
+                0.82,
+            )
+            tag.shape([(-6.55, 1.67), (5.41, 5.35), (5.78, 3.29), (-6.11, -0.52)], "ffd65d")
+            tag.shape(oval(1.12, 0.4, 1.61, 1.62), "ffdf79")
+        elif key == "trade":
+            tag.shape(oval(0, 0, 5.18, 5.59), "d27809", "783605", 1.05)
+            tag.shape(oval(-0.24, 0.23, 4.43, 4.88), "faae23")
+            tag.shape([(-4.01, 1.05), (-3.11, 3.42), (-0.21, 4.88), (2.12, 4.45), (-3.37, -1.39)], "ffcf40")
+        else:
+            decorate(tag, key)

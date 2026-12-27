@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.resources.IReloadableResourceManager;
-import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.client.event.GuiScreenEvent;
@@ -66,6 +65,7 @@ public final class LatteClient {
         if (MC.getResourceManager() instanceof IReloadableResourceManager manager)
             manager.registerReloadListener(resources -> {
                 LatteModels.clear();
+                LatteModels.reloadCarton();
                 LatteCursor.clear();
                 LatteTotem.reload();
                 LatteChatClearance.clear();
@@ -85,27 +85,30 @@ public final class LatteClient {
     }
 
     static boolean matchesShortcut(int keyCode) {
-        return keyCode != 0 && keyCode == BOOK.getKeyCode();
+        return LatteBinding.matches(BOOK, keyCode);
     }
 
     public static String binding() {
-        return BOOK.getKeyCode() == 0 ? tr("book.unbound") : GameSettings.getKeyDisplayString(BOOK.getKeyCode());
+        return LatteBinding.label(BOOK);
     }
 
     @SubscribeEvent
     public void input(InputEvent.KeyInputEvent e) {
-        shortcut();
+        if (BOOK.getKeyCode() > 0) shortcut(Keyboard.isRepeatEvent());
     }
 
     @SubscribeEvent
     public void mouseBinding(InputEvent.MouseInputEvent e) {
-        if (BOOK.getKeyCode() < 0) shortcut();
+        if (BOOK.getKeyCode() < 0) shortcut(false);
     }
 
-    private static void shortcut() {
+    private static void shortcut(boolean repeat) {
         if (!BOOK.isPressed()) return;
         while (BOOK.isPressed()) {} // Coalesce repeats delivered during the same frame.
-        if (view != null && MC.thePlayer != null
+        if (!repeat && matchesShortcut(BOOK.getKeyCode())
+            && view != null
+            && view.pose != LattePose.EMERGE
+            && MC.thePlayer != null
             && MC.thePlayer.isEntityAlive()
             && MC.currentScreen == null
             && MC.thePlayer.inventory.getItemStack() == null) LatteChannel.ask(Action.OPEN);
@@ -261,7 +264,7 @@ public final class LatteClient {
     }
 
     private static boolean showPortrait() {
-        return view != null && view.mounted && !LatteTotem.active() && freeView();
+        return view != null && view.mounted && view.pose != LattePose.EMERGE && !LatteTotem.active() && freeView();
     }
 
     private static boolean freeView() {

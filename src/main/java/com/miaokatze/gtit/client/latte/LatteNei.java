@@ -39,7 +39,8 @@ final class LatteNei implements IContainerDrawHandler {
             || bookmarks != null && bookmarks.inEditingState();
     }
 
-    static boolean clear(Frame f) {
+    static boolean clear(GuiContainer gui, Frame f) {
+        if (reserved(gui, f.x(), f.y() - 38, f.width(), f.height() + 38)) return false;
         if (LayoutManager.instance() == null || NEIClientConfig.isHidden()) return true;
         BookmarkPanel bookmarks = LayoutManager.bookmarkPanel;
         if (editing()) return false;
@@ -58,6 +59,10 @@ final class LatteNei implements IContainerDrawHandler {
     static boolean reserved(GuiContainer gui, double x, double y, double radius) {
         int left = (int) Math.floor(x - radius), top = (int) Math.floor(y - radius);
         int width = (int) Math.floor(x + radius) - left + 1, height = (int) Math.floor(y + radius) - top + 1;
+        return reserved(gui, left, top, width, height);
+    }
+
+    private static boolean reserved(GuiContainer gui, int left, int top, int width, int height) {
         for (INEIGuiHandler handler : GuiInfo.getGuiHandlersSnapshot()) {
             if (handler.hideItemPanelSlot(gui, left, top, width, height)) return true;
         }

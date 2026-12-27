@@ -7,26 +7,21 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
+import com.cleanroommc.modularui.drawable.UITexture;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.miaokatze.gtit.client.latte.LatteBubbleTiming.Tone;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
 import com.miaokatze.gtit.latte.LatteChannel.View;
 import com.miaokatze.miaoui.core.UiBehaviors;
-import com.miaokatze.miaoui.skin.UiSkin;
-import com.miaokatze.miaoui.skin.V8Skins;
-import com.miaokatze.miaoui.template.MiaoPageStyle;
 
 /** A single short, owner-only caption. A hidden HUD never plays a queue of stale sounds. */
 final class LatteBubble {
 
     private final LatteLines voices = new LatteLines();
-    private UiSkin skin;
-    private MiaoPageStyle style;
     private String[] lines;
     private LatteBubbleTiming timing;
     private int age;
@@ -111,6 +106,11 @@ final class LatteBubble {
         current = view.cue;
         created = time;
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+        // The handbook has a one-line gap above the ears. Keep the setup and answer together when they fit.
+        if (book && lines.length == 2) {
+            String joined = lines[0] + " " + lines[1];
+            if (font.getStringWidth(joined) + 2 * PADDING + MARK <= BOOK_WIDTH) lines = new String[] { joined };
+        }
         for (String line : lines) width = Math.max(width, font.getStringWidth(line));
     }
 
@@ -139,16 +139,6 @@ final class LatteBubble {
                     return ISound.AttenuationType.NONE;
                 }
             });
-    }
-
-    private MiaoPageStyle palette() {
-        Minecraft mc = Minecraft.getMinecraft();
-        UiSkin next = V8Skins.nekoAt(mc.theWorld == null ? 0 : mc.theWorld.getWorldTime());
-        if (skin != next) {
-            skin = next;
-            style = new MiaoPageStyle(new UiSkin.Context(skin));
-        }
-        return style;
     }
 
     boolean contains(int x, int y) {
@@ -190,34 +180,37 @@ final class LatteBubble {
         boolean talking = lines != null && age >= 0;
         if (!talking && hint == null) return;
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
-        String help = talking ? null : LatteClient.tr("cursor." + hint);
+        String help = talking ? null
+            : "pat".equals(hint)
+                ? LatteClient.tr("cursor.pat", LatteBinding.label(Minecraft.getMinecraft().gameSettings.keyBindSneak))
+                : LatteClient.tr("cursor." + hint);
         int wanted = talking ? width : font.getStringWidth(help);
-        int size = Math.min(maxX - minX - 4, wanted + 14);
+        int size = widthFor(maxX - minX - 4, wanted, talking);
         int left = Math.max(minX + 2, Math.min(maxX - size - 2, center - size / 2));
-        int top = bottom - (talking ? lines.length : 1) * 11 - 14;
+        int top = bottom - (talking ? lines.length : 1) * 11 - 15;
         x0 = left;
         x1 = left + size;
         y0 = top;
         y1 = bottom;
-        frame(center, left, left + size, top, bottom);
+        int content = frame(talking ? current : null, center, left, size, top, bottom, wanted);
+        int textWidth = x1 - PADDING - content;
         if (!talking) {
             UiBehaviors
-                .drawFittedSingleLine(help, left + 4, top + 4, size - 8, 11, style.ink, false, Alignment.Center, false);
+                .drawFittedSingleLine(help, content, top + 4, textWidth, 11, INK, false, Alignment.Center, false);
             return;
         }
+        // Give both lines the same origin and scale. A partially typed sentence never slides sideways.
+        float scale = Math.min(1F, (float) textWidth / Math.max(width, 1));
         int remaining = timing.letters(age);
         int y = top + 5;
-        // Scale relative to the complete line so the text never jumps while the letters appear.
         for (String line : lines) {
             if (remaining <= 0) break;
-            int pixels = Math.max(1, font.getStringWidth(line));
-            float scale = Math.min(1F, (float) (size - 10) / pixels);
             int count = Math.min(remaining, line.length());
             GL11.glPushMatrix();
             try {
-                GL11.glTranslatef(left + (size - pixels * scale) * .5F, y + 4 * (1 - scale), 0);
+                GL11.glTranslatef(content + Math.round((textWidth - width * scale) * .5F), y + 4 * (1 - scale), 0);
                 GL11.glScalef(scale, scale, 1);
-                font.drawString(count == line.length() ? line : line.substring(0, count), 0, 0, style.ink);
+                font.drawString(count == line.length() ? line : line.substring(0, count), 0, 0, INK);
             } finally {
                 GL11.glPopMatrix();
             }
@@ -227,36 +220,81 @@ final class LatteBubble {
     }
 
     void drawBook(int center, int top) {
-        drawBookLine(center, top, lines[timing.bookLine(age, lines.length)]);
+        bookLine(center, top, lines[timing.bookLine(age, lines.length)], current, width);
     }
 
     void drawBookLine(int center, int top, String phrase) {
-        int half = Math.min(94, (Minecraft.getMinecraft().fontRenderer.getStringWidth(phrase) + 15) / 2);
-        frame(center, center - half, center + half, top, top + 21);
+        bookLine(center, top, phrase, null, Minecraft.getMinecraft().fontRenderer.getStringWidth(phrase));
+    }
+
+    private static void bookLine(int center, int top, String phrase, Cue cue, int wanted) {
+        int size = widthFor(BOOK_WIDTH, wanted, cue != null);
+        int left = center - size / 2;
+        int text = frame(cue, center, left, size, top, top + 23, wanted);
         UiBehaviors.drawFittedSingleLine(
             phrase,
-            center - half + 6,
+            text,
             top + 3,
-            half * 2 - 12,
+            left + size - PADDING - text,
             10,
-            style.ink,
+            INK,
             false,
             Alignment.Center,
             false);
     }
 
-    private void frame(int center, int left, int right, int top, int bottom) {
-        MiaoPageStyle theme = palette();
-        int edge = theme.light ? 0xff794939 : theme.accent;
-        int fill = theme.light ? 0xfffff4d9 : theme.panel;
-        center = Math.max(left + 6, Math.min(right - 6, center));
-        Gui.drawRect(left + 2, top + 3, right - 1, bottom - 4, 0x5021142c);
-        Gui.drawRect(left + 1, top, right - 1, bottom - 5, edge);
-        Gui.drawRect(left, top + 1, right, bottom - 6, edge);
-        Gui.drawRect(left + 1, top + 1, right - 1, bottom - 6, fill);
-        for (int i = 0; i < 4; i++) {
-            Gui.drawRect(center - 4 + i, bottom - 6 + i, center + 4 - i, bottom - 5 + i, edge);
-            if (i < 3) Gui.drawRect(center - 3 + i, bottom - 6 + i, center + 3 - i, bottom - 5 + i, fill);
+    private static final int INK = 0xff502c29;
+    private static final int PADDING = 7;
+    private static final int MARK = 14;
+    private static final int BOOK_WIDTH = 188;
+
+    /** Drop decoration before shrinking text on compact screens. Keep room for the tail between the corners. */
+    static int widthFor(int available, int text, boolean dialogue) {
+        int plain = text + 2 * PADDING;
+        int desired = dialogue && plain + MARK <= available ? plain + MARK : plain;
+        return Math.min(available, Math.max(32, desired));
+    }
+
+    static int tailAt(int center, int left, int width) {
+        return Math.max(left + 12, Math.min(left + width - 12, center));
+    }
+
+    private static int frame(Cue cue, int center, int left, int width, int top, int bottom, int text) {
+        int panel = bottom - top - 5;
+        Art.BODY.draw(left, top, width, panel);
+        Art.TAIL.draw(tailAt(center, left, width) - 6, top + panel - 6, 13, 10);
+        if (cue == null || text + 2 * PADDING + MARK > width) return left + PADDING;
+        UITexture stamp = switch (cue) {
+            case FEED, SATED -> Art.BISCUIT;
+            case PET -> Art.HEART;
+            case COFFEE -> Art.COFFEE;
+            case GROW, WELCOME, SPECIAL, WAVE -> Art.STAR;
+            default -> Art.PAW;
+        };
+        stamp.draw(left + 6, top + (panel - 12) / 2, 11, 10);
+        return left + PADDING + MARK;
+    }
+
+    /** One small pixel atlas shared by the HUD, the handbook and the in-world billboards. */
+    private static final class Art {
+
+        private static final UITexture BODY = tile(0, 0, 24, 20, 8);
+        private static final UITexture TAIL = tile(26, 0, 13, 10, 0);
+        private static final UITexture PAW = tile(0, 21, 11, 10, 0);
+        private static final UITexture BISCUIT = tile(13, 21, 11, 10, 0);
+        private static final UITexture HEART = tile(26, 21, 11, 10, 0);
+        private static final UITexture STAR = tile(39, 21, 11, 10, 0);
+        private static final UITexture COFFEE = tile(52, 21, 11, 10, 0);
+
+        private static UITexture tile(int x, int y, int w, int h, int border) {
+            UITexture.Builder texture = UITexture.builder()
+                .location("gtit", "textures/latte/reply.png")
+                .imageSize(64, 32)
+                .subAreaXYWH(x, y, w, h)
+                .nonOpaque();
+            if (border > 0) texture.adaptable(border);
+            return texture.build()
+                .withColorOverride(0xffffffff);
         }
     }
 }

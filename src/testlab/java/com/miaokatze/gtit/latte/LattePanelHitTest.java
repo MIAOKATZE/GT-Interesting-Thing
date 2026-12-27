@@ -71,6 +71,7 @@ final class LattePanelHitTest {
         if (capture.startsWith("book-talk-")) frame = "book-talk";
         if (capture.startsWith("book-brew-")) frame = "book-brew";
         if (capture.startsWith("book-share-")) frame = "book-share";
+        if (capture.equals("book-from-legacy") || capture.equals("book-from-modern")) frame = "book-shortcut";
         if (frame.startsWith("book-cursor-")) {
             var picker = (PagedWidget<?>) WidgetTree.findFirstWithName(panel, "latte-cursor-pages");
             frame = com.miaokatze.gtit.client.latte.LatteCursorProbe

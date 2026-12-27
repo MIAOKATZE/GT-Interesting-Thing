@@ -40,7 +40,9 @@ public final class GiftSystemTest {
         Path root = Files.createTempDirectory("gtit-gift-regression-");
         migrationAndUpdates(root);
         eraDefaultsAndUpgrade(root);
+        eraNameMigration(root);
         defaultUpdateConsent(root);
+        welcomeMigration(root);
         shellBindingMigration(root);
         malformedAndFailedWrites(root);
         itemAndEnergyTransactions();
@@ -163,6 +165,10 @@ public final class GiftSystemTest {
 
     private static void eraDefaultsAndUpgrade(Path root) throws Exception {
         java.util.List<GiftDefinition> defaults = GiftDefaults.create();
+        String[] names = { "新手礼包", "蒸汽礼盒", "低压礼盒", "中压礼盒", "高压礼盒", "超高压礼盒", "强导压礼盒", "剧差压礼盒" };
+        for (int i = 0; i < names.length; i++) {
+            check(names[i].equals(defaults.get(i).name), "Default gift name for " + GiftDefaults.IDS[i]);
+        }
         GiftDefinition starter = defaults.get(0);
         check(
             GiftFiles.JSON.toJson(starter.rewards)
@@ -174,7 +180,7 @@ public final class GiftSystemTest {
             "Era update leaves authored starter rewards and first-login trigger unchanged");
         int[] quests = { 44, 88, 1148, 160, 176, 213, 1493 };
         int[] motors = { 32600, 32601, 32602, 32603, 32604, 32606 };
-        for (int i = 1; i < defaults.size(); i++) {
+        for (int i = 1; i < GiftDefaults.IDS.length; i++) {
             GiftDefinition era = defaults.get(i);
             check(
                 era.trigger == GiftDefinition.Trigger.BQ_COMPLETE && era.questId.equals("0:" + quests[i - 1])
@@ -205,6 +211,8 @@ public final class GiftSystemTest {
         Path file = root.resolve("era-v1-upgrade.json");
         registry.init(file);
         GiftRegistry.Snapshot previous = registry.snapshot();
+        previous.definitions.removeIf(GiftDefaults::isWelcomeLogin);
+        previous.welcomeInitialized = false;
         previous.defaultVersion = 1;
         previous.evaluatedDefaultVersion = 1;
         for (GiftDefinition era : previous.definitions) {
@@ -243,6 +251,46 @@ public final class GiftSystemTest {
             "Explicit acceptance installs era materials through existing whole-default replacement semantics");
     }
 
+    private static void eraNameMigration(Path root) throws Exception {
+        GiftRegistry registry = new GiftRegistry();
+        Path file = root.resolve("era-names.json");
+        registry.init(file);
+        GiftRegistry.Snapshot old = registry.snapshot();
+        String[] tiers = { "蒸汽", "LV", "MV", "HV", "EV", "IV", "LuV" };
+        for (int i = 0; i < tiers.length; i++) {
+            old.definitions.get(i + 1).name = tiers[i] + "时代礼包";
+        }
+        old.definitions.get(3).rewards.set(0, new GiftConfig.ItemEntry("minecraft:diamond", 37, 0));
+        GiftFiles.write(file, old);
+        registry.init(file);
+        java.util.List<GiftDefinition> defaults = GiftDefaults.create();
+        for (int i = 1; i <= tiers.length; i++) {
+            GiftDefinition gift = old.definitions.get(i);
+            gift.name = defaults.get(i).name;
+            gift.revision = old.revision + 1;
+        }
+        old.revision++;
+        String expected = GiftFiles.JSON.toJson(old);
+        check(
+            expected.equals(GiftFiles.JSON.toJson(registry.snapshot()))
+                && expected.equals(GiftFiles.JSON.toJson(GiftFiles.read(file, GiftRegistry.Snapshot.class))),
+            "Only built-in era names and revisions change, preserving edited rewards and update decisions");
+        registry.init(file);
+        check(registry.snapshot().revision == old.revision, "Tier names migrate once, even on current-version saves");
+
+        old.definitions.get(2).name = "LV时代礼包 · 小队";
+        old.definitions.get(3).id = "team-mv";
+        old.definitions.get(3).name = "MV时代礼包";
+        old.definitions.get(3).builtIn = false;
+        old.definitions.get(4).name = "EV时代礼包";
+        GiftFiles.write(file, old);
+        registry.init(file);
+        check(
+            GiftFiles.JSON.toJson(old)
+                .equals(GiftFiles.JSON.toJson(registry.snapshot())),
+            "Custom names, non-built-in gifts and names borrowed from other tiers must remain untouched");
+    }
+
     private static void reward(GiftDefinition gift, int index, String item, int amount, int meta) {
         GiftConfig.ItemEntry actual = gift.rewards.get(index);
         check(
@@ -259,8 +307,9 @@ public final class GiftSystemTest {
         GiftRegistry registry = new GiftRegistry();
         Path file = root.resolve("registry.json");
         registry.init(file);
-        check(registry.snapshot().definitions.size() == 8, "Initial registry has eight defaults");
+        check(registry.snapshot().definitions.size() == 9, "Eight tier definitions and one independent welcome grant");
         for (GiftDefinition definition : registry.snapshot().definitions) {
+            if (GiftDefaults.isWelcomeLogin(definition)) continue;
             check(definition.id.equals(definition.shellKey), "Each default era binds its matching physical carrier");
         }
         GiftDefinition starter = registry.get("starter");
@@ -409,11 +458,133 @@ public final class GiftSystemTest {
             "Recommended deleted definition remains deleted until acceptance");
     }
 
+    private static void welcomeMigration(Path root) throws Exception {
+        GiftRegistry registry = new GiftRegistry();
+        Path file = root.resolve("welcome.json");
+        registry.init(file);
+        String id = "gtit.latte_welcome";
+        GiftDefinition welcome = registry.get(id);
+        check(
+            GiftDefaults.isWelcomeLogin(welcome) && registry.isEnabled(welcome)
+                && "cat_snack".equals(welcome.shellKey)
+                && welcome.shellKey.equals(welcome.iconKey)
+                && welcome.icon == null
+                && welcome.rewards.size() == 3
+                && welcome.randomRewards.isEmpty()
+                && welcome.randomCount == 0
+                && "0".equals(welcome.wirelessEU),
+            "The authored welcome is a login grant with no second box, random rolls, energy or icon override");
+        reward(welcome, 0, "gtit:latte_wafer", 2, 0);
+        reward(welcome, 1, "gtit:latte_dried", 2, 0);
+        reward(welcome, 2, "gtit:latte_custard", 1, 0);
+        welcome.trigger = GiftDefinition.Trigger.BQ_COMPLETE;
+        check(!GiftDefaults.isWelcomeLogin(welcome), "Changing the trigger revokes the catch-up rule");
+
+        GiftDefinition custom = registry.save(simple("custom-first-login"), 0);
+        GiftRegistry.Snapshot old = registry.snapshot();
+        old.definitions.removeIf(g -> id.equals(g.id) || "steam".equals(g.id));
+        old.definitions.get(0).enabled = false;
+        old.pendingDefaultIds.add("lv");
+        String originals = GiftFiles.JSON.toJson(old.definitions);
+        com.google.gson.JsonObject legacy = GiftFiles.JSON.toJsonTree(old)
+            .getAsJsonObject();
+        legacy.remove("welcomeInitialized");
+        GiftFiles.write(file, legacy);
+        registry.init(file);
+        GiftRegistry.Snapshot updated = registry.snapshot();
+        check(
+            updated.welcomeInitialized && updated.revision == old.revision + 1
+                && updated.definitions.size() == old.definitions.size() + 1
+                && updated.pendingDefaultIds.equals(old.pendingDefaultIds)
+                && "ASK".equals(updated.updatePrompt)
+                && originals.equals(GiftFiles.JSON.toJson(updated.definitions.subList(0, old.definitions.size())))
+                && registry.get(id).revision == updated.revision,
+            "Unmarked old library appends one definition and preserves order, removals, disabled flag and decisions");
+        registry.init(file);
+        check(registry.snapshot().revision == updated.revision, "Reloading does not rewrite the migrated registry");
+        registry.delete(id, registry.get(id).revision);
+        registry.setDefaultsEnabled(false, registry.snapshot().revision);
+        registry.setDefaultsEnabled(true, registry.snapshot().revision);
+        registry.init(file);
+        check(registry.get(id) == null, "Deleting the welcome grant survives toggling defaults and restarting");
+        expectFailure(() -> registry.save(simple(id), 0), "A new custom gift cannot reuse the reserved welcome ID");
+        registry.resolveDefaultUpdate("APPLY", registry.snapshot().revision);
+        check(registry.welcomeEnabled(), "An explicit default reset restores a deliberately deleted welcome");
+
+        old.welcomeInitialized = false;
+        old.defaultsEnabled = false;
+        GiftFiles.write(file, old);
+        registry.init(file);
+        check(registry.get(id) == null && !registry.snapshot().welcomeInitialized, "Disabled library defers migration");
+        registry.setDefaultsEnabled(true, registry.snapshot().revision);
+        check(
+            registry.isEnabled(registry.get(id)) && registry.get("steam") == null,
+            "Re-enabling defaults installs only the outstanding welcome definition");
+
+        old.defaultsEnabled = true;
+        GiftDefinition collision = custom.copy();
+        collision.id = id;
+        old.definitions.add(collision);
+        GiftFiles.write(file, old);
+        registry.init(file);
+        registry.resolveDefaultUpdate("APPLY", registry.snapshot().revision);
+        check(
+            !registry.welcomeEnabled() && !GiftDefaults.isWelcomeLogin(registry.get(id))
+                && GiftFiles.JSON.toJson(collision)
+                    .equals(GiftFiles.JSON.toJson(registry.get(id))),
+            "A pre-existing custom gift keeps its ID, contents and normal first-login rule even after a default reset");
+
+        old.definitions.clear();
+        for (int i = 0; i < GiftRegistry.MAX_DEFINITIONS; i++) {
+            GiftDefinition filler = custom.copy();
+            filler.id = "full-" + i;
+            old.definitions.add(filler);
+        }
+        GiftFiles.write(file, old);
+        registry.init(file);
+        check(
+            !registry.snapshot().welcomeInitialized && registry.get(id) == null,
+            "A full library defers the addition");
+        registry.delete("full-0", custom.revision);
+        registry.init(file);
+        check(
+            registry.isEnabled(registry.get(id))
+                && registry.snapshot().definitions.size() == GiftRegistry.MAX_DEFINITIONS,
+            "Freeing one slot retries without discarding an existing gift");
+
+        int customCount = GiftRegistry.MAX_DEFINITIONS - GiftDefaults.IDS.length;
+        old.definitions.subList(customCount, old.definitions.size())
+            .clear();
+        String before = GiftFiles.JSON.toJson(old.definitions);
+        for (GiftDefinition tier : GiftDefaults.create()) {
+            if (GiftDefaults.isWelcomeLogin(tier)) continue;
+            tier.revision = old.revision;
+            tier.enabled = false;
+            old.definitions.add(tier);
+        }
+        GiftFiles.write(file, old);
+        registry.init(file);
+        registry.resolveDefaultUpdate("APPLY", registry.snapshot().revision);
+        registry.init(file);
+        GiftRegistry.Snapshot packed = registry.snapshot();
+        check(
+            !packed.welcomeInitialized && registry.get(id) == null
+                && registry.get("starter").enabled
+                && packed.definitions.size() == GiftRegistry.MAX_DEFINITIONS
+                && before.equals(GiftFiles.JSON.toJson(packed.definitions.subList(0, customCount))),
+            "A full library accepts all eight tiers without evicting any of its 120 custom gifts");
+        registry.delete("full-0", custom.revision);
+        registry.init(file);
+        check(registry.welcomeEnabled(), "A slot freed after the tier reset admits the deferred welcome");
+    }
+
     private static void shellBindingMigration(Path root) throws Exception {
         GiftRegistry registry = new GiftRegistry();
         Path file = root.resolve("shell-migration.json");
         registry.init(file);
         GiftRegistry.Snapshot old = registry.snapshot();
+        old.definitions.removeIf(GiftDefaults::isWelcomeLogin);
+        old.welcomeInitialized = false;
         for (GiftDefinition definition : old.definitions) {
             definition.shellKey = null;
             definition.name = "User edited " + definition.id;
@@ -456,8 +627,21 @@ public final class GiftSystemTest {
             "gtit:starter_gift".equals(GiftShellCatalog.registryName("starter")),
             "Historical starter registry name is retained");
         java.util.Set<String> names = new java.util.HashSet<>();
-        for (String key : GiftIconCatalog.keys()) names.add(GiftShellCatalog.registryName(key));
-        check(names.size() == 32, "All 32 catalog shells have independent registry identities");
+        for (String key : GiftIconCatalog.keys()) {
+            names.add(GiftShellCatalog.registryName(key));
+            check(GiftIconCatalog.frameCount(key) == 1, "One static sprite per gift shell");
+        }
+        check(
+            names.size() == 33 && "cat_snack".equals(GiftIconCatalog.keys()[32])
+                && names.contains("gtit:cat_snack_gift")
+                && "gtit:latte/cat_snack_gift".equals(GiftIconCatalog.atlasResourcePath("cat_snack"))
+                && "gtit:gifts/starter".equals(GiftIconCatalog.atlasResourcePath("starter")),
+            "The new item is appended after all 32 old registry identities and uses its dedicated texture");
+        GiftDefinition legacy = simple("cat_snack");
+        legacy.iconKey = "festival";
+        check(
+            "festival".equals(GiftShellCatalog.effectiveKey(legacy)),
+            "Legacy unbound grants whose custom ID happens to match the new shell stay openable");
         first.shellKey = "unknown";
         expectFailure(first::validate, "Unknown physical shell binding is rejected");
     }

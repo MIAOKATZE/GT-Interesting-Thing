@@ -7,10 +7,12 @@ package com.miaokatze.gtit.gift;
 public final class GiftIconCatalog {
 
     public static final String[] DEFAULT_KEYS = { "starter", "steam", "lv", "mv", "hv", "ev", "iv", "luv" };
+    static final String CAT_SNACK = "cat_snack";
 
     private static final String[] KEYS = { "starter", "steam", "lv", "mv", "hv", "ev", "iv", "luv", "festival", "mail",
         "team", "energy", "ae", "decor", "mining", "farming", "food", "tools", "building", "magic", "space", "ocean",
-        "forest", "winter", "spring", "summer", "autumn", "birthday", "lottery", "achievement", "admin", "trade" };
+        "forest", "winter", "spring", "summer", "autumn", "birthday", "lottery", "achievement", "admin", "trade",
+        "cat_snack" };
 
     private GiftIconCatalog() {}
 
@@ -31,8 +33,9 @@ public final class GiftIconCatalog {
         return contains(key) ? key : "starter";
     }
 
-    /** Minecraft item-atlas registration name for the approved 24px gift sprite. */
+    /** The physical shell and the default list icon share one item-atlas sprite. */
     public static String atlasResourcePath(String key) {
+        if (CAT_SNACK.equals(key)) return "gtit:latte/cat_snack_gift";
         return "gtit:gifts/" + normalize(key);
     }
 

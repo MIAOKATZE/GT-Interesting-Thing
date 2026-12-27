@@ -89,6 +89,9 @@ dependencies {
     // 本行下方的 NotEnoughItems、以及 industrialcraft-2 与 BetterQuesting 两处才是真正的 compileOnlyApi（对照上方那组故意的 api）。
     compileOnlyApi("com.github.GTNewHorizons:NotEnoughItems:2.8.178-GTNH:dev") { transitive = false }
 
+    // Match the complete Controls chord in inventories. Optional client integration, as in Core.
+    compileOnly("com.github.GTNewHorizons:Controlling:2.1.11:dev") { transitive = false }
+
     // IC2 API is required for implementing IElectricItem to support charging stations.
     compileOnlyApi("net.industrial-craft:industrialcraft-2:2.2.828-experimental:api") { transitive = false }
 

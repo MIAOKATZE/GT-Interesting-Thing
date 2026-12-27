@@ -1,17 +1,33 @@
 {
-  "generator": "approved R4 native 24px master extraction",
-  "provenance": "ImageGen concept followed by user-reviewed native pixel outline revisions R1-R4",
-  "master": "approved_r4.png",
-  "outline_width": 0.5,
-  "outline_colors": [
-    "#2c2e30",
-    "#434547"
+  "generator": "ToolGT classic gifts",
+  "provenance": "R4 paper colours. Folded gift wrap with individual enamel reliefs, rendered from geometry in ToolGT.",
+  "recipe": {
+    "size": 24,
+    "samples": 8,
+    "yaw": -24,
+    "pitch": 18,
+    "azimuth": 12,
+    "elevation": 38,
+    "gloss": 80,
+    "roughness": 100,
+    "shadow": 0,
+    "rim": 100,
+    "fill": 94,
+    "strip": 100,
+    "grain": 0,
+    "steps": 7,
+    "coverage": 46,
+    "hide": []
+  },
+  "offset": [
+    1,
+    -4
   ],
   "icons": [
     {
       "key": "starter",
-      "label_en": "First Steps Gift Box",
-      "label_zh": "初见猫猫礼盒",
+      "label_en": "Starter Gift",
+      "label_zh": "新手礼包",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -19,13 +35,13 @@
       "resource": "gtit:gifts/starter",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/starter.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "e87c354ed01a3ec3eeb56301f97df3c549a00710586d313ba2baa7a02cd47d1d"
+      "material": "paper, satin and relief",
+      "sha256": "d1b3e17ae74d215f965449311df45f658f39193bca8586242061d49564f531d0"
     },
     {
       "key": "steam",
       "label_en": "Steam Gift Box",
-      "label_zh": "蒸汽铜炉礼盒",
+      "label_zh": "蒸汽礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -33,13 +49,13 @@
       "resource": "gtit:gifts/steam",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/steam.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "f5dcfbc00c54f2f545bc3c113c9c858048b48184ec4540d33312f9085f10df93"
+      "material": "paper, satin and relief",
+      "sha256": "549caf2d0639414fbdcbaf20494cf151d6a5db65397dd782f027fe0d45c80af1"
     },
     {
       "key": "lv",
-      "label_en": "Low Voltage Gift Box",
-      "label_zh": "低压电路礼盒",
+      "label_en": "LV Gift Box",
+      "label_zh": "低压礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -47,13 +63,13 @@
       "resource": "gtit:gifts/lv",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/lv.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "b408581766e5aaf37d97756429dd40997f3b8d0475d05bde754d326dbfda4f9b"
+      "material": "paper, satin and relief",
+      "sha256": "a42d09a7bb2795cb764d612d7286af36f5bdf5128ef1ef9e714db8550dbf267f"
     },
     {
       "key": "mv",
-      "label_en": "Medium Voltage Gift Box",
-      "label_zh": "中压蓝屏礼盒",
+      "label_en": "MV Gift Box",
+      "label_zh": "中压礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -61,13 +77,13 @@
       "resource": "gtit:gifts/mv",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/mv.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "956c86b32aa90082d2a84964dd54e3870dbde7633d9b91e9f96e56a0fb3e890e"
+      "material": "paper, satin and relief",
+      "sha256": "10e2b51b08c16a1ca71fabe56b186125f1a09046574bf512b3d75074e11837f2"
     },
     {
       "key": "hv",
-      "label_en": "High Voltage Gift Box",
-      "label_zh": "高压电弧礼盒",
+      "label_en": "HV Gift Box",
+      "label_zh": "高压礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -75,13 +91,13 @@
       "resource": "gtit:gifts/hv",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/hv.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "9604eb6629e9b53e40a129cf70014de084f6f049b530f2e6fffd2258e3d45883"
+      "material": "paper, satin and relief",
+      "sha256": "8cfeb7f9c1eee65b333ca6425071f1daed39333acde385c4c7e9888e5076a0f5"
     },
     {
       "key": "ev",
-      "label_en": "Extreme Voltage Gift Box",
-      "label_zh": "超高压紫晶礼盒",
+      "label_en": "EV Gift Box",
+      "label_zh": "超高压礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -89,13 +105,13 @@
       "resource": "gtit:gifts/ev",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/ev.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "456cec2cc331007c1b5e0cbd444ae775c54f0c28a7bed9c575f875d36c1d25ff"
+      "material": "paper, satin and relief",
+      "sha256": "34ca8cbf28a70cb67fce681f66a041ee8393384df1555aedfd70461d9adc7d8e"
     },
     {
       "key": "iv",
-      "label_en": "Insane Voltage Gift Box",
-      "label_zh": "极高压钛晶礼盒",
+      "label_en": "IV Gift Box",
+      "label_zh": "强导压礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -103,13 +119,13 @@
       "resource": "gtit:gifts/iv",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/iv.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "df4b0f4fce810f4712a6eb90163b61f3471ebdd28de750078292105172d54d38"
+      "material": "paper, satin and relief",
+      "sha256": "7e00b3145bba72d01e5e2ca23f736b37217e3602489da4c326b6d644826c03a8"
     },
     {
       "key": "luv",
-      "label_en": "LuV Orbit Gift Box",
-      "label_zh": "LuV星轨礼盒",
+      "label_en": "LuV Gift Box",
+      "label_zh": "剧差压礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -117,13 +133,13 @@
       "resource": "gtit:gifts/luv",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/luv.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "9ec7f42f7a7072b98b51efa591372a6c30a60d22c6b3370e10f7dd10be4f36eb"
+      "material": "paper, satin and relief",
+      "sha256": "bd10aa99752a1e611292b52ffd50de106014b4a31268bd1b0479d5736b14e35b"
     },
     {
       "key": "festival",
-      "label_en": "Festival Lantern Gift Box",
-      "label_zh": "节庆灯笼礼盒",
+      "label_en": "Festival Gift Box",
+      "label_zh": "节庆礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -131,13 +147,13 @@
       "resource": "gtit:gifts/festival",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/festival.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "c23a908155fc42e0b69ae7c5e5f8e0d9f765f131eb1e4394958a77105ba170ad"
+      "material": "paper, satin and relief",
+      "sha256": "fc00b395b60e178efab57637e46f5ed12aea7cfac3d6326bbacc567e629da927"
     },
     {
       "key": "mail",
-      "label_en": "Special Delivery Gift Box",
-      "label_zh": "猫爪快递礼盒",
+      "label_en": "Mail Gift Box",
+      "label_zh": "邮递礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -145,13 +161,13 @@
       "resource": "gtit:gifts/mail",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/mail.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "7149a55513eb0b7d987f6a49f49dac60b1b4bb484113e48bdeba0ade0ec0492e"
+      "material": "paper, satin and relief",
+      "sha256": "4717154686fd586d71565a050967b0183bf1246c8da5eae682a4c11f05ea5e7b"
     },
     {
       "key": "team",
-      "label_en": "Team Supplies Gift Box",
-      "label_zh": "小队补给礼盒",
+      "label_en": "Team Gift Box",
+      "label_zh": "小队礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -159,13 +175,13 @@
       "resource": "gtit:gifts/team",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/team.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "d2015d2a9fcc1ccd7722734abc2849939215a2c99c5f9b5dc4595eb12fff354a"
+      "material": "paper, satin and relief",
+      "sha256": "6a12556d3ab82cf05b5121fa382c9776151b1d20f62213d3a6605fe88319360c"
     },
     {
       "key": "energy",
       "label_en": "Energy Gift Box",
-      "label_zh": "能量蓄电礼盒",
+      "label_zh": "能源礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -173,13 +189,13 @@
       "resource": "gtit:gifts/energy",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/energy.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "9b2ab4a7e1fbf3be30e353fc492addfb64f4cf42c5fa466a598d1268d5b4ad18"
+      "material": "paper, satin and relief",
+      "sha256": "62c6a7310d344ec1ac58c616dea21707e68b23613c26ad792244cbaa1bc925ef"
     },
     {
       "key": "ae",
-      "label_en": "Fluix Gift Box",
-      "label_zh": "福鲁伊克斯礼盒",
+      "label_en": "AE Gift Box",
+      "label_zh": "AE 礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -187,13 +203,13 @@
       "resource": "gtit:gifts/ae",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/ae.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "b682da75976ce7b41f0a2e6ce99813e84c19e76380c8f45edbf2951aba76a8fd"
+      "material": "paper, satin and relief",
+      "sha256": "ba514736e820e2dc5b19358541c75b06b3a4bc6adc4438c545ae9cf8d5ea3f38"
     },
     {
       "key": "decor",
-      "label_en": "Decoration Gift Box",
-      "label_zh": "小屋装饰礼盒",
+      "label_en": "Decor Gift Box",
+      "label_zh": "装饰礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -201,13 +217,13 @@
       "resource": "gtit:gifts/decor",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/decor.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "edbeee1a9f563496a71bd5891ae153ec761348f2cdfbb52f4c6b595242e6c2a0"
+      "material": "paper, satin and relief",
+      "sha256": "c3cd2510357f36a44238f1073f4f99dacc98a0daa106205aefbd3de5a1338e96"
     },
     {
       "key": "mining",
       "label_en": "Mining Gift Box",
-      "label_zh": "矿工宝藏礼盒",
+      "label_zh": "采矿礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -215,13 +231,13 @@
       "resource": "gtit:gifts/mining",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/mining.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "3e6345bbbf2412ad5bd8e8374d02ee7eee32f691b056890b13c44ba7290a547e"
+      "material": "paper, satin and relief",
+      "sha256": "cf18b4355c68cef6209b4328db89729778a06ac98ab97d32fabe98f48a8fc673"
     },
     {
       "key": "farming",
       "label_en": "Harvest Gift Box",
-      "label_zh": "丰收麦穗礼盒",
+      "label_zh": "丰收礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -229,13 +245,13 @@
       "resource": "gtit:gifts/farming",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/farming.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "936f1e73aba6b9a7ac4ba11133380387c394c036dd73238c06077e235ff01a59"
+      "material": "paper, satin and relief",
+      "sha256": "87c84f64bd4c6ae3efc24eb528ef2e5d62a9ac89299425a100ecc8afbe55407e"
     },
     {
       "key": "food",
-      "label_en": "Provisions Gift Box",
-      "label_zh": "美味便当礼盒",
+      "label_en": "Food Gift Box",
+      "label_zh": "美食礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -243,13 +259,13 @@
       "resource": "gtit:gifts/food",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/food.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "62f80830213001e3325c91dbf75c70bc7a6de6720968c747e330ef331ebbc348"
+      "material": "paper, satin and relief",
+      "sha256": "7f6b16cad35d6e6e932fba4164e2e84216d94b91085f859c3a3e37996960ad4e"
     },
     {
       "key": "tools",
-      "label_en": "Workshop Gift Box",
-      "label_zh": "工匠工具礼盒",
+      "label_en": "Tool Gift Box",
+      "label_zh": "工具礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -257,13 +273,13 @@
       "resource": "gtit:gifts/tools",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/tools.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "5096650756a50879f90a7e88171c5028960d6cc947da182c3a1c91bcd45ab842"
+      "material": "paper, satin and relief",
+      "sha256": "7be73fd91c3087ce332b070d78bdbdc9d8d0b0a9ee4ac7a566f83bd446f85133"
     },
     {
       "key": "building",
       "label_en": "Building Gift Box",
-      "label_zh": "建筑砖石礼盒",
+      "label_zh": "建筑礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -271,13 +287,13 @@
       "resource": "gtit:gifts/building",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/building.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "cdd8a80facd0c8047a2d92097867babda88d891248e3d721573ef7b0f5e8d35a"
+      "material": "paper, satin and relief",
+      "sha256": "e473847b7439f65402b3d86c5a23a42d0875d2480b241fb3cf7d99cd97ae169b"
     },
     {
       "key": "magic",
-      "label_en": "Arcane Gift Box",
-      "label_zh": "星月秘法礼盒",
+      "label_en": "Magic Gift Box",
+      "label_zh": "魔法礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -285,13 +301,13 @@
       "resource": "gtit:gifts/magic",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/magic.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "63641008ac16fe320094fc33c3839318e74ee909b46a05e98112f0e1be433689"
+      "material": "paper, satin and relief",
+      "sha256": "15601378fb446a15774ff9b59c6bdd1fd932a09eaa5a559779dddd6def3ed973"
     },
     {
       "key": "space",
       "label_en": "Space Gift Box",
-      "label_zh": "星际火箭礼盒",
+      "label_zh": "星际礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -299,13 +315,13 @@
       "resource": "gtit:gifts/space",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/space.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "e5135cd412fbd1bfb1547a37caf8d633ae7cf7c3d9787ad1157f0e8f3dc865ba"
+      "material": "paper, satin and relief",
+      "sha256": "17b5c9f8779468375c832cc786fff0ec976dff580c4ad8f6deccd6ffb75b61d7"
     },
     {
       "key": "ocean",
       "label_en": "Ocean Gift Box",
-      "label_zh": "海浪贝壳礼盒",
+      "label_zh": "海洋礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -313,13 +329,13 @@
       "resource": "gtit:gifts/ocean",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/ocean.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "1f70febf0273c9baf76ec4bea21774a00a849cee92d0810d15afcbe923e7cf37"
+      "material": "paper, satin and relief",
+      "sha256": "c9b575eb6150ba297c4b123ed91be2ba8da51b332a9d98ecde1fce5fe7c167e2"
     },
     {
       "key": "forest",
       "label_en": "Forest Gift Box",
-      "label_zh": "林间绿叶礼盒",
+      "label_zh": "森林礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -327,13 +343,13 @@
       "resource": "gtit:gifts/forest",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/forest.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "bfd206831d5f090fff6368f95d51a0f9639a5748b6b4e5520ae11c45fe759cd0"
+      "material": "paper, satin and relief",
+      "sha256": "abed57dbc6391bb4c3df0cb0af848e7d5de61d7d5455814ca5575e1019fc8171"
     },
     {
       "key": "winter",
       "label_en": "Winter Gift Box",
-      "label_zh": "暖冬雪花礼盒",
+      "label_zh": "冬日礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -341,13 +357,13 @@
       "resource": "gtit:gifts/winter",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/winter.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "55fc054d8510b0af4d6678789f439491379d47334b55082a639898a0f1e128e2"
+      "material": "paper, satin and relief",
+      "sha256": "0c5b875ecea35c7385e8681e73ca8758b99327f32df49cf1b8474bc4b87cad12"
     },
     {
       "key": "spring",
       "label_en": "Spring Gift Box",
-      "label_zh": "春日繁花礼盒",
+      "label_zh": "春日礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -355,13 +371,13 @@
       "resource": "gtit:gifts/spring",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/spring.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "737c1ad797b81e53b05d10348aa96756eca7651bc12a7edc1222e8ac3728f143"
+      "material": "paper, satin and relief",
+      "sha256": "5ad9960782a1b9e331b31c66183fb1ac083a98facce144b08f7842abaf1061db"
     },
     {
       "key": "summer",
       "label_en": "Summer Gift Box",
-      "label_zh": "夏日青柠礼盒",
+      "label_zh": "夏日礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -369,13 +385,13 @@
       "resource": "gtit:gifts/summer",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/summer.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "dc4d908fbbea52b561f01394070925d1ead1d9b79bcd380b603f20d78def73ba"
+      "material": "paper, satin and relief",
+      "sha256": "464392727890fe3a37f9f9500989c4842bb6c0624c8220ccdb252ddd31edddb0"
     },
     {
       "key": "autumn",
       "label_en": "Autumn Gift Box",
-      "label_zh": "秋日南瓜礼盒",
+      "label_zh": "秋日礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -383,13 +399,13 @@
       "resource": "gtit:gifts/autumn",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/autumn.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "5a46b7b28ba1dfcecce7c03bc35ad4b28ca7cd1185ec282371c28c13dccf81e5"
+      "material": "paper, satin and relief",
+      "sha256": "8b05ab5a0b1481474d8dc07f9a551cbf34cccb70ce86cd5e70912e768d66efdd"
     },
     {
       "key": "birthday",
       "label_en": "Birthday Gift Box",
-      "label_zh": "生日蛋糕礼盒",
+      "label_zh": "生日礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -397,13 +413,13 @@
       "resource": "gtit:gifts/birthday",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/birthday.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "96046175418fff4efa5bbb7573b29b2e036605843f58362bf996d55b5a876e6b"
+      "material": "paper, satin and relief",
+      "sha256": "10f11e0113e5ae00e1196a65969e30bb690a9ef44f06061fc615fc964f51c38a"
     },
     {
       "key": "lottery",
-      "label_en": "Lucky Draw Gift Box",
-      "label_zh": "幸运抽奖礼盒",
+      "label_en": "Lottery Gift Box",
+      "label_zh": "抽奖礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -411,13 +427,13 @@
       "resource": "gtit:gifts/lottery",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/lottery.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "1944f5b9477f593442f8a167155588523e431122f41701170bf54f66317ad081"
+      "material": "paper, satin and relief",
+      "sha256": "dce24896dfc3c7e9577a6c3f2df9ad962f7228691d68c39c64f28f6778783194"
     },
     {
       "key": "achievement",
-      "label_en": "Achievement Gift Box",
-      "label_zh": "荣誉勋章礼盒",
+      "label_en": "Honor Gift Box",
+      "label_zh": "荣誉礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -425,13 +441,13 @@
       "resource": "gtit:gifts/achievement",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/achievement.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "13672244345005ab0337c156df0f461c9a1c59c99315a15ff1f143b7839d5cb1"
+      "material": "paper, satin and relief",
+      "sha256": "0dcf6709bbab9c5978d937d4424042ec6cd1b9f17c3c1585a67dbfb3b3c27fcb"
     },
     {
       "key": "admin",
-      "label_en": "Administrator Gift Box",
-      "label_zh": "管理密钥礼盒",
+      "label_en": "Admin Gift Box",
+      "label_zh": "管理礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -439,13 +455,13 @@
       "resource": "gtit:gifts/admin",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/admin.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "4b94cb787760a2cf16384a3d78338ee1227d1e45aeea46c81458d2336cc9615d"
+      "material": "paper, satin and relief",
+      "sha256": "e18672bf07ea6b2b5c940e86c0bc666600384302a5124af5b6ef43fed2c1cff5"
     },
     {
       "key": "trade",
-      "label_en": "Trading Gift Box",
-      "label_zh": "铜币交易礼盒",
+      "label_en": "Trade Gift Box",
+      "label_zh": "贸易礼盒",
       "width": 24,
       "frame_height": 24,
       "frames": 1,
@@ -453,8 +469,8 @@
       "resource": "gtit:gifts/trade",
       "png": "src/main/resources/assets/gtit/textures/items/gifts/trade.png",
       "motion": "static",
-      "material": "user-approved R4 pixel gift box",
-      "sha256": "b53ee375b352a06974eb94db5537fb4ac60b915205876d90427fb6aecb454458"
+      "material": "paper, satin and relief",
+      "sha256": "93a05c50a746885b724360325e14a3826e092187c33f6cc0b17988450ae183ef"
     }
   ]
 }

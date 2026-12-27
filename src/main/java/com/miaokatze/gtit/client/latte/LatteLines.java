@@ -24,8 +24,10 @@ final class LatteLines {
     private static final int TOPICS = Cue.values().length;
     private final int[] left = new int[TOPICS + Topic.values().length];
     private final int[] last = new int[left.length];
+    private String lastTaste;
 
     void reset() {
+        lastTaste = null;
         java.util.Arrays.fill(left, 0);
         java.util.Arrays.fill(last, -1);
     }
@@ -69,6 +71,12 @@ final class LatteLines {
         return null;
     }
 
+    /** Name a new treat on the first bite. Vary the reply on repeat servings. */
+    boolean mentionTaste(String taste) {
+        lastTaste = taste != null && !taste.equals(lastTaste) ? taste : null;
+        return lastTaste != null;
+    }
+
     String phrase(View view) {
         Cue cue = view.cue;
         String key = KEY + cue.name()
@@ -104,8 +112,8 @@ final class LatteLines {
             }
             case FEED -> {
                 String meal = taste(view.serving);
-                if (meal != null && choose(cue, 2) == 0) key = KEY + "taste." + meal;
-                else if (StatCollector.canTranslate(key + "." + form)) key += "." + form;
+                if (mentionTaste(meal)) key = KEY + "taste." + meal;
+                else if (choose(cue, 2) == 0 && StatCollector.canTranslate(key + "." + form)) key += "." + form;
             }
             case PET -> {
                 int variation = choose(cue, view.bond >= LatteGrowth.MAX ? 4 : 3);

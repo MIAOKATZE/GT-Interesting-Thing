@@ -48,6 +48,12 @@ public final class GiftDefinition {
         return gson.fromJson(gson.toJson(this), GiftDefinition.class);
     }
 
+    public String triggerKey(boolean compact) {
+        if (GiftDefaults.isWelcomeLogin(this))
+            return compact ? "gtit.gift.trigger.LATTE_SHORT" : "gtit.gift.trigger.LATTE";
+        return "gtit.gift.trigger." + trigger.name();
+    }
+
     public void validate() {
         if (id == null || !id.matches("[a-z0-9][a-z0-9_.-]{0,63}")) fail("Invalid gift ID");
         if (name == null || name.trim()

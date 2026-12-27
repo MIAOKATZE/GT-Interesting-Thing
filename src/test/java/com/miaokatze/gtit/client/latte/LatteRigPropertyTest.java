@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtit.latte.LattePose;
+import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
 
 /** The decoder is public. The artist's optional delivery tree is never a test classpath dependency. */
 class LatteRigPropertyTest {
@@ -21,6 +22,49 @@ class LatteRigPropertyTest {
     @Test
     void malformedHeaderIsRejectedBeforeAllocation() {
         assertThrows(IOException.class, () -> LatteRig.read(0, new ByteArrayInputStream(new byte[48])));
+    }
+
+    @Test
+    void cartonOnlyDrawsDuringOpeningEvenIfTheGreetingIsInterrupted() throws IOException {
+        File file = new File("plan/latte/runtime/assets/gtit/latte/kitten.ltv");
+        assumeTrue(file.isFile(), "Optional private runtime pack");
+        LatteRig rig = LatteRig.read(0, new ByteArrayInputStream(Files.readAllBytes(file.toPath())));
+        int box = -1;
+        for (int i = 0; i < rig.bones.length; i++) {
+            if (rig.bones[i].mask == LatteMotion.PARCEL) box = i;
+        }
+        assertTrue(box >= 0);
+        float[] closed = LatteCarton.mesh(rig);
+        assertTrue(closed.length > 0);
+        float tallest = 0;
+        for (int face = 0; face < closed.length; face += LatteRig.FACE) {
+            for (int a = face + 3; a < face + LatteRig.FACE; a += 5) {
+                assertTrue(Math.abs(closed[a]) <= .4375F && Math.abs(closed[a + 2]) <= .4375F);
+                assertTrue(closed[a + 1] >= 0 && closed[a + 1] <= .82F);
+                tallest = Math.max(tallest, closed[a + 1]);
+                assertTrue(closed[a + 3] >= 0 && closed[a + 3] <= 16);
+                assertTrue(closed[a + 4] >= 0 && closed[a + 4] <= 16);
+            }
+        }
+        assertEquals(.8125F, tallest, .006F);
+        for (LattePose next : new LattePose[] { LattePose.HELLO, LattePose.HURT, LattePose.IDLE }) {
+            LatteMotion motion = new LatteMotion(rig);
+            motion.update(rig, LattePose.EMERGE, 0, 0, 0, 0, 11, false);
+            assertTrue(motion.visible[box]);
+            assertEquals(11F, motion.elapsedTicks());
+            motion.update(rig, next, 255, TimelineTimebase.fromLegacyTicks20(1), 0, 0, 0, false);
+            assertFalse(motion.visible[box]);
+            motion.update(
+                rig,
+                LattePose.EMERGE,
+                0,
+                TimelineTimebase.fromLegacyTicks20(2),
+                0,
+                0,
+                LattePose.EMERGE_TICKS - 1,
+                false);
+            assertFalse(motion.visible[box]);
+        }
     }
 
     @Test
@@ -44,7 +88,13 @@ class LatteRigPropertyTest {
                 if (i >= LatteRig.TOY_BASE && key != LattePose.IDLE) continue;
                 LatteRig.Motion motion = rig.clips.get(key);
                 assertNotNull(motion);
-                if (i < LatteRig.TABBY_RIG && key == LattePose.WATCH_FLOAT) {
+                if (key == LattePose.EMERGE) {
+                    if (i == 0) {
+                        assertNotSame(idle, motion);
+                        assertFalse(motion.loop);
+                        assertEquals(TimelineTimebase.fromLegacyTicks20(LattePose.EMERGE_TICKS), motion.duration);
+                    } else assertSame(idle, motion, name);
+                } else if (i < LatteRig.TABBY_RIG && key == LattePose.WATCH_FLOAT) {
                     // Breathing loops under the procedural downward gaze. The initial greeting remains a one-shot.
                     assertSame(idle, motion, name);
                     assertTrue(motion.loop, name);

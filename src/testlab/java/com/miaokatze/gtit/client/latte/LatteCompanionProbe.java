@@ -26,6 +26,8 @@ import net.minecraftforge.common.MinecraftForge;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.core.mixins.early.minecraft.GuiContainerAccessor;
 import com.cleanroommc.modularui.core.mixins.early.minecraft.GuiScreenAccessor;
+import com.cleanroommc.modularui.screen.ModularContainer;
+import com.cleanroommc.modularui.screen.ModularScreen;
 import com.cleanroommc.modularui.screen.viewport.LocatedWidget;
 import com.cleanroommc.modularui.widgets.slot.ItemSlot;
 import com.gtnewhorizons.modularui.api.math.Pos2d;
@@ -35,6 +37,7 @@ import com.miaokatze.gtit.latte.LatteActor;
 import com.miaokatze.gtit.latte.LatteChannel;
 import com.miaokatze.gtit.latte.LatteHandOffer;
 import com.miaokatze.gtit.latte.LatteHandbook;
+import com.miaokatze.gtit.latte.LatteModernWindow;
 import com.miaokatze.gtit.latte.LattePose;
 
 import codechicken.nei.BookmarkPanel;
@@ -62,6 +65,7 @@ public final class LatteCompanionProbe {
 
     public static void start() {
         if (watching) return;
+        LatteBindingProbe.verify();
         muted = audible = 0;
         LatteCursorProbe.begin();
         MinecraftForge.EVENT_BUS.register(OBSERVER);
@@ -227,6 +231,32 @@ public final class LatteCompanionProbe {
                 cursor(null, 0);
                 return true;
             }
+        } else if (frame.equals("inv-mui2-occupied") || frame.equals("inv-mui2-root")) {
+            var screen = ModularScreen.getCurrent();
+            if (screen == null || screen.isOverlay()
+                || !(mc.thePlayer.openContainer instanceof ModularContainer menu)
+                || screen.getContainer() != menu
+                || ((GuiContainer) gui).inventorySlots != menu
+                || !menu.isClient()
+                || menu.isClientOnly()
+                || !LatteHandOffer.supports(mc.thePlayer)
+                || !menu.canInteractWith(mc.thePlayer)
+                || menu.inventorySlots.size() != 37
+                || !ModularScreen.isActive("gtit", LatteModernWindow.ID))
+                throw new AssertionError("No synchronized MUI 2 root inventory");
+            var root = screen.getMainPanel();
+            boolean occupied = frame.equals("inv-mui2-occupied");
+            if (root.isOpening() || root.isClosing() || LatteModernWindow.occupied(menu) != occupied) return false;
+            if (screen.getPanelManager()
+                .getOpenPanels()
+                .size() != 1 || root.getArea().width != 176
+                || root.getArea().height != 116) throw new AssertionError("Expected one compact MUI 2 root");
+            cursor(null, 0);
+            if (!occupied && "stow".equals(LatteCompanion.prompt(false, true)))
+                throw new AssertionError("Stale refusal after the temporary input was returned");
+            if (occupied && (LatteCompanion.shortcut(gui, code) || mc.currentScreen != gui
+                || mc.thePlayer.openContainer != menu
+                || !LatteModernWindow.occupied(menu))) throw new AssertionError("Shortcut interrupted a machine input");
         } else if (frame.startsWith("inv-chest") ? !(gui instanceof GuiChest) : !(gui instanceof GuiInventory))
             throw new AssertionError("Incorrect native screen on " + frame + ": " + gui.getClass());
         var bounds = LatteCompanion.bounds(gui);
@@ -258,6 +288,14 @@ public final class LatteCompanionProbe {
             || !bounds.hit(x, y)
             || bounds.covers(base.getGuiLeft(), base.getGuiTop(), base.getXSize(), base.getYSize()))
             throw new AssertionError("Portrait overlaps a native container on " + frame);
+        for (Object entry : mc.thePlayer.openContainer.inventorySlots) {
+            Slot slot = (Slot) entry;
+            if (bounds.covers(
+                base.getGuiLeft() + slot.xDisplayPosition - 1,
+                base.getGuiTop() + slot.yDisplayPosition - 1,
+                18,
+                18)) throw new AssertionError("Portrait covers external slot " + slot.slotNumber + " on " + frame);
+        }
         if (nei) {
             var target = LayoutManager.instance()
                 .getWidgetUnderMouse(x, y);
@@ -480,6 +518,7 @@ public final class LatteCompanionProbe {
                     throw new AssertionError("Visible slot did not update the live 2x2 grid" + context);
                 if (LatteHandbook.ready(mc.thePlayer))
                     throw new AssertionError("Handbook accepted a nonempty 2x2 grid" + context);
+                if (!act("refuse-book")) throw new AssertionError("No portrait beside the occupied crafting grid");
                 if (LatteCompanion.shortcut(gui, binding) || mc.currentScreen != gui
                     || player != mc.thePlayer.openContainer)
                     throw new AssertionError("Shortcut interrupted a nonempty 2x2 grid" + context);
@@ -493,6 +532,34 @@ public final class LatteCompanionProbe {
         var portrait = LatteCompanion.bounds(gui);
         if (portrait == null) throw new AssertionError("Missing portrait for " + key);
         int x = portrait.centerX(), y = portrait.centerY();
+        if (key.equals("portrait-book") || key.equals("refuse-book") || key.equals("pet")) {
+            cursor(null, 0);
+            var window = mc.thePlayer.openContainer;
+            boolean open = key.equals("portrait-book");
+            boolean pet = key.equals("pet");
+            if (open) {
+                // A move off the rendered head or releasing sneak halfway through must cancel the tap.
+                if (!LatteCompanion.mouse(gui, x, y, 1, true, false)
+                    || !LatteCompanion.mouse(gui, portrait.x() - 1, y, 1, false, false)
+                    || !LatteCompanion.mouse(gui, x, y, 1, true, true)
+                    || !LatteCompanion.mouse(gui, x, y, 1, false, false)
+                    || mc.currentScreen != gui
+                    || mc.thePlayer.openContainer != window)
+                    throw new AssertionError("Cancelled portrait gesture changed the window");
+            }
+            if (!LatteCompanion.mouse(gui, x, y, 1, true, pet) || mc.currentScreen != gui
+                || mc.thePlayer.openContainer != window
+                || !LatteCompanion.mouse(gui, x, y, 1, false, pet))
+                throw new AssertionError("Portrait right click did not wait for release on " + key);
+            if (open ? mc.currentScreen != null || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer
+                : mc.currentScreen != gui || mc.thePlayer.openContainer != window)
+                throw new AssertionError("Unexpected right-click destination on " + key);
+            if (key.equals("refuse-book") && !"stow".equals(LatteCompanion.prompt(false, true)))
+                throw new AssertionError("Missing explanation while a temporary input blocks opening the book");
+            cursor(null, 0);
+            System.out.println("[GTIT-LATTE-TAP] " + key + " window=" + window.windowId + " opened=" + open);
+            return true;
+        }
         boolean mixed = key.startsWith("mixed:");
         if (mixed || key.startsWith("distribute:")) {
             cursor(Items.apple, mixed ? 5 : 4);

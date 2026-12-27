@@ -46,6 +46,11 @@ final class LatteHunger {
         return level;
     }
 
+    /** A full meter still has room for four points. Check before taking anything from the owner. */
+    boolean sated() {
+        return level == FULL && reserve == MAX_RESERVE;
+    }
+
     void write(NBTTagCompound tag) {
         tag.setInteger("Hunger", level);
         tag.setInteger("HungerReserve", reserve);
@@ -113,6 +118,7 @@ final class LatteHunger {
     }
 
     boolean refill(ItemStack serving, long time) {
+        if (sated()) return false;
         int points = nutrition(serving, false);
         if (points <= 0) return false;
         int total = level + reserve + points;

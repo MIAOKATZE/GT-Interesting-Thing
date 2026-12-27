@@ -9,6 +9,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
@@ -25,6 +26,7 @@ final class LatteActivities {
     private final LatteGrowth g;
     LatteChannel.Topic topic = LatteChannel.Topic.NONE;
     private long nextPet;
+    private long nextFullReply;
 
     LatteActivities(LatteSession session) {
         s = session;
@@ -118,7 +120,7 @@ final class LatteActivities {
                     bond.affection = time + 600;
                     nextPet = time + 80;
                     if (bond.charm(LatteCharm.Kind.CLOVER)) s.body.heal(6);
-                    LatteSession.burst(s.body, "heart", 4);
+                    heart();
                     bond.changed();
                     if (atTable) s.send(Cue.SYNC);
                     else s.act(LattePose.PET, 32, Cue.PET);
@@ -201,6 +203,13 @@ final class LatteActivities {
             say(player, meal == null ? "food" : "meal_missing");
             return;
         }
+        if (bond.hunger.sated()) {
+            if (time >= nextFullReply) {
+                nextFullReply = time + 100;
+                s.send(Cue.SATED);
+            }
+            return;
+        }
         if (time < bond.meal) {
             say(player, "full", (bond.meal - time + 19) / 20);
             s.send(Cue.SYNC);
@@ -223,9 +232,28 @@ final class LatteActivities {
         s.body.heal(10);
         if (bond.charm(LatteCharm.Kind.HONEY)) player.getFoodStats()
             .addStats(2, 0);
-        LatteSession.burst(s.body, "heart", 8);
+        heart();
         s.eat(serving, false);
         s.remember(LatteGrowth.MEAL);
+    }
+
+    /** One heart by the ear. A cloud at chest height hides both the snack and her face up close. */
+    private void heart() {
+        LatteActor actor = s.body;
+        if (!(actor.worldObj instanceof WorldServer world)) return;
+        double dx = player.posX - actor.posX;
+        double dz = player.posZ - actor.posZ;
+        double side = .48 / Math.max(.01, Math.hypot(dx, dz));
+        world.func_147487_a(
+            "heart",
+            actor.posX + dz * side,
+            actor.posY + actor.height,
+            actor.posZ - dx * side,
+            1,
+            0,
+            0,
+            0,
+            0);
     }
 
     void open() {

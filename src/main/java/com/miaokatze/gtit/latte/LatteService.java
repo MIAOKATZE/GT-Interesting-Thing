@@ -11,9 +11,12 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
+import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
@@ -87,38 +90,73 @@ public final class LatteService {
             say(p, "unavailable");
             return;
         }
-        if (ledger.find(p.getUniqueID()) != null) {
+        if (ledger.find(p.getUniqueID()) != null || ONLINE.containsKey(p.getUniqueID())) {
             say(p, "already");
             return;
         }
-        Bond b = ledger.adopt(p.getUniqueID());
-        if (b == null) return;
-        if (!p.worldObj.setBlockToAir(x, y, z)) {
-            ledger.rollback(b);
+        World world = p.worldObj;
+        if (!LatteLanding.canOpen(world, x, y, z)) {
+            say(p, "box_space");
             return;
         }
-        b.place(p.dimension, x + 0.5, y, z + 0.5);
-        LatteSession s = attach(p, b, true);
-        // A chat row would occupy the same space as her first greeting on smaller HUDs.
-        if (!b.mounted) say(p, "adopt");
-        s.act(LattePose.HELLO, 48, Cue.WELCOME);
+        int meta = world.getBlockMetadata(x, y, z);
+        Bond b = ledger.adopt(p.getUniqueID());
+        if (b == null) return;
+        LatteSession session = null;
+        boolean attempted = false;
+        boolean committed = false;
+        try {
+            if (world.getBlock(x, y, z) != BlockRegistrar.latteBox) return;
+            // setBlockToAir mutates the chunk before notifying neighbours, which may throw.
+            attempted = true;
+            if (!world.setBlockToAir(x, y, z)) return;
+            b.place(p.dimension, x + .5, y, z + .5);
+            // A neighbour may react to removal, or a mod may cancel EntityJoinWorldEvent.
+            if (p.worldObj != world || !p.isEntityAlive()
+                || world.getBlock(x, y, z) != Blocks.air
+                || !LatteLanding.free(world, b.x, b.y, b.z, b.growth.form(), null)) return;
+            session = new LatteSession(p, b);
+            if (!session.unbox(world, meta) || world.getBlock(x, y, z) != Blocks.air
+                || !p.isEntityAlive()
+                || p.worldObj != world
+                || ONLINE.putIfAbsent(b.owner, session) != null) return;
+            committed = true;
+        } catch (RuntimeException failure) {
+            GTInterestingThing.LOG.error("Cannot open Latte's box for {}", b.owner, failure);
+        } finally {
+            if (!committed) {
+                try {
+                    ledger.rollback(b);
+                    if (session != null) session.close();
+                } finally {
+                    if (attempted) restoreBox(p, world, x, y, z, meta);
+                }
+                say(p, "box_retry");
+            }
+        }
+        if (committed) session.act(LattePose.EMERGE, LattePose.EMERGE_TICKS, Cue.SYNC);
     }
 
-    private static LatteSession attach(EntityPlayerMP p, Bond b, boolean openingBox) {
+    private static void restoreBox(EntityPlayerMP p, World world, int x, int y, int z, int meta) {
+        if (world.getBlock(x, y, z) == Blocks.air) {
+            try {
+                world.setBlock(x, y, z, BlockRegistrar.latteBox, meta, 3);
+            } catch (RuntimeException failure) {
+                GTInterestingThing.LOG.error("Neighbour update failed while restoring a cat box", failure);
+            }
+        }
+        if (world.getBlock(x, y, z) == BlockRegistrar.latteBox) return;
+        // Never overwrite an intervening block. The orientation belongs to the world, not the item.
+        ItemStack returned = new ItemStack(BlockRegistrar.latteBox);
+        if (!p.inventory.addItemStackToInventory(returned)) p.dropPlayerItemWithRandomChoice(returned, false);
+    }
+
+    private static void attach(EntityPlayerMP p, Bond b) {
         LatteSession old = ONLINE.remove(b.owner);
         if (old != null) old.close();
         LatteSession session = new LatteSession(p, b);
         ONLINE.put(b.owner, session);
-        if (openingBox && LatteLanding.free(p.worldObj, b.x, b.y, b.z, b.growth.form(), null)) {
-            session.appear(p.worldObj, b.x, b.y, b.z);
-            if (session.body != null) {
-                session.body.faceEntity(p, 180, 30);
-                session.body.rotationYawHead = session.body.renderYawOffset = session.body.rotationYaw;
-                return session;
-            }
-        }
         session.restore();
-        return session;
     }
 
     static LattePack forSave(Bond bond) {
@@ -156,7 +194,7 @@ public final class LatteService {
             return;
         }
         Bond b = ledger.find(p.getUniqueID());
-        if (b != null) attach(p, b, false);
+        if (b != null) attach(p, b);
     }
 
     @SubscribeEvent

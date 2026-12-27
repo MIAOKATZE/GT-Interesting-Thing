@@ -113,7 +113,8 @@ public final class LatteChannel {
         TICKING,
         ROD,
         BALL,
-        CIRCUIT
+        CIRCUIT,
+        SATED
     }
 
     private static SimpleNetworkWrapper wire;

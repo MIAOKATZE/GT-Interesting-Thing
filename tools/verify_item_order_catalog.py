@@ -32,8 +32,11 @@ def audit():
     assert len(ordered) == len(set(ordered)), "Duplicate domain entry"
     assert set(ordered) | {"StarterGift"} == set(registered), "Unclassified or extra domain entry"
     keys_body = source("gift/GiftIconCatalog.java").split("String[] KEYS =", 1)[1].split(";", 1)[0]
-    keys = re.findall(r'"([a-z]+)"', keys_body)
-    assert len(keys) == len(set(keys)) == 32, "Gift shell inventory changed; review complete order"
+    keys = re.findall(r'"([^"]+)"', keys_body)
+    assert keys == (
+        "starter steam lv mv hv ev iv luv festival mail team energy ae decor mining farming food tools building "
+        "magic space ocean forest winter spring summer autumn birthday lottery achievement admin trade cat_snack"
+    ).split(), "Gift shell inventory changed; review complete order"
     assert "GiftIconCatalog.keys()" in shells and "GiftIconCatalog.keys()" in catalog
     assert '"starter".equals(key)' in shells and "StarterGift.setAndRegister" in shells
     # A new subtype producer requires an explicit expansion review instead of silently passing a meta-0 audit.

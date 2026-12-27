@@ -45,6 +45,7 @@ final class LatteSession {
     private ChunkCoordIntPair forced;
     private boolean triedTicket;
     private long nextOtherHint;
+    private long repeatUseUntil = -1;
     private long hintedMeal;
     final LatteFishing fishing = new LatteFishing();
     final LatteConversation conversation = new LatteConversation();
@@ -269,7 +270,21 @@ final class LatteSession {
         else appear(owner.worldObj, spot.xCoord, spot.yCoord, spot.zCoord);
     }
 
+    boolean unbox(World world, int meta) {
+        // A join listener can move the kitten or change the floor without cancelling the spawn.
+        double x = bond.x, y = bond.y, z = bond.z;
+        return appear(world, x, y, z, meta & 1) && body != null
+            && body.worldObj == world
+            && !missing(body)
+            && body.getDistanceSq(x, y, z) == 0
+            && LatteLanding.free(world, x, y, z, growth.form(), body);
+    }
+
     boolean appear(World world, double x, double y, double z) {
+        return appear(world, x, y, z, -1);
+    }
+
+    private boolean appear(World world, double x, double y, double z, int boxAxis) {
         boolean create = missing(body) || body.worldObj != world;
         boolean distant = !create && world instanceof WorldServer server && needsNewId(server, x, y, z);
         if (create || distant) {
@@ -282,6 +297,12 @@ final class LatteSession {
             if (old != null) body.setHealth(Math.min(body.getMaxHealth(), old.getHealth()));
             if (distant) body.continueFrom(old);
             body.setLocationAndAngles(x, y, z, bond.stay ? bond.seatYaw : owner.rotationYaw + 180, 0);
+            if (boxAxis >= 0) {
+                // The first tracking packet must already contain the closed parcel, even for observers.
+                body.faceEntity(owner, 180, 40);
+                body.emerge(boxAxis);
+                body.rotationYawHead = body.renderYawOffset = body.rotationYaw;
+            }
             pin();
             if (!world.spawnEntityInWorld(body)) {
                 if (distant) {
@@ -414,7 +435,20 @@ final class LatteSession {
             }
             return;
         }
-        if (!actions.playHeld()) request(actions.heldAction());
+        // Held use repeats every four ticks. Do not turn the same press into a gift, a pat or a new screen.
+        long time = now();
+        if ((body != null && body.pose() == LattePose.EMERGE) || time <= repeatUseUntil) {
+            repeatUseUntil = time + 5;
+            return;
+        }
+        if (actions.playHeld()) return;
+        Action action = actions.heldAction();
+        ItemStack hand = player.getHeldItem();
+        long meal = bond.meal;
+        request(action);
+        // The last bite leaves an empty hand. A swap leaves the old armor ready to swap straight back.
+        if (action == Action.FEED && bond.meal != meal || action == Action.EQUIP && player.getHeldItem() != hand)
+            repeatUseUntil = time + 5;
     }
 
     void request(Action action) {
@@ -653,7 +687,7 @@ final class LatteSession {
             defend(attacker);
             trust(attacker, false, now());
         }
-        if (now() >= poseEnd) act(LattePose.HURT, 10, Cue.SYNC);
+        if (body.pose() == LattePose.EMERGE || now() >= poseEnd) act(LattePose.HURT, 10, Cue.SYNC);
         return true;
     }
 
@@ -665,6 +699,7 @@ final class LatteSession {
         long time = now();
         boolean intercept = presence.pending() && resolveInjury(time);
         if (body == null) return;
+        if (body.pose() == LattePose.EMERGE) greet(time);
         if (impactAt >= 0 && time >= impactAt) {
             impactAt = -1;
             if (rescuing(time)) LatteRescue.land(this);
@@ -701,6 +736,28 @@ final class LatteSession {
             } else lastWalked = -1;
         }
         if (time >= poseEnd && body != null) pose(time);
+    }
+
+    private void greet(long time) {
+        // An interruption cannot defer the first greeting until a later login or rescue.
+        if (!together() || threat != null || missing(body)) {
+            poseEnd = time;
+            return;
+        }
+        if (time >= poseEnd) {
+            if (!bond.mounted) say(owner, "adopt");
+            act(LattePose.HELLO, 48, Cue.WELCOME);
+            return;
+        }
+        if (bond.voice == 2) return;
+        // One soft tap from inside, then the clasp, paws on the lip, push-off and landing.
+        switch ((int) (time - poseStart)) {
+            case 2 -> body.playSound("gtit:latte.paw", .24F, .88F);
+            case 6 -> body.playSound("gtit:latte.latch", .34F, 1.03F);
+            case 14 -> body.playSound("gtit:latte.paw", .18F, 1.17F);
+            case LattePose.EMERGE_RELEASE - 2 -> body.playSound("gtit:latte.spring", .28F, 1.16F);
+            case LattePose.EMERGE_LAND -> body.playSound("gtit:latte.settle", .35F, .9F);
+        }
     }
 
     void remember(int event) {
@@ -825,7 +882,7 @@ final class LatteSession {
         } else {
             weapons.cancelAim();
             if (returnToSeat(time)) return;
-            if (atTable(time) || time < poseEnd && distance <= 36
+            if (atTable(time) || time < poseEnd && (distance <= 36 || body.pose() == LattePose.EMERGE)
                 && body.pose()
                     .facingOwner()) {
                 face(body, owner);

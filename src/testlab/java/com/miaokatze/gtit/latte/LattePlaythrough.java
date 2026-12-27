@@ -10,11 +10,14 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.entity.monster.EntityIronGolem;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.play.server.S03PacketTimeUpdate;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
@@ -24,8 +27,11 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 
+import com.cleanroommc.modularui.screen.ModularContainer;
 import com.gtnewhorizons.modularui.common.internal.wrapper.ModularUIContainer;
 import com.miaokatze.gtit.common.api.enums.GTITItemList;
+import com.miaokatze.gtit.gift.GiftService;
+import com.miaokatze.gtit.gift.GiftShellCatalog;
 import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
@@ -55,6 +61,8 @@ public final class LattePlaythrough implements ProbeScenario {
     private static volatile long expectedClock = -1;
     private static volatile long mealWindowUntil;
     private static int boxX, boxY, boxZ;
+    private static int firstInventoryTick;
+    private static final String WELCOME_ID = "gtit.latte_welcome";
 
     public static boolean eating(String name, LatteActor actor, LatteChannel.View view) {
         if (name.startsWith("book-brew")) return actor.pose()
@@ -92,15 +100,108 @@ public final class LattePlaythrough implements ProbeScenario {
         return true;
     }
 
+    private static int giftSlot(EntityPlayer player, String key) {
+        int found = -1;
+        for (int slot = 0; slot < player.inventory.mainInventory.length; slot++) {
+            ItemStack stack = player.inventory.mainInventory[slot];
+            if (stack == null) continue;
+            if ("box".equals(key)) {
+                if (stack.getItem() != GTITItemList.LatteBox.getItem()) continue;
+                if (stack.hasTagCompound() || stack.getItemDamage() != 0) throw new AssertionError("Tagged cat box");
+            } else {
+                if (!key.equals(GiftShellCatalog.key(stack))) continue;
+                String id = "starter".equals(key) ? "starter" : WELCOME_ID;
+                NBTTagCompound tag = stack.getTagCompound();
+                if (tag == null || !id.equals(tag.getString(GiftService.TAG_ID))
+                    || !player.getUniqueID()
+                        .toString()
+                        .equals(tag.getString(GiftService.TAG_OWNER)))
+                    throw new AssertionError("Unexpected first-login carrier " + key);
+                UUID.fromString(tag.getString(GiftService.TAG_TOKEN));
+            }
+            if (found >= 0 || stack.stackSize != 1) throw new AssertionError("Duplicate first-login item " + key);
+            found = slot;
+        }
+        return found;
+    }
+
+    /** Runs on the render thread before the first companion state exists. Wait for the real inventory to repaint. */
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    public static boolean firstGifts() {
+        if (!"first-gifts".equals(frame) || !"client-ui-latte".equals(System.getProperty("miaotest.host.profile")))
+            throw new IllegalStateException("No pending first-login capture");
+        var mc = net.minecraft.client.Minecraft.getMinecraft();
+        if (mc.currentScreen == null) {
+            firstInventoryTick = mc.thePlayer.ticksExisted;
+            com.miaokatze.gtit.client.latte.LatteCompanionProbe.act("kitten");
+            return false;
+        }
+        if (!(mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory)
+            || mc.thePlayer.ticksExisted - firstInventoryTick < 3) return false;
+        int starter = giftSlot(mc.thePlayer, "starter");
+        int box = giftSlot(mc.thePlayer, "box");
+        int bag = giftSlot(mc.thePlayer, "cat_snack");
+        if (starter < 0 || box < 0 || bag < 0) return false;
+        System.out.println("[GTIT-LATTE-GIFTS] starter=" + starter + " box=" + box + " snack=" + bag);
+        return true;
+    }
+
     /** The disposable integrated client uses the visible controls and controller, never the server session. */
     @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public static boolean press(String id) {
         if (frame.isEmpty() || !"client-ui-latte".equals(System.getProperty("miaotest.host.profile")))
             throw new IllegalStateException("No active client capture");
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+        if ("select-box".equals(id)) {
+            if (!"first-gifts".equals(frame)
+                || !(mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory)
+                || mc.thePlayer.inventory.getItemStack() != null) throw new AssertionError("Missing gift inventory");
+            int slot = giftSlot(mc.thePlayer, "box");
+            if (slot < 0) throw new AssertionError("Missing login box");
+            if (slot < 9) mc.thePlayer.inventory.currentItem = slot;
+            else {
+                // Use a real number-key swap if another login mod has already filled the hotbar.
+                var window = mc.thePlayer.inventoryContainer;
+                int source = window.getSlotFromInventory(mc.thePlayer.inventory, slot).slotNumber;
+                mc.playerController
+                    .windowClick(window.windowId, source, mc.thePlayer.inventory.currentItem, 2, mc.thePlayer);
+            }
+            mc.playerController.updateController();
+            return true;
+        }
+        if ("place-box".equals(id)) {
+            if (!"first-gifts".equals(frame) || mc.currentScreen != null
+                || mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer) return false;
+            ItemStack held = mc.thePlayer.getHeldItem();
+            if (held == null || giftSlot(mc.thePlayer, "box") != mc.thePlayer.inventory.currentItem
+                || mc.thePlayer.capabilities.isCreativeMode
+                || !mc.theWorld.isAirBlock(boxX, boxY, boxZ))
+                throw new AssertionError("Expected the selected survival gift over an empty cell");
+            boolean placed = mc.playerController.onPlayerRightClick(
+                mc.thePlayer,
+                mc.theWorld,
+                held,
+                boxX,
+                boxY - 1,
+                boxZ,
+                1,
+                net.minecraft.util.Vec3.createVectorHelper(boxX + .5, boxY, boxZ + .5));
+            if (!placed || held.stackSize != 0) throw new AssertionError("Survival box placement failed");
+            // The controller already posted Forge's destruction event. Clear only the consumed client stack.
+            if (mc.thePlayer.getHeldItem() == held)
+                mc.thePlayer.inventory.setInventorySlotContents(mc.thePlayer.inventory.currentItem, null);
+            mc.thePlayer.swingItem();
+            return true;
+        }
         if (id.startsWith("inv:")) return com.miaokatze.gtit.client.latte.LatteCompanionProbe.act(id.substring(4));
         if ("box".equals(id)) {
             if (mc.theWorld.getBlock(boxX, boxY, boxZ) != BlockRegistrar.latteBox) return false;
+            // Use the actual pick against the smaller carton, including its top face and local hit height.
+            var hit = mc.objectMouseOver;
+            if (hit == null || hit.typeOfHit != net.minecraft.util.MovingObjectPosition.MovingObjectType.BLOCK
+                || hit.blockX != boxX
+                || hit.blockY != boxY
+                || hit.blockZ != boxZ) throw new AssertionError("The placed carton is not under the crosshair: " + hit);
             com.miaokatze.gtit.client.latte.LatteCompanionProbe.start();
             return mc.playerController.onPlayerRightClick(
                 mc.thePlayer,
@@ -109,8 +210,8 @@ public final class LattePlaythrough implements ProbeScenario {
                 boxX,
                 boxY,
                 boxZ,
-                1,
-                net.minecraft.util.Vec3.createVectorHelper(boxX + .5, boxY + 1, boxZ + .5));
+                hit.sideHit,
+                hit.hitVec);
         }
         if (!com.cleanroommc.modularui.screen.ModularScreen.isActive("gtit", LatteHandbook.ID)) return false;
         var panel = com.cleanroommc.modularui.screen.ModularScreen.getCurrent()
@@ -320,6 +421,7 @@ public final class LattePlaythrough implements ProbeScenario {
         int sticks, feathers, fruit, carrots, blank, initialApples, mixedPhase, dragPhase;
         long appleCooldown;
         ModularUIContainer legacy;
+        ModularContainer modern;
         boolean biting, fed, chatLine, quiet, distributed;
         long servedAt, snackAt, brewedAt;
         long previousPulse;
@@ -822,13 +924,55 @@ public final class LattePlaythrough implements ProbeScenario {
             boxX = x;
             boxY = ground;
             boxZ = z + 6;
-            p.playerNetServerHandler.setPlayerLocation(x + .5, ground, z + 8.5, 180, 8);
+            p.playerNetServerHandler.setPlayerLocation(x + .5, ground, z + 8.5, 180, 24);
             p.capabilities.allowFlying = false;
             p.capabilities.isFlying = false;
             p.sendPlayerAbilities();
             p.fallDistance = 0;
-            if (!w.setBlock(x, ground, z + 6, BlockRegistrar.latteBox, 0, 3))
-                throw new IllegalStateException("Missing box");
+            if (!walkable(0, 6, 2) || p.capabilities.isCreativeMode) throw new AssertionError("Unsafe placement");
+            int starter = giftSlot(p, "starter");
+            int box = giftSlot(p, "box");
+            int bag = giftSlot(p, "cat_snack");
+            if (starter < 0 || box < 0 || bag < 0) throw new AssertionError("Missing host login gifts");
+            // Check the canonical integrated player, not a second player's UUID.dat or a synthetic kit.
+            File file = new File(
+                w.getSaveHandler()
+                    .getWorldDirectory(),
+                "level.dat");
+            NBTTagCompound saved;
+            try (var input = new java.io.FileInputStream(file)) {
+                saved = CompressedStreamTools.readCompressed(input)
+                    .getCompoundTag("Data")
+                    .getCompoundTag("Player");
+            } catch (java.io.IOException e) {
+                throw new AssertionError("Cannot read the integrated host's first-login receipt", e);
+            }
+            NBTTagCompound receipts = saved.getCompoundTag("ForgeData")
+                .getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG)
+                .getCompoundTag("gtit_gift_receipts");
+            var inventory = saved.getTagList("Inventory", 10);
+            for (int slot : new int[] { starter, box, bag }) {
+                ItemStack stack = p.inventory.mainInventory[slot];
+                boolean present = false;
+                for (int i = 0; i < inventory.tagCount(); i++) {
+                    var entry = inventory.getCompoundTagAt(i);
+                    if (entry.getByte("Slot") == slot)
+                        present = ItemStack.areItemStacksEqual(stack, ItemStack.loadItemStackFromNBT(entry));
+                }
+                if (!present) throw new AssertionError("Missing saved gift in slot " + slot);
+                if (slot == box) continue;
+                String token = stack.getTagCompound()
+                    .getString(GiftService.TAG_TOKEN);
+                String id = stack.getTagCompound()
+                    .getString(GiftService.TAG_ID);
+                if (!receipts.getBoolean(token + ":issued") || receipts.getBoolean(token + ":opened")
+                    || GiftService.INSTANCE.status(p, id) != GiftService.Status.ISSUED)
+                    throw new AssertionError("Missing issuance for " + id);
+            }
+            c.check(
+                "first-gifts-issued",
+                true,
+                "Integrated host inventory and level.dat agree on one starter, plain box and sealed snack bag");
         }
 
         private void adopt() {
@@ -837,9 +981,9 @@ public final class LattePlaythrough implements ProbeScenario {
             g = s.growth;
             c.check(
                 "adoption-location",
-                s.body != null && s.body.pose() == LattePose.HELLO
+                s.body != null && s.body.pose() == LattePose.EMERGE
                     && s.body.getDistanceSq(boxX + .5, boxY, boxZ + .5) < .01,
-                "New kitten greeted the owner on the actual opened box cell");
+                "Kitten emerged on the actual opened box cell");
             c.check(
                 "adoption",
                 g.form() == Form.KITTEN && g.bond == 50
@@ -1144,24 +1288,36 @@ public final class LattePlaythrough implements ProbeScenario {
                     next();
                 }
                 case 0 -> {
-                    // Let the normal GuiNewChat fade finish. Never erase, reposition or suppress host messages.
-                    if (age >= (HOME ? 235 : 9)) {
+                    if (age >= 12) {
                         arrive();
-                        next();
+                        shoot("first-gifts", "select-box", "inv:leave", "place-box");
                     }
                 }
                 case 1 -> {
-                    if (age >= 12) shoot("box", "box");
+                    // Opening the real inventory can post an achievement. Allow normal chat fade before adoption.
+                    if (age >= (HOME ? 235 : 12)) {
+                        boolean placed = w.getBlock(boxX, boxY, boxZ) == BlockRegistrar.latteBox
+                            && giftSlot(p, "box") == -1
+                            && p.getHeldItem() == null
+                            && giftSlot(p, "starter") >= 0
+                            && giftSlot(p, "cat_snack") >= 0;
+                        c.check(
+                            "first-gifts-placed",
+                            placed,
+                            "Server consumed only the received box at the requested cell");
+                        if (!placed) throw new AssertionError("Server rejected placement or altered another gift");
+                        shoot("box", "box");
+                    }
                 }
                 case 2 -> {
                     if (LatteService.active(p) != null) {
                         adopt();
-                        next();
+                        shoot("emerge");
                     }
                 }
                 case 3 -> {
                     if (welcome == 0) {
-                        if (age < 8) break;
+                        if (s.body.pose() == LattePose.EMERGE) break;
                         if (s.body.pose() != LattePose.HELLO)
                             throw new AssertionError("Greeting ended before reaching the client");
                         welcome++;
@@ -1835,7 +1991,7 @@ public final class LattePlaythrough implements ProbeScenario {
                         if (!s.bond.mounted || !s.bond.stay || p.openContainer != p.inventoryContainer)
                             throw new AssertionError("Expected an active portrait and closed book");
                         s.bond.affection = 0;
-                        s.bond.meal = 0;
+                        LatteHungerProbe.nextMeal(s);
                         sticks = store(new ItemStack(Items.stick, 2));
                         feathers = store(new ItemStack(Items.feather, 2));
                         fruit = store(new ItemStack(Items.apple, 5));
@@ -1866,14 +2022,14 @@ public final class LattePlaythrough implements ProbeScenario {
                     shoot("inv-talk");
                 }
                 case 48 -> {
-                    if (age >= 33) shoot("inv-rest", "inv:right");
+                    if (age >= 33) shoot("inv-rest", "inv:pet");
                 }
                 case 49 -> {
                     if (age < 9) break;
                     c.check(
                         "inv-pet",
                         s.body.pose() == LattePose.PET_SEATED && s.bond.affection > s.now(),
-                        "Right click at close range petted the seated companion");
+                        "Sneak and right click at close range petted the seated companion");
                     shoot("inv-pet", "inv:slot:" + sticks, "inv:left");
                 }
                 case 50 -> {
@@ -1968,7 +2124,7 @@ public final class LattePlaythrough implements ProbeScenario {
                         "The remaining apples were put back in the original slot");
                     balance("returned", 0, 1);
                     // Start another meal in this disposable save, this time by releasing a native slot drag.
-                    s.bond.meal = 0;
+                    LatteHungerProbe.nextMeal(s);
                     s.send(Cue.SYNC);
                     shoot("inv-drag", "inv:drag:" + fruit);
                 }
@@ -1984,7 +2140,7 @@ public final class LattePlaythrough implements ProbeScenario {
                 case 57 -> {
                     if (dragPhase == 0) {
                         if (age < 40) break;
-                        s.bond.meal = 0;
+                        LatteHungerProbe.nextMeal(s);
                         s.send(Cue.SYNC);
                         dragPhase++;
                         capture("inv-edge", "inv:edge-right");
@@ -2016,7 +2172,7 @@ public final class LattePlaythrough implements ProbeScenario {
                     if (dragPhase == 3) {
                         if (age < 38) break;
                         balance("before-split", 0, 3);
-                        s.bond.meal = 0;
+                        LatteHungerProbe.nextMeal(s);
                         s.send(Cue.SYNC);
                         dragPhase++;
                         capture("inv-split", "inv:slot:" + fruit, "inv:split:" + blank);
@@ -2073,7 +2229,7 @@ public final class LattePlaythrough implements ProbeScenario {
                             + s.bond.stay
                             + " affection="
                             + s.bond.affection);
-                    shoot("inv-far", "inv:right");
+                    shoot("inv-far", "inv:pet");
                 }
                 case 59 -> {
                     if (age < 9) break;
@@ -2083,7 +2239,7 @@ public final class LattePlaythrough implements ProbeScenario {
                             s.body.pose() != LattePose.PET_SEATED && s.body.pose() != LattePose.TALK_SEATED
                                 && s.bond.affection == 0
                                 && s.bond.stay,
-                            "A right click beyond reach did not fake a physical pet or start a conversation");
+                            "Sneak and right click beyond reach did not fake a physical pet or start a conversation");
                         nextTalk = -1;
                         capture("inv-distance", "inv:left");
                         break;
@@ -2092,7 +2248,7 @@ public final class LattePlaythrough implements ProbeScenario {
                         "inv-remote",
                         s.body.pose() == LattePose.TALK_SEATED && s.bond.affection == 0 && s.bond.stay,
                         "Left click at a distance elicited a reply without a remote pet");
-                    shoot("inv-remote", "inv:leave");
+                    shoot("inv-remote", "inv:portrait-book", "tab-0", "close");
                 }
                 case 60 -> {
                     if (age < 7) break;
@@ -2107,7 +2263,7 @@ public final class LattePlaythrough implements ProbeScenario {
                 }
                 case 61 -> {
                     p.playerNetServerHandler.setPlayerLocation(x + .5, ground, z + 8.5, 180, 8);
-                    s.bond.meal = 0;
+                    LatteHungerProbe.nextMeal(s);
                     s.send(Cue.SYNC);
                     if (HOME && legacy == null) {
                         if (p.inventory.getStackInSlot(blank) != null || p.inventory.getItemStack() != null)
@@ -2212,9 +2368,18 @@ public final class LattePlaythrough implements ProbeScenario {
                     if (p.openContainer != legacy || p.inventory.getItemStack() != null
                         || !returned(blank, Items.apple, 3)
                         || !returned(sticks, Items.stick, 2)) throw new AssertionError("Legacy cursor did not settle");
-                    shoot("inv-machine-returned", "inv:leave");
+                    shoot("inv-machine-returned", "inv:portrait-book", "tab-0");
                 }
                 case 105 -> {
+                    if (age < 12) break;
+                    c.check(
+                        "legacy-portrait-book",
+                        p.openContainer instanceof LatteContainer && p.inventory.getItemStack() == null,
+                        "The MUI 1 root closed before the handbook opened and stayed open");
+                    capture("book-from-legacy", "close");
+                    step = 145;
+                }
+                case 145 -> {
                     if (age < 10 || s.poseRemaining() > 0) break;
                     if (p.openContainer != p.inventoryContainer || !returned(blank, Items.apple, 3)
                         || count(Items.apple) != initialApples - 1
@@ -2225,6 +2390,43 @@ public final class LattePlaythrough implements ProbeScenario {
                         "legacy-closed",
                         true,
                         "Real window closed with only one of the four added apples consumed");
+                    modern = LatteModernWindow.open(p);
+                    next();
+                }
+                case 146 -> {
+                    if (age < 15) break;
+                    LatteModernWindow.check(p, modern, true);
+                    shoot("inv-mui2-occupied", "inv:refuse-book");
+                }
+                case 147 -> {
+                    if (age < 10) break;
+                    LatteModernWindow.clear(p, modern);
+                    next();
+                }
+                case 148 -> {
+                    if (age < 10) break;
+                    LatteModernWindow.check(p, modern, false);
+                    shoot("inv-mui2-root", "inv:portrait-book", "tab-0");
+                }
+                case 149 -> {
+                    if (age < 12) break;
+                    c.check(
+                        "modern-portrait-book",
+                        p.openContainer instanceof LatteContainer && p.inventory.getItemStack() == null
+                            && !modern.getSyncManager()
+                                .isOpen(),
+                        "The MUI 2 sync manager closed and no late close packet dismissed the handbook");
+                    shoot("book-from-modern", "close");
+                }
+                case 150 -> {
+                    if (age < 10) break;
+                    c.check(
+                        "modern-closed",
+                        LatteHandbook.ready(p) && returned(blank, Items.apple, 3)
+                            && returned(fruit, Items.apple, 1)
+                            && returned(sticks, Items.stick, 2)
+                            && count(Items.apple) == initialApples - 1,
+                        "Both machine windows left the player's items intact");
                     // Remove precisely the three remaining fixture apples before the original chest assertions.
                     p.inventory.setInventorySlotContents(blank, null);
                     p.inventoryContainer.detectAndSendChanges();
@@ -2264,7 +2466,8 @@ public final class LattePlaythrough implements ProbeScenario {
                             p.inventory.setInventorySlotContents(fruit, c.mark(new ItemStack(Items.bread, 2)));
                         else throw new AssertionError("Missing empty slot for a separate gear-page snack");
                         p.openContainer.detectAndSendChanges();
-                        s.bond.meal = s.bond.affection = 0;
+                        LatteHungerProbe.nextMeal(s);
+                        s.bond.affection = 0;
                         s.send(Cue.SYNC);
                         capture("book-shortcut", "tab-4", "mount", "tab-5");
                         step = 84;
@@ -2585,7 +2788,7 @@ public final class LattePlaythrough implements ProbeScenario {
                 }
                 case 91 -> {
                     if (age < 45 || s.poseRemaining() > 0) break;
-                    s.bond.meal = 0;
+                    LatteHungerProbe.nextMeal(s);
                     s.send(Cue.SYNC);
                     shoot("book-share-ready-click", "offer:latte-gear-talk");
                 }

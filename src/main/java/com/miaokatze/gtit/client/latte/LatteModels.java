@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
@@ -42,7 +43,7 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 final class LatteModels {
 
     static final float BOOK_YAW = 3F;
-    private static final ResourceLocation ATLAS = new ResourceLocation("gtit", "textures/latte/materials.png");
+    private static final ResourceLocation ATLAS = new ResourceLocation("gtit", "textures/blocks/latte/materials.png");
     private static final ModelCache<Integer, LatteRig> RIGS = new ModelCache<>(LatteRig.NAMES.length, unused -> {});
     private static final boolean[] FAILED = new boolean[LatteRig.NAMES.length];
     private static final Map<Integer, Slot> ACTORS = new HashMap<>();
@@ -55,6 +56,7 @@ final class LatteModels {
 
     static void install() {
         RenderingRegistry.registerEntityRenderingHandler(LatteActor.class, new ActorRenderer());
+        RenderingRegistry.registerBlockHandler(new LatteCarton());
     }
 
     static void prune() {
@@ -78,6 +80,15 @@ final class LatteModels {
         java.util.Arrays.fill(FAILED, false);
         if (renderer != null) renderer.close();
         renderer = null;
+    }
+
+    static void reloadCarton() {
+        try {
+            LatteCarton.bake(RIGS.getOrLoad(0, LatteModels::load));
+        } catch (IOException | RuntimeException failure) {
+            LatteCarton.bake(null);
+            GTInterestingThing.LOG.warn("No kitten model for placed cat boxes, using the block faces", failure);
+        }
     }
 
     private static LatteRig load(Integer id) throws IOException {
@@ -111,6 +122,8 @@ final class LatteModels {
 
     static boolean portrait(Slot slot, int style, LattePose pose, boolean interested, float yaw, float pitch,
         float partial, float rotation, int x, int y, int width, int height) {
+        // The unfolding cardboard belongs only to the world. An early handbook open shows her standing.
+        if (pose == LattePose.EMERGE) pose = LattePose.IDLE;
         if (x < 0 || y < 0
             || width < 2
             || height < 2
@@ -473,11 +486,13 @@ final class LatteModels {
             Slot slot = ACTORS.computeIfAbsent(actor.getEntityId(), k -> new Slot());
             boolean owned = LatteClient.view() != null && LatteClient.view().actor == actor.getEntityId();
             int rigId = form == LatteActor.TABBY ? LatteRig.TABBY_RIG : form;
+            boolean opening = actor.pose() == LattePose.EMERGE;
+            float align = opening ? MathHelper.wrapAngleTo180_float(actor.boxYaw() - yaw) : 0;
             if (!slot.prepare(
                 rigId,
                 actor.pose(),
                 actor.outfit(),
-                0,
+                align,
                 actor.rotationPitch * .4F,
                 partial,
                 owned ? LatteClient.elapsed(actor.pose()) : 0,
@@ -489,6 +504,14 @@ final class LatteModels {
             GL11.glPushMatrix();
             try {
                 GL11.glTranslated(x, y, z);
+                if (opening) {
+                    // The box stays on the block grid as she peeks out. Only swivel after the walls fold.
+                    float age = slot.instance.pose()
+                        .elapsedTicks();
+                    float blend = (float) LatteScroll.smooth(
+                        (age - LattePose.EMERGE_RELEASE) / (LattePose.EMERGE_TICKS - LattePose.EMERGE_RELEASE - 1));
+                    yaw += (1 - blend) * align;
+                }
                 GL11.glRotatef(-yaw, 0, 1, 0);
                 GL11.glScalef(scale, scale, scale);
                 slot.draw(actor.hurtTime > 0 ? .83F : 1F, slot.eating ? actor.serving() : null);

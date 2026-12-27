@@ -152,15 +152,18 @@ class LatteSupplyTests(unittest.TestCase):
 
     @unittest.skipUnless(TEXTURES.is_dir(), "private Latte assets absent in public checkout")
     def test_private_icons_are_distinct_rgba_sprites(self):
-        # The cat box uses block faces in inventory. The Cat Totem appears only on activation.
+        # The inventory parcel and the placed block have separate art. The Cat Totem appears only on activation.
         paths = [f"items/latte/latte_{kind}.png" for kind in ITEMS]
         paths.extend(("blocks/latte/box.png", "blocks/latte/lid.png", "latte/ward.png"))
-        self.assertEqual(36, len(paths))
+        parcels = ("items/latte/latte_box.png", "items/latte/cat_snack_gift.png")
+        paths.extend(parcels)
+        self.assertEqual(38, len(paths))
         seen = {}
         for path in paths:
             with self.subTest(path=path):
                 sprite = (TEXTURES / path).read_bytes()
                 self.assertTrue(sprite.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"))
-                self.assertEqual((16, 16, 8, 6), struct.unpack_from(">IIBB", sprite, 16))
+                edge = 24 if path in parcels else 16
+                self.assertEqual((edge, edge, 8, 6), struct.unpack_from(">IIBB", sprite, 16))
                 self.assertIsNone(seen.get(sprite), f"{path} duplicates {seen.get(sprite)}")
                 seen[sprite] = path

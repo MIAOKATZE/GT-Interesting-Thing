@@ -12,6 +12,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import com.google.gson.JsonObject;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 
@@ -21,12 +24,15 @@ public final class GiftRegistry {
     public static final GiftRegistry INSTANCE = new GiftRegistry();
     public static final int MAX_DEFINITIONS = 128;
     public static final int MAX_DEFINITION_BYTES = 128 * 1024;
+    private static final Logger LOG = LogManager.getLogger("gtit");
 
     public static final class Snapshot {
 
         public long revision;
         public boolean defaultsEnabled = true;
         public boolean defaultsInitialized;
+        /** Separate from the recommended tier update so a later deletion stays deleted. */
+        public boolean welcomeInitialized;
         public String updatePrompt = "";
         public List<GiftDefinition> definitions = new ArrayList<>();
         public int defaultVersion;
@@ -101,10 +107,11 @@ public final class GiftRegistry {
                     evaluateDefaultUpgrade(loaded, GiftDefaults.create(), GiftDefaults.VERSION);
                     changed = true;
                 }
-        // Add only the new carrier identity. Rewards, edits, deletions and default-update decisions survive.
+        changed |= installWelcome(loaded);
+        // Migrate presentation independently of optional content upgrades.
         for (GiftDefinition gift : loaded.definitions) {
-            if (gift.shellKey == null) {
-                gift.shellKey = GiftShellCatalog.effectiveKey(gift);
+            if (GiftDefaults.renameLegacyTier(gift) || gift.shellKey == null) {
+                if (gift.shellKey == null) gift.shellKey = GiftShellCatalog.effectiveKey(gift);
                 gift.revision = loaded.revision + 1;
                 changed = true;
             }
@@ -140,6 +147,13 @@ public final class GiftRegistry {
             && (!gift.builtIn || (state.defaultsEnabled && DefaultContentConfig.loadDefaultGifts()));
     }
 
+    /** Retry the reserved pair only while its built-in login binding is live. Avoid copying a draft every retry. */
+    synchronized boolean welcomeEnabled() {
+        requireReady();
+        GiftDefinition live = find(state, GiftDefaults.WELCOME_ID);
+        return isEnabled(live) && GiftDefaults.isWelcomeLogin(live);
+    }
+
     public synchronized GiftDefinition save(GiftDefinition definition, long expectedRevision) {
         requireReady();
         if (definition == null) throw new IllegalArgumentException("Missing gift definition");
@@ -172,6 +186,7 @@ public final class GiftRegistry {
         checkRevision(old.revision, expectedRevision);
         Snapshot updated = copy(state);
         updated.definitions.removeIf(g -> g.id.equals(id));
+        if (state.definitions.size() == MAX_DEFINITIONS) installWelcome(updated);
         persist(updated);
     }
 
@@ -202,6 +217,7 @@ public final class GiftRegistry {
             && updated.evaluatedDefaultVersion != GiftDefaults.VERSION) {
                 evaluateDefaultUpgrade(updated, GiftDefaults.create(), GiftDefaults.VERSION);
             }
+        installWelcome(updated);
         refreshPrompt(updated);
         persist(updated);
     }
@@ -216,6 +232,7 @@ public final class GiftRegistry {
                     throw new IllegalStateException("Default gifts are disabled");
                 }
                 replaceDefaults(updated);
+                installWelcome(updated);
                 updated.defaultsInitialized = true;
                 updated.defaultVersion = GiftDefaults.VERSION;
                 updated.evaluatedDefaultVersion = GiftDefaults.VERSION;
@@ -268,8 +285,34 @@ public final class GiftRegistry {
             .acceptStarterDefinition(starter.rewards, starter.randomRewards, starter.randomCount);
     }
 
+    /** Add one independent login grant without resetting edits, tier decisions or a deliberately empty library. */
+    private static boolean installWelcome(Snapshot data) {
+        if (data.welcomeInitialized) return false;
+        GiftDefinition existing = find(data, GiftDefaults.WELCOME_ID);
+        if (existing != null) {
+            if (!existing.builtIn) {
+                LOG.warn("Retained custom gift {}. The Latte welcome grant was not installed.", existing.id);
+            }
+        } else {
+            if (!data.defaultsEnabled || !DefaultContentConfig.loadDefaultGifts()) return false;
+            if (data.definitions.size() == MAX_DEFINITIONS) {
+                LOG.warn("Gift registry full. Free one entry to install {}.", GiftDefaults.WELCOME_ID);
+                return false;
+            }
+            if (!data.definitions.isEmpty()) {
+                GiftDefinition welcome = GiftDefaults.welcome();
+                welcome.revision = data.revision + 1;
+                data.definitions.add(welcome);
+            }
+        }
+        data.welcomeInitialized = true;
+        return true;
+    }
+
     private static void replaceDefaults(Snapshot data) {
         List<GiftDefinition> defaults = GiftDefaults.create();
+        // Only the eight tiers require capacity. All callers run installWelcome after replacing them.
+        defaults.removeIf(GiftDefaults::isWelcomeLogin);
         long customCount = data.definitions.stream()
             .filter(g -> !g.builtIn)
             .count();
@@ -282,12 +325,14 @@ public final class GiftRegistry {
         }
         data.definitions.removeIf(g -> g.builtIn);
         data.definitions.addAll(defaults);
+        data.welcomeInitialized = false;
     }
 
     /** Incoming policy is evaluated only once per authored version, never from a user's edited policy. */
     static void evaluateDefaultUpgrade(Snapshot data, List<GiftDefinition> authoredDefaults, int version) {
         if (data.evaluatedDefaultVersion == version) return;
         long additions = authoredDefaults.stream()
+            .filter(g -> !GiftDefaults.isWelcomeLogin(g))
             .filter(g -> g.updatePolicy == GiftDefinition.UpdatePolicy.FORCED && find(data, g.id) == null)
             .count();
         if (data.definitions.size() + additions > MAX_DEFINITIONS) {
@@ -295,6 +340,7 @@ public final class GiftRegistry {
         }
         data.pendingDefaultIds.clear();
         for (GiftDefinition authored : authoredDefaults) {
+            if (GiftDefaults.isWelcomeLogin(authored)) continue;
             GiftDefinition current = find(data, authored.id);
             if (sameContent(current, authored)) continue;
             if (authored.updatePolicy == GiftDefinition.UpdatePolicy.FORCED) {
@@ -341,7 +387,7 @@ public final class GiftRegistry {
                 gift.validate();
                 if (gift.revision < 1 || gift.revision > data.revision
                     || !ids.add(gift.id)
-                    || gift.builtIn != GiftDefaults.isBuiltIn(gift.id)) {
+                    || (!GiftDefaults.WELCOME_ID.equals(gift.id) && gift.builtIn != GiftDefaults.isBuiltIn(gift.id))) {
                     throw new IOException("Invalid gift identity");
                 }
             }

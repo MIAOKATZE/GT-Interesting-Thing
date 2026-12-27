@@ -4,6 +4,8 @@
 package com.miaokatze.gtit.latte;
 
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.item.EntityItem;
@@ -26,6 +28,8 @@ import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.Teleporter;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 
 import com.cleanroommc.modularui.api.RecipeViewerSettings;
@@ -49,6 +53,7 @@ import com.miaokatze.gtit.testlab.TestLabDimension;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 import io.netty.channel.embedded.EmbeddedChannel;
 
@@ -99,14 +104,18 @@ public final class LatteNativeScenario implements ProbeScenario {
             private int tick;
             private int newPlayerTicks = 60;
             private LatteSession s;
+            private LatteActor newborn;
+            private long unboxedAt, lastGreetingTick;
             private LatteWeaponProbe.Carbine carbine;
             private long nextOrder;
             private boolean served;
             private long hurtAt;
             private LattePresenceProbe presence;
             private LatteActor arriving;
+            private LatteActor[] rejected;
             private int arrivalAge;
             private long placedAt, lastSeatTick;
+            private long heldAt = -1;
 
             @Override
             public boolean tick() {
@@ -129,12 +138,84 @@ public final class LatteNativeScenario implements ProbeScenario {
                     long time = s.now();
                     if (time == lastSeatTick) return false;
                     lastSeatTick = time;
+                    if (heldAt >= 0) {
+                        s.tick();
+                        return heldUse(c, s, time - heldAt);
+                    }
+                    if (rejected != null) {
+                        // Vanilla removes actors retired after a successful join on the next world tick.
+                        boolean gone = true;
+                        for (LatteActor actor : rejected) {
+                            gone &= actor != null && actor.isDead
+                                && actor.session == null
+                                && w.getEntityByID(actor.getEntityId()) == null
+                                && !w.loadedEntityList.contains(actor);
+                        }
+                        c.check("greeting-join-cleanup", gone, "Neither rolled-back kitten remained in the world");
+                        // Finish the rescue session, then exercise real world interactions without an open menu.
+                        p.setPosition(c.x(8) + .5, c.y(2), c.z(10) + .5);
+                        LatteService.connect(p);
+                        s = LatteService.active(p);
+                        s.actions.run(Action.RECALL);
+                        heldAt = time;
+                        return heldUse(c, s, 0);
+                    }
                     s.tick();
                     // Teleport clears velocity. The first living update applies gravity, the next tests the floor.
                     int elapsed = arriving.ticksExisted - arrivalAge;
                     if (time - placedAt < 8 && s.body == arriving && (elapsed < 2 || !arriving.onGround)) return false;
-                    checkSessionEnds(c, s, arriving, elapsed);
-                    return true;
+                    rejected = checkSessionEnds(c, s, arriving, elapsed);
+                    return false;
+                }
+                if (tick == 1) {
+                    // The disconnected owner is outside the server player list. Advance her real session once
+                    // per overworld tick while the actor receives its normal world updates.
+                    long time = s.now();
+                    if (time == lastGreetingTick) return false;
+                    if (time != lastGreetingTick + 1) throw new AssertionError("Missed a first-meeting tick");
+                    lastGreetingTick = time;
+                    s.tick();
+                    long elapsed = time - unboxedAt;
+                    if (elapsed == 3) {
+                        p.setPosition(c.x(14) + .5, c.y(2), c.z(8) + .5);
+                    } else if (elapsed == 21) {
+                        c.check(
+                            "emerge-still",
+                            newborn.getNavigator()
+                                .noPath(),
+                            "No path behind a retreating owner");
+                        p.setPosition(c.x(8) + .5, c.y(2), c.z(10) + .5);
+                    }
+                    if (elapsed == LattePose.EMERGE_TICKS - 4 || elapsed == LattePose.EMERGE_TICKS) {
+                        p.setSneaking(true);
+                        try {
+                            newborn.interact(p);
+                        } finally {
+                            p.setSneaking(false);
+                        }
+                    }
+                    boolean same = LatteService.active(p) == s && s.body == newborn
+                        && s.ticketed()
+                        && w.getEntityByID(newborn.getEntityId()) == newborn
+                        && newborn.getDistanceSq(c.x(7) + .5, c.y(2), c.z(8) + .5) < .01;
+                    if (elapsed < LattePose.EMERGE_TICKS) {
+                        if (!same || newborn.pose() != LattePose.EMERGE
+                            || s.poseRemaining() != LattePose.EMERGE_TICKS - elapsed)
+                            throw new AssertionError(
+                                "Interrupted emergence at tick " + elapsed + ": " + newborn.pose());
+                        return false;
+                    }
+                    c.check(
+                        "greeting-on-box",
+                        same && elapsed == LattePose.EMERGE_TICKS
+                            && newborn.pose() == LattePose.HELLO
+                            && s.poseRemaining() == 48,
+                        "The original kitten greeted her owner on the consumed box at tick " + elapsed);
+                    c.check(
+                        "emerge-held-use",
+                        p.openContainer == p.inventoryContainer && newborn.pose() == LattePose.HELLO,
+                        "Repeating the opening press did not interrupt the emergence or greet twice");
+                    newborn = null;
                 }
                 if (tick == 11 && s.now() == hurtAt) return false;
                 if (carbine != null) {
@@ -166,21 +247,27 @@ public final class LatteNativeScenario implements ProbeScenario {
                             "automation-refused",
                             w.getBlock(c.x(7), c.y(2), c.z(8)) == BlockRegistrar.latteBox,
                             "Fake players cannot bind cats");
-                        for (int x : new int[] { 7, 9 }) {
-                            BlockRegistrar.latteBox.onBlockActivated(w, c.x(x), c.y(2), c.z(8), p, 1, .5F, .5F, .5F);
-                        }
+                        BlockRegistrar.latteBox.onBlockActivated(w, c.x(7), c.y(2), c.z(8), p, 1, .5F, .5F, .5F);
                         s = LatteService.active(p);
                         if (s == null || s.body == null)
                             throw new IllegalStateException("Missing bound body after activation");
+                        newborn = s.body;
+                        unboxedAt = lastGreetingTick = s.now();
                         c.check(
-                            "greeting-on-box",
-                            s.body.pose() == LattePose.HELLO
-                                && s.body.getDistanceSq(c.x(7) + .5, c.y(2), c.z(8) + .5) < .01,
-                            "Greeting on the consumed box at two blocks from the owner");
+                            "emerge-on-box",
+                            newborn.pose() == LattePose.EMERGE && s.poseRemaining() == LattePose.EMERGE_TICKS
+                                && newborn.getDistanceSq(c.x(7) + .5, c.y(2), c.z(8) + .5) < .01
+                                && w.getEntityByID(newborn.getEntityId()) == newborn
+                                && data.find(id) == s.bond,
+                            "The first tracked pose is the parcel rising in place");
+                        BlockRegistrar.latteBox.onBlockActivated(w, c.x(9), c.y(2), c.z(8), p, 1, .5F, .5F, .5F);
                         c.check(
                             "one-box-only",
                             w.isAirBlock(c.x(7), c.y(2), c.z(8))
                                 && w.getBlock(c.x(9), c.y(2), c.z(8)) == BlockRegistrar.latteBox
+                                && LatteService.active(p) == s
+                                && s.body == newborn
+                                && data.find(id) == s.bond
                                 && data.adopt(id) == null,
                             "Second box remains in the world");
                         c.check(
@@ -383,6 +470,50 @@ public final class LatteNativeScenario implements ProbeScenario {
         };
     }
 
+    /** Vanilla repeats a held right click every four ticks. Six quiet ticks represent a fresh press. */
+    private static boolean heldUse(ProbeContext c, LatteSession s, long elapsed) {
+        EntityPlayerMP p = s.owner;
+        if (elapsed == 0) {
+            p.setSneaking(false);
+            p.inventory.currentItem = 0;
+            LatteHungerProbe.nextMeal(s);
+            p.inventory.setInventorySlotContents(0, c.mark(new ItemStack(Items.apple)));
+            s.body.interact(p);
+            if (p.getHeldItem() != null || !s.body.pose()
+                .eating() || s.bond.meal <= s.now()) throw new AssertionError("The last apple was not eaten");
+        } else if (elapsed == 4 || elapsed == 8) {
+            s.body.interact(p);
+            if (p.openContainer != p.inventoryContainer || !s.body.pose()
+                .eating()) throw new AssertionError("The empty hand reopened the book at +" + elapsed);
+            if (elapsed == 8) c.check(
+                "held-use-last-bite",
+                p.getHeldItem() == null && s.bond.meal == s.now() + 1200 - elapsed,
+                "Two empty-hand repeats left the eating animation and the original meal deadline intact");
+        } else if (elapsed == 14 || elapsed == 18 || elapsed == 22 || elapsed == 28) {
+            if (elapsed == 14) {
+                s.bond.pack.set(LattePack.CHEST, c.mark(new ItemStack(Items.iron_chestplate)));
+                p.inventory.setInventorySlotContents(0, c.mark(new ItemStack(Items.diamond_chestplate)));
+            }
+            s.body.interact(p);
+            boolean fresh = elapsed == 28;
+            ItemStack worn = s.bond.pack.getStackInSlot(LattePack.CHEST);
+            if (worn == null || p.getHeldItem() == null
+                || worn.getItem() != (fresh ? Items.iron_chestplate : Items.diamond_chestplate)
+                || p.getHeldItem()
+                    .getItem() != (fresh ? Items.diamond_chestplate : Items.iron_chestplate))
+                throw new AssertionError("Unexpected armor swap at +" + elapsed);
+            if (fresh) {
+                c.check(
+                    "held-use-armor",
+                    p.openContainer == p.inventoryContainer && worn.stackSize == 1 && p.getHeldItem().stackSize == 1,
+                    "Held repeats did not swap armor back, and a later press exchanged both pieces once");
+                return true;
+            }
+        }
+        if (elapsed > 28) throw new AssertionError("Skipped a held-use tick");
+        return false;
+    }
+
     private static void checkMemories(ProbeContext c, LatteSession s, ItemStack bell) {
         EntityPlayerMP p = s.owner;
         LatteGrowth g = s.growth;
@@ -418,6 +549,7 @@ public final class LatteNativeScenario implements ProbeScenario {
                 && g.experience == 0,
             "Even a second accepted pet is only one kind of experience");
         p.inventory.setInventorySlotContents(0, c.mark(new ItemStack(Items.cooked_chicken, 4)));
+        LatteHungerProbe.nextMeal(s);
         s.actions.run(Action.FEED);
         s.actions.run(Action.FEED);
         c.check(
@@ -438,7 +570,7 @@ public final class LatteNativeScenario implements ProbeScenario {
         for (int i = 0; i < 3600; i++) g.accompany(false);
         for (int i = 0; i < 2; i++) {
             LatteCoffeeProbe.clearTable(s);
-            s.bond.meal = 0;
+            LatteHungerProbe.nextMeal(s);
             s.actions.run(Action.FEED);
         }
         c.check(
@@ -460,7 +592,7 @@ public final class LatteNativeScenario implements ProbeScenario {
                 && g.lastMemory == (LatteGrowth.JOURNEY | LatteGrowth.MEAL),
             "An outing complements the meal exactly once");
         s.bond.affection = 0;
-        s.bond.meal = 0;
+        LatteHungerProbe.nextMeal(s);
         s.actions.run(Action.PET);
         s.actions.run(Action.FEED);
         c.check(
@@ -981,7 +1113,7 @@ public final class LatteNativeScenario implements ProbeScenario {
                     + a.pose());
     }
 
-    private static void checkSessionEnds(ProbeContext c, LatteSession s, LatteActor arriving, int elapsed) {
+    private static LatteActor[] checkSessionEnds(ProbeContext c, LatteSession s, LatteActor arriving, int elapsed) {
         EntityPlayerMP p = s.owner;
         WorldServer world = c.world();
         boolean grounded = elapsed >= 2 && s.body == arriving
@@ -1046,9 +1178,10 @@ public final class LatteNativeScenario implements ProbeScenario {
                 !world.blockExists(px, 64, pz) && !s.bond.stay && s.ticketed() && s.body.getDistanceSqToEntity(p) < 12,
                 "Unknown saved coordinates did not cause new terrain generation");
         } else c.metric("seatRegionAlreadyExists", 1);
-        unsafeOpening(c, s);
+        LatteActor[] rejected = unsafeOpening(c, s);
         LatteRescueProbe.seat(c, s);
         fullDisconnect(c, s, Exit.SPLIT_RESCUE);
+        return rejected;
     }
 
     private enum Exit {
@@ -1131,7 +1264,7 @@ public final class LatteNativeScenario implements ProbeScenario {
             if (occupied) pack.set(origin, c.mark(new ItemStack(Items.stick)));
             if (split) book.slotClick(slot(panel, LattePack.SLOTS, origin + 1), 1, 0, p);
             if (feed) {
-                s.bond.meal = 0;
+                LatteHungerProbe.nextMeal(s);
                 var offer = LatteHandOffer.capture(p);
                 if (offer == null) throw new AssertionError("No cursor snapshot in the opened handbook");
                 LatteHandOffer.Result result = offer.serve(s);
@@ -1460,7 +1593,62 @@ public final class LatteNativeScenario implements ProbeScenario {
         }
     }
 
-    private static void unsafeOpening(ProbeContext c, LatteSession first) {
+    /** Forge dispatches through a generated listener, so both the class and handler must be public. */
+    public static final class OpeningHook {
+
+        private final EntityPlayerMP owner;
+        private final boolean cancel;
+        private final Consumer<LatteActor> onJoin;
+        private EntityJoinWorldEvent joined;
+        private LatteActor actor;
+        private LatteSession attempt;
+        private int joins;
+        private boolean prepared;
+
+        OpeningHook(EntityPlayerMP owner, boolean cancel, Consumer<LatteActor> onJoin) {
+            this.owner = owner;
+            this.cancel = cancel;
+            this.onJoin = onJoin;
+        }
+
+        void run(Runnable open) {
+            MinecraftForge.EVENT_BUS.register(this);
+            try {
+                open.run();
+            } finally {
+                MinecraftForge.EVENT_BUS.unregister(this);
+            }
+        }
+
+        boolean released() {
+            return joins == 1 && prepared
+                && joined.isCanceled() == cancel
+                && attempt.body == null
+                && !attempt.ticketed()
+                && actor.isDead
+                && actor.session == null;
+        }
+
+        @SubscribeEvent
+        public void join(EntityJoinWorldEvent event) {
+            if (event.world != owner.worldObj || !(event.entity instanceof LatteActor kitten)
+                || kitten.session == null
+                || kitten.session.owner != owner) return;
+            joins++;
+            joined = event;
+            actor = kitten;
+            attempt = kitten.session;
+            Bond b = attempt.bond;
+            prepared = attempt.body == actor && actor.pose() == LattePose.EMERGE
+                && attempt.ticketed()
+                && actor.getDistanceSq(b.x, b.y, b.z) < .01
+                && LatteService.active(owner) == null;
+            if (cancel) event.setCanceled(true);
+            if (onJoin != null) onJoin.accept(kitten);
+        }
+    }
+
+    private static LatteActor[] unsafeOpening(ProbeContext c, LatteSession first) {
         WorldServer w = c.world();
         UUID id = UUID.nameUUIDFromBytes(("unsafe-box/" + c.runId()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         LatteLedger data = LatteLedger.get(w);
@@ -1469,20 +1657,107 @@ public final class LatteNativeScenario implements ProbeScenario {
         EmbeddedChannel link = new EmbeddedChannel(new SilentProbeConnection(owner).netManager);
         try {
             owner.dimension = w.provider.dimensionId;
+            owner.capabilities.allowEdit = true;
             owner.setPosition(c.x(14) + .5, c.y(2), c.z(13) + .5);
-            if (!w.isAirBlock(c.x(14), c.y(2), c.z(11)) || !c.setBlock(14, 3, 11, BlockRegistrar.latteBox, 0))
+            int x = c.x(14), y = c.y(3), z = c.z(11);
+            if (!w.isAirBlock(x, y - 1, z) || !w.isAirBlock(x, y + 1, z)
+                || !c.setBlock(14, 3, 11, BlockRegistrar.latteBox, 3))
                 throw new AssertionError("Missing an unsupported test box");
-            LatteService.adopt(owner, c.x(14), c.y(3), c.z(11));
-            LatteSession opened = LatteService.active(owner);
+            int drops = dropsNear(owner);
+            var leases = w.getPersistentChunks();
+            LatteActor original = first.body;
+            BooleanSupplier intact = () -> w.getBlock(x, y, z) == BlockRegistrar.latteBox
+                && w.getBlockMetadata(x, y, z) == 3
+                && data.find(id) == null
+                && LatteService.active(owner) == null
+                && !owner.inventory.hasItem(Item.getItemFromBlock(BlockRegistrar.latteBox))
+                && dropsNear(owner) == drops
+                && leases.equals(w.getPersistentChunks())
+                && LatteService.active(first.owner) == first
+                && first.body == original
+                && first.ticketed();
+            Runnable open = () -> BlockRegistrar.latteBox.onBlockActivated(w, x, y, z, owner, 1, .5F, .5F, .5F);
+            open.run();
             c.check(
                 "greeting-unsafe-box",
-                opened != null && opened.body != null
-                    && opened.body.pose() == LattePose.HELLO
+                intact.getAsBoolean(),
+                "A suspended parcel stayed in place without binding an owner or spawning beside them");
+            if (!c.setBlock(14, 2, 11, Blocks.stone, 0) || !c.setBlock(14, 4, 11, Blocks.stone, 0))
+                throw new AssertionError("Missing floor or ceiling for the parcel");
+            open.run();
+            c.check(
+                "greeting-obstructed-box",
+                intact.getAsBoolean(),
+                "A solid ceiling above the supported parcel prevented opening without consuming it");
+            if (!c.setBlock(14, 4, 11, Blocks.air, 0)) throw new AssertionError("Lost parcel ceiling");
+            OpeningHook veto = new OpeningHook(owner, true, null);
+            veto.run(open);
+            c.check(
+                "greeting-cancelled-box",
+                veto.released() && w.getEntityByID(veto.actor.getEntityId()) == null
+                    && !w.loadedEntityList.contains(veto.actor)
+                    && intact.getAsBoolean(),
+                "A cancelled join restored one parcel with its metadata, released the ticket and retired the actor");
+            OpeningHook displaced = new OpeningHook(
+                owner,
+                true,
+                actor -> w.setBlock(x, y, z, Blocks.cobblestone, 0, 3));
+            if (!c.placeNativeBlock(14, 3, 11, Blocks.cobblestone, 0, () -> {
+                displaced.run(open);
+                return w.getBlock(x, y, z) == Blocks.cobblestone;
+            })) throw new AssertionError("Missing replacement for the cancelled parcel");
+            ItemStack returned = owner.getHeldItem();
+            c.check(
+                "greeting-replaced-box",
+                displaced.released() && w.getBlock(x, y, z) == Blocks.cobblestone
+                    && returned != null
+                    && returned.getItem() == Item.getItemFromBlock(BlockRegistrar.latteBox)
+                    && returned.stackSize == 1
+                    && returned.getItemDamage() == 0
+                    && data.find(id) == null
+                    && LatteService.active(owner) == null
+                    && leases.equals(w.getPersistentChunks())
+                    && dropsNear(owner) == drops,
+                "A replacement survived the failed join. The owner recovered a plain, stackable cat box");
+            owner.inventory.setInventorySlotContents(owner.inventory.currentItem, null);
+            if (!c.setBlock(14, 3, 11, BlockRegistrar.latteBox, 3)) throw new AssertionError("Missing retry box");
+            OpeningHook unsupported = new OpeningHook(
+                owner,
+                false,
+                actor -> { if (!c.setBlock(14, 2, 11, Blocks.air, 0)) throw new AssertionError("Lost parcel floor"); });
+            unsupported.run(open);
+            c.check(
+                "greeting-join-floor",
+                unsupported.released() && w.isAirBlock(x, y - 1, z) && intact.getAsBoolean(),
+                "An uncancelled join that removed the floor returned the original parcel and retired the kitten");
+            if (!c.setBlock(14, 2, 11, Blocks.stone, 0)) throw new AssertionError("Missing restored floor");
+            // Remain over the same supported block so only the changed position disqualifies this join.
+            OpeningHook moved = new OpeningHook(owner, false, actor -> actor.setPosition(x + .625, y, z + .5));
+            moved.run(open);
+            c.check(
+                "greeting-join-moved",
+                moved.released() && moved.actor.posX == x + .625 && intact.getAsBoolean(),
+                "An uncancelled join that moved the kitten within the same block rolled back without duplicating it");
+            open.run();
+            LatteSession opened = LatteService.active(owner);
+            if (opened == null || opened.body == null) throw new AssertionError("Unable to reopen the restored parcel");
+            c.check(
+                "greeting-retry",
+                veto.joins == 1 && opened != veto.attempt
+                    && opened.body != veto.actor
+                    && opened.body != unsupported.actor
+                    && opened.body != moved.actor
+                    && data.find(id) == opened.bond
+                    && w.isAirBlock(x, y, z)
+                    && w.getEntityByID(opened.body.getEntityId()) == opened.body
+                    && Math.round(opened.body.boxYaw() / 90F) % 2 == 1
+                    && opened.body.pose() == LattePose.EMERGE
+                    && opened.poseRemaining() == LattePose.EMERGE_TICKS
                     && !opened.bond.stay
+                    && opened.body.getDistanceSq(x + .5, y, z + .5) < .01
                     && opened.body.getDistanceSqToEntity(owner) <= 12
-                    && opened.body.posY == c.y(2)
                     && opened.ticketed(),
-                "The suspended box redirected the greeting to solid ground beside its owner");
+                "The same owner reopened the restored parcel and the kitten emerged at that exact location");
             checkCollision(c, owner, opened.body);
             ItemStack food = c.mark(new ItemStack(Items.apple, 2));
             owner.inventory.setInventorySlotContents(owner.inventory.currentItem, food);
@@ -1513,6 +1788,7 @@ public final class LatteNativeScenario implements ProbeScenario {
                     && first.ticketed()
                     && first.body.isEntityAlive(),
                 "Disconnecting one owner did not disturb the other");
+            return new LatteActor[] { unsupported.actor, moved.actor };
         } finally {
             LatteService.detach(owner);
             Bond created = data.find(id);

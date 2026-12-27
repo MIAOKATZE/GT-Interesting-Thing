@@ -46,7 +46,13 @@ public enum LattePose {
     TEASE("tease"),
     SMELL_SEATED("smell_seated"),
     TEASE_SEATED("tease_seated"),
-    WATCH_FLOAT("idle");
+    WATCH_FLOAT("idle"),
+    EMERGE("emerge");
+
+    /** One short, non-looping unboxing, then the usual wave. Keep the wire ids of all other poses. */
+    public static final int EMERGE_RELEASE = 32;
+    public static final int EMERGE_LAND = 37;
+    public static final int EMERGE_TICKS = 43;
 
     /** Ticks since the lethal hit. The save itself is immediate, before the landing. */
     public static final int RESCUE_LAND = 6;
@@ -61,7 +67,7 @@ public enum LattePose {
     /** Let a nearby hand gesture finish before stepping out of the owner's line of sight. */
     boolean facingOwner() {
         return switch (this) {
-            case PET, TALK, TEASE, SMELL, EAT, SERVE, HELLO, RISE, WIN, BOW, SPECIAL, RESCUE -> true;
+            case PET, TALK, TEASE, SMELL, EAT, SERVE, EMERGE, HELLO, RISE, WIN, BOW, SPECIAL, RESCUE -> true;
             default -> false;
         };
     }

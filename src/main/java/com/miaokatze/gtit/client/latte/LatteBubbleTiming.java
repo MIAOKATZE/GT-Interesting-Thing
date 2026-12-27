@@ -48,7 +48,7 @@ final class LatteBubbleTiming {
 
     static boolean bookCue(Cue cue) {
         return switch (cue) {
-            case PET, FEED, FOLLOW, STAY, MEMORY, COFFEE, TALK, FLOWER, FEATHER, THREAD, AROMA, BELL, SPARKLE, READING, OUTING, TICKING, ROD, BALL, CIRCUIT, GROW, APPEARANCE, WAVE, SPECIAL, WORRY, RESCUE -> true;
+            case PET, FEED, SATED, FOLLOW, STAY, MEMORY, COFFEE, TALK, FLOWER, FEATHER, THREAD, AROMA, BELL, SPARKLE, READING, OUTING, TICKING, ROD, BALL, CIRCUIT, GROW, APPEARANCE, WAVE, SPECIAL, WORRY, RESCUE -> true;
             default -> false;
         };
     }

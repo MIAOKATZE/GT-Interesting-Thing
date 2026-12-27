@@ -26,6 +26,20 @@ final class LatteHungerProbe {
         hunger.read(tag);
     }
 
+    /** The disposable tour skips the minutes between meals. Leave room without triggering auto-eating. */
+    static void nextMeal(LatteSession session) {
+        session.bond.meal = 0;
+        level(session.bond.hunger, 18);
+    }
+
+    static void fill(LatteSession session) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("Hunger", 20);
+        tag.setInteger("HungerReserve", 4);
+        session.bond.hunger.read(tag);
+        session.bond.meal = 0;
+    }
+
     static void run(ProbeContext c, LatteSession s) {
         LattePack pack = s.bond.pack;
         LatteHunger hunger = s.bond.hunger;

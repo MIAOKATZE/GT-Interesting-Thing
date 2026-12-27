@@ -196,7 +196,7 @@ public final class LatteTransferProbe {
         int hand = owner.inventory.currentItem;
         ItemStack rod = owner.getHeldItem();
         owner.inventory.setInventorySlotContents(hand, c.mark(new ItemStack(Items.bread, 2)));
-        s.bond.meal = 0;
+        LatteHungerProbe.nextMeal(s);
         s.request(Action.FEED);
         int remaining = s.poseRemaining();
         var paid = s.bond.write();

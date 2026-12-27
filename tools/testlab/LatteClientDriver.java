@@ -65,6 +65,50 @@ public final class LatteClientDriver {
     private final Set<String> extra = new LinkedHashSet<>();
     private final Set<String> mealIssues = new LinkedHashSet<>();
     private PageCapture page;
+    private final Set<String> opening = new LinkedHashSet<>();
+
+    /** Keep one acknowledgement for the whole action. Sample the actor's actual rendered clock. */
+    private void opening(Object state, Object live) throws Exception {
+        Object id = field(state, "actor");
+        Object slot = ((java.util.Map<?,?>) field(type(CLIENT+"LatteModels"), "ACTORS")).get(id);
+        if (slot == null) return;
+        String pose = String.valueOf(call(live, "pose"));
+        if (!"EMERGE".equals(pose)) {
+            if ("HELLO".equals(pose)) endOpening();
+            return;
+        }
+        Object motion = call(field(slot, "instance"), "pose");
+        if (!pose.equals(String.valueOf(field(motion, "active")))) return;
+        float age = ((Number) call(motion, "elapsedTicks")).floatValue();
+        String beat;
+        if (age < 5.4F) return;
+        if (age < 8.2F) beat = "knock";
+        else if (age < 9.6F) return;
+        else if (age < 12.5F) beat = "ears";
+        else if (age < 14.5F) return;
+        else if (age < 16.7F) beat = "paws";
+        else if (age < 19.6F) return;
+        else if (age < 23.7F) beat = "peek";
+        else if (age < 25.1F) return;
+        else if (age < 27.5F) beat = "crouch";
+        else if (age < 31.6F) return;
+        else if (age < 35.5F) beat = "spring";
+        else if (age < 36.7F) return;
+        else beat = "land";
+        if (!opening.add(beat)) return;
+        String file = "latte-emerge-"+beat+".png";
+        host.captureFramebuffer(file);
+        String detail = "pose="+pose+" age="+age+" actor="+id;
+        host.check("latte-emerge-"+beat, Files.isRegularFile(host.out.resolve("screenshots/"+file)), detail);
+        System.out.println("[GTIT-LATTE-EMERGE] "+beat+" "+detail);
+        if ("land".equals(beat)) endOpening();
+    }
+
+    private void endOpening() {
+        host.check("latte-emerge", opening.contains("peek") && opening.contains("spring"), opening.toString());
+        seen.add("emerge");
+        pending = "emerge";
+    }
     private Object paintedGui;
     private boolean inventory;
     private String request, poll, waiting = "", pending;
@@ -199,7 +243,7 @@ public final class LatteClientDriver {
                         && seen.contains("rescue") && seen.contains("activation") && seen.contains("knight")
                         && !seen.contains("flight") && seen.contains("home-seat")
                         && seen.contains("nap"),seen.toString());
-                    if (HOME) host.check("latte-home", seen.containsAll(Arrays.asList("welcome","kitten-hud","inv-kitten",
+                    if (HOME) host.check("latte-home", seen.containsAll(Arrays.asList("first-gifts","box","emerge","welcome","kitten-hud","inv-kitten",
                         "book-share-talk","book-share-pet","book-share-toy","book-share-drag","book-share-click",
                         "inv-distance","home-feather","crossdim-rescue","crossdim-home","guard"))
                         && !seen.contains("duet") && !seen.contains("soldier"), "Adoption and independent home visit");
@@ -245,7 +289,8 @@ public final class LatteClientDriver {
                         "inv-edge","inv-edge-safe","inv-edge-fed","inv-split","inv-split-fed",
                         "inv-mixed","inv-right-slot","book-shortcut")) && (!HOME || seen.containsAll(Arrays.asList(
                         "inv-machine","inv-machine-talk","inv-machine-stick","inv-machine-nested","inv-machine-root",
-                        "inv-machine-fed","inv-machine-returned"))),
+                        "inv-machine-fed","inv-machine-returned","book-from-legacy","inv-mui2-occupied",
+                        "inv-mui2-root","book-from-modern"))),
                         "Vanilla inventory, chest, NEI, chat, real held stacks and remote reply");
                     if (MATRIX) host.check("latte-viewports", seen.containsAll(PAGES)
                         && extra.size() == PAGES.size() * VIEWS.length + 2 * SLOT_VIEWS.length, extra.toString());
@@ -807,7 +852,7 @@ public final class LatteClientDriver {
                 since=host.ticks;
                 tapTime=0;
                 attempts=0;
-                if (!"rescue".equals(name)) return;
+                if (!"rescue".equals(name) && !"emerge".equals(name)) return;
             }
             boolean rescuing = "rescue".equals(name);
             if (rescuing) {
@@ -831,7 +876,7 @@ public final class LatteClientDriver {
                 || name.startsWith("book-cursor-try-")
                 || name.startsWith("book-cursor-") && name.endsWith("-hit")) {
                 if (!contact(name)) return;
-            } else if (host.ticks-since < ("guard".equals(name) ? 2 : 4)) return;
+            } else if (!"emerge".equals(name) && host.ticks-since < ("guard".equals(name) ? 2 : 4)) return;
             if ("book-memory".equals(name) && mealTiming != null) return;
             if(landmark){
                 String file="latte-"+name+".png";
@@ -842,8 +887,15 @@ public final class LatteClientDriver {
                 pending=name;
                 return;
             }
-            if ("box".equals(name)) {
-                host.captureFramebuffer("latte-box.png");
+            if ("box".equals(name) || "first-gifts".equals(name)) {
+                if ("first-gifts".equals(name)) {
+                    inventory = true;
+                    if (!Boolean.TRUE.equals(call(type(CORE+"LattePlaythrough"), "firstGifts"))) return;
+                }
+                String file = "latte-"+name+".png";
+                host.captureFramebuffer(file);
+                host.check("latte-"+name, Files.isRegularFile(host.out.resolve("screenshots/"+file)),
+                    "First login and placement using the real hotbar");
                 seen.add(name);
                 pending=name;
                 return;
@@ -876,7 +928,8 @@ public final class LatteClientDriver {
             } else if (name.startsWith("inv-")) {
                 Object book = field(type(CLIENT+"LatteClient"),"BOOK");
                 if (gui != null && gui == paintedGui && ("inv-idle".equals(name) || "inv-nei".equals(name)
-                    || "inv-chest".equals(name) || "inv-machine".equals(name) || "inv-machine-root".equals(name))) {
+                    || "inv-chest".equals(name) || "inv-machine".equals(name) || "inv-machine-root".equals(name)
+                    || "inv-mui2-occupied".equals(name) || "inv-mui2-root".equals(name))) {
                     try { portraitLayout(name, gui, state); }
                     catch (ReflectiveOperationException missing) {
                         System.out.println("[GTIT-LATTE-LAYOUT] " + missing);
@@ -918,6 +971,10 @@ public final class LatteClientDriver {
             Object world=field(host.mc,"theWorld|field_71441_e");
             Object live = call(world,"getEntityByID|func_73045_a",field(state,"actor"));
             if (!actor.isInstance(live)) return;
+            if ("emerge".equals(name)) {
+                opening(state, live);
+                return;
+            }
             if ("kitten".equals(name) && !motion(state, live)) return;
             String foe = "duet".equals(name) || "duet-retry".equals(name) ? "YOWL"
                 : "hiss".equals(name) ? "HISS" : "pounce".equals(name) ? "POUNCE"
@@ -961,7 +1018,11 @@ public final class LatteClientDriver {
                 System.out.println("[GTIT-LATTE-RESCUE] " + name + " age=" + rescueAge + " pose=" + pose
                     + " view=" + field(state,"pose") + " shader=" + rescueShader + " impact=" + peakImpact + " id=" + field(state,"actor"));
             }
-            if ("welcome".equals(name) && !"HELLO".equals(call(live,"pose").toString())) return;
+            if ("welcome".equals(name)) {
+                if (!"HELLO".equals(call(live, "pose").toString())) return;
+                if (!"WELCOME".equals(String.valueOf(field(bubble, "current")))) return;
+                if ((Integer)field(bubble, "age") < 32) return;
+            }
             if ("nap".equals(name) && !"NAP".equals(call(live,"pose").toString())) return;
             if ("home-seat".equals(name) || "nap".equals(name)) {
                 call(type(CLIENT+"LatteCompanionProbe"),"quiet",name);

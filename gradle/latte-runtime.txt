@@ -39,9 +39,12 @@ assets/gtit/textures/blocks/latte/altar.png
 assets/gtit/textures/blocks/latte/box.png
 assets/gtit/textures/blocks/latte/lantern.png
 assets/gtit/textures/blocks/latte/lid.png
+assets/gtit/textures/blocks/latte/materials.png
 assets/gtit/textures/blocks/latte/wood.png
+assets/gtit/textures/items/latte/cat_snack_gift.png
 assets/gtit/textures/items/latte/latte_basket.png
 assets/gtit/textures/items/latte/latte_bell.png
+assets/gtit/textures/items/latte/latte_box.png
 assets/gtit/textures/items/latte/latte_brewer.png
 assets/gtit/textures/items/latte/latte_clover.png
 assets/gtit/textures/items/latte/latte_cookie.png
@@ -78,9 +81,9 @@ assets/gtit/textures/latte/court_badge.png
 assets/gtit/textures/latte/kitten.png
 assets/gtit/textures/latte/lakeside.png
 assets/gtit/textures/latte/lakeside_day.png
-assets/gtit/textures/latte/materials.png
 assets/gtit/textures/latte/paw.png
 assets/gtit/textures/latte/portraits.png
+assets/gtit/textures/latte/reply.png
 assets/gtit/textures/latte/soldier.png
 assets/gtit/textures/latte/symbols.png
 assets/gtit/textures/latte/toy.png

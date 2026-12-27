@@ -51,6 +51,7 @@ import com.miaokatze.gtit.gift.ui.GiftGuiFactory;
 import com.miaokatze.gtit.testlab.ProbeContext;
 import com.miaokatze.gtit.testlab.ProbeScenario;
 import com.miaokatze.gtit.testlab.ProbeTask;
+import com.miaokatze.gtit.testlab.SilentProbeConnection;
 
 import betterquesting.api.events.QuestEvent;
 import cpw.mods.fml.common.Loader;
@@ -84,6 +85,15 @@ final class GiftSystemNativeScenario implements ProbeScenario {
             try (GiftScope scope = new GiftScope(root)) {
                 exercise(context, owner, outsider, offline, full);
             }
+            if (DefaultContentConfig.loadDefaultGifts()) {
+                try (GiftScope scope = new GiftScope(root.resolve("welcome"))) {
+                    exerciseWelcome(context);
+                }
+                Path legacy = root.resolve("welcome-missing");
+                try (GiftScope scope = new GiftScope(legacy)) {
+                    exerciseMissingLoginItem(context, legacy.resolve("gifts.json"));
+                }
+            } else context.skip("latte-welcome", "Server-wide defaults are disabled");
             context.skip(
                 "physical-login-network-and-ui",
                 "Fake players have no physical client; onLogin API and synthetic BQ event dispatch are exercised explicitly");
@@ -353,6 +363,260 @@ final class GiftSystemNativeScenario implements ProbeScenario {
             "Offline member snapshot is supplied through the API; synthetic completion event does not prove quest gameplay or party membership changes");
     }
 
+    private static void exerciseMissingLoginItem(ProbeContext context, Path config) throws Exception {
+        GiftRegistry registry = GiftRegistry.INSTANCE;
+        GiftService service = GiftService.INSTANCE;
+        FakePlayer player = context.player("gift-missing-login");
+        ownPlayerFiles(context, player);
+        // A mod was removed after the administrator saved the old library. Load it through real migration.
+        registry.setDefaultsEnabled(true, registry.snapshot().revision);
+        GiftRegistry.Snapshot old = registry.snapshot();
+        old.definitions.clear();
+        old.welcomeInitialized = false;
+        GiftDefinition custom = new GiftDefinition();
+        custom.id = "lab-obsolete-login";
+        custom.name = custom.id;
+        custom.shellKey = "mail";
+        custom.trigger = GiftDefinition.Trigger.FIRST_LOGIN;
+        custom.revision = ++old.revision;
+        custom.rewards.add(new ItemEntry("gtit_testlab_absent:legacy_snack", 1, 0));
+        old.definitions.add(custom);
+        Files.write(
+            config,
+            new Gson().toJson(old)
+                .getBytes(StandardCharsets.UTF_8));
+        registry.init(config);
+        String welcome = "gtit.latte_welcome";
+        ItemStack box = GTITItemList.LatteBox.get(1);
+        service.onLogin(player);
+        boolean isolated = packageCount(player, custom.id) == 0 && packageCount(player, welcome) == 1
+            && countItem(player, box) == 1;
+        service.onLogout(new cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent(player));
+
+        // Repair the failed definition and add another one while the owner is offline.
+        GiftDefinition fixed = registry.get(custom.id);
+        fixed.rewards.clear();
+        fixed.rewards.add(new ItemEntry("minecraft:paper", 3, 0));
+        fixed.enabled = false;
+        fixed = registry.save(fixed, fixed.revision);
+        service.onLogin(player);
+        context.check(
+            "welcome-repair-paused",
+            service.status(player, custom.id) == GiftService.Status.DISABLED && packageCount(player, custom.id) == 0
+                && packageCount(player, welcome) == 1
+                && countItem(player, box) == 1,
+            "A disabled gift stays paused across login while the welcome pair stays unique");
+        service.onLogout(new cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent(player));
+        fixed.enabled = true;
+        registry.save(fixed, fixed.revision);
+        GiftDefinition late = fixed.copy();
+        late.id = "lab-after-repair";
+        late.name = late.id;
+        registry.save(late, 0);
+        service.onLogin(player);
+        ItemStack repaired = findPackage(player, custom.id);
+        boolean single = packageCount(player, custom.id) == 1 && packageCount(player, late.id) == 0;
+        if (repaired != null) player.inventory.currentItem = slotOf(player, repaired);
+        boolean opened = repaired != null && service.open(player, repaired);
+        service.onLogin(player);
+        context.check(
+            "welcome-missing-custom",
+            isolated && single
+                && opened
+                && countItem(player, new ItemStack(Items.paper)) == 3
+                && service.status(player, custom.id) == GiftService.Status.OPENED
+                && service.status(player, late.id) == GiftService.Status.LOCKED
+                && packageCount(player, custom.id) == 0
+                && packageCount(player, late.id) == 0
+                && packageCount(player, welcome) == 1
+                && countItem(player, box) == 1,
+            "Only the repaired login gift retried. The welcome pair arrived once and the later gift stayed locked");
+    }
+
+    private static void exerciseWelcome(ProbeContext context) throws Exception {
+        GiftRegistry registry = GiftRegistry.INSTANCE;
+        GiftService service = GiftService.INSTANCE;
+        String id = "gtit.latte_welcome";
+        ItemStack box = GTITItemList.LatteBox.get(1);
+        FakePlayer fresh = context.player("gift-welcome-new");
+        FakePlayer seen = context.player("gift-welcome-seen");
+        FakePlayer old = context.player("gift-welcome-old");
+        ownPlayerFiles(context, fresh);
+        ownPlayerFiles(context, seen);
+        Path playerFile = ownPlayerFiles(context, old);
+        service.onLogin(seen);
+        context.check(
+            "welcome-disabled",
+            packageCount(seen, id) == 0 && countItem(seen, box) == 0,
+            "An observed login with defaults disabled issues neither item");
+        registry.setDefaultsEnabled(true, registry.snapshot().revision);
+        GiftDefinition custom = new GiftDefinition();
+        custom.id = "lab-late-login";
+        custom.name = custom.id;
+        custom.shellKey = "mail";
+        custom.trigger = GiftDefinition.Trigger.FIRST_LOGIN;
+        registry.save(custom, 0);
+        service.onLogin(seen);
+        context.check(
+            "welcome-observed-only",
+            countItem(seen, box) == 1 && packageCount(seen, id) == 1 && packageCount(seen, custom.id) == 0,
+            "Prior login catches up only the reserved grant, not a custom gift");
+
+        for (int i = 2; i < fresh.inventory.mainInventory.length; i++)
+            fresh.inventory.setInventorySlotContents(i, context.mark(new ItemStack(Items.stick, 64)));
+        service.onLogin(fresh);
+        context.check(
+            "welcome-priority",
+            packageCount(fresh, "starter") == 1 && packageCount(fresh, custom.id) == 1
+                && countItem(fresh, box) == 0
+                && packageCount(fresh, id) == 0
+                && service.status(fresh, id) == GiftService.Status.PENDING,
+            "The starter and a later custom login grant take the last two slots before the pair");
+        fresh.inventory.setInventorySlotContents(2, null);
+        fresh.inventory.setInventorySlotContents(3, null);
+        service.onLogin(fresh);
+        service.onLogin(fresh);
+        context.check(
+            "welcome-fresh-once",
+            packageCount(fresh, "starter") == 1 && packageCount(fresh, custom.id) == 1
+                && countItem(fresh, box) == 1
+                && packageCount(fresh, id) == 1,
+            "A new player keeps both unrelated packages, one plain box and one owner-bound snack bag");
+
+        NBTTagCompound persisted = new NBTTagCompound();
+        persisted.setBoolean(GiftService.LEGACY_FLAG, true);
+        old.getEntityData()
+            .setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
+        for (int i = 0; i < old.inventory.mainInventory.length; i++)
+            old.inventory.setInventorySlotContents(i, context.mark(new ItemStack(Items.stick, 64)));
+        int entities = context.world().loadedEntityList.size();
+        service.onLogin(old);
+        old.inventory.setInventorySlotContents(0, null);
+        service.onLogin(old);
+        context.check(
+            "welcome-no-half-delivery",
+            service.status(old, id) == GiftService.Status.PENDING && packageCount(old, id) == 0
+                && packageCount(old, "starter") == 0
+                && packageCount(old, custom.id) == 0
+                && countItem(old, box) == 0
+                && old.inventory.mainInventory[0] == null
+                && context.world().loadedEntityList.size() == entities,
+            "A legacy flag alone catches up, without partial delivery or drops with zero or one available slot");
+        old.inventory.setInventorySlotContents(1, box.copy());
+        // Block publication only at this freshly allocated synthetic UUID. Invoke the same retry used by the tick.
+        java.lang.reflect.Method deliver = GiftService.class
+            .getDeclaredMethod("deliver", net.minecraft.entity.player.EntityPlayerMP.class);
+        deliver.setAccessible(true);
+        exerciseWelcomeRespawn(context, deliver, id, box);
+        registry.setDefaultsEnabled(false, registry.snapshot().revision);
+        deliver.invoke(service, old);
+        boolean paused = service.status(old, id) == GiftService.Status.DISABLED && packageCount(old, id) == 0;
+        registry.setDefaultsEnabled(true, registry.snapshot().revision);
+        GiftDefinition held = registry.get(id);
+        held.enabled = false;
+        held = registry.save(held, held.revision);
+        deliver.invoke(service, old);
+        paused &= service.status(old, id) == GiftService.Status.DISABLED && packageCount(old, id) == 0;
+        held.enabled = true;
+        held.trigger = GiftDefinition.Trigger.BQ_UNLOCK;
+        held.questId = "0:44";
+        held = registry.save(held, held.revision);
+        deliver.invoke(service, old);
+        paused &= service.status(old, id) == GiftService.Status.DISABLED && packageCount(old, id) == 0;
+        registry.delete(id, held.revision);
+        deliver.invoke(service, old);
+        registry.resolveDefaultUpdate("APPLY", registry.snapshot().revision);
+        context.check(
+            "welcome-pause-and-resume",
+            paused && service.status(old, id) == GiftService.Status.PENDING
+                && countItem(old, box) == 1
+                && packageCount(old, id) == 0
+                && old.inventory.mainInventory[0] == null
+                && !Files.exists(playerFile),
+            "Defaults off, disabled, rebound and deleted definitions paused the pair until the login binding returned");
+        if (Files.exists(playerFile)) throw new AssertionError("A paused welcome changed playerdata");
+        Files.createDirectory(playerFile);
+        boolean rolledBack = false;
+        try {
+            deliver.invoke(service, old);
+        } catch (java.lang.reflect.InvocationTargetException failed) {
+            rolledBack = failed.getCause() instanceof IllegalStateException && failed.getCause()
+                .getCause() instanceof java.io.IOException;
+        } finally {
+            Files.delete(playerFile);
+        }
+        context.check(
+            "welcome-save-rollback",
+            rolledBack && service.status(old, id) == GiftService.Status.PENDING
+                && packageCount(old, id) == 0
+                && countItem(old, box) == 1
+                && old.inventory.mainInventory[0] == null,
+            "A failed player save restores both the plain box stack and the unissued receipt");
+        Map<?, ?> ledgers = (Map<?, ?>) GiftScope.field(GiftService.class, "ledgers")
+            .get(service);
+        ledgers.remove(old.getUniqueID());
+        deliver.invoke(service, old);
+        ItemStack bag = findPackage(old, id);
+        context.check(
+            "welcome-retry-merge",
+            service.status(old, id) == GiftService.Status.ISSUED && countItem(old, box) == 2
+                && packageCount(old, id) == 1
+                && "cat_snack".equals(GiftShellCatalog.key(bag))
+                && "gtit:cat_snack_gift".equals(net.minecraft.item.Item.itemRegistry.getNameForObject(bag.getItem())),
+            "Reloaded pending ledger uses an existing cat box stack and the only free slot for the bag");
+        if (bag == null) return;
+        seen.inventory.currentItem = 8;
+        seen.inventory.setInventorySlotContents(8, bag.copy());
+        context.check(
+            "welcome-bag-owner",
+            !service.open(seen, seen.inventory.getCurrentItem()),
+            "Another player holding an exact copy of the bag cannot redeem its token");
+        ItemStack replay = bag.copy();
+        GiftDefinition welcome = registry.get(id);
+        ItemStack wafer = welcome.rewards.get(0)
+            .toItemStack();
+        ItemStack dried = welcome.rewards.get(1)
+            .toItemStack();
+        ItemStack custard = welcome.rewards.get(2)
+            .toItemStack();
+        registry.setDefaultsEnabled(false, registry.snapshot().revision);
+        old.inventory.currentItem = 0;
+        old.inventory.setInventorySlotContents(2, null);
+        context.check(
+            "welcome-partial",
+            service.open(old, bag) && countItem(old, wafer) == 2
+                && countItem(old, dried) == 0
+                && countItem(old, custard) == 0
+                && packageCount(old, id) == 1,
+            "A previously issued bag still works after defaults are disabled and saves only the first fitting reward");
+        NBTTagCompound saved;
+        try (java.io.InputStream input = Files.newInputStream(playerFile)) {
+            saved = CompressedStreamTools.readCompressed(input);
+        }
+        old.inventory.readFromNBT(saved.getTagList("Inventory", 10));
+        old.getEntityData()
+            .setTag(
+                EntityPlayer.PERSISTED_NBT_TAG,
+                saved.getCompoundTag("ForgeData")
+                    .getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG));
+        ledgers.remove(old.getUniqueID());
+        old.inventory.setInventorySlotContents(3, null);
+        boolean opened = service.open(old, old.inventory.getCurrentItem());
+        registry.setDefaultsEnabled(true, registry.snapshot().revision);
+        service.onLogin(old);
+        old.inventory.currentItem = 4;
+        old.inventory.setInventorySlotContents(4, replay);
+        context.check(
+            "welcome-resume-and-replay",
+            opened && !service.open(old, replay)
+                && service.status(old, id) == GiftService.Status.OPENED
+                && countItem(old, wafer) == 2
+                && countItem(old, dried) == 2
+                && countItem(old, custard) == 1
+                && countItem(old, box) == 2,
+            "Native playerdata and ledger reload resumes the remaining snacks once, without issuing a second box");
+    }
+
     private static void exerciseFirstLoginAndBatches(ProbeContext context, FakePlayer existing, GiftDefinition source)
         throws Exception {
         GiftRegistry registry = GiftRegistry.INSTANCE;
@@ -547,6 +811,8 @@ final class GiftSystemNativeScenario implements ProbeScenario {
                 container.isInitialized() && container.inventorySlots.size() >= 36
                     && panelSync.findSyncHandlerNullable("gift_admin", 0) != null
                     && panelSync.findSyncHandlerNullable("gift_row_status_0", 0) != null
+                    && panelSync.findSyncHandlerNullable("gift_icon_32", 0) != null
+                    && panelSync.findSyncHandlerNullable("gift_shell_choice_item_32", 0) != null
                     && delete instanceof PanelSyncHandler
                     && panelSync.getSyncHandlerFromMapKey("gift_delete_confirmation") == delete,
                 "Registered production factory creates and collects its actual server widget/sync tree; inventory slots="
@@ -859,6 +1125,58 @@ final class GiftSystemNativeScenario implements ProbeScenario {
         }
     }
 
+    private static void exerciseWelcomeRespawn(ProbeContext context, java.lang.reflect.Method deliver, String id,
+        ItemStack box) throws Exception {
+        GiftService service = GiftService.INSTANCE;
+        FakePlayer live = context.player("gift-welcome-respawn");
+        Path file = ownPlayerFiles(context, live);
+        FakePlayer dying = new FakePlayer(context.world(), live.getGameProfile());
+        new SilentProbeConnection(dying);
+        NBTTagCompound legacy = new NBTTagCompound();
+        legacy.setBoolean(GiftService.LEGACY_FLAG, true);
+        dying.getEntityData()
+            .setTag(EntityPlayer.PERSISTED_NBT_TAG, legacy);
+        for (int i = 0; i < dying.inventory.mainInventory.length; i++)
+            dying.inventory.setInventorySlotContents(i, context.mark(new ItemStack(Items.stick, 64)));
+        service.onLogin(dying);
+        if (service.status(dying, id) != GiftService.Status.PENDING) throw new AssertionError("No pending pair");
+        // The inventory drops at zero health, before isDead becomes true. Do not broadcast a synthetic death.
+        dying.setHealth(0);
+        dying.inventory.clearInventory(null, -1);
+        deliver.invoke(service, dying);
+        context.check(
+            "welcome-death-screen",
+            !dying.isDead && !dying.isEntityAlive()
+                && service.status(dying, id) == GiftService.Status.PENDING
+                && countItem(dying, box) == 0
+                && packageCount(dying, id) == 0
+                && !Files.exists(file),
+            "A retry after the inventory emptied at zero health left the pair and receipt untouched");
+        // Reproduce the Forge keepInventory=false handoff without posting a global PlayerEvent.Clone.
+        live.getEntityData()
+            .setTag(
+                EntityPlayer.PERSISTED_NBT_TAG,
+                dying.getEntityData()
+                    .getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG));
+        deliver.invoke(service, live);
+        deliver.invoke(service, live);
+        context.check(
+            "welcome-respawn-once",
+            service.status(live, id) == GiftService.Status.ISSUED && countItem(live, box) == 1
+                && packageCount(live, id) == 1
+                && Files.isRegularFile(file),
+            "The replacement player received the pending pair exactly once without logging in again");
+        ItemStack bag = findPackage(live, id);
+        if (bag == null) throw new AssertionError("No post-respawn bag");
+        dying.inventory.setInventorySlotContents(dying.inventory.currentItem, bag.copy());
+        context.check(
+            "welcome-death-open",
+            !service.open(dying, dying.inventory.getCurrentItem())
+                && service.status(live, id) == GiftService.Status.ISSUED
+                && packageCount(dying, id) == 1,
+            "A late use by the dead owner cannot mark a valid bag opened on the replacement player");
+    }
+
     private static int countItem(FakePlayer player, ItemStack expected) {
         int count = 0;
         if (expected == null) return count;
@@ -908,7 +1226,7 @@ final class GiftSystemNativeScenario implements ProbeScenario {
         });
     }
 
-    private static void ownPlayerFiles(ProbeContext context, FakePlayer player) throws Exception {
+    private static Path ownPlayerFiles(ProbeContext context, FakePlayer player) throws Exception {
         UUID id = player.getUniqueID();
         Map<?, ?> bqCache = (Map<?, ?>) GiftScope
             .field(com.miaokatze.gtit.trade.v2.NekoBqBridge.class, "completedQuestsCache")
@@ -945,6 +1263,7 @@ final class GiftSystemNativeScenario implements ProbeScenario {
                 throw new IllegalStateException(error);
             }
         });
+        return data;
     }
 
     /** Scope never spans a tick; no live registry/ledger path is written and every reference is restored in finally. */
