@@ -30,12 +30,14 @@ final class LatteCursorCanvas {
 
     private static final ResourceLocation CAMERAS = new ResourceLocation("gtit", "latte/paw.cam");
     private static final ResourceLocation PADS = new ResourceLocation("gtit", "latte/paw.pads");
-    private static final ResourceLocation BADGES = new ResourceLocation("gtit", "textures/latte/accessories.png");
     private static final int SIZE = 256;
     private static final LatteLayer ACTOR = new LatteLayer(SIZE);
     private static final LatteModels.Slot CURSOR = new LatteModels.Slot();
     private static final LatteKeyLegend.Bounds PRINT = new LatteKeyLegend.Bounds();
-    private static final float[] PIN = new float[2];
+    private static final LatteActorPose.Frame FRAME = new LatteActorPose.Frame();
+    private static final LatteModels.Slot FORECAST = new LatteModels.Slot();
+    private static final float[] CONTACT = new float[2];
+    private static int lastContact = -1;
     private static LatteProjection[] projections;
     private static ShaderProgram shader;
     private static int printRegion;
@@ -46,11 +48,18 @@ final class LatteCursorCanvas {
     private static int lastModel, lastRow;
     private static float lastPhase;
     private static LatteMotion lastPose;
+    private static LatteGesture lastGesture;
+    private static boolean lastQuiet, lastRibbon, lastMirror;
+    private static int lastMaterial;
 
     private LatteCursorCanvas() {}
 
     static void clear() {
         CURSOR.close();
+        FORECAST.close();
+        LatteCelPass.clear();
+        lastGesture = null;
+        lastContact = -1;
         ACTOR.close();
         LatteToyCanvas.clear();
         if (shader != null && shader.getProgram() != 0) shader.close();
@@ -98,6 +107,32 @@ final class LatteCursorCanvas {
         }
     }
 
+    /** Predicted centre of the downstroke in the unmirrored 128px square. */
+    static boolean anchor(int look, int row, float[] xy) {
+        if (look < 0 || look >= LatteProjection.LOOKS
+            || !LatteGesture.paw(row)
+            || xy == null
+            || xy.length < 2
+            || !ready()) return false;
+        int key = look * LatteRig.CURSOR_CLIPS + row;
+        if (key != lastContact) {
+            LatteMotion pose = FORECAST.forecast(look + LatteRig.CURSOR_BASE, row);
+            LatteProjection projection = projections[look];
+            if (pose == null || !projection.pad(LatteGesture.right(row) ? 1 : 0, row, pose, xy)) return false;
+            if (row == LatteGesture.BOTH || row == LatteGesture.FLANKS) {
+                if (!projection.pad(1, row, pose, CONTACT)) return false;
+                xy[0] = (xy[0] + CONTACT[0]) * .5F;
+                xy[1] = (xy[1] + CONTACT[1]) * .5F;
+            }
+            CONTACT[0] = xy[0];
+            CONTACT[1] = xy[1];
+            lastContact = key;
+        }
+        xy[0] = CONTACT[0];
+        xy[1] = CONTACT[1];
+        return true;
+    }
+
     /** Coordinates are relative to the current GUI transform. Character masks stay inside the selected square. */
     static boolean draw(int look, int row, double phase, boolean flip, float yaw, float pitch, double centerX,
         double centerY, double side, long now) {
@@ -116,8 +151,8 @@ final class LatteCursorCanvas {
         if (look < 0 || look >= LatteProjection.LOOKS || !ready() || side < 1) return false;
         int model = look + LatteRig.CURSOR_BASE;
         LatteProjection projection = projections[look];
-        LatteProjection.Lens lens = projection.views[row];
-        LatteCursorSettings options = LatteCursorSettings.current();
+        if (row < 0 || row >= projection.views.length) return false;
+        LatteCursorSettings options = LatteCursor.options();
         boolean keyboard = LatteGesture.keyboard(row);
         int code = keyboard && row == gesture.row() ? gesture.legend() : 0;
         // Return, Space, Shift and Backspace retain their structural marks.
@@ -125,20 +160,48 @@ final class LatteCursorCanvas {
         boolean printed = code != 0;
         boolean contact = LatteGesture.paw(row) || keyboard || row == LatteGesture.ROLL;
         boolean offscreen = ACTOR.available() && OpenGlHelper.isFramebufferEnabled();
-        long period = contact ? 8_000_000L : row == 0 || row == 15 ? 33_000_000L : 16_000_000L;
-        // A move across the screen only changes the final placement. Reuse the last film cell between pose changes.
-        // Consecutive keys can share every pose parameter while their printed face changes.
+        boolean mirror = flip && offscreen && !keyboard;
+        boolean ribbon = options.ribbon && look == 3;
+        int material = offscreen ? LatteCelPass.program() : 0;
+        LatteCursorPath path = LatteCursor.path();
+        LatteAttention mood = LatteCursor.attention();
+        long period = contact ? 8_000_000L : LatteActorPose.period(row, path, mood);
+        // Moving the film cell need not redraw the mesh. A session switch, a new
+        // print, or a crossing of the actual downstroke always invalidates it.
         boolean cached = !keyboard && offscreen
             && ACTOR.ready()
-            && model == lastModel
+            && lastPose != null
+            && lastGesture == gesture
+            && lastModel == model
             && lastRow == row
+            && lastQuiet == options.reducedMotion
+            && lastRibbon == ribbon
+            && lastMirror == mirror
+            && lastMaterial == material
             && now >= lastRender
             && now - lastRender < period
-            && lastPose != null
-            && (lastPhase >= LatteGesture.CONTACT) == (phase >= LatteGesture.CONTACT);
-        float turn = Float.isFinite(heading) ? heading - lens.yaw : 0;
-        LatteMotion pose = cached ? lastPose : CURSOR.animate(model, row, phase, yaw, pitch, turn);
+            && (lastPhase >= LatteGesture.CONTACT) == (phase >= LatteGesture.CONTACT)
+            && Math.abs(lastPhase - phase) <= .075;
+        LatteMotion pose = lastPose;
+        if (!cached) {
+            FRAME.gesture = gesture;
+            FRAME.path = path;
+            FRAME.scroll = LatteCursor.scroll();
+            FRAME.mood = mood;
+            FRAME.quiet = options.reducedMotion;
+            FRAME.mirror = mirror;
+            FRAME.ribbon = ribbon;
+            FRAME.phase = phase;
+            FRAME.yaw = yaw;
+            FRAME.pitch = pitch;
+            FRAME.heading = heading;
+            FRAME.row = row;
+            FRAME.now = now;
+            pose = CURSOR.perform(model, projection, FRAME);
+        }
         if (pose == null) return false;
+        if (pose.actor == null) material = 0;
+        LatteProjection.Lens lens = pose.lens == null ? projection.views[row] : pose.lens;
         float t = (float) phase;
         if (!cached) {
             lastRender = -1;
@@ -146,13 +209,18 @@ final class LatteCursorCanvas {
             if (offscreen) {
                 CURSOR.legend(code, printed ? PRINT.reset() : null);
                 try {
-                    offscreen = ACTOR.render(CURSOR, lens, 0);
+                    offscreen = ACTOR.render(CURSOR, lens, material);
                 } finally {
                     CURSOR.legend(0);
                 }
             }
             if (offscreen) {
                 lastRender = now;
+                lastGesture = gesture;
+                lastQuiet = options.reducedMotion;
+                lastRibbon = ribbon;
+                lastMirror = mirror;
+                lastMaterial = material;
                 lastModel = model;
                 lastRow = row;
                 lastPhase = t;
@@ -180,8 +248,7 @@ final class LatteCursorCanvas {
                 GL11.glTranslatef(128, 0, 0);
                 GL11.glScalef(-1, 1, 1);
             }
-            boolean back = row == 5 || row == 6;
-            if (!back) decorate(options, projection, pose, look, row, 3);
+            if (pose.actor != null) LatteCelPass.shadow(pose.actor.framing, offscreen ? material : 0);
             boolean impact = gesture.showImpact(now);
             LatteToy toy = LatteCursor.toy();
             toy.align(row, phase, now);
@@ -202,8 +269,6 @@ final class LatteCursorCanvas {
                     CURSOR.legend(0);
                 }
             }
-            if (back) decorate(options, projection, pose, look, row, 3);
-            for (int i = back ? 1 : 2; i >= 0; i--) decorate(options, projection, pose, look, row, i);
             LatteCursorEffects.draw(row, accent, options.glow, options.reducedMotion, true, impact, toy);
             if (toy.step(options.reducedMotion ? 0 : options.toy, LatteCursor.held(), now)) {
                 if (offscreen && LatteToyCanvas.render(toy, flip, options.glow, now)) {
@@ -273,46 +338,6 @@ final class LatteCursorCanvas {
         }
     }
 
-    private static void decorate(LatteCursorSettings settings, LatteProjection projection, LatteMotion pose, int shape,
-        int row, int socket) {
-        int value = settings.accessory(socket);
-        if (value == 0 || !projection.pin(socket, row, pose, PIN)) return;
-        boolean cat = shape >= 3, profile = row == 4 || row == 5;
-        int size = switch (socket) {
-            case 0 -> cat ? 23 : 20;
-            case 1 -> value == 3 ? 22 : 18;
-            case 2 -> value == 1 ? 16 : value == 2 ? 19 : 23;
-            default -> value == 2 ? 42 : 62;
-        };
-        float x = PIN[0], y = PIN[1];
-        if (socket == 1) {
-            x += cat ? row == 4 ? -25 : row == 5 ? -13 : row == 6 ? -3 : row == 15 ? 8 : 2
-                : row == 4 ? -13 : row == 5 ? -4 : 2;
-            if (profile) y += cat ? 7 : 2;
-        } else if (socket == 2) {
-            if (cat && row == 15) {
-                x += 3;
-                y -= 7;
-            } else y += cat ? 2 : 4;
-            if (profile) x -= 5;
-        }
-        int wide = socket == 3 && cat && value != 2 ? 88 : size;
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        Minecraft.getMinecraft()
-            .getTextureManager()
-            .bindTexture(BADGES);
-        double u = 32 * (value - 1), v = 32 * socket;
-        quad(
-            Math.min(128 - wide, Math.max(0, x - wide * .5)),
-            Math.min(128 - size, Math.max(0, y - size * .5)),
-            wide,
-            size,
-            (u + .5) / 96,
-            (v + .5) / 128,
-            (u + 31.5) / 96,
-            (v + 31.5) / 128);
-    }
-
     static void quad(double x, double y, double w, double h, double u, double v, double endU, double endV) {
         GL11.glBegin(GL11.GL_QUADS);
         GL11.glTexCoord2d(u, v);
@@ -327,7 +352,7 @@ final class LatteCursorCanvas {
     }
 
     /** Only used when framebuffers are disabled. The handbook may have a nested MUI scale and scissor. */
-    private static SceneViewport directViewport() {
+    static SceneViewport directViewport() {
         FloatBuffer view = BufferUtils.createFloatBuffer(16), projection = BufferUtils.createFloatBuffer(16);
         FloatBuffer lo = BufferUtils.createFloatBuffer(3), hi = BufferUtils.createFloatBuffer(3);
         IntBuffer viewport = BufferUtils.createIntBuffer(16);

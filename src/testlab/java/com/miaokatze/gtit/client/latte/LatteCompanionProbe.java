@@ -527,6 +527,7 @@ public final class LatteCompanionProbe {
             }
             if (!container.getDragSplitting() || container.getDragSplittingSlots()
                 .size() != (mixed ? 1 : 2)) throw new AssertionError("Unexpected target count for " + key);
+            LatteCursorMargins.split(mixed);
             if (LatteCompanion.mouse(gui, tx, ty, button, false))
                 throw new AssertionError("Companion intercepted a vanilla split");
             mouse.invokeMouseReleased(tx, ty, button);

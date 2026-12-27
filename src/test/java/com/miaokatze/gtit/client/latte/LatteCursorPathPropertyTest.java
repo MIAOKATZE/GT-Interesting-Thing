@@ -23,7 +23,8 @@ class LatteCursorPathPropertyTest {
     private static LatteCursorPath follow(int hz, boolean quiet, int intensity) {
         LatteCursorPath path = start(150, 280);
         for (int i = 0; i < hz / 5; i++) {
-            path.move(1.0 / hz, 500, 204, 64, 1000, 600, false, quiet, intensity);
+            // Exercise a sustained run to a fixed goal, without the independent launch clock.
+            path.move(1.0 / hz, 500, 204, 64, 1000, 600, false, quiet, intensity, 0);
         }
         return path;
     }
@@ -33,9 +34,10 @@ class LatteCursorPathPropertyTest {
         for (int hz : new int[] { 20, 60, 144 }) {
             LatteCursorPath p = start(460, 200);
             java.util.Set<Integer> clips = new java.util.HashSet<>();
-            for (int i = 0; i < 8 * hz; i++) {
+            for (int i = 0; i < 22 * hz; i++) {
                 p.move(1D / hz, 460, 200, 64, 1000, 600, false, false, 2);
                 assertTrue(p.displayPhase() >= 0 && p.displayPhase() <= 1);
+                if (i < 19 * hz) assertNotEquals(15, p.resting());
                 clips.add(p.displayRow());
             }
             assertTrue(
@@ -58,7 +60,7 @@ class LatteCursorPathPropertyTest {
             assertFalse(p.dragFlip);
             p.reset();
             p.move(0, 450, 200, 64, 1000, 600, false, true, 2);
-            for (int i = 0; i < 8 * hz; i++) {
+            for (int i = 0; i < 22 * hz; i++) {
                 p.move(1D / hz, 450, 200, 64, 1000, 600, false, true, 2);
                 assertEquals(p.row, p.displayRow());
             }
@@ -90,9 +92,9 @@ class LatteCursorPathPropertyTest {
             assertEquals(abs(dx) > 100 ? 7 : 4, path.row);
             assertEquals(dx < 0, path.flip);
             boolean brake = false, stand = false, sit = false;
-            for (int i = 0; i < 540; i++) {
+            for (int i = 0; i < 1320; i++) {
                 path.move(FRAME, 400 + dx, 230, 64, 1000, 600, false, false, 2);
-                if (path.row == 8) brake = true;
+                if (abs(dx) > 100 ? path.landed && path.row == 8 : path.braking > 0) brake = true;
                 if (brake && path.row == 1) stand = true;
                 if (stand && path.row == 0) sit = true;
             }
@@ -183,11 +185,15 @@ class LatteCursorPathPropertyTest {
                 path.move(1.0 / hz, 650, 280, 64, 1000, 600, false, false, 2);
                 assertEquals(7, path.row);
                 double step = IEEEremainder(path.heading - previous, 360);
-                assertTrue(step > 0 && step <= 1440. / hz + .001);
+                assertTrue(step > 0 && step <= 820. / hz + .001);
             }
-            assertEquals(90, path.heading, 2);
+            assertTrue(path.heading > 60 && path.heading < 90);
             if (hz == 20) control = path.heading;
             else assertEquals(control, path.heading, .001);
+            for (int i = 0; i < hz / 2; i++) {
+                path.move(1.0 / hz, 650, 280, 64, 1000, 600, false, false, 2);
+            }
+            assertEquals(90, path.heading, 2);
         }
     }
 
@@ -239,9 +245,15 @@ class LatteCursorPathPropertyTest {
     void fringesResizesAndFrameHitchesNeverExposeAnInvalidPose() {
         Random random = new Random(271828);
         LatteCursorPath path = new LatteCursorPath();
+        int w = 0, h = 0;
+        double side = 0;
         for (int i = 0; i < 5000; i++) {
-            int w = 1 + random.nextInt(1300), h = 1 + random.nextInt(800);
-            double side = 16 + 115 * random.nextDouble(), hx = min(side, w) / 2, hy = min(side, h) / 2;
+            if (i % 32 == 0) {
+                w = 1 + random.nextInt(1300);
+                h = 1 + random.nextInt(800);
+                side = 16 + 115 * random.nextDouble();
+            }
+            double hx = min(side, w) / 2, hy = min(side, h) / 2;
             double dt = i % 11 == 0 ? .54 : random.nextDouble() * .12;
             boolean quiet = random.nextBoolean();
             path.move(

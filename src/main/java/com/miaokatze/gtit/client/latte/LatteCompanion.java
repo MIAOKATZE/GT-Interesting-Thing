@@ -471,6 +471,12 @@ public final class LatteCompanion {
         return false;
     }
 
+    static boolean overlaps(GuiScreen screen, double x, double y, double radius) {
+        return screen == gesture && painted != null
+            && LatteCursorInput
+                .overlaps(x, y, radius, painted.x(), painted.y() - 24, painted.width(), painted.height() + 24);
+    }
+
     private static boolean paintedAt(GuiScreen screen, int x, int y) {
         if (gear != null && screen == gesture && LatteHandbook.showingGear()) {
             // Empty-hand taps and turns belong to the actual MUI2 widget. Take only a carried stack.

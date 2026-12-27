@@ -26,7 +26,7 @@ final class LatteToyCanvas {
     private static final float[] FLOOR = { .22F, .13F, .11F, .10F, .15F };
     private static final float[] WIDTH = { .29F, .26F, .20F, .17F, .28F };
     private static ShaderProgram surface, ink;
-    private static int sun, foot;
+    private static int sun, foot, trim;
     private static boolean unavailable, highlighted;
     private static Boolean sheet;
     private static int lastModel, lastMode;
@@ -77,6 +77,7 @@ final class LatteToyCanvas {
         ink.use();
         GL20.glUniform1i(ink.getUniformLocation("silhouette"), 0);
         foot = ink.getUniformLocation("foot");
+        trim = ink.getUniformLocation("trim");
         ShaderProgram.unbind();
         return true;
     }
@@ -113,6 +114,7 @@ final class LatteToyCanvas {
             LAYER.bind();
             GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
             ink.use();
+            GL20.glUniform3f(trim, 1, 0, 0);
             GL20.glUniform3f(foot, FLOOR[index] - .075F * lift, WIDTH[index], .27F * (1 - lift));
             draw(toy, flip, 0, 1, 1, 0);
             return true;
@@ -122,6 +124,25 @@ final class LatteToyCanvas {
             return false;
         } finally {
             if (ink != null || surface != null) ShaderProgram.unbind();
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        }
+    }
+
+    static void chest(LatteLayer layer, float opacity, boolean lip, float glint) {
+        boolean styled = ready();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        layer.bind();
+        GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        if (styled) {
+            ink.use();
+            GL20.glUniform3f(foot, .275F, .345F, lip ? 0 : .28F);
+            GL20.glUniform3f(trim, opacity, lip ? 1 : 0, glint);
+        } else GL11.glColor4f(opacity, opacity, opacity, opacity);
+        try {
+            if (!lip || styled) LatteCursorCanvas.quad(0, 0, 128, 128, 0, 1, 1, 0);
+        } finally {
+            if (styled) ShaderProgram.unbind();
+            GL11.glColor4f(1, 1, 1, 1);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         }
     }

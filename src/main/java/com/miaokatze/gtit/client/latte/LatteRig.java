@@ -21,12 +21,15 @@ import com.miaokatze.miaokatzecore.client.miaomodel.ModelBlock;
 final class LatteRig {
 
     static final String[] NAMES = { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion",
-        "paw_soldier", "paw_block", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" };
+        "paw_soldier", "paw_block", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn", "paw_chest" };
     static final int TABBY_RIG = 3;
     static final int CURSOR_CLIPS = LatteGesture.PET + 1;
     static final int CURSOR_BASE = TABBY_RIG + 1;
     static final int TOY_BASE = CURSOR_BASE + LatteProjection.LOOKS;
+    static final int CHEST = TOY_BASE + 5;
     static final int TOY_CLIPS = 3;
+    static final int CHEST_CLIPS = 4;
+    static final ResourceLocation PAW_PALETTE = new ResourceLocation("gtit", "textures/latte/paw.png");
     static final ResourceLocation TOY_PALETTE = new ResourceLocation("gtit", "textures/latte/toy.png");
     static final int FACE = 23; // normal and four xyz/uv tuples
     private static final int MAX_RAW = 12 << 20;
@@ -38,6 +41,7 @@ final class LatteRig {
     final float height;
     final int palm;
     final Motion[] cursor;
+    final LatteJoints joints;
 
     static float visualHeight(int style) {
         return style == TABBY_RIG ? 3.35F : style == 0 ? 1.29F : 1.96F;
@@ -61,8 +65,9 @@ final class LatteRig {
         check(style >= 0 && style < NAMES.length);
         int skin = style >= CURSOR_BASE ? style - CURSOR_BASE : style;
         String name = style >= CURSOR_BASE + TABBY_RIG ? "paw" : NAMES[skin];
-        boolean toy = style >= TOY_BASE;
-        texture = toy ? TOY_PALETTE : new ResourceLocation("gtit", "textures/latte/" + name + ".png");
+        boolean toy = style >= TOY_BASE && style < CHEST;
+        texture = toy ? TOY_PALETTE
+            : style == CHEST ? PAW_PALETTE : new ResourceLocation("gtit", "textures/latte/" + name + ".png");
         int count = in.readUnsignedShort();
         check(count > 0 && count <= 512);
         height = number(in);
@@ -87,13 +92,19 @@ final class LatteRig {
             check(key.length() <= 64 && !names.containsKey(key));
             names.put(key, new Motion(in, bones.length));
         }
+        // Older LTV2 files stop at the clip table. Only the four screen actors
+        // may supply named joints for the secondary, real-time performance.
+        joints = style >= CURSOR_BASE && style < TOY_BASE && in.available() > 0
+            ? new LatteJoints(in, style - CURSOR_BASE, bones, names)
+            : null;
         check(in.read() == -1 && names.containsKey("idle"));
-        cursor = style < CURSOR_BASE ? NO_CURSOR : new Motion[toy ? TOY_CLIPS : CURSOR_CLIPS];
-        if (toy) {
+        cursor = style < CURSOR_BASE ? NO_CURSOR
+            : new Motion[toy ? TOY_CLIPS : style == CHEST ? CHEST_CLIPS : CURSOR_CLIPS];
+        if (toy || style == CHEST) {
             Motion idle = names.get("idle");
             check(idle.loop);
             clips.put(LattePose.IDLE, idle);
-            for (int i = 0; i < TOY_CLIPS; i++) {
+            for (int i = 0; i < cursor.length; i++) {
                 cursor[i] = names.get("cursor_" + i);
                 check(cursor[i] != null);
             }

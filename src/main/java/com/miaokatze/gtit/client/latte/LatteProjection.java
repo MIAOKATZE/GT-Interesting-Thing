@@ -98,7 +98,7 @@ final class LatteProjection {
         int p = index * 3;
         float[] m = pose.transforms;
         float x = point(m, offset, p), y = point(m, offset + 4, p), z = point(m, offset + 8, p);
-        views[row].project(x, y, z, xy);
+        (pose.lens != null ? pose.lens : views[row]).project(x, y, z, xy);
         return true;
     }
 
@@ -112,7 +112,7 @@ final class LatteProjection {
         final SceneCamera camera;
         final SceneBounds bounds;
         final float yaw;
-        private final double scale, base, sinYaw, cosYaw, sinPitch, cosPitch;
+        final double scale, base, sinYaw, cosYaw, sinPitch, cosPitch;
 
         Lens(float yaw, float pitch, float span, float bottom) {
             this.yaw = yaw;

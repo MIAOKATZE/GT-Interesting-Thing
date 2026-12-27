@@ -366,7 +366,7 @@ public final class LattePlaythrough implements ProbeScenario {
         void shoot(String name, String... input) {
             // Night uses one native 1280x720 frame per page. Keep the original bilingual matrix in daylight.
             switch (name) {
-                case "book", "book-frame", "book-growth", "book-looks", "book-album", "book-route", "book-settings", "book-carry", "book-cursor-display", "book-cursor-looks", "book-cursor-keys" -> {
+                case "book", "book-frame", "book-growth", "book-looks", "book-album", "book-route", "book-settings", "book-carry", "book-cursor-display", "book-cursor-looks", "book-cursor-keys", "book-cursor-actions" -> {
                     cycle = new DayNight(name, input);
                     if (name.equals("book-carry")) cycle.freeze(11999, "-before");
                     else cycle.freeze(12000, "-night");
@@ -1578,74 +1578,50 @@ public final class LattePlaythrough implements ProbeScenario {
                     shoot("book-settings", "cursor");
                     step = 110;
                 }
-                case 110 -> {
-                    shoot("book-cursor-display", "cursor-toy-3");
-                    step = 126;
-                }
+                case 110 -> shoot("book-cursor-display", "cursor-toy-3");
                 // Select out of order, replay the yarn with shaders off, then verify the normal path again.
-                case 126 -> shoot("book-cursor-toy-3", "cursor-toy-1");
-                case 127 -> shoot("book-cursor-toy-1", "cursor-toy-5");
-                case 128 -> shoot("book-cursor-toy-5", "cursor-toy-5");
-                case 129 -> shoot("book-cursor-toy-5-repeat", "cursor-toy-2");
-                case 130 -> shoot("book-cursor-toy-2", "cursor-toy-4");
-                case 131 -> shoot("book-cursor-toy-4", "cursor-toy-0");
-                case 132 -> {
-                    shoot("book-cursor-toy-0");
-                    step = 111;
-                }
+                case 111 -> shoot("book-cursor-toy-3", "cursor-toy-1");
+                case 112 -> shoot("book-cursor-toy-1", "cursor-toy-5");
+                case 113 -> shoot("book-cursor-toy-5", "cursor-toy-5");
+                case 114 -> shoot("book-cursor-toy-5-repeat", "cursor-toy-2");
+                case 115 -> shoot("book-cursor-toy-2", "cursor-toy-4");
+                case 116 -> shoot("book-cursor-toy-4", "cursor-toy-0");
+                case 117 -> shoot("book-cursor-toy-0");
                 // The driver taps the actual preview button on the rendered page, so server latency and
                 // framebuffer writes do not consume the short contact window.
-                case 111 -> shoot("book-cursor-keytap");
-                case 112 -> shoot("book-cursor-mouse", "cursor-enabled");
-                case 113 -> shoot("book-cursor-off", "cursor-enabled", "cursor-looks", "cursor-shape-1");
-                case 114 -> shoot("book-cursor-kitten");
-                case 115 -> shoot("book-cursor-kitten-hit", "cursor-shape-2");
-                case 116 -> shoot("book-cursor-regular");
-                case 117 -> shoot("book-cursor-regular-hit", "cursor-shape-3", "cursor-accessory-0-1");
-                case 118 -> shoot("book-cursor-looks");
-                case 119 -> shoot(
-                    "book-cursor-soldier-hit",
-                    "cursor-shape-4",
-                    "cursor-accessory-1-2",
-                    "cursor-accessory-2-2",
-                    "cursor-accessory-3-1");
-                case 120 -> shoot("book-cursor-block");
-                case 121 -> shoot(
-                    "book-cursor-block-hit",
-                    "cursor-shape-0",
-                    "cursor-accessory-0-2",
-                    "cursor-accessory-1-1",
-                    "cursor-accessory-2-1",
-                    "cursor-accessory-3-2",
-                    "cursor-accessory-0-3",
-                    "cursor-accessory-1-3",
-                    "cursor-accessory-2-3",
-                    "cursor-accessory-3-3",
-                    "cursor-accessory-0-0",
-                    "cursor-accessory-1-0",
-                    "cursor-accessory-2-0",
-                    "cursor-accessory-3-0",
-                    "cursor-keys");
-                case 122 -> shoot("book-cursor-keys", "cursor-clear-keys");
+                case 118 -> shoot("book-cursor-keytap");
+                case 119 -> shoot("book-cursor-mouse", "cursor-enabled");
+                case 120 -> shoot("book-cursor-off", "cursor-enabled", "cursor-looks", "cursor-shape-1");
+                case 121 -> shoot("book-cursor-kitten");
+                case 122 -> shoot("book-cursor-kitten-hit", "cursor-shape-2");
+                case 123 -> shoot("book-cursor-regular");
+                case 124 -> shoot("book-cursor-regular-hit", "cursor-shape-3");
+                case 125 -> shoot("book-cursor-looks");
+                case 126 -> shoot("book-cursor-soldier-hit", "cursor-shape-4");
+                case 127 -> shoot("book-cursor-block-plain", "cursor-ribbon");
+                case 128 -> shoot("book-cursor-block");
+                case 129 -> shoot("book-cursor-block-hit", "cursor-ribbon", "cursor-shape-0", "cursor-actions");
+                case 130 -> shoot("book-cursor-actions");
+                case 131 -> shoot("book-cursor-try-scroll");
+                case 132 -> shoot("book-cursor-try-nuzzle");
+                case 133 -> shoot("book-cursor-try-chest", "cursor-keys");
+                case 134 -> shoot("book-cursor-keys", "cursor-clear-keys");
                 // Sample every modeled cap through its own control, outside the ordinary mounted HUD.
-                case 123 -> shoot("book-cursor-key-14-hit");
-                case 124 -> shoot("book-cursor-key-28-hit");
-                case 125 -> {
-                    shoot("book-cursor-key-57-hit");
-                    step = 133;
-                }
-                case 133 -> shoot("book-cursor-key-42-hit");
-                case 134 -> shoot("book-cursor-key-54-hit", "cursor-keys-fn");
-                case 135 -> shoot("book-cursor-key-64-hit", "cursor-keys-pad");
-                case 136 -> shoot("book-cursor-key-79-hit", "cursor-keys-extra");
-                case 137 -> shoot("book-cursor-key-112-hit", "cursor-keys-main", "cursor-legends", "cursor-clear-keys");
-                case 138 -> shoot(
+                case 135 -> shoot("book-cursor-key-14-hit");
+                case 136 -> shoot("book-cursor-key-28-hit");
+                case 137 -> shoot("book-cursor-key-57-hit");
+                case 138 -> shoot("book-cursor-key-42-hit");
+                case 139 -> shoot("book-cursor-key-54-hit", "cursor-keys-fn");
+                case 140 -> shoot("book-cursor-key-64-hit", "cursor-keys-pad");
+                case 141 -> shoot("book-cursor-key-79-hit", "cursor-keys-extra");
+                case 142 -> shoot("book-cursor-key-112-hit", "cursor-keys-main", "cursor-legends", "cursor-clear-keys");
+                case 143 -> shoot(
                     "book-cursor-key-33-hit",
                     "cursor-legends",
                     "cursor-all-keys",
                     "cursor-reset-keys",
                     "cursor-key-17");
-                case 139 -> {
+                case 144 -> {
                     shoot(
                         "book-cursor-bound",
                         "cursor-reset-keys",

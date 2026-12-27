@@ -135,36 +135,12 @@ final class LatteToy {
             // Only the legacy sheet indexes cells. The live model samples the unquantized clock.
             strip += mode * 5;
             cell = (int) (16 * t);
-            double glide = 1 - Math.pow(1 - t, 3);
-            double arc = Math.sin(Math.PI * t);
-            double dx, lift;
-            switch (kind) {
-                case 1 -> {
-                    dx = 34 * glide;
-                    lift = arc * (14 + 5 * Math.sin(9 * t));
-                }
-                case 2 -> {
-                    dx = 13 * Math.sin(12 * t) * Math.exp(-3 * t);
-                    lift = 2 * Math.abs(dx) / 13;
-                }
-                case 3 -> {
-                    dx = 24 * glide + 4 * Math.sin(7 * t);
-                    lift = (wheel ? 52 : 37) * t;
-                }
-                case 4 -> {
-                    dx = 8 * Math.sin(15 * t) * (1 - t);
-                    lift = 3 * arc;
-                }
-                default -> {
-                    dx = 31 * glide;
-                    lift = 13 * Math.abs(Math.sin(8 * t)) * (1 - t);
-                }
-            }
-            x += side * dx * charge;
+            travel(t);
+            x += side * travelX * charge;
             // Turn excess lateral travel into a short rebound instead of sticking to the canvas edge.
             double spill = Math.abs(x - 64) - 39;
             if (spill > 0) x -= Math.copySign(spill * 1.48, x - 64);
-            height = lift * charge;
+            height = travelY * charge;
             y = Math.max(92 - Math.max(0, Math.abs(x - 64) - 18), y - height);
             size *= Math.sqrt(unit((1 - t) / .26));
         }
@@ -180,6 +156,51 @@ final class LatteToy {
         x = Math.min(128 - edge, Math.max(edge, x));
         y = Math.min(128 - edge, Math.max(edge, y));
         return true;
+    }
+
+    double travelX, travelY;
+
+    /** Freestanding prize and attached toy use the same three model clips and rebound curve. */
+    void prize(int which, int facing, int clip, double t) {
+        kind = which;
+        side = facing;
+        wheel = clip == WHEEL;
+        mode = clip;
+        phase = unit(t);
+        cell = Math.min(15, (int) (16 * phase));
+        strip = kind - 1 + mode * 5;
+        if (mode == CHARGE) travelX = travelY = 0;
+        else travel(phase);
+    }
+
+    private void travel(double t) {
+        double glide = 1 - Math.pow(1 - t, 3);
+        double arc = Math.sin(Math.PI * t);
+        double dx, lift;
+        switch (kind) {
+            case 1 -> {
+                dx = 34 * glide;
+                lift = arc * (14 + 5 * Math.sin(9 * t));
+            }
+            case 2 -> {
+                dx = 13 * Math.sin(12 * t) * Math.exp(-3 * t);
+                lift = 2 * Math.abs(dx) / 13;
+            }
+            case 3 -> {
+                dx = 24 * glide + 4 * Math.sin(7 * t);
+                lift = (wheel ? 52 : 37) * t;
+            }
+            case 4 -> {
+                dx = 8 * Math.sin(15 * t) * (1 - t);
+                lift = 3 * arc;
+            }
+            default -> {
+                dx = 31 * glide;
+                lift = 13 * Math.abs(Math.sin(8 * t)) * (1 - t);
+            }
+        }
+        travelX = dx;
+        travelY = lift;
     }
 
     boolean mirrored() {

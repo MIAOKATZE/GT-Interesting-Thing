@@ -14,7 +14,9 @@ import com.miaokatze.gtit.latte.LattePose;
 /** Short local effects. Their gain follows the game's player sound level. */
 final class LatteSound extends PositionedSound {
 
-    private static long lastTouch;
+    private static long lastTouch, lastMotion;
+    private static int previous;
+    private static final String[] PLAY = { "", "spring", "settle", "stars", "latch", "catch" };
 
     private LatteSound(ResourceLocation sound, float gain, float pitch) {
         super(sound);
@@ -42,12 +44,33 @@ final class LatteSound extends PositionedSound {
         play(effect, gain, 1);
     }
 
-    static void touch(boolean key, boolean right) {
-        if (!LatteCursorSettings.current().cursorSounds) return;
-        long now = System.nanoTime();
-        if (lastTouch != 0 && now - lastTouch < 95_000_000L) return;
-        lastTouch = now;
-        play(key ? "key" : "paw", key ? .23F : .26F, right ? 1.06F : .97F);
+    static void respond(LatteCursorSession s) {
+        LatteCursorSettings options = s.options;
+        if (!options.cursorSounds || options.volume == 0 || s.motion == 0 && s.cue == 0) return;
+        long now = s.now;
+        if (lastTouch != 0 && now - lastTouch < 75_000_000L) return;
+        float scale = options.volume * .01F;
+        if (s.motion != 0 && options.motionSounds) {
+            if (!canFollow(previous, s.motion, now - lastMotion)) return;
+            lastMotion = lastTouch = now;
+            previous = s.motion;
+            play(PLAY[s.motion], .71F * scale, 1);
+        } else if (s.cue != 0) {
+            lastTouch = now;
+            boolean key = LatteGesture.keyboard(s.cue);
+            boolean right = LatteGesture.right(s.cue) || s.cue == LatteGesture.OTHER
+                || s.cue == LatteGesture.SHIFT_RIGHT
+                || s.cue == LatteGesture.PAT;
+            play(key ? "key" : "paw", (key ? .7F : .8F) * scale, right ? 1.06F : .97F);
+        }
+    }
+
+    static boolean canFollow(int first, int next, long elapsed) {
+        if (first == 0 || elapsed < 0) return true;
+        boolean paired = first == LatteCursorSession.JUMP && next == LatteCursorSession.LAND
+            || first == LatteCursorSession.LAND && next == LatteCursorSession.JUMP
+            || first == LatteCursorSession.OPEN && next == LatteCursorSession.CATCH;
+        return elapsed >= (paired ? 105_000_000L : 340_000_000L);
     }
 
     private static void play(String effect, float gain, float pitch) {

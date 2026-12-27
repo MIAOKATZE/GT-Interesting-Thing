@@ -131,5 +131,35 @@
     "sounds": [
       "gtit:latte/paw"
     ]
+  },
+  "latte.spring": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/spring"
+    ]
+  },
+  "latte.settle": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/settle"
+    ]
+  },
+  "latte.stars": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/stars"
+    ]
+  },
+  "latte.latch": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/latch"
+    ]
+  },
+  "latte.catch": {
+    "category": "player",
+    "sounds": [
+      "gtit:latte/catch"
+    ]
   }
 }

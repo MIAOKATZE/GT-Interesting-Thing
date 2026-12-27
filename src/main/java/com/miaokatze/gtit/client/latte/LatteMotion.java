@@ -10,10 +10,12 @@ import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
 final class LatteMotion {
 
     private final float[] from;
-    private final float[] pose;
+    final float[] pose;
     private final float[] local = new float[12];
     final float[] transforms;
     final boolean[] visible;
+    LatteActorPose actor;
+    LatteProjection.Lens lens;
     private LattePose active;
     private long since;
     private long last;
@@ -107,6 +109,7 @@ final class LatteMotion {
     }
 
     void cursor(LatteRig rig, LatteRig.Motion state, double progress, float yaw, float pitch, float turn) {
+        lens = null;
         state.sample(Math.round(Math.max(0, Math.min(1, progress)) * state.duration), pose);
         // Orbit the authored root and its camera offset together. The rest of the rig stays in local space.
         if (turn != 0) {
@@ -121,6 +124,15 @@ final class LatteMotion {
         // The cursor has its own clock. Never fade from its last contact into a world gesture.
         active = null;
         compose(rig, 0);
+    }
+
+    void articulate(LatteRig rig, LatteProjection projection, LatteActorPose.Frame frame) {
+        if (actor == null) actor = new LatteActorPose(rig);
+        actor.sample(rig, pose, projection, frame);
+        gaze.track(LattePose.IDLE, -1, 0, 0, false);
+        active = null;
+        compose(rig, 0);
+        lens = actor.place(this, projection, frame);
     }
 
     private void compose(LatteRig rig, int gear) {

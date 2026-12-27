@@ -16,6 +16,7 @@ import static com.miaokatze.miaoui.template.MiaoPageStyle.Tone.*;
 
 import java.util.BitSet;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 import net.minecraft.client.settings.GameSettings;
@@ -47,7 +48,6 @@ final class LatteCursorPage {
     private static final String KEY = "gtit.latte.cursor.";
     private static final int WIDTH_INNER = 266;
     private static final ResourceLocation FACES = new ResourceLocation("gtit", "textures/latte/portraits.png");
-    private static final ResourceLocation ORNAMENTS = new ResourceLocation("gtit", "textures/latte/accessories.png");
     private final LatteHandbookPanel menu;
     private final LatteCanvas panel;
     private final PagedWidget.Controller tabs = new PagedWidget.Controller();
@@ -75,6 +75,7 @@ final class LatteCursorPage {
         tab(card, 0, "display");
         tab(card, 1, "looks");
         tab(card, 2, "keys");
+        tab(card, 3, "actions");
         card.child(
             new PagedWidget<>().name("latte-cursor-pages")
                 .pos(10, 34)
@@ -86,7 +87,8 @@ final class LatteCursorPage {
                 })
                 .addPage(display())
                 .addPage(looks())
-                .addPage(keys()));
+                .addPage(keys())
+                .addPage(actions()));
         return page;
     }
 
@@ -94,9 +96,9 @@ final class LatteCursorPage {
         choice(
             card,
             key,
-            10 + 90 * index,
+            10 + 67 * index,
             9,
-            86,
+            65,
             21,
             () -> label(key),
             () -> section == index,
@@ -152,11 +154,12 @@ final class LatteCursorPage {
             .addTooltipLine(IKey.lang(KEY + "hint.try"));
     }
 
-    private static String caption() {
+    private String caption() {
         LatteCursorSettings s = current();
         if (!s.enabled) return label("previewOnly");
         if (!s.mui && !s.gui && !s.hud) return label("nowhere");
         if (s.mountedOnly && !v().mounted) return label("unmounted");
+        if (section == 3) return label(s.reducedMotion ? "quiet" : "play");
         String shape = label("shape." + (s.shape(v().appearance.ordinal()) + 1));
         return s.toy == 0 || s.reducedMotion ? shape : shape + " · " + label("toy." + s.toy);
     }
@@ -167,38 +170,12 @@ final class LatteCursorPage {
         toggle(p, "gui", 136, 0, 130);
         toggle(p, "hud", 0, 23, 130);
         toggle(p, "mountedOnly", 136, 23, 130);
-        panel.controls
-            .button(
-                p,
-                "cursor-size",
-                1,
-                48,
-                128,
-                null,
-                () -> label("size") + "  " + current().size + "%",
-                NORMAL,
-                ALWAYS,
-                () -> current().with("size", current().size == 150 ? 75 : current().size + 25)
-                    .apply())
-            .addTooltipLine(IKey.lang(KEY + "hint.size"));
-        panel.controls
-            .button(
-                p,
-                "cursor-intensity",
-                137,
-                48,
-                128,
-                null,
-                () -> label("intensity") + "  " + label("intensity." + current().intensity),
-                NORMAL,
-                ALWAYS,
-                () -> current().with("intensity", current().intensity % 3 + 1)
-                    .apply())
-            .addTooltipLine(IKey.lang(KEY + "hint.intensity"));
+        cycle(p, "size", 1, 48, () -> current().size, 50, 150, 25);
+        cycle(p, "intensity", 137, 48, () -> current().intensity, 1, 3, 1);
         toggle(p, "mouse", 0, 72, 130);
         toggle(p, "keyboard", 136, 72, 130);
-        toggle(p, "cursorSounds", 0, 95, 130);
-        toggle(p, "rescueSounds", 136, 95, 130);
+        cycle(p, "position", 1, 96, () -> current().position, 0, 2, 1);
+        cycle(p, "distance", 137, 96, () -> current().distance, 0, 2, 1);
         surface(p, 2, 120, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
         toggle(p, "glow", 0, 123, 130);
         toggle(p, "reducedMotion", 136, 123, 130);
@@ -229,6 +206,25 @@ final class LatteCursorPage {
             .addTooltipLine(IKey.lang(KEY + "hint.toy"));
     }
 
+    private void cycle(ParentWidget<?> p, String id, int x, int y, IntSupplier value, int min, int max, int step) {
+        panel.controls.button(
+            p,
+            "cursor-" + id,
+            x,
+            y,
+            128,
+            null,
+            () -> label(id) + "  " + ("size".equals(id) ? value.getAsInt() + "%" : label(id + "." + value.getAsInt())),
+            NORMAL,
+            ALWAYS,
+            () -> {
+                int next = value.getAsInt() + step;
+                current().with(id, next > max ? min : next)
+                    .apply();
+            })
+            .addTooltipLine(IKey.lang(KEY + "hint." + id));
+    }
+
     private void toggle(ParentWidget<?> p, String key, int x, int y, int width) {
         panel.controls.toggle(
             p,
@@ -247,8 +243,25 @@ final class LatteCursorPage {
     private ParentWidget<?> looks() {
         ParentWidget<?> p = section();
         for (int i = 0; i <= LOOKS; i++) portrait(p, i);
-        surface(p, 2, 62, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
-        for (int i = 0; i < 4; i++) accessories(p, i);
+        surface(p, 2, 137, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
+        ButtonWidget<?> bow = panel.controls.toggle(
+            p,
+            "cursor-ribbon",
+            1,
+            144,
+            WIDTH_INNER - 2,
+            null,
+            () -> label("ribbon"),
+            () -> current().ribbon,
+            KEY + "hint.ribbon",
+            () -> current().with("ribbon", !current().ribbon)
+                .apply());
+        bow.playClickSound(false)
+            .setEnabledIf(b -> current().shape == LOOKS);
+        surface(p, 1, 144, WIDTH_INNER - 2, 23, (ctx, x, y, w, h, t) -> {
+            int face = current().shape(v().appearance.ordinal()) + 1;
+            text(label("habit." + face), x + 2, y, w - 4, h, panel.style.muted, Alignment.Center);
+        }).setEnabledIf(b -> current().shape != LOOKS);
         return p;
     }
 
@@ -257,10 +270,10 @@ final class LatteCursorPage {
         ButtonWidget<?> b = tap(
             p,
             "cursor-shape-" + shape,
-            follow ? 1 : 90 + (shape - 1) % 2 * 89,
-            follow ? 1 : 1 + (shape - 1) / 2 * 30,
-            86,
-            follow ? 58 : 28,
+            follow ? 1 : 1 + (shape - 1) % 2 * 134,
+            follow ? 1 : 31 + (shape - 1) / 2 * 52,
+            follow ? 264 : 130,
+            follow ? 25 : 48,
             ALWAYS,
             () -> {
                 if (current().shape != shape) current().with("shape", shape)
@@ -270,61 +283,69 @@ final class LatteCursorPage {
             boolean selected = current().shape == shape;
             int ink = panel.style.button(x, y, w, h, selected ? PRIMARY : NORMAL, true, b.isHovering());
             if (follow) {
-                PAW.at(x + w / 2 - 12, y + 6, 24);
-                text(label("shape.0"), x + 3, y + 30, w - 6, 22, ink, Alignment.Center);
+                PAW.at(x + 7, y + 4, 16);
+                text(label("shape.0"), x + 24, y, w - 48, h - 1, ink, Alignment.Center);
             } else {
-                icon(FACES, x + 3, y + 2, 24, shape - 1, 0, LOOKS, 1);
-                text(label("shape." + shape), x + 29, y, w - 33, h - 1, ink, Alignment.Center);
+                icon(FACES, x + 4, y + 3, 42, shape - 1, 0, LOOKS, 1);
+                text(label("shape." + shape), x + 48, y, w - 52, h - 1, ink, Alignment.Center);
             }
-            if (selected) pixels(r -> box(r, x + (follow ? w / 2 - 3 : 51), y + h - 5, 7, 1, ink));
+            if (selected) CHECK.at(x + w - 17, y + h - 16, 12);
         })
             .addTooltipLine(IKey.lang(KEY + (follow ? "hint.auto" : "hint.shape")));
     }
 
-    private static String item(int group, int option) {
-        return option == 0 ? "none" : "item." + group + "." + option;
-    }
-
-    private void accessories(ParentWidget<?> p, int group) {
-        int y = 66 + group * 26;
-        surface(p, 4, y, 138, 24, (ctx, l, top, w, h, t) -> {
-            int option = current().accessory(group);
-            text(label("slot." + group), l, top, 37, h, panel.style.ink);
-            text(
-                label(item(group, option)),
-                l + 40,
-                top,
-                w - 40,
-                h,
-                option == 0 ? panel.style.muted : panel.style.accent);
-        });
-        for (int i = 0; i <= 3; i++) accessory(p, group, i, y);
-    }
-
-    private void accessory(ParentWidget<?> p, int group, int option, int y) {
-        BooleanSupplier available = () -> option != 0 || current().accessory(group) != 0;
-        ButtonWidget<?> b = tap(
+    private ParentWidget<?> actions() {
+        ParentWidget<?> p = section();
+        toggle(p, "leap", 0, 0, 130);
+        toggle(p, "dizzy", 136, 0, 130);
+        toggle(p, "laser", 0, 23, 130);
+        toggle(p, "nuzzle", 136, 23, 130);
+        toggle(p, "scroll", 0, 46, 130);
+        toggle(p, "chest", 136, 46, 130);
+        surface(p, 2, 73, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
+        toggle(p, "cursorSounds", 0, 78, 130);
+        toggle(p, "rescueSounds", 136, 78, 130);
+        toggle(p, "motionSounds", 0, 101, 130);
+        panel.controls.button(
             p,
-            "cursor-accessory-" + group + "-" + option,
-            147 + 30 * option,
-            y,
-            28,
-            24,
-            available,
+            "cursor-volume",
+            137,
+            102,
+            128,
+            null,
+            () -> label("volume") + "  " + current().volume + "%",
+            NORMAL,
+            ALWAYS,
             () -> {
-                LatteCursorSettings before = current();
-                LatteCursorSettings after = before.withAccessory(group, option);
-                if (before != after) after.apply();
-            });
-        b.background((ctx, x, top, w, h, t) -> {
-            boolean selected = option != 0 && current().accessory(group) == option;
-            boolean active = available.getAsBoolean();
-            int ink = panel.style.button(x, top, w, h, selected ? PRIMARY : NORMAL, active, active && b.isHovering());
-            if (option == 0) emptyMark(x + w / 2, top + h / 2, ink);
-            else icon(ORNAMENTS, x + 5, top + 3, 18, option - 1, group, 3, 4);
-        })
-            .addTooltipLine(IKey.lang(KEY + item(group, option)))
-            .addTooltipLine(IKey.lang(KEY + "hint.accessory"));
+                int v = current().volume;
+                current().with("volume", v == 100 ? 0 : v < 25 ? 25 : Math.min(100, v + 15))
+                    .apply();
+                LatteCursor.tryPreview(false);
+            })
+            .playClickSound(false)
+            .addTooltipLine(IKey.lang(KEY + "hint.volume"));
+        surface(p, 2, 130, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
+        tryAction(p, 0, "scroll", COFFEE, LatteCursor::tryScroll);
+        tryAction(p, 1, "nuzzle", HEART, LatteCursor::tryNuzzle);
+        tryAction(p, 2, "chest", PACK, LatteCursor::tryChest);
+        return p;
+    }
+
+    private void tryAction(ParentWidget<?> p, int index, String key, Glyph glyph, Runnable demo) {
+        panel.controls
+            .button(
+                p,
+                "cursor-try-" + key,
+                1 + index * 89,
+                139,
+                86,
+                glyph,
+                () -> label("try." + key),
+                NORMAL,
+                () -> index == 2 || !current().reducedMotion,
+                demo)
+            .playClickSound(false)
+            .addTooltipLine(IKey.lang(KEY + "hint." + key));
     }
 
     private static void emptyMark(int x, int y, int ink) {
@@ -338,7 +359,7 @@ final class LatteCursorPage {
 
     // Sample within cell boundaries even at fractional GUI scales.
     private static void icon(ResourceLocation atlas, int x, int y, int size, int col, int row, int cols, int rows) {
-        float edge = .5F / (atlas == FACES ? 128 : atlas == ORNAMENTS ? 32 : 64);
+        float edge = .5F / (atlas == FACES ? 128 : 64);
         GL11.glColor4f(1, 1, 1, 1);
         GuiDraw.drawTexture(
             atlas,

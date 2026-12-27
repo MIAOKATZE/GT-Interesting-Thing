@@ -29,7 +29,7 @@ class LatteRigPropertyTest {
         assumeTrue(root.isDirectory(), "Optional private runtime pack");
         assertArrayEquals(
             new String[] { "kitten", "companion", "soldier", "maodie", "paw_kitten", "paw_companion", "paw_soldier",
-                "paw_block", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn" },
+                "paw_block", "toy_fish", "toy_mouse", "toy_bubble", "toy_feather", "toy_yarn", "paw_chest" },
             LatteRig.NAMES);
         assertEquals(LatteRig.NAMES.length, root.listFiles((dir, file) -> file.endsWith(".ltv")).length);
         for (int i = 0; i < LatteRig.NAMES.length; i++) {
@@ -69,12 +69,18 @@ class LatteRigPropertyTest {
             if (i < LatteRig.CURSOR_BASE) {
                 assertEquals(0, rig.cursor.length, name);
             } else {
-                boolean toy = i >= LatteRig.TOY_BASE;
+                boolean toy = i >= LatteRig.TOY_BASE && i < LatteRig.CHEST;
+                boolean chest = i == LatteRig.CHEST;
+                if (chest) {
+                    assertTrue(idle.loop, name);
+                    assertEquals(3, rig.bones.length, name);
+                    assertEquals(LatteRig.PAW_PALETTE, rig.texture);
+                }
                 if (toy) {
                     assertTrue(idle.loop, name);
                     assertEquals(LatteRig.TOY_PALETTE, rig.texture);
                 }
-                int count = toy ? LatteRig.TOY_CLIPS : LatteRig.CURSOR_CLIPS;
+                int count = toy ? LatteRig.TOY_CLIPS : chest ? LatteRig.CHEST_CLIPS : LatteRig.CURSOR_CLIPS;
                 assertEquals(count, rig.cursor.length, name);
                 for (int row = 0; row < count; row++) {
                     var clip = rig.cursor[row];

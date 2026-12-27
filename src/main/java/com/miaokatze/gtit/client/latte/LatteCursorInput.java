@@ -15,7 +15,10 @@ import net.minecraft.client.gui.GuiControls;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiScreenBook;
 import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.gui.inventory.GuiEditSign;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.Slot;
 import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -25,8 +28,11 @@ import org.lwjgl.opengl.Display;
 
 import com.cleanroommc.modularui.api.event.KeyboardInputEvent;
 import com.cleanroommc.modularui.api.event.MouseInputEvent;
+import com.cleanroommc.modularui.core.mixins.early.minecraft.GuiContainerAccessor;
+import com.cleanroommc.modularui.core.mixins.early.minecraft.GuiScreenAccessor;
 import com.cleanroommc.modularui.overlay.OverlayStack;
 import com.cleanroommc.modularui.screen.ModularScreen;
+import com.cleanroommc.modularui.screen.RichTooltipEvent;
 import com.gtnewhorizons.modularui.common.internal.wrapper.ModularGui;
 import com.miaokatze.gtit.latte.LatteChannel.View;
 import com.miaokatze.gtit.latte.LatteHandbook;
@@ -106,10 +112,20 @@ public final class LatteCursorInput {
         return editorsFocused(gui);
     }
 
+    // Recipe-viewer-free MUI2 panels skip the NEI draw hook. Their queued tooltip still paints in screen space.
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void beforeTooltip(RichTooltipEvent.Pre event) {
+        if (LatteCursor.drawn() || ModularScreen.getCurrent() == null) return;
+        GuiScreen gui = Minecraft.getMinecraft().currentScreen;
+        if (gui != null) LatteCursor.screen(gui, event.getX(), event.getY());
+    }
+
     // Enter may commit a single-line editor and remove its focus before the normal observer runs.
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public void beforeKey(KeyboardInputEvent.Pre event) {
         Minecraft mc = Minecraft.getMinecraft();
+        // Idle time is shared with the box. Even an ignored movement key interrupts it.
+        if (mc.currentScreen == event.gui) LatteCursor.activity(true);
         typingBefore = mc.currentScreen == event.gui && !Keyboard.isRepeatEvent()
             && Keyboard.getEventKeyState()
             && visible(mc)
@@ -160,11 +176,91 @@ public final class LatteCursorInput {
         if ((button < 0 || button > 4) && wheel == 0) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.currentScreen != source || !visible(mc) || !LatteCursorSettings.current().mouse || typing(mc)) return;
-        if (wheel != 0) LatteCursor.wheel(Integer.signum(wheel));
+        if (source != null && LatteCursor.prop(button, down, wheel)) return;
+        LatteCursor.activity(false);
+        if (wheel != 0) LatteCursor.wheel(wheel);
         if (button >= 0 && button <= 4) {
             if (down) LatteCursor.tap(button);
             else LatteCursor.release(button);
         }
+    }
+
+    static boolean carried(Minecraft mc) {
+        return mc.thePlayer == null || mc.thePlayer.inventory.getItemStack() != null
+            || mc.currentScreen instanceof GuiContainer c && ((GuiContainerAccessor) c).getDragSplitting();
+    }
+
+    static final LatteChest.Space ROOM = new LatteChest.Space() {
+
+        @Override
+        public boolean clear(double x, double y, double radius) {
+            return LatteCursorInput.clear(x, y, radius);
+        }
+
+        // Only queried when the idle clock expires. Once a toy is out, a held button drives the drag.
+        @Override
+        public boolean idle() {
+            for (int i = 0; i < Mouse.getButtonCount(); ++i) if (Mouse.isButtonDown(i)) return false;
+            for (int i = 1; i < Keyboard.KEYBOARD_SIZE; ++i) if (Keyboard.isKeyDown(i)) return false;
+            return true;
+        }
+    };
+
+    // The window keeps every native event. A prop can listen only in verified blank margins.
+    static boolean clear(double x, double y, double r) {
+        Minecraft mc = Minecraft.getMinecraft();
+        GuiScreen gui = mc.currentScreen;
+        if (gui == null || mc.gameSettings.touchscreen || carried(mc) || OverlayStack.isHoveringOverlay()) return false;
+        ModularScreen mui = ModularScreen.getCurrent();
+        if (mui != null) {
+            if (mui.getContext()
+                .hasDraggable()
+                || mui.getPanelManager()
+                    .getOpenPanels()
+                    .size() != 1)
+                return false;
+            var panel = mui.getMainPanel();
+            var area = panel.getArea();
+            if (panel.closeOnOutOfBoundsClick() || overlaps(x, y, r, area.x, area.y, area.width, area.height))
+                return false;
+        } else if (gui instanceof GuiContainer && !(gui instanceof ModularGui)) {
+            GuiContainerAccessor c = (GuiContainerAccessor) gui;
+            if (overlaps(x, y, r, c.getGuiLeft(), c.getGuiTop(), c.getXSize(), c.getYSize())) return false;
+        } else return false;
+        if (gui instanceof GuiContainer container) {
+            GuiContainerAccessor base = (GuiContainerAccessor) container;
+            if (overSlot(container.inventorySlots, base.getGuiLeft(), base.getGuiTop(), x, y, r)) return false;
+            if (nei && LatteNei.reserved(container, x, y, r)) return false;
+        }
+        for (var b : ((GuiScreenAccessor) gui).getButtonList()) {
+            if (b.visible && overlaps(x, y, r, b.xPosition, b.yPosition, b.width, b.height)) return false;
+        }
+        if (LatteCompanion.overlaps(gui, x, y, r)) return false;
+        if (nei) {
+            for (int i = -1; i <= 1; ++i) {
+                for (int j = -1; j <= 1; ++j) {
+                    if (!LatteNei.free((int) (x + i * r), (int) (y + j * r))) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    // A container can expose genuine slots beyond its declared rectangle (e.g. Baubles at x = -18).
+    // Read positions only when testing a prop. Slots can scroll without changing their indices.
+    static boolean overSlot(Container container, int left, int top, double x, double y, double radius) {
+        if (container == null) return true;
+        int count = container.inventorySlots.size();
+        for (int i = 0; i < count; ++i) {
+            Slot slot = container.getSlot(i);
+            if (overlaps(x, y, radius, left + slot.xDisplayPosition - 1, top + slot.yDisplayPosition - 1, 18, 18))
+                return true;
+        }
+        return false;
+    }
+
+    static boolean overlaps(double x, double y, double r, int left, int top, int w, int h) {
+        return x + r >= left && x - r <= left + w && y + r >= top && y - r <= top + h;
     }
 
     // GuiScreen has no shared focus API. Keep only the field descriptors, never screens, text or key events.

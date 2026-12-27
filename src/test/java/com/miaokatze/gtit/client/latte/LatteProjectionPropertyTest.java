@@ -139,7 +139,7 @@ class LatteProjectionPropertyTest {
         }
     }
 
-    private static float minimumMargin(LatteRig rig, LatteMotion motion, LatteProjection.Lens lens) {
+    static float minimumMargin(LatteRig rig, LatteMotion motion, LatteProjection.Lens lens) {
         float margin = Float.POSITIVE_INFINITY;
         float[] xy = new float[2], m = motion.transforms;
         for (int i = 0; i < rig.bones.length; i++) {
@@ -196,7 +196,7 @@ class LatteProjectionPropertyTest {
     @Test
     void allToyClipsFitTheSameArticulatedLensIncludingTheOutline() throws IOException {
         pack();
-        for (int i = LatteRig.TOY_BASE; i < LatteRig.NAMES.length; i++) {
+        for (int i = LatteRig.TOY_BASE; i < LatteRig.CHEST; i++) {
             LatteRig rig = rig(i);
             LatteMotion motion = new LatteMotion(rig);
             boolean film = false;
@@ -277,14 +277,14 @@ class LatteProjectionPropertyTest {
         return m[i] * p[j] + m[i + 1] * p[j + 1] + m[i + 2] * p[j + 2] + m[i + 3];
     }
 
-    private static LatteProjection[] pack() throws IOException {
+    static LatteProjection[] pack() throws IOException {
         assumeTrue(Files.isDirectory(PACK), "Optional private runtime pack");
         try (var in = Files.newInputStream(PACK.resolve("paw.cam"))) {
             return LatteProjection.read(in);
         }
     }
 
-    private static LatteRig rig(int i) throws IOException {
+    static LatteRig rig(int i) throws IOException {
         try (var in = Files.newInputStream(PACK.resolve(LatteRig.NAMES[i] + ".ltv"))) {
             return LatteRig.read(i, in);
         }

@@ -29,6 +29,19 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
+    void spacingAndSideAreIndependentAndStayInRange() throws IOException {
+        for (int pos = -1; pos <= 3; pos++) {
+            for (int gap = -1; gap <= 3; gap++) {
+                LatteCursorSettings copy = roundTrip(
+                    defaults().with("position", pos)
+                        .with("distance", gap));
+                assertEquals(pos >= 0 && pos <= 2 ? pos : 0, copy.position);
+                assertEquals(gap >= 0 && gap <= 2 ? gap : 1, copy.distance);
+            }
+        }
+    }
+
+    @Test
     void toySelectionIsLocalBoundedAndDoesNotEnableAnyMovementKeys() throws IOException {
         assertEquals(0, defaults().toy);
         for (int i = -1; i <= 6; i++) {
@@ -96,9 +109,9 @@ class LatteCursorSettingsPropertyTest {
         for (int shape = 0; shape <= LatteCursorSettings.LOOKS; shape++) {
             LatteCursorSettings s = roundTrip(
                 defaults().with("shape", shape)
-                    .withAccessory(2, 1));
+                    .with("ribbon", true));
             assertEquals(shape, s.shape);
-            assertEquals(1, s.accessory(2));
+            assertTrue(s.ribbon);
             for (int appearance = 0; appearance < 3; appearance++) {
                 assertEquals(shape == 0 ? appearance : shape - 1, s.shape(appearance));
             }
@@ -106,26 +119,21 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
-    void directSelectionTouchesOnlyTheChosenSlotAndCanBeClearedInOneTap() {
-        for (int bits = 0; bits < 256; bits++) {
-            LatteCursorSettings initial = defaults().with("accessories", bits);
-            for (int group = 0; group < 4; group++) {
-                for (int choice = 0; choice < 4; choice++) {
-                    LatteCursorSettings next = initial.withAccessory(group, choice);
-                    for (int other = 0; other < 4; other++) {
-                        int old = bits >> (2 * other) & 3;
-                        assertEquals(old, initial.accessory(other));
-                        assertEquals(other == group ? choice : old, next.accessory(other));
-                    }
-                    assertSame(next, next.withAccessory(group, choice));
-                    assertEquals(bits, next.withAccessory(group, initial.accessory(group)).accessories);
-                }
-            }
+    void independentOptionsAndOneBlockCatRibbonRoundTripWithoutLegacyDecorations() throws IOException {
+        String[] keys = { "ribbon", "scroll", "chest", "nuzzle", "laser", "leap", "dizzy", "motionSounds" };
+        for (int mask = 0; mask < 256; mask++) {
+            Properties source = new Properties();
+            source.setProperty("accessories", Integer.toString(mask));
+            LatteCursorSettings s = new LatteCursorSettings(source);
+            assertFalse(s.ribbon);
+            for (int j = 0; j < keys.length; j++) s = s.with(keys[j], (mask & 1 << j) != 0);
+            LatteCursorSettings saved = roundTrip(s);
+            for (int j = 0; j < keys.length; j++) assertEquals((mask & 1 << j) != 0, saved.on(keys[j]));
+            assertThrows(IllegalArgumentException.class, () -> saved.with("accessories", 1));
         }
-        for (int invalid : new int[] { -1, 4, Integer.MAX_VALUE }) {
-            assertThrows(IllegalArgumentException.class, () -> defaults().withAccessory(invalid, 0));
-            assertThrows(IllegalArgumentException.class, () -> defaults().withAccessory(0, invalid));
-        }
+        for (int v = 0; v <= 100; v += 5) assertEquals(v, roundTrip(defaults().with("volume", v)).volume);
+        for (int v : new int[] { -1, 4, 108 }) assertEquals(55, defaults().with("volume", v).volume);
+        for (int v = 50; v <= 150; v += 25) assertEquals(v, roundTrip(defaults().with("size", v)).size);
     }
 
     @Test
@@ -290,7 +298,7 @@ class LatteCursorSettingsPropertyTest {
         assertEquals(100, s.size);
         assertEquals(0, s.shape);
         assertEquals(2, s.intensity);
-        assertEquals(0, s.accessories);
+        assertFalse(s.ribbon);
         assertTrue(s.enabled && s.hud);
         assertFalse(s.accepts(KEY_NONE, false, false));
         LatteCursorSettings edited = s.with("size", 125)

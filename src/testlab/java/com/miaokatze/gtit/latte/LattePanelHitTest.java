@@ -75,6 +75,11 @@ final class LattePanelHitTest {
             var picker = (PagedWidget<?>) WidgetTree.findFirstWithName(panel, "latte-cursor-pages");
             frame = com.miaokatze.gtit.client.latte.LatteCursorProbe
                 .check(frame.substring("book-cursor-".length()), picker.getCurrentPageIndex());
+            if ("book-cursor-looks".equals(frame)) {
+                var ribbon = WidgetTree.findFirstWithName(panel, "latte-cursor-ribbon");
+                if (ribbon.areAncestorsEnabled() != capture.startsWith("book-cursor-block"))
+                    throw new AssertionError("Incorrect ribbon control visibility on " + capture);
+            }
         }
         long time = Minecraft.getMinecraft().theWorld.getWorldTime() % 24000L;
         String expected = night ? "miaoui:v8_nekonight" : "miaoui:v8_neko";
@@ -92,7 +97,7 @@ final class LattePanelHitTest {
             case "book-share" -> 5;
             case "book-empty", "book-supplies", "book-pack", "book-gear", "book-carry", "book-frame", "book-ready" -> 5;
             case "book-album", "book-first", "book-walk" -> 6;
-            case "book-cursor-display", "book-cursor-looks", "book-cursor-keys" -> 7;
+            case "book-cursor-display", "book-cursor-looks", "book-cursor-keys", "book-cursor-actions" -> 7;
             default -> throw new AssertionError("Unknown handbook frame " + frame);
         };
         // The tray and the album share the same rectangle. A hidden meal must never intercept album clicks.
@@ -150,7 +155,9 @@ final class LattePanelHitTest {
             case "book-settings" -> "mount";
             case "book-cursor-display" -> capture.startsWith("book-cursor-toy-") ? capture.substring("book-".length())
                 .replace("-repeat", "") : "cursor-reducedMotion";
-            case "book-cursor-looks" -> "cursor-shape-4";
+            case "book-cursor-looks" -> capture.startsWith("book-cursor-block") ? "cursor-ribbon" : "cursor-shape-4";
+            case "book-cursor-actions" -> capture.startsWith("book-cursor-try-") ? capture.substring("book-".length())
+                : "cursor-try-scroll";
             case "book-cursor-keys" -> capture.startsWith("book-cursor-key-")
                 ? capture.substring("book-".length(), capture.length() - "-hit".length())
                 : "cursor-key-17";

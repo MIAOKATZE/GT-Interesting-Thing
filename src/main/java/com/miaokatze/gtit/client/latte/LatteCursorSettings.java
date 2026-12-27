@@ -25,7 +25,8 @@ public final class LatteCursorSettings {
     public static final int LOOKS = 4;
     public final boolean enabled, mui, gui, hud, mountedOnly, keyboard, mouse, reducedMotion;
     public final boolean glow, rescueSounds, cursorSounds, legends;
-    public final int shape, size, intensity, toy, accessories;
+    public final boolean leap, dizzy, laser, nuzzle, scroll, chest, ribbon, motionSounds;
+    public final int shape, size, intensity, toy, volume, position, distance;
 
     private final Properties options = new Properties();
     private final BitSet allow = new BitSet(Keyboard.KEYBOARD_SIZE);
@@ -45,10 +46,20 @@ public final class LatteCursorSettings {
         rescueSounds = flag(source, "rescueSounds", true);
         cursorSounds = flag(source, "cursorSounds", true);
         shape = number(source, "shape", 0, LOOKS, 1, 0);
-        size = number(source, "size", 75, 150, 25, 100);
+        size = number(source, "size", 50, 150, 25, 100);
         toy = number(source, "toy", 0, 5, 1, 0);
         intensity = number(source, "intensity", 1, 3, 1, 2);
-        accessories = number(source, "accessories", 0, 255, 1, 0);
+        position = number(source, "position", 0, 2, 1, 0);
+        distance = number(source, "distance", 0, 2, 1, 1);
+        ribbon = flag(source, "ribbon", false);
+        leap = flag(source, "leap", true);
+        dizzy = flag(source, "dizzy", true);
+        laser = flag(source, "laser", true);
+        nuzzle = flag(source, "nuzzle", true);
+        scroll = flag(source, "scroll", true);
+        chest = flag(source, "chest", true);
+        motionSounds = flag(source, "motionSounds", true);
+        volume = number(source, "volume", 0, 100, 5, 55);
 
         for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
             if (!supported(code)) continue;
@@ -75,18 +86,6 @@ public final class LatteCursorSettings {
 
     public int shape(int appearance) {
         return shape == 0 ? Math.max(0, Math.min(2, appearance)) : shape - 1;
-    }
-
-    public int accessory(int group) {
-        if (group < 0 || group > 3) throw new IllegalArgumentException("Accessory group " + group);
-        return accessories >> (2 * group) & 3;
-    }
-
-    public LatteCursorSettings withAccessory(int group, int choice) {
-        if (choice < 0 || choice > 3) throw new IllegalArgumentException("Accessory choice " + choice);
-        if (accessory(group) == choice) return this;
-        int shift = 2 * group;
-        return with("accessories", (accessories & ~(3 << shift)) | choice << shift);
     }
 
     static boolean supported(int key) {

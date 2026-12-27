@@ -28,6 +28,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import net.minecraftforge.client.event.GuiScreenEvent;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 /** Host-only driver for real client frames and integrated server acknowledgements. */
@@ -41,9 +42,9 @@ public final class LatteClientDriver {
     private static final boolean LAKE = HOME && "lake".equalsIgnoreCase(System.getenv("GTIT_TESTLAB_LATTE_TERRAIN"));
     private static final List<String> PAGES = HOME
         ? Arrays.asList("book","book-frame","book-growth","book-looks","book-album","book-settings",
-            "book-cursor-display","book-cursor-looks","book-cursor-keys")
+            "book-cursor-display","book-cursor-looks","book-cursor-keys","book-cursor-actions")
         : Arrays.asList("book","book-frame","book-growth","book-looks","book-album","book-route","book-settings",
-            "book-cursor-display","book-cursor-looks","book-cursor-keys");
+            "book-cursor-display","book-cursor-looks","book-cursor-keys","book-cursor-actions");
     private static final Viewport[] VIEWS = {
         new Viewport("zh_CN", 720, 540, 2), new Viewport("zh_CN", 1920, 1080, 4),
         new Viewport("en_US", 1280, 720, 2), new Viewport("en_US", 720, 540, 2)
@@ -56,6 +57,11 @@ public final class LatteClientDriver {
     private final HostClientQa host;
     private final Set<String> seen = new LinkedHashSet<>();
     private final Set<String> cursorScenes = new LinkedHashSet<>();
+    private final Set<String> margins = new LinkedHashSet<>();
+    private final Set<String> motionShots = new LinkedHashSet<>();
+    private String[] motions;
+    private boolean paintedHud;
+    private int hudBlockedAt = -1;
     private final Set<String> extra = new LinkedHashSet<>();
     private final Set<String> mealIssues = new LinkedHashSet<>();
     private PageCapture page;
@@ -208,8 +214,11 @@ public final class LatteClientDriver {
                         && seen.contains(n + "-night")), "Same " + PAGES.size() + " pages at night and after dawn");
                     host.check("latte-cursor-settings",seen.containsAll(Arrays.asList("book-cursor-off",
                         "book-cursor-keytap","book-cursor-mouse","book-cursor-bound","book-cursor-kitten",
-                        "book-cursor-regular","book-cursor-looks","book-cursor-block")),
+                        "book-cursor-regular","book-cursor-looks","book-cursor-block-plain","book-cursor-block")),
                         "Actual settings controls and preview frames, no synthesized desktop input");
+                    host.check("latte-cursor-actions",seen.containsAll(Arrays.asList("book-cursor-actions",
+                        "book-cursor-try-scroll","book-cursor-try-nuzzle","book-cursor-try-chest")),
+                        "Coffee roll, nuzzle and opened toy chest through their own action buttons");
                     host.check("latte-cursor-contact",seen.containsAll(Arrays.asList("book-cursor-kitten-hit",
                         "book-cursor-regular-hit","book-cursor-soldier-hit","book-cursor-block-hit","book-cursor-key-14-hit",
                         "book-cursor-key-28-hit","book-cursor-key-57-hit","book-cursor-key-42-hit",
@@ -218,6 +227,10 @@ public final class LatteClientDriver {
                         "Four characters, four key groups, Return, Space, both Shifts, Backspace and hidden legends");
                     host.check("latte-cursor-isolation", cursorScenes.contains("book-settings")
                         && cursorScenes.contains("portrait-hud"),cursorScenes.toString());
+                    host.check("latte-cursor-margins", margins.size() == 8
+                        && Boolean.TRUE.equals(call(type(CLIENT+"LatteCursorMargins"),"splits")),margins.toString());
+                    host.check("latte-cursor-motions", motions != null && motions.length > 0
+                        && motionShots.size() == motions.length, motionShots.toString());
                     List<String> forms = HOME ? Arrays.asList("kitten","companion") : Arrays.asList("kitten","companion","soldier");
                     host.check("latte-conversations", forms.stream().allMatch(form -> seen.contains("book-greet-"+form) && seen.contains("book-talk-"+form)
                             && seen.contains("kitten".equals(form) ? "book-brew" : "book-brew-"+form))
@@ -668,15 +681,77 @@ public final class LatteClientDriver {
         return observed;
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void paintedHud(RenderGameOverlayEvent.Post event) {
+        if (event.type == RenderGameOverlayEvent.ElementType.HOTBAR) paintedHud = true;
+    }
+
+    /** Unlocking the inventory can put an achievement across the portrait until the chat line fades. */
+    private boolean portraitReady(Object state) throws Exception {
+        if (!paintedHud) return false;
+        if (!Boolean.TRUE.equals(field(state,"mounted"))) throw new AssertionError("Unmounted during "+waiting);
+        if (!Boolean.TRUE.equals(call(type(CLIENT+"LatteClient"),"hudRoom"))) {
+            if (hudBlockedAt < 0) hudBlockedAt = host.ticks;
+            if (host.ticks - hudBlockedAt > 200)
+                throw new AssertionError("No room for the mounted portrait after a full chat lifetime on "+waiting);
+            return false;
+        }
+        if (hudBlockedAt >= 0) {
+            System.out.println("[GTIT-LATTE-HUD] "+waiting+" chatWaitTicks="+(host.ticks - hudBlockedAt));
+            hudBlockedAt = -1;
+        }
+        return true;
+    }
+
+    /** A real hotbar repaint separates any two samples, including the final ordinary kitten frame. */
+    private boolean motion(Object state, Object live) throws Exception {
+        if (!portraitReady(state) || call(live,"pose") != field(state,"pose")) return false;
+        Class<?> probe = type(CLIENT+"LatteCursorProbe");
+        if (motions == null) motions = (String[])call(probe,"motionFrames");
+        if (motionShots.size() == motions.length) return true;
+        String shot = motions[motionShots.size()];
+        String id = "latte-cursor-motion-"+shot;
+        String mounted = mountedPose(state,live);
+        String data = (String)call(probe,"motion",shot);
+        if (!mounted.equals(mountedPose(state,live))) throw new AssertionError("Changed portrait on "+id);
+        if (data == null) return false;
+        String observed = data + mounted;
+        System.out.println("[GTIT-LATTE-CURSOR-MOTION] "+id+" "+observed);
+        host.captureFramebuffer(id+".png");
+        host.check(id,Files.isRegularFile(host.out.resolve("screenshots/"+id+".png")) && motionShots.add(shot),observed);
+        return false;
+    }
+
+    /** Capture one prop pass per GUI repaint. Leave each normal inventory image for its own untouched frame. */
+    private boolean margin(String scene) throws Exception {
+        boolean inventory = "inv-nei".equals(scene) || "inv-idle".equals(scene);
+        if (!inventory && !"book-settings".equals(scene) && !"inv-stick".equals(scene)) return true;
+        String[] phases = inventory ? new String[]{"idle","open","drag"}
+            : new String[]{"book-settings".equals(scene) ? "mui" : "carried"};
+        for (String stage : phases) {
+            String id = "latte-cursor-margin-"+(inventory ? ("inv-nei".equals(scene) ? "nei-" : "plain-") : "")+stage;
+            if (margins.contains(id)) continue;
+            String detail = (String)call(type(CLIENT+"LatteCursorMargins"),"capture",stage);
+            System.out.println("[GTIT-LATTE-CURSOR-MARGIN] "+id+" "+detail);
+            if (inventory) host.captureFramebuffer(id+".png");
+            host.check(id,!inventory || Files.isRegularFile(host.out.resolve("screenshots/"+id+".png")),detail);
+            margins.add(id);
+            return !inventory;
+        }
+        return true;
+    }
+
     private long tapTime;
     private int attempts;
 
     /** Only retry if the renderer produced no frame in the contact interval. A rejected action must fail. */
     private boolean contact(String name) throws Exception {
         if (paintedGui == null || field(host.mc,"currentScreen|field_71462_r") != paintedGui) return false;
+        boolean action = name.startsWith("book-cursor-try-");
         if (tapTime == 0) {
             if (host.ticks < nextInput) return false;
             String button = "book-cursor-mouse".equals(name) ? "cursor-preview" : "cursor-try";
+            if (action) button = name.substring("book-".length());
             if (name.startsWith("book-cursor-key-")) {
                 button = name.substring("book-".length(), name.length() - "-hit".length());
                 // A missed contact window may have left this toggle selected.
@@ -691,9 +766,13 @@ public final class LatteClientDriver {
             return false;
         }
         long elapsed = System.nanoTime() - tapTime;
-        if (elapsed < 68_000_000L) return false;
+        long start = !action ? 68 : name.endsWith("-scroll") ? 150 : name.endsWith("-nuzzle") ? 230 : 285;
+        long end = !action ? 140 : name.endsWith("-scroll") ? 345 : name.endsWith("-nuzzle") ? 510 : 465;
+        if (elapsed < start * 1_000_000L) return false;
+        if (action && elapsed <= end * 1_000_000L && !Boolean.TRUE.equals(call(type(CLIENT+"LatteCursorProbe"),
+            "actionReady",name.substring("book-cursor-".length())))) return false;
         System.out.println("[GTIT-LATTE-CONTACT] " + name + " attempt=" + attempts + " ns=" + elapsed);
-        if (elapsed <= 140_000_000L) return true;
+        if (elapsed <= end * 1_000_000L) return true;
         if (attempts == 3) throw new AssertionError("Lost contact window on " + name);
         tapTime = 0;
         return false;
@@ -703,6 +782,7 @@ public final class LatteClientDriver {
     public void render(TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.START) {
             paintedGui = null;
+            paintedHud = false;
             return;
         }
         if (host.done || host.finishing || !host.enabled || host.businessRun==null || pending!=null
@@ -744,6 +824,7 @@ public final class LatteClientDriver {
                     name="book-bite";
                 } else if (age<Math.max(14,firstBite+4)) return;
             } else if ("book-cursor-keytap".equals(name) || "book-cursor-mouse".equals(name)
+                || name.startsWith("book-cursor-try-")
                 || name.startsWith("book-cursor-") && name.endsWith("-hit")) {
                 if (!contact(name)) return;
             } else if (host.ticks-since < ("guard".equals(name) ? 2 : 4)) return;
@@ -833,6 +914,7 @@ public final class LatteClientDriver {
             Object world=field(host.mc,"theWorld|field_71441_e");
             Object live = call(world,"getEntityByID|func_73045_a",field(state,"actor"));
             if (!actor.isInstance(live)) return;
+            if ("kitten".equals(name) && !motion(state, live)) return;
             String foe = "duet".equals(name) || "duet-retry".equals(name) ? "YOWL"
                 : "hiss".equals(name) ? "HISS" : "pounce".equals(name) ? "POUNCE"
                 : "gum".equals(name) ? "CHEW" : "stagger".equals(name) ? "STAGGER" : null;
@@ -911,8 +993,10 @@ public final class LatteClientDriver {
                 if (host.ticks-since > 20) throw new AssertionError("Missing synchronized serving on "+name);
                 return;
             }
+            if (!margin(name)) return;
             if (("book-settings".equals(name) || "portrait-hud".equals(name)) && !cursorScenes.contains(name)) {
                 boolean hud = "portrait-hud".equals(name);
+                if (hud && !portraitReady(state)) return;
                 if (hud && call(live,"pose") != field(state,"pose") && host.ticks-since < 12) return;
                 String mounted = hud ? mountedPose(state,live) : "";
                 String observed = (String) call(type(CLIENT+"LatteCursorProbe"), "cursorIsolation", hud);

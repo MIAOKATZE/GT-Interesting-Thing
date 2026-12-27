@@ -197,12 +197,14 @@ class LatteGesturePropertyTest {
         assertEquals(24, LatteGesture.button(0, 0));
         assertEquals(27, LatteGesture.button(1, 15));
         for (int sign : new int[] { -1, 1 }) {
-            LatteGesture g = new LatteGesture();
-            g.wheel(sign, 0);
-            g.sample(110 * MS);
-            assertEquals(sign < 0, g.progress() > .5);
-            assertTrue(g.down(-3, LatteGesture.FLANKS, 120 * MS));
-            assertEquals(LatteGesture.FLANKS, g.sample(190 * MS));
+            LatteCursorSession session = new LatteCursorSession();
+            session.options = new LatteCursorSettings(new java.util.Properties());
+            session.wheel(sign, 0);
+            assertTrue(session.scroll.sample(110 * MS));
+            assertEquals(sign < 0, session.scroll.phase() > .5);
+            session.button(2, true, 8, 8, 120 * MS);
+            assertFalse(session.scroll.active);
+            assertEquals(LatteGesture.FLANKS, session.gesture.sample(190 * MS));
         }
     }
 
@@ -272,11 +274,19 @@ class LatteGesturePropertyTest {
 
     @Test
     void aTapInterruptsASilentRollAndClockDiscontinuitiesDropAllPendingActions() {
-        LatteGesture g = new LatteGesture();
-        g.begin(LatteGesture.ROLL, 0, false);
-        assertEquals(0, g.sample(62 * MS));
-        g.begin(LatteGesture.RIGHT, 63 * MS, false);
-        assertEquals(LatteGesture.RIGHT, g.sample(126 * MS));
+        LatteCursorSession session = new LatteCursorSession();
+        LatteCursorSettings settings = new LatteCursorSettings(new java.util.Properties());
+        session.step(640, 360, 285, 127, MS, settings, 1, false);
+        session.wheel(1, MS);
+        session.step(640, 360, 285, 127, 62 * MS, settings, 1, false);
+        assertEquals(LatteGesture.ROLL, session.row);
+        assertEquals(0, session.cue);
+        session.button(1, true, 285, 127, 63 * MS);
+        session.button(1, false, 285, 127, 70 * MS);
+        assertFalse(session.scroll.active);
+        session.step(640, 360, 285, 127, 126 * MS, settings, 1, false);
+        assertEquals(LatteGesture.RIGHT, session.cue);
+        LatteGesture g = session.gesture;
         g.key(130 * MS, false);
         assertEquals(0, g.sample(60 * MS));
         assertEquals(0, g.row());

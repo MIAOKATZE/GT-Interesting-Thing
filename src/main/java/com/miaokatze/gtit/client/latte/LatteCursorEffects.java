@@ -9,6 +9,8 @@ import net.minecraft.client.renderer.Tessellator;
 
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.miaokatzecore.client.miaovisonlite.MiaoVisonLiteRenderScope;
+
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -146,13 +148,122 @@ final class LatteCursorEffects {
     }
 
     private void roll(double phase, boolean glow) {
-        double t = smooth(phase), strength = sin(PI * phase);
-        double angle = .92 * PI + 2 * PI * t;
-        if (glow) arc(64, 70, 48, .94, angle, 1.7, 5, GOLD, .16 * strength);
-        arc(64, 70, 48, .94, angle, 1.7, 2.4, WHITE, .86 * strength);
-        arc(64, 70, 54, .94, angle + .22, 1.05, 1.6, GOLD, .84 * strength);
-        streak(6, 94, 25 + 15 * strength, 92, 2.2, CREAM, strength * .85);
-        streak(11, 103, 30 + 13 * strength, 102, 1.8, GOLD, strength * .72);
+        // A pair of short cream-coloured flourishes at wheel height, clear of the eyes and paws.
+        double strength = .72 + .24 * sin(4 * PI * phase);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            double y = 91 + sign * 6 * sin(phase * PI * 2);
+            double x = 64 + sign * 32;
+            streak(x, y + 3, x + sign * 15, y - 1, 2.6, CREAM, strength);
+            if (glow) sparkle(x + sign * 18, y - 6, 3.7, GOLD, strength);
+        }
+    }
+
+    static void accents(LatteCursorSession s) {
+        if (s.options.reducedMotion || !s.laser && s.flash == 0
+            && s.attention.cheer == 0
+            && s.row != 15
+            && !s.path.dizzy
+            && s.path.land <= 0
+            && s.path.sprint < .6
+            && s.chest.afterCatch > .43) return;
+        try (MiaoVisonLiteRenderScope state = MiaoVisonLiteRenderScope.enter()) {
+            state.useProgram(0);
+            state.cleanTextureUnits();
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glTranslated(s.centerX, s.centerY, 0);
+            GL11.glScaled(s.side / 128, s.side / 128, 1);
+            GL11.glTranslated(-64, -64, 0);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glShadeModel(GL11.GL_SMOOTH);
+            Tessellator.instance.startDrawingQuads();
+            PAINTER.details(s);
+            Tessellator.instance.draw();
+        }
+    }
+
+    void details(LatteCursorSession s) {
+        LatteCursorPath path = s.path;
+        if (path.dizzy) {
+            double k = path.reactionPhase;
+            double fade = smooth(k / .12) * (1 - smooth((k - .76) / .24));
+            for (int i = 0; i < 3; i++) {
+                double a = k * 3.8 * PI + i * 2 * PI / 3;
+                double x = 64 + 34 * cos(a), y = 16 + 6 * sin(a);
+                double r = 5 + 2.2 * sin(a);
+                sparkle(x, y + 1, r + 1, CARAMEL, fade * .84);
+                sparkle(x, y, r, GOLD, fade);
+                sparkle(x - .4, y - .6, .54 * r, WHITE, fade);
+            }
+        } else if (s.attention.cheer > 0) heart(s.attention.cheer, s.look == 2 ? 108 : 21);
+        else if (s.row == 15) dream(s.phase);
+        if (path.land > 0 || path.sprint > .6) {
+            double force = min(1, max(path.land, (path.sprint - .6) * 1.7));
+            for (int sign = -1; sign <= 1; sign += 2) {
+                if (path.land == 0 && path.vx * sign > 0) continue;
+                double offset = 4 * sin(4 * PI * s.phase + sign);
+                streak(64 + sign * 27, 106, 64 + sign * (49 + offset), 103, 2.4, WHITE, .84 * force);
+                streak(64 + sign * 34, 112, 64 + sign * (54 - offset), 110, 1.7, GOLD, .73 * force);
+            }
+        }
+        if (s.chest.visible && s.chest.afterCatch < .43) {
+            double k = s.chest.afterCatch / .43;
+            sparkle(101 + 12 * k, 79 - 26 * k, 6 * sin(PI * k), GOLD, 1 - k);
+            sparkle(101 + 12 * k, 79 - 26 * k, 3 * sin(PI * k), WHITE, 1 - k);
+        }
+        if (s.flash > 0) {
+            double r = 5 + 4 * s.flash;
+            sparkle(s.tipX, s.tipY, r, s.options.glow ? GOLD : CARAMEL, .94 * s.flash);
+            sparkle(s.tipX, s.tipY, r * .64, WHITE, s.flash);
+        }
+        if (s.laser) {
+            double x = 64 + (s.pointerX - s.centerX) * 128 / s.side;
+            double y = 64 + (s.pointerY - s.centerY) * 128 / s.side;
+            double k = 1 + .1 * sin(s.now * 1.7e-8);
+            if (s.options.glow) arc(x, y, 4.7 * k, 1, 0, 2 * PI, 6, 0xFF493C, .27);
+            arc(x, y, 2.2, 1, 0, 2 * PI, 3.8, 0xEF3446, .98);
+            arc(x, y, 1.18, 1, 0, 2 * PI, 2.36, WHITE, 1);
+        }
+    }
+
+    private void heart(double t, double x) {
+        double rise = smooth(t / .24), fade = 1 - smooth((t - .56) / .44);
+        double y = 26 + 7 * (1 - rise) - t * 13;
+        double u = (1.9 + .39 * sin(PI * rise)) * (.58 + .42 * rise);
+        double a = rise * fade;
+        for (int i = 0; i < 2; ++i) {
+            double edge = i == 0 ? 1.25 : 0;
+            int c = i == 0 ? WHITE : 0xE66263;
+            for (int sign = -1; sign <= 1; sign += 2) {
+                strip(x + sign * 1.5 * u, y - 3 * u - edge, y - 2 * u, u + edge, u + edge, c, a);
+            }
+            strip(x, y - 2 * u - edge, y, 3.5 * u + edge, 3.5 * u + edge, c, a);
+            for (int j = 0; j < 3; j++) {
+                double r = (2.5 - j) * u + edge;
+                strip(x, y + j * u, y + (j + 1) * u + edge, r, r, c, a);
+            }
+        }
+        strip(x - 1.5 * u, y - 2 * u, y - u, .54 * u, .54 * u, 0xFFDCBB, a);
+        sparkle(x + 10, y - 5, 2.7, CREAM, a);
+    }
+
+    private void dream(double phase) {
+        double t = phase * 1.58;
+        t -= floor(t);
+        double x = 99 + 13 * t, y = 46 - 26 * t;
+        double r = 3.2 + 2.8 * t, a = .8 * sin(t * PI);
+        strip(x, y - r, y - r + 2, r, r, WHITE, a);
+        strip(x, y + r - 2, y + r, r, r, WHITE, a);
+        for (int i = 0; i < 4; i++) {
+            double v = (i - 1.5) * r * .45;
+            strip(x - v, y + v - 1, y + v + 1, 1.4, 1.4, WHITE, a);
+        }
     }
 
     private static double smooth(double t) {

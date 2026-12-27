@@ -17,7 +17,7 @@ final class LatteGesture {
 
     private long start, lift, impact;
     private int active, queued, owner, legend;
-    private boolean reverse, sustained;
+    private boolean sustained;
     private boolean heard;
     private boolean alternate;
     private boolean demo;
@@ -25,7 +25,6 @@ final class LatteGesture {
 
     void reset() {
         active = queued = owner = legend = 0;
-        reverse = false;
         heard = false;
         phase = 0;
     }
@@ -40,6 +39,10 @@ final class LatteGesture {
 
     private static boolean special(int row) {
         return row >= ENTER && row <= SHIFT_RIGHT;
+    }
+
+    double age(long now) {
+        return active == 0 || now < start ? 0 : (now - start) * 1e-9;
     }
 
     boolean holding() {
@@ -106,7 +109,6 @@ final class LatteGesture {
         // Keep its deadline. Only the newest key can land or release.
         boolean approach = keyboard(active) && keyboard(row) && !heard && now >= start && now - start < 105_000_000L;
         owner = token;
-        reverse = false;
         play(row, approach ? start : now, false);
         // A quick tap may already be up by the first draw. Retain only the print
         // on this one cap until it leaves the screen or another pose replaces it.
@@ -120,14 +122,6 @@ final class LatteGesture {
         lift = Math.max(lift, now);
     }
 
-    boolean wheel(int sign, long now) {
-        if (sign == 0 || active == ROLL && reverse == (sign < 0)) return false;
-        owner = 0;
-        reverse = sign < 0;
-        play(ROLL, now, false);
-        return true;
-    }
-
     /** A burst of wheel ticks shares the current lift. Reversing selects the other paw without delaying impact. */
     boolean flick(int row, long now) {
         boolean lifting = !sustained && !heard
@@ -136,13 +130,12 @@ final class LatteGesture {
             && now - start < 110_000_000L;
         if (lifting && active == row) return false;
         owner = 0;
-        reverse = false;
         play(row, lifting ? start : now, false);
         return true;
     }
 
     double progress() {
-        return active == ROLL && reverse ? 1 - phase : phase;
+        return phase;
     }
 
     void previewKey(int code, long now) {
@@ -164,11 +157,9 @@ final class LatteGesture {
         if (!preview && !special(active)
             && active != 0
             && now >= start
-            && (now - start < 110_000_000L || (!heard && active != ROLL && now - start < 260_000_000L))) {
-            if (active != ROLL || row == ROLL) {
-                if (row != ROLL) queued = row;
-                return;
-            }
+            && (now - start < 110_000_000L || !heard && now - start < 260_000_000L)) {
+            queued = row;
+            return;
         }
         play(row, now, preview);
     }
@@ -219,7 +210,7 @@ final class LatteGesture {
             return 0;
         }
         // Even a slow frame must show the strike and its sound together before the next lift.
-        if (!heard && active != ROLL && ms >= 60 && (sustained || ms < (demo ? 426 : 269))) {
+        if (!heard && ms >= 60 && (sustained || ms < (demo ? 426 : 269))) {
             heard = true;
             impact = now;
             phase = CONTACT;
@@ -230,8 +221,7 @@ final class LatteGesture {
             begin(queued, now, false);
             return 0;
         }
-        if (active == ROLL) phase = (float) (ms / 482);
-        else if (!heard && ms < 60) phase = (float) (ms * CONTACT / 60);
+        if (!heard && ms < 60) phase = (float) (ms * CONTACT / 60);
         else if (holding() || now <= lift) phase = CONTACT;
         else {
             // A brief tap can arrive entirely between two frames. Show the spring at least once.

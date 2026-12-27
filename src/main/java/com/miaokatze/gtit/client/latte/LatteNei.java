@@ -13,6 +13,8 @@ import codechicken.nei.ItemsGrid;
 import codechicken.nei.LayoutManager;
 import codechicken.nei.NEIClientConfig;
 import codechicken.nei.Widget;
+import codechicken.nei.api.GuiInfo;
+import codechicken.nei.api.INEIGuiHandler;
 import codechicken.nei.guihook.GuiContainerManager;
 import codechicken.nei.guihook.IContainerDrawHandler;
 
@@ -52,6 +54,16 @@ final class LatteNei implements IContainerDrawHandler {
             && free(f.centerX(), f.y() - 22);
     }
 
+    /** Include extensions such as a scroll rail or effect sidebar even when the item panel is hidden. */
+    static boolean reserved(GuiContainer gui, double x, double y, double radius) {
+        int left = (int) Math.floor(x - radius), top = (int) Math.floor(y - radius);
+        int width = (int) Math.floor(x + radius) - left + 1, height = (int) Math.floor(y + radius) - top + 1;
+        for (INEIGuiHandler handler : GuiInfo.getGuiHandlersSnapshot()) {
+            if (handler.hideItemPanelSlot(gui, left, top, width, height)) return true;
+        }
+        return false;
+    }
+
     static boolean free(int x, int y) {
         LayoutManager manager = LayoutManager.instance();
         if (manager == null || NEIClientConfig.isHidden()) return true;
@@ -62,6 +74,7 @@ final class LatteNei implements IContainerDrawHandler {
     @Override
     public void renderObjects(GuiContainer gui, int x, int y) {
         LatteCompanion.draw(gui, x, y);
+        LatteCursor.screen(gui, x, y);
     }
 
     @Override

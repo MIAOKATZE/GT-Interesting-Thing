@@ -3,6 +3,7 @@
 
 uniform sampler2D silhouette;
 uniform vec3 foot;
+uniform vec3 trim;
 varying vec2 uv;
 
 // The width is in model units, independent of the framebuffer or GUI scale.
@@ -31,5 +32,10 @@ void main() {
     }
     vec2 floorPos = (uv - vec2(.5, foot.x)) / vec2(foot.y, .052);
     float ground = foot.z * (1.0 - smoothstep(.0, 1.0, dot(floorPos, floorPos)));
-    gl_FragColor = base + vec4(.23, .095, .13, 1.0) * ground * (1.0 - base.a);
+    // Reuse the lit front wall while the prize passes the rim, without a second mesh pass.
+    float lip = 1.0 - smoothstep(.0, .012, uv.y - .434 + .138 * (uv.x - .5));
+    float visibility = trim.x * mix(1.0, lip, trim.y);
+    float gleam = max(0.0, 1.0 - abs(uv.x - .19 * uv.y - trim.z) * 12.0);
+    if (trim.z > .0) base.rgb += vec3(.25, .17, .064) * gleam * gleam * base.a;
+    gl_FragColor = visibility * (base + vec4(.23, .095, .13, 1.0) * ground * (1.0 - base.a));
 }

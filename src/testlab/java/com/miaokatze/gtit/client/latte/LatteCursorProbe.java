@@ -38,6 +38,8 @@ public final class LatteCursorProbe {
     private static long strike;
     private static int lastToy;
     private static Boolean savedShaders;
+    private static LatteCursorRoute route;
+    private static ByteBuffer beforeFrame, afterFrame;
 
     private LatteCursorProbe() {}
 
@@ -47,7 +49,10 @@ public final class LatteCursorProbe {
 
     static void begin() {
         SOUNDS.clear();
+        LatteCursorMargins.reset();
         strike = 0;
+        route = null;
+        beforeFrame = afterFrame = null;
         lastToy = 0;
         restoreShaders();
     }
@@ -121,10 +126,78 @@ public final class LatteCursorProbe {
         return "live " + state + " row=" + row + " phase=" + phase;
     }
 
-    /** Background clocks never drive real input. Draw a separate sample to the test framebuffer only. */
+    /** Background clocks never drive real input. Submit just one local actor through the ordinary renderer. */
     private static String direct(Minecraft mc, boolean hud, LatteCursorSettings s, int appearance) {
         var resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
         int w = resolution.getScaledWidth(), h = resolution.getScaledHeight();
+        var actor = new LatteCursorSession();
+        actor.hud = hud;
+        int look = s.shape(appearance);
+        long now = System.nanoTime(), down = now - 75_000_000L;
+        actor.step(w, h, w * .8, h * .5, down, s, look, false);
+        actor.key(Keyboard.KEY_F10, true, down);
+        actor.step(w, h, w * .8, h * .5, now, s, look, false);
+        if (actor.cue != actor.row || actor.phase != LatteGesture.CONTACT || actor.gesture.sample(now) != 0)
+            throw new AssertionError("Expected one cursor contact");
+        return capture(mc, actor, hud);
+    }
+
+    public static String[] motionFrames() {
+        return LatteCursorRoute.FRAMES.clone();
+    }
+
+    /** Replay over the quiet kitten scene, before the real HUD cursor has been enabled. */
+    public static String motion(String name) {
+        Minecraft mc = Minecraft.getMinecraft();
+        var view = LatteClient.view();
+        var options = LatteCursorSettings.current();
+        if (mc.currentScreen != null || view == null
+            || !view.mounted
+            || options.visible(false, false, true)
+            || LatteCursor.drawn()
+            || LatteCursor.previewed()
+            || LatteTotem.active()) throw new AssertionError("Motion needs an empty cursor layer: " + name);
+        int before = strokes();
+        String[] frames = LatteCursorRoute.FRAMES;
+        if (frames[0].equals(name)) {
+            var resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+            route = new LatteCursorRoute(
+                resolution.getScaledWidth(),
+                resolution.getScaledHeight(),
+                System.nanoTime() - 60_000_000_000L);
+        }
+        try {
+            LatteCursorSession actor = route.next(name);
+            String pixels = capture(mc, actor, true);
+            if (strokes() != before || LatteCursor.drawn() || options != LatteCursorSettings.current())
+                throw new AssertionError("Replay changed the live controls");
+            return route.blending() ? null : pixels + " " + route.detail();
+        } finally {
+            if (frames[frames.length - 1].equals(name)) {
+                route = null;
+                beforeFrame = afterFrame = null;
+            }
+        }
+    }
+
+    private static String capture(Minecraft mc, LatteCursorSession actor, boolean hud) {
+        return capture(mc, actor, hud, null);
+    }
+
+    static String inventory(Minecraft mc, LatteCursorSession actor, LatteCursorMargins margin) {
+        return capture(mc, actor, false, margin);
+    }
+
+    private static String capture(Minecraft mc, LatteCursorSession actor, boolean hud, LatteCursorMargins margin) {
+        int w = actor.width, h = actor.height;
+        var resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
+        if (w != resolution.getScaledWidth() || h != resolution.getScaledHeight())
+            throw new AssertionError("Resized during cursor replay");
+        int bytes = mc.displayWidth * mc.displayHeight * 4;
+        if (beforeFrame == null || beforeFrame.capacity() != bytes) {
+            beforeFrame = BufferUtils.createByteBuffer(bytes);
+            afterFrame = BufferUtils.createByteBuffer(bytes);
+        }
         var target = mc.getFramebuffer();
         int old = OpenGlHelper.isFramebufferEnabled() ? GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING) : 0;
         if (old != 0 && old != target.framebufferObject) throw new AssertionError("Foreign framebuffer " + old);
@@ -142,15 +215,9 @@ public final class LatteCursorProbe {
             target.bindFramebuffer(true);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
             GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 1);
-            long now = System.nanoTime();
-            var gesture = new LatteGesture();
-            gesture.down(Keyboard.KEY_F10, 0, now - 75_000_000L);
-            int row = gesture.sample(now);
-            if (row != gesture.row() || gesture.phase != LatteGesture.CONTACT || gesture.sample(now) != 0)
-                throw new AssertionError("Expected one cursor contact");
-            var path = new LatteCursorPath();
-            double side = Math.min(Math.min(w, h), Math.min(64, Math.max(30, h * .115)) * s.size * .01);
-            path.move(0, w * .8, h * .50, side, w, h, false, s.reducedMotion, s.intensity);
+            pixels(mc, beforeFrame);
+            if (!actor.draw()) throw new AssertionError("Could not draw the cursor");
+            pixels(mc, afterFrame);
             var frame = hud ? LatteCompanion.hud(w, h) : null;
             if (hud && frame == null) throw new AssertionError("No room for the mounted portrait");
             double sx = (double) mc.displayWidth / w, sy = (double) mc.displayHeight / h;
@@ -160,51 +227,50 @@ public final class LatteCursorProbe {
                     (int) Math.round((h - frame.y() - frame.height()) * sy),
                     (int) Math.round(frame.width() * sx),
                     (int) Math.round(frame.height() * sy));
-            int left = (int) Math.floor((path.x - side / 2) * sx);
-            int bottom = (int) Math.floor((h - path.y - side / 2) * sy);
-            Rectangle cursor = new Rectangle(
-                left,
-                bottom,
-                (int) Math.ceil((path.x + side / 2) * sx) - left,
-                (int) Math.ceil((h - path.y + side / 2) * sy) - bottom);
-            if (portrait != null && portrait.intersects(cursor))
-                throw new AssertionError("Cursor sample overlaps the mounted portrait");
-            ByteBuffer before = pixels(mc);
-            if (!LatteCursorCanvas.draw(
-                s.shape(appearance),
-                row,
-                gesture.phase,
-                false,
-                0,
-                0,
-                path.x,
-                path.y,
-                side,
-                now,
-                Float.NaN,
-                gesture)) throw new AssertionError("Could not draw the cursor");
-            ByteBuffer after = pixels(mc);
-            int changed = 0, outside = 0, mounted = 0;
+            Rectangle cursor = square(sx, sy, actor.centerX, h - actor.centerY, actor.side);
+            if (portrait != null && portrait.intersects(cursor) || cursor.x < -1
+                || cursor.y < -1
+                || cursor.getMaxX() > mc.displayWidth + 1
+                || cursor.getMaxY() > mc.displayHeight + 1)
+                throw new AssertionError("Unexpected cursor bounds " + cursor);
+            LatteChest chest = actor.chest;
+            if (chest.visible && !LatteChestCanvas.painted())
+                throw new AssertionError("No box or prize was submitted for the cursor");
+            Rectangle box = chest.visible ? square(sx, sy, chest.anchorX, h - chest.anchorY, chest.side)
+                : new Rectangle();
+            Rectangle prize = chest.visible && chest.kind > 0 ? square(sx, sy, chest.x, h - chest.y, chest.side)
+                : new Rectangle();
+            Rectangle point = actor.laser ? square(sx, sy, actor.pointerX, h - actor.pointerY, actor.side * 20 / 128)
+                : new Rectangle();
+            if (actor.laser) point.grow(2, 2);
+            int changed = 0, outside = 0, mounted = 0, props = 0;
             // Same frame on both sides of a single cursor pass. Include the entire opposite side of the hotbar.
-            for (int i = 0; i < before.capacity(); i += 4) {
-                if (before.getInt(i) == after.getInt(i)) continue;
+            for (int i = 0; i < bytes; i += 4) {
+                if (beforeFrame.getInt(i) == afterFrame.getInt(i)) continue;
                 int x = i / 4 % mc.displayWidth, y = i / 4 / mc.displayWidth;
+                boolean prop = box.contains(x, y) || prize.contains(x, y) || point.contains(x, y);
+                if (margin != null) margin.pixel((x + .5) / sx, h - (y + .5) / sy, prop && !cursor.contains(x, y));
+                if (prop) props++;
                 if (cursor.contains(x, y)) changed++;
-                else outside++;
+                else if (!prop) outside++;
                 if (portrait != null && portrait.contains(x, y)) mounted++;
             }
-            String result = "row=" + row
+            String result = "row=" + actor.row
                 + " phase="
-                + gesture.phase
+                + (float) actor.phase
                 + " cursorPixels="
                 + changed
                 + " outsidePixels="
                 + outside
-                + (hud ? " portraitChanged=" + mounted : "");
-            if (changed < Math.max(1, cursor.width * cursor.height / 100) || outside != 0 || mounted != 0)
+                + (hud ? " portraitChanged=" + mounted : "")
+                + (chest.visible || actor.laser ? " propPixels=" + props : "");
+            if (changed < Math.max(1, cursor.width * cursor.height / 100) || outside != 0
+                || mounted != 0
+                || (chest.visible || actor.laser) && props == 0)
                 throw new AssertionError("Expected a single isolated cursor: " + result);
             return result;
         } finally {
+            if (route == null) beforeFrame = afterFrame = null;
             if (old == 0) target.unbindFramebuffer();
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
@@ -215,10 +281,17 @@ public final class LatteCursorProbe {
         }
     }
 
-    private static ByteBuffer pixels(Minecraft mc) {
-        ByteBuffer rgba = BufferUtils.createByteBuffer(mc.displayWidth * mc.displayHeight * 4);
+    private static Rectangle square(double sx, double sy, double x, double y, double side) {
+        int left = (int) Math.floor((x - side / 2) * sx), bottom = (int) Math.floor((y - side / 2) * sy);
+        return new Rectangle(
+            left,
+            bottom,
+            (int) Math.ceil((x + side / 2) * sx) - left,
+            (int) Math.ceil((y + side / 2) * sy) - bottom);
+    }
+
+    private static void pixels(Minecraft mc, ByteBuffer rgba) {
         GL11.glReadPixels(0, 0, mc.displayWidth, mc.displayHeight, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
-        return rgba;
     }
 
     /** Forge suppresses PlaySoundEvent17 completely at zero master gain. Never change this host preference. */
@@ -247,7 +320,12 @@ public final class LatteCursorProbe {
             if (!expected && count != 0 || expected && (touch ? count < 1 : count != 1))
                 throw new AssertionError("Unexpected " + event + " count " + count + " audible=" + audible);
         }
-        return "Five registered sounds, cues 0/2/12, master audible=" + audible + ", Forge events=" + SOUNDS;
+        for (String name : new String[] { "spring", "settle", "stars", "latch", "catch" }) {
+            if (mc.getSoundHandler()
+                .getSound(new ResourceLocation("gtit", "latte." + name)) == null)
+                throw new AssertionError("Missing interaction sound " + name);
+        }
+        return "Ten registered sounds, cues 0/2/12, master audible=" + audible + ", Forge events=" + SOUNDS;
     }
 
     public static boolean shaderExpected() {
@@ -274,7 +352,7 @@ public final class LatteCursorProbe {
     public static void tapped(String id, int before) {
         if (!LatteCursorSettings.saved()) throw new AssertionError("Failed to save after " + id);
         boolean toy = id.startsWith("cursor-toy-");
-        if ("cursor-try".equals(id) || "cursor-preview".equals(id) || toy) {
+        if ("cursor-try".equals(id) || id.startsWith("cursor-try-") || "cursor-preview".equals(id) || toy) {
             int after = LatteCursor.strokes();
             if (after != before + 1) throw new AssertionError(id + " strokes " + before + " -> " + after);
         }
@@ -288,13 +366,8 @@ public final class LatteCursorProbe {
             }
             lastToy = choice;
         }
-        if (id.startsWith("cursor-accessory-")) {
-            String[] parts = id.split("-");
-            int group = Integer.parseInt(parts[2]);
-            int choice = Integer.parseInt(parts[3]);
-            if (LatteCursorSettings.current()
-                .accessory(group) != choice) throw new AssertionError("Missed " + id);
-        }
+        if ("cursor-ribbon".equals(id) && LatteCursorSettings.current().shape != 4)
+            throw new AssertionError("Ribbon toggle on the wrong model");
         if ("cursor-clear-keys".equals(id) || "cursor-all-keys".equals(id)) {
             boolean selected = "cursor-all-keys".equals(id);
             for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
@@ -304,6 +377,20 @@ public final class LatteCursorProbe {
         }
         if ("cursor-reset-keys".equals(id) && LatteCursorKeys.accepts(Keyboard.KEY_W, false))
             throw new AssertionError("W remained opted in after reset");
+    }
+
+    /** The short previews run on the real render clock. Check the pose as well as the input deadline. */
+    public static boolean actionReady(String frame) {
+        if (!LatteCursor.previewed() || !LatteHandbook.showingCursor()) return false;
+        return switch (frame) {
+            case "try-scroll" -> LatteCursor.action() == LatteGesture.ROLL && LatteCursor.scroll().show > .8;
+            case "try-nuzzle" -> LatteCursor.attention().cheer > 0 && LatteCursor.attention().nuzzle > .4;
+            case "try-chest" -> LatteCursor.chest().visible && LatteCursor.chest().kind > 0
+                && LatteCursor.chest().emerging
+                && LatteCursor.chest().reveal > .6
+                && LatteChestCanvas.painted();
+            default -> throw new AssertionError("Unknown cursor action " + frame);
+        };
     }
 
     private static void checkToy(int expected, LatteCursorSettings settings) {
@@ -336,17 +423,14 @@ public final class LatteCursorProbe {
             case "kitten" -> 1;
             case "regular" -> 2;
             case "looks", "soldier" -> 3;
-            case "block" -> 4;
+            case "block", "block-plain" -> 4;
             default -> 0;
         };
         int key = model.startsWith("key-") ? Integer.parseInt(model.substring(4)) : 0;
         boolean keys = key != 0 || "keys".equals(frame) || "bound".equals(frame);
-        int expectedPage = keys ? 2 : shape == 0 ? 0 : 1;
-        int expectedAccessories = switch (shape) {
-            case 3 -> 1; // bow
-            case 4 -> 1 | 2 << 2 | 2 << 4 | 1 << 6; // bow, daisy, bow tie, wings
-            default -> 0;
-        };
+        boolean trial = frame.startsWith("try-");
+        boolean actions = trial || "actions".equals(frame);
+        int expectedPage = actions ? 3 : keys ? 2 : shape == 0 ? 0 : 1;
         LatteCursorSettings settings = LatteCursorSettings.current();
         if (frame.startsWith("toy-")) {
             try {
@@ -366,8 +450,8 @@ public final class LatteCursorProbe {
             + settings.shape
             + "/"
             + LatteCursor.shape()
-            + " accessories="
-            + settings.accessories
+            + " ribbon="
+            + settings.ribbon
             + " action="
             + action
             + " strokes="
@@ -376,11 +460,14 @@ public final class LatteCursorProbe {
             + settings.enabled;
         if (page != expectedPage || settings.shape != shape
             || LatteCursor.shape() != drawn
-            || settings.accessories != expectedAccessories
+            || settings.ribbon != "block".equals(model)
             || settings.enabled == "off".equals(frame)
             || LatteCursorKeys.accepts(Keyboard.KEY_W, false) != "bound".equals(frame)
             || LatteCursorKeys.accepts(Keyboard.KEY_W, true)) throw new AssertionError(sample);
-        if (key != 0) {
+        if (trial) {
+            if (!actionReady(frame)) throw new AssertionError("No preview motion on " + sample);
+            sample += " cheer=" + LatteCursor.attention().cheer + " prize=" + LatteCursor.chest().kind;
+        } else if (key != 0) {
             int row = LatteCursorKeys.gesture(key);
             if (LatteCursor.gesture()
                 .legend() != key || !LatteCursorKeys.accepts(key, false)
@@ -402,6 +489,11 @@ public final class LatteCursorProbe {
                 throw new AssertionError("A normal input leaked into the settings preview on " + sample);
         }
         System.out.println("[GTIT-LATTE-CURSOR] " + sample);
-        return keys ? "book-cursor-keys" : shape == 0 ? "book-cursor-display" : "book-cursor-looks";
+        return switch (page) {
+            case 1 -> "book-cursor-looks";
+            case 2 -> "book-cursor-keys";
+            case 3 -> "book-cursor-actions";
+            default -> "book-cursor-display";
+        };
     }
 }

@@ -5,6 +5,7 @@ assets/gtit/latte/maodie.ltv
 assets/gtit/latte/paw.cam
 assets/gtit/latte/paw.pads
 assets/gtit/latte/paw_block.ltv
+assets/gtit/latte/paw_chest.ltv
 assets/gtit/latte/paw_companion.ltv
 assets/gtit/latte/paw_kitten.ltv
 assets/gtit/latte/paw_soldier.ltv
@@ -15,6 +16,7 @@ assets/gtit/latte/toy_fish.ltv
 assets/gtit/latte/toy_mouse.ltv
 assets/gtit/latte/toy_yarn.ltv
 assets/gtit/sounds/latte/bright.ogg
+assets/gtit/sounds/latte/catch.ogg
 assets/gtit/sounds/latte/end.ogg
 assets/gtit/sounds/latte/gum.ogg
 assets/gtit/sounds/latte/hello.ogg
@@ -22,11 +24,15 @@ assets/gtit/sounds/latte/hiss.ogg
 assets/gtit/sounds/latte/key.ogg
 assets/gtit/sounds/latte/landing.ogg
 assets/gtit/sounds/latte/laowu.ogg
+assets/gtit/sounds/latte/latch.ogg
 assets/gtit/sounds/latte/oath.ogg
 assets/gtit/sounds/latte/open.ogg
 assets/gtit/sounds/latte/paw.ogg
 assets/gtit/sounds/latte/pet.ogg
 assets/gtit/sounds/latte/seal.ogg
+assets/gtit/sounds/latte/settle.ogg
+assets/gtit/sounds/latte/spring.ogg
+assets/gtit/sounds/latte/stars.ogg
 assets/gtit/sounds/latte/type.ogg
 assets/gtit/sounds/latte/worry.ogg
 assets/gtit/textures/blocks/latte/altar.png
@@ -67,7 +73,6 @@ assets/gtit/textures/items/latte/latte_shield.png
 assets/gtit/textures/items/latte/latte_star.png
 assets/gtit/textures/items/latte/latte_treat.png
 assets/gtit/textures/items/latte/latte_wafer.png
-assets/gtit/textures/latte/accessories.png
 assets/gtit/textures/latte/companion.png
 assets/gtit/textures/latte/court_badge.png
 assets/gtit/textures/latte/kitten.png
