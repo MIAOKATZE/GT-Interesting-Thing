@@ -6,6 +6,7 @@ package com.miaokatze.gtit.client.latte;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
+import java.util.DoubleSummaryStatistics;
 
 import org.junit.jupiter.api.Test;
 
@@ -89,6 +90,54 @@ class LatteActorPropertyTest {
                     LatteFraming framing = pose.actor.framing;
                     assertTrue(framing.count > 0);
                     for (int i = 0; i < framing.count; i++) assertTrue(Float.isFinite(framing.shadows[i]));
+                }
+            }
+        }
+    }
+
+    @Test
+    void windupMovesTheHipsEvenWhenSeenFromTheSide() throws IOException {
+        var views = LatteProjectionPropertyTest.pack();
+        for (int look = 0; look < views.length; look++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(LatteRig.CURSOR_BASE + look);
+            var joints = rig.joints;
+            for (int yaw = 0; yaw < 360; yaw += 45) {
+                LatteMotion pose = new LatteMotion(rig);
+                var f = frame();
+                f.heading = yaw;
+                f.ribbon = true;
+                f.path.move(0, 250, 280, 64, 1000, 600, false, false, 2);
+                var sway = new DoubleSummaryStatistics();
+                var split = new DoubleSummaryStatistics();
+                var profileX = new DoubleSummaryStatistics();
+                var profileY = new DoubleSummaryStatistics();
+                int hip = joints.spine / 9 * 12;
+                float[] xy = new float[2];
+                for (int ms = 0; ms < 800; ms += 16) {
+                    f.path.move(.016, 820, 280, 64, 1000, 600, false, false, 2);
+                    if (f.path.tookOff) break;
+                    f.now += 16_000_000L;
+                    f.row = f.path.displayRow();
+                    f.phase = f.path.displayPhase();
+                    assertEquals(LatteGesture.STALK, f.row);
+                    pose.articulate(rig, views[look], f);
+                    assertTrue(LatteProjectionPropertyTest.minimumMargin(rig, pose, pose.lens) >= 2.99F);
+                    if (f.path.prowl < .95) continue;
+                    // Side-on, lateral movement disappears. The hind legs must alternate in depth as well.
+                    sway.accept(pose.pose[joints.spine + 3]);
+                    split.accept(pose.pose[joints.sides[0].hip + 5] - pose.pose[joints.sides[1].hip + 5]);
+                    var m = pose.transforms;
+                    pose.lens.project(m[hip + 3], m[hip + 7], m[hip + 11], xy);
+                    profileX.accept(xy[0]);
+                    profileY.accept(xy[1]);
+                }
+                assertTrue(f.path.tookOff);
+                assertTrue(sway.getMax() - sway.getMin() > 7);
+                assertTrue(split.getMin() < -1 && split.getMax() > 1);
+                if (yaw == 90 || yaw == 270) {
+                    // Measure in the rendered 128-unit sticker, after the live camera has been fitted.
+                    double dx = profileX.getMax() - profileX.getMin(), dy = profileY.getMax() - profileY.getMin();
+                    assertTrue(dx > 2.5 && dy > 2.5, "look " + look + " yaw " + yaw + " profile " + dx + " x " + dy);
                 }
             }
         }

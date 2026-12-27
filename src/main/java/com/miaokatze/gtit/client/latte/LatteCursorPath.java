@@ -14,6 +14,7 @@ final class LatteCursorPath {
 
     static final int LEAP = 1, DIZZY = 2, LASER = 4, TOY = 8, BLOCK = 16, BUSY = 32;
     private static final int DEFAULTS = LEAP | DIZZY | LASER;
+    private static final double WINDUP = .620, REBOUND = .148, FLIGHT_SCALE = .70;
     private static final double GROUND = 38, DAZE = 1.47;
     private static final double TURN_RATE = 820, EASE_ANGLE = TURN_RATE / 22;
 
@@ -28,7 +29,7 @@ final class LatteCursorPath {
     int row;
     boolean flip, dragFlip;
     float lookX, lookY, heading;
-    double speed, gaze, bank, sprint, braking, prowl, wiggle, flight, lift, land;
+    double speed, gaze, bank, sprint, braking, prowl, wiggle, rock, flight, lift, land;
     double bat, chaseRun, chasePhase, tetherX, tetherY, reactionPhase;
     boolean jumping, dizzy, stretch, tookOff, landed, dazed;
 
@@ -61,7 +62,7 @@ final class LatteCursorPath {
 
     private void clearPose() {
         jumping = dizzy = stretch = tookOff = landed = dazed = false;
-        reactionPhase = prowl = wiggle = flight = lift = land = bat = tetherX = tetherY = chasePhase = 0;
+        reactionPhase = prowl = wiggle = rock = flight = lift = land = bat = tetherX = tetherY = chasePhase = 0;
     }
 
     /** A real button or key interrupts rest even when the pointer did not move. */
@@ -317,7 +318,7 @@ final class LatteCursorPath {
     private void coil(boolean again) {
         bound = Bound.COIL;
         boundAt = time;
-        duration = again ? .119 : .241;
+        duration = again ? REBOUND : WINDUP;
         limit(again ? 90 : 205);
         paceX = paceY = gait = 0;
         wakeAt = -100;
@@ -345,7 +346,7 @@ final class LatteCursorPath {
             launchY = aimY;
             leadX = leadY = 0;
             double distance = remaining();
-            duration = clamp(.196 + distance * .000245, .262, .49);
+            duration = FLIGHT_SCALE * clamp(.196 + distance * .000245, .262, .49);
             altitude = clamp(14 + distance * .018, 19, 30);
         }
         if (bound == Bound.AIR) {
@@ -363,7 +364,11 @@ final class LatteCursorPath {
         else if (remaining() > gap * .70) coil(true);
         else {
             follow(dt, intensity, block, false);
-            if (age >= .199) bound = Bound.FLOOR;
+            if (age >= .199) {
+                // A midair crossing must not pull the feet back after they have settled.
+                sweep.releaseFocus();
+                bound = Bound.FLOOR;
+            }
         }
     }
 
@@ -375,10 +380,14 @@ final class LatteCursorPath {
         double fraction = min(1, reach / max(1e-12, hypot(dx, dy)));
         dx = dx * fraction - leadX;
         dy = dy * fraction - leadY;
-        double steer = min(1, unit * dt * (760 * (1 - t) + 60) / max(1e-12, hypot(dx, dy)));
+        // Preserve the steering budget over a shorter flight. Only time in the air counts.
+        double steeringTime = min(dt, t * duration) / FLIGHT_SCALE;
+        double steer = min(1, unit * steeringTime * (760 * (1 - t) + 60) / max(1e-12, hypot(dx, dy)));
         leadX += dx * steer;
         leadY += dy * steer;
-        double glide = t + .31 * sin(PI * t) / PI;
+        // Velocity rises through push-off, peaks near the apex, then eases into the paws.
+        // The derivative stays positive (.26 to 1.44) and the vertical arc stays ballistic.
+        double glide = t + sin(PI * t) * (.34 - .40 * cos(PI * t)) / PI;
         double a = x, b = y;
         place(startX + (launchX + leadX - startX) * glide, startY + (launchY + leadY - startY) * glide);
         vx = (x - a) / dt;
@@ -391,8 +400,16 @@ final class LatteCursorPath {
         double age = time - boundAt;
         if (bound == Bound.COIL) {
             double t = clamp(age / duration, 0, 1);
-            prowl = smooth(t / .42);
-            wiggle = sin((duration < .14 ? 2 : 4) * PI * t) * sin(PI * t);
+            boolean rebound = duration == REBOUND;
+            prowl = rebound ? smooth(t / .40) : smooth(age / .106);
+            // Sink first. Three accelerating rocks, then square the hips before takeoff.
+            // A chase already has momentum, so the next hop only needs a small reload.
+            double u = clamp((t - .10) / .84, 0, 1);
+            double beats = rebound ? u : 3 * u * (.86 + .14 * u);
+            double envelope = rebound ? .56 * smooth(u / .14) * smooth((1 - u) / .18)
+                : smooth(u / .095) * smooth((1 - u) / .105);
+            wiggle = sin(2 * PI * beats) * envelope;
+            rock = .5 * (1 - cos(2 * PI * beats)) * envelope;
             row = 7;
             picture = LatteGesture.STALK;
             phase = picturePhase = .03 + .38 * t;

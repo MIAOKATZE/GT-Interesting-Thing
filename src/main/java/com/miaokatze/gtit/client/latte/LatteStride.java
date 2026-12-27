@@ -174,6 +174,28 @@ final class LatteStride {
         }
     }
 
+    // The hips trace a shallow ellipse over planted hind feet. The rearward
+    // stroke is a quarter cycle behind the lateral one, so it reads in profile too.
+    private void rockHips(float[] p, double sway, double rock) {
+        double dx = (rig.cat ? 1.9 : 1.6) * sway;
+        double dy = 3.6 * rock, dz = -3.8 * rock;
+        move(p, spine, dx, dy, dz);
+        turn(p, spine, rig.cat ? 1.4 * dy : 0, (rig.cat ? -4 : 4) * sway, -3 * sway);
+        move(p, rig.tail[0], dx, dy, dz);
+        if (!rig.cat) {
+            move(p, chest, .4 * dx, dy, .8 * dz);
+            turn(p, chest, dy - .5 * dz, 0, 0);
+        }
+        for (Side s : rig.sides) {
+            double weight = sway * s.sign;
+            double rise = dy - 1.25 * weight;
+            double reach = dz + (rig.cat ? 2.1 : -1.6) * weight;
+            move(p, s.hip, dx, rise, reach);
+            move(p, s.knee, .55 * dx, .44 * rise, .6 * reach);
+            if (rig.cat) move(p, s.heel, .23 * dx, .16 * rise, .20 * reach);
+        }
+    }
+
     // The source Leap has an entire preparation and recovery baked into it.
     // Retain only its airborne part. The path owns the flight clock.
     double phase(double flight) {
@@ -335,6 +357,7 @@ final class LatteStride {
         } else if (clip == LatteGesture.STALK || clip == BRAKE) {
             low = Math.max(low, Math.max(land, .70 * stop));
             crouch(p, low, f.wiggle * low, land);
+            if (f.wiggle != 0 || f.rock != 0) rockHips(p, f.wiggle * low, f.rock * low);
             turn(p, head, 6 * land, 0, -f.bank * .3);
         } else if (clip == FORWARD || clip == LatteGesture.WALK) {
             run(p, stride, run, f.bank);
@@ -368,6 +391,11 @@ final class LatteStride {
             double wave = clip == BREATHE ? 0 : Math.sin(stride - 2.5 * u);
             double yaw = -8 * f.wiggle + (4 + 5 * run) * wave + f.bank * u - 17 * tip.position;
             double pitch = rig.cat ? -47 * low - 6 * land + 21 * fly * u : 9 * low + 6 * fly;
+            // Curve the long tail back towards its tip while the hips draw back.
+            // This keeps the camera from pushing planted feet away from an edge.
+            if (rig.cat && clip == LatteGesture.STALK) {
+                pitch += -4 * low + (36 * u - 21) * f.rock + 3 * f.wiggle * (1 - .6 * u);
+            } else pitch += 6 * f.wiggle * (1 - .6 * u);
             turn(p, rig.tail[k], pitch + 6 * stop * wave + 19 * spring * u * u, yaw * u, -6 * f.wiggle);
         }
         return true;

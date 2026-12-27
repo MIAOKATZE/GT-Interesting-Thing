@@ -13,9 +13,10 @@ final class LatteCursorRoute {
 
     private static final long FRAME = 16_000_000L;
     static final String[] FRAMES = { "follow-kitten", "follow-regular", "follow-soldier", "follow-block", "ribbon",
-        "peek-space", "brake", "jump-charge", "jump-flight", "jump-land", "dizzy", "laser", "scroll-forward",
-        "scroll-reverse", "nuzzle", "edge-small", "edge-large", "chest-idle", "chest-open", "chest-drag",
-        "chest-catch" };
+        "peek-space", "brake", "jump-run", "jump-charge", "jump-rock", "jump-sway", "jump-charge-2", "jump-rock-2",
+        "jump-sway-2", "jump-charge-3", "jump-rock-3", "jump-sway-3", "jump-flight", "jump-land", "dizzy", "laser",
+        "scroll-forward", "scroll-reverse", "nuzzle", "edge-small", "edge-large", "chest-idle", "chest-open",
+        "chest-drag", "chest-catch" };
     private final LatteCursorSettings defaults = new LatteCursorSettings(new Properties());
     private final int w, h;
     private final LatteCursorSession actor = new LatteCursorSession();
@@ -24,6 +25,8 @@ final class LatteCursorRoute {
     private int index, prize, events;
     private boolean blending;
     private long now;
+    private long crouched, launched, landed;
+    private double gapsPerSecond;
 
     LatteCursorRoute(int width, int height, long start) {
         w = width;
@@ -33,6 +36,8 @@ final class LatteCursorRoute {
 
     private void start(int look, int percent, double x, double y) {
         actor.reset();
+        crouched = launched = landed = 0;
+        gapsPerSecond = 0;
         LatteCursorSettings options = defaults.with("shape", look + 1)
             .with("size", percent);
         if ("ribbon".equals(FRAMES[index])) options = options.with("ribbon", true);
@@ -54,6 +59,11 @@ final class LatteCursorRoute {
                 actor.look,
                 pulled);
             if (actor.motion != 0) events |= 1 << actor.motion;
+            if (gapsPerSecond > 0) {
+                if (crouched == 0 && actor.row == LatteGesture.STALK) crouched = now;
+                if (actor.motion == LatteCursorSession.JUMP) launched = now;
+                if (actor.motion == LatteCursorSession.LAND) landed = now;
+            }
         }
     }
 
@@ -63,6 +73,25 @@ final class LatteCursorRoute {
 
     private boolean event(int id) {
         return (events & 1 << id) != 0;
+    }
+
+    /** Same travel and direction. Only the input speed changes between running and pouncing. */
+    private void sweep(int frames) {
+        start(0, 100, w * .38, h * .4);
+        double unit = actor.side / 128;
+        double gap = Math.max(270 * unit, Math.min(485 * unit, Math.max(w, h) * .215));
+        gapsPerSecond = w * .44 / gap / (frames * FRAME * 1e-9);
+        advance(w * .82, h * .4, frames, false);
+    }
+
+    private boolean sway(int direction) {
+        while (now - crouched < 700_000_000L && actor.row == LatteGesture.STALK) {
+            boolean shifted = direction == 0 ? path.rock > .95 && Math.abs(path.wiggle) < .3
+                : direction * path.wiggle > .75 && path.rock > .3 && path.rock < .7;
+            if (path.prowl > .8 && shifted) return path.jumping && path.flight == 0;
+            hold(1);
+        }
+        return false;
     }
 
     private boolean follow(int look) {
@@ -103,17 +132,39 @@ final class LatteCursorRoute {
                 double speed = path.speed;
                 hold(4);
                 return !path.jumping && speed > 620 && path.speed < .6 * speed && path.braking > .35;
+            case "jump-run":
+                sweep(8);
+                return gapsPerSecond > 11.72 && gapsPerSecond < 23.44
+                    && crouched == 0
+                    && !path.jumping
+                    && actor.row >= 2
+                    && actor.row <= 6;
             case "jump-charge":
-                start(0, 100, w * .38, h * .4);
-                advance(w * .82, h * .4, 2, false);
-                hold(8);
-                return actor.row == LatteGesture.STALK && path.jumping && path.prowl > .6 && path.flight == 0;
+            case "jump-charge-2":
+            case "jump-charge-3":
+                return gapsPerSecond > 23.44 && sway(1);
+            case "jump-rock":
+            case "jump-rock-2":
+            case "jump-rock-3":
+                return sway(0);
+            case "jump-sway":
+            case "jump-sway-2":
+            case "jump-sway-3":
+                return sway(-1);
             case "jump-flight":
-                for (int i = 0; i < 40 && path.flight < .45; i++) hold(1);
-                return event(LatteCursorSession.JUMP) && path.jumping && path.flight < .56 && path.lift > 12;
+                while (now - launched < 300_000_000L && path.flight < .45) hold(1);
+                return event(LatteCursorSession.JUMP) && path.jumping
+                    && path.flight >= .45
+                    && path.flight < .56
+                    && path.lift > 12
+                    && launched - crouched >= 580_000_000L
+                    && launched - crouched <= 675_000_000L;
             case "jump-land":
                 hold(4);
-                return event(LatteCursorSession.LAND) && path.land > .6 && path.lift == 0;
+                return event(LatteCursorSession.LAND) && path.land > .6
+                    && path.lift == 0
+                    && landed - launched >= 165_000_000L
+                    && landed - launched <= 360_000_000L;
             case "dizzy":
                 start(1, 100, w * .56, h * .34);
                 double radius = actor.side * .62;
@@ -191,12 +242,18 @@ final class LatteCursorRoute {
             throw new AssertionError("Unexpected motion " + name + " at " + index);
         if (!blending) {
             events = 0;
+            if ("jump-charge".equals(name)) {
+                sweep(2);
+                blending = true;
+                return actor;
+            }
             // The renderer starts its blend on the first submitted pose. Give takeoff and touchdown their
             // own fresh world frames before measuring the airborne and compressed silhouettes.
             int cue = "jump-flight".equals(name) ? LatteCursorSession.JUMP
                 : "jump-land".equals(name) ? LatteCursorSession.LAND : 0;
             if (cue != 0) {
-                for (int i = 0; i < 40 && !event(cue); i++) hold(1);
+                long limit = cue == LatteCursorSession.JUMP ? crouched + 800_000_000L : launched + 450_000_000L;
+                while (now < limit && !event(cue)) hold(1);
                 if (!event(cue)) throw new AssertionError("Missed transition to " + name);
                 blending = true;
                 return actor;
@@ -234,6 +291,21 @@ final class LatteCursorRoute {
             chest.visible,
             chest.kind,
             chest.held,
-            event(LatteCursorSession.CATCH));
+            event(LatteCursorSession.CATCH)) + jumpDetail();
+    }
+
+    private String jumpDetail() {
+        if (gapsPerSecond == 0) return "";
+        long windup = crouched == 0 ? 0 : (launched == 0 ? now : launched) - crouched;
+        long air = launched == 0 ? 0 : (landed == 0 ? now : landed) - launched;
+        return String.format(
+            Locale.ROOT,
+            " gapsPerSecond=%.2f wiggle=%.3f rock=%.3f flight=%.3f windupMs=%d airMs=%d",
+            gapsPerSecond,
+            path.wiggle,
+            path.rock,
+            path.flight,
+            windup / 1_000_000,
+            air / 1_000_000);
     }
 }

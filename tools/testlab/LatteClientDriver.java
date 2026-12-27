@@ -231,6 +231,10 @@ public final class LatteClientDriver {
                         && Boolean.TRUE.equals(call(type(CLIENT+"LatteCursorMargins"),"splits")),margins.toString());
                     host.check("latte-cursor-motions", motions != null && motions.length > 0
                         && motionShots.size() == motions.length, motionShots.toString());
+                    host.check("latte-cursor-pounce", motionShots.containsAll(Arrays.asList(
+                        "jump-run","jump-charge","jump-rock","jump-sway","jump-charge-2","jump-rock-2","jump-sway-2",
+                        "jump-charge-3","jump-rock-3","jump-sway-3","jump-flight","jump-land")),
+                        "Same sweep at two speeds, three alternating hip cycles, takeoff and landing");
                     List<String> forms = HOME ? Arrays.asList("kitten","companion") : Arrays.asList("kitten","companion","soldier");
                     host.check("latte-conversations", forms.stream().allMatch(form -> seen.contains("book-greet-"+form) && seen.contains("book-talk-"+form)
                             && seen.contains("kitten".equals(form) ? "book-brew" : "book-brew-"+form))

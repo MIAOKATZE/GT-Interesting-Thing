@@ -158,7 +158,7 @@ final class LatteActorPose {
         if (striking(to)) return .055;
         if (to == LatteGesture.ROLL) return .107;
         if (from == LatteGesture.ROLL) return .15;
-        if (to == LEAP) return .056;
+        if (to == LEAP) return .039;
         if (land > 0) return .044;
         if (striking(from)) return .09;
         if (to == LatteGesture.DRAG || to == BRAKE) return .074;

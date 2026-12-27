@@ -40,7 +40,7 @@ final class LatteCursorSweep {
 
         // Both distance and sustained speed matter. A slow excursion or
         // two short strokes in opposite directions never add up to a jump.
-        boolean fast = length / dt > gap * 11.72;
+        boolean fast = length / dt > gap * 23.44;
         if (!fast || pause > .078
             || now - start > .17
             || fastX * dx + fastY * dy < .60 * hypot(fastX, fastY) * length) {
@@ -57,6 +57,10 @@ final class LatteCursorSweep {
     // lane for the return stroke. Restore pointer clearance as soon as it stops.
     double focus(double now, double rest) {
         return 1 - smooth(max((now - focusAt - .23) / .153, (rest - .045) / .113));
+    }
+
+    void releaseFocus() {
+        focusAt = -100;
     }
 
     private void across(double now, double pause, double ux, double uy, double length, double speed, double fromX,
