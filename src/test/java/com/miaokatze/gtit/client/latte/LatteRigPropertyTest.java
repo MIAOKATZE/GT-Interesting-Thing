@@ -89,6 +89,93 @@ class LatteRigPropertyTest {
         }
     }
 
+    @Test
+    void aCutCarriesTheShoulderAndPalmAcrossTheTargetWithoutMovingEitherPlantedFoot() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
+        for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            LatteMotion motion = new LatteMotion(rig);
+            LatteBattlePose battle = motion.battle = new LatteBattlePose(rig);
+            int hand = battle.right.socket;
+            int shoulder = rig.bones[rig.bones[rig.bones[hand].parent].parent].parent;
+            for (int i = 0; i < 10; i++) sample(rig, motion, style, i, LattePose.IDLE, Beat.READY, Grip.BLADE);
+            float[] guard = motion.transforms.clone();
+            Vec3 home = point(guard, hand, rig.bones[hand].rest);
+            Vec3 back = point(guard, shoulder, rig.bones[shoulder].rest);
+            int planted = 0;
+            for (int i = 0; i < rig.bones.length; i++) {
+                if (!motion.visible[i] || !LatteStance.touchesFloor(rig.bones[i].mesh)) continue;
+                assertTrue(Math.abs(guard[i * 12 + 11]) > 1, "Boots should be staggered");
+                planted++;
+            }
+            assertEquals(2, planted);
+            for (int i = 0; i < 10; i++) {
+                sample(rig, motion, style, 10 + i, LattePose.ATTACK, Beat.SWING, Grip.BLADE);
+                if (i == 2) {
+                    Vec3 edge = point(motion.transforms, hand, rig.bones[hand].rest);
+                    Vec3 front = point(motion.transforms, shoulder, rig.bones[shoulder].rest);
+                    assertTrue(front.zCoord > back.zCoord + 2, "Shoulder must drive the strike");
+                    assertTrue(edge.zCoord > home.zCoord + 5 && edge.xCoord > home.xCoord + 3);
+                    assertTrue(battle.elevation > 65 && battle.elevation < 115);
+                }
+                for (int b = 0; b < rig.bones.length; b++) {
+                    if (!motion.visible[b] || !LatteStance.touchesFloor(rig.bones[b].mesh)) continue;
+                    for (int k = b * 12; k < b * 12 + 12; k++) assertEquals(guard[k], motion.transforms[k], .001F);
+                }
+            }
+        }
+    }
+
+    @Test
+    void drawingSeparatesTheHandsAndShootingRecoilsBothOfThem() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
+        for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            for (Grip grip : new Grip[] { Grip.BOW, Grip.GUN, Grip.CROSSBOW }) {
+                LatteMotion motion = new LatteMotion(rig);
+                LatteBattlePose battle = motion.battle = new LatteBattlePose(rig);
+                int right = battle.right.socket, left = battle.left.socket;
+                for (int tick = 0; tick < 30; tick++) sample(rig, motion, style, tick, LattePose.IDLE, Beat.AIM, grip);
+                Vec3 bow = point(motion.transforms, left, rig.bones[left].rest);
+                Vec3 hand = point(motion.transforms, right, rig.bones[right].rest);
+                assertTrue(bow.zCoord - hand.zCoord > (grip == Grip.BOW ? 5 : 3), LatteRig.NAMES[style]);
+                if (grip == Grip.BOW) {
+                    int elbow = rig.bones[rig.bones[right].parent].parent;
+                    Vec3 at = point(motion.transforms, elbow, rig.bones[elbow].rest);
+                    assertTrue(at.zCoord < hand.zCoord - 1 && at.yCoord > hand.yCoord - 1.8, "Draw elbow by cheek");
+                }
+                sample(rig, motion, style, 30, LattePose.ATTACK, Beat.RELEASE, grip);
+                sample(rig, motion, style, 31, LattePose.ATTACK, Beat.RELEASE, grip);
+                Vec3 released = point(motion.transforms, right, rig.bones[right].rest);
+                assertTrue(released.zCoord < hand.zCoord - .2);
+                if (grip != Grip.BOW) {
+                    Vec3 support = point(motion.transforms, left, rig.bones[left].rest);
+                    assertTrue(support.zCoord < bow.zCoord - .2);
+                    assertTrue(battle.elevation < 0);
+                }
+            }
+        }
+    }
+
+    @Test
+    void repeatedArmedSwingsKeepTheOriginalStrideClock() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
+        for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            LatteMotion motion = new LatteMotion(rig);
+            motion.battle = new LatteBattlePose(rig);
+            for (int tick = 0; tick < 30; tick++) {
+                long now = TimelineTimebase.fromLegacyTicks20(tick);
+                motion.face.rest();
+                LattePose base = motion.battle
+                    .begin(LattePose.RUN, now, tick / 10 + 1, Beat.SWING, Grip.BLADE, style, 0, 0, 0, 0);
+                assertEquals(LattePose.RUN, base);
+                motion.update(rig, base, 0, now, 0, 0, 0, false);
+                assertEquals(tick, motion.elapsedTicks(), .001F);
+            }
+        }
+    }
+
     private static void sample(LatteRig rig, LatteMotion motion, int style, int time, LattePose base, Beat beat,
         Grip grip) {
         long now = TimelineTimebase.fromLegacyTicks20(time);

@@ -6,7 +6,8 @@ package com.miaokatze.gtit.client.latte;
 /** World rigs have different bind angles, sleeve hierarchies and reach. Keep both links rigid. */
 final class LatteArm {
 
-    final int socket;
+    final int socket, torso;
+    final double shoulderHeight;
     private final int shoulder, elbow, wrist, side;
     private final float[] root, middle, palm;
     private final float[] previous = new float[9];
@@ -39,7 +40,10 @@ final class LatteArm {
         wrist = rig.bones[socket].parent;
         elbow = rig.bones[wrist].parent;
         shoulder = rig.bones[elbow].parent;
+        int arms = rig.bones[shoulder].parent;
+        torso = arms < 0 ? -1 : rig.bones[arms].parent;
         root = rig.bones[shoulder].rest;
+        shoulderHeight = torso < 0 ? 0 : root[1] - rig.bones[torso].rest[1];
         middle = rig.bones[elbow].rest;
         palm = rig.bones[socket].rest;
         upper = distance(root, middle);
@@ -70,6 +74,11 @@ final class LatteArm {
 
     /** Target in chest space, y measured from the shoulder. The elbow bends down and out. */
     void reach(float[] pose, double x, double y, double z, double weight) {
+        reach(pose, x, y, z, weight, 0);
+    }
+
+    /** At full draw the string elbow follows the arrow back past the shoulder, instead of hanging down. */
+    void reach(float[] pose, double x, double y, double z, double weight, double draw) {
         if (weight <= 0) return;
         x -= root[0];
         z -= root[2];
@@ -80,8 +89,9 @@ final class LatteArm {
         z /= d;
         d = Math.max(Math.abs(upper - fore) + .01, Math.min(upper + fore - .01, d));
         double along = (upper * upper + d * d - fore * fore) / (2 * d);
-        double dot = side * .78 * x - y - .16 * z;
-        double px = side * .78 - x * dot, py = -1 - y * dot, pz = -.16 - z * dot;
+        double out = side * (.78 + .72 * draw), up = 1.18 * draw - 1;
+        double dot = out * x + up * y - .16 * z;
+        double px = out - x * dot, py = up - y * dot, pz = -.16 - z * dot;
         double lift = Math.sqrt(Math.max(0, upper * upper - along * along)) / Math.max(.001, length(px, py, pz));
         double ex = x * along + px * lift, ey = y * along + py * lift, ez = z * along + pz * lift;
         turn(pose, shoulder, root, middle, upper, ex, ey, ez, weight);

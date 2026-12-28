@@ -18,7 +18,12 @@ final class LatteBattlePose {
     final LatteArm right, left;
     private final float[] channels;
     private final int chest, tail;
-    private long since, carrying, last;
+    private final LatteStance stance;
+    private double bend, twist, bank, drop, advance, hips;
+    private double oldBend, oldTwist, oldBank, oldDrop, oldAdvance, oldHips;
+    private boolean nextCut, backswing, nocking;
+    private long since, carrying, planted, last;
+    private boolean standing;
     private int signal, draw;
     private boolean kitten, soldier, settling;
     private float fromAngle, fromElevation;
@@ -33,11 +38,9 @@ final class LatteBattlePose {
         right = LatteArm.find(rig, -1);
         left = LatteArm.find(rig, 1);
         channels = new float[rig.bones.length * 9];
-        int spine = rig.palm, tip = -1;
-        if (spine >= 0) {
-            // Find the common torso above the arm subtree. Ignore unattached props and the unboxing carton.
-            while (spine >= 0 && rig.bones[spine].modifier != 0) spine = rig.bones[spine].parent;
-            if (spine >= 0) spine = rig.bones[spine].parent;
+        stance = new LatteStance(rig);
+        int tip = -1;
+        if (rig.palm >= 0) {
             for (int i = 0; i < rig.bones.length; i++) {
                 LatteRig.Bone bone = rig.bones[i];
                 if (bone.rest[1] > rig.height * .5 || bone.rest[2] > -5 || bone.mask != 0) continue;
@@ -48,7 +51,7 @@ final class LatteBattlePose {
                 }
             }
         }
-        chest = spine * 9;
+        chest = right == null ? -1 : right.torso * 9;
         tail = tip < 0 ? -1 : rig.bones[tip].parent * 9;
     }
 
@@ -61,8 +64,14 @@ final class LatteBattlePose {
             item = Grip.EMPTY;
         }
         boolean restart = signal != token || now < last;
-        repeat = restart && beat == Beat.SWING && next == Beat.SWING;
+        repeat = restart && beat == Beat.SWING && next == Beat.SWING && item == Grip.EMPTY;
         if (restart) {
+            if (item != Grip.BLADE || now < last || next == Beat.EASE) nextCut = false;
+            if (item == Grip.BLADE && next == Beat.SWING) {
+                backswing = nextCut;
+                nextCut = !nextCut;
+            }
+            nocking = next == Beat.AIM && beat == Beat.RELEASE && grip == Grip.BOW && item == grip && now >= last;
             // Hold the previous grip across the cut between clips, never across an unequip or a hidden scene.
             settling = socket >= 0 && item == grip
                 && now >= last
@@ -71,15 +80,26 @@ final class LatteBattlePose {
             if (settling) {
                 fromAngle = angle;
                 fromElevation = elevation;
+                oldBend = bend;
+                oldTwist = twist;
+                oldBank = bank;
+                oldDrop = drop;
+                oldAdvance = advance;
+                oldHips = hips;
                 if (left != null) left.remember(channels);
                 if (right != null) right.remember(channels);
             }
             if (now < last || grip != item || beat == Beat.NONE || next == Beat.NONE) carrying = now;
-            since = next == Beat.AIM && beat == Beat.RELEASE && grip == Grip.BOW && item == grip && now >= last ? since
-                : now;
+            if (!nocking) since = now;
             signal = token;
             draw = duration;
         }
+        boolean plant = next != Beat.NONE && item != Grip.EMPTY
+            && pose != LattePose.WALK
+            && pose != LattePose.RUN
+            && pose != LattePose.JUMP;
+        if (!standing || now < last) planted = now;
+        standing = plant;
         last = now;
         age = (now - since) / (double) TICK;
         holding = (now - carrying) / (double) TICK;
@@ -91,7 +111,7 @@ final class LatteBattlePose {
         turn = limit(bank, 24);
         wound = limit(hurt, 1);
         socket = -1;
-        if (beat == Beat.SWING) return LattePose.ATTACK;
+        if (beat == Beat.SWING && grip == Grip.EMPTY) return LattePose.ATTACK;
         if (beat == Beat.STARTLE) return LattePose.WORRY;
         if (beat != Beat.NONE && (pose == LattePose.ATTACK || pose == LattePose.HURT || pose == LattePose.LISTEN))
             return LattePose.IDLE;
@@ -140,6 +160,7 @@ final class LatteBattlePose {
         double peek = pulse(age, 3, 5, 10);
         double tailLift = 0;
         angle = elevation = 0;
+        bend = twist = bank = drop = advance = hips = 0;
         drawStage = -1;
         if (beat != Beat.EASE && beat != Beat.STARTLE) {
             face.nod += (float) (.45 * pitch + 4 * wound);
@@ -168,6 +189,10 @@ final class LatteBattlePose {
                 tailLift = -3;
             }
             case SWING -> {
+                if (grip == Grip.BLADE) {
+                    tailLift = cut(face, perk);
+                    break;
+                }
                 double wind = pulse(age, 2.5, 2.8, 4.65);
                 double hit = pulse(age - 2.5, 2.2, 3.1, 7.7);
                 double arc = pulse(age, 1.5, 7, 11.8);
@@ -244,6 +269,27 @@ final class LatteBattlePose {
                 if (right != null) right.settle(channels, weight);
                 angle += (float) (weight * (fromAngle - angle));
                 elevation += (float) (weight * (fromElevation - elevation));
+                bend += weight * (oldBend - bend);
+                twist += weight * (oldTwist - twist);
+                bank += weight * (oldBank - bank);
+                drop += weight * (oldDrop - drop);
+                advance += weight * (oldAdvance - advance);
+                hips += weight * (oldHips - hips);
+            }
+        }
+        if (chest >= 0) {
+            channels[chest] += (float) bend;
+            channels[chest + 1] += (float) twist;
+            channels[chest + 2] += (float) bank;
+            // Counter the shoulders. Aiming turns the body side-on without looking away from the target.
+            face.turn -= (float) (twist * .94);
+            face.nod -= (float) (bend * .74);
+            face.tilt -= (float) (bank * .65);
+            if (standing && base == LattePose.IDLE) {
+                double rise = beat == Beat.EASE ? 1 - smooth((age - 4) / 7) : 1;
+                double step = Math.min(rise, Math.min(1, (last - planted) / (6D * TICK)));
+                double set = smooth(step * 2);
+                stance.plant(channels, drop * set, advance * set, hips * set, step);
             }
         }
         if (tail >= 0) channels[tail + 2] += (float) tailLift;
@@ -253,28 +299,84 @@ final class LatteBattlePose {
         return channels;
     }
 
+    /**
+     * The guard is already wound up when a hit arrives. Drive the pelvis, chest, elbow, then edge
+     * through the centre line in that order. Brake with the off hand and recover below the cut.
+     */
+    private double cut(LatteFeeling.Face face, double perk) {
+        double t = age * (soldier ? 1.14 : kitten ? .94 : 1);
+        double wind = pulse(t + .4, 1.15, .78, 2.05);
+        double hip = pulse(t, 2.05, 3.35, 7.7);
+        double chest = pulse(t - .22, 2.68, 3.4, 8.25);
+        double arm = pulse(t - .54, 2.96, 3.7, 8.65);
+        double contact = pulse(t - .32, 1.68, 2.12, 4.08);
+        double edge = pulse(t - .87, 3, 3.55, 8.9);
+        double recover = pulse(t - 3.25, 2.25, 2.65, 5.8);
+        double speed = soldier ? .86 : kitten ? 1.1 : 1;
+        double high = backswing ? 0 : 1;
+        double coil = soldier ? 24 : 30;
+        lean(
+            5 - 6 * wind + speed * (11 * contact + 4 * chest),
+            -coil - 9 * wind + (coil + 34) * chest,
+            3 + 5 * wind - (8 + 5 * high) * arm,
+            1);
+        drop = .51 + speed * (.26 * wind + .74 * hip + .16 * contact);
+        advance = -.24 - .38 * wind + speed * (1.08 * hip + .48 * contact);
+        hips = -7 - 4 * wind + 21 * hip;
+        // The hand crosses the body; the sword trails behind and only turns over beyond the target.
+        reach(
+            right,
+            -5.72 - 1.15 * wind + 4.15 * arm - 1.1 * recover,
+            -1.45 + (1.45 + high) * wind + (1.9 + high) * contact - (1.25 * high + .55) * arm - .95 * recover,
+            3.25 - 1.15 * wind + 2.18 * arm + 3.18 * contact - .62 * recover,
+            1);
+        reach(left, 2.35 + 3.05 * chest, -2.45 + .9 * wind - .25 * chest, 4.6 + wind - 5.42 * chest, 1);
+        elevation = (float) (29 - (7 + 19 * high) * wind
+            + (58 + 18 * high) * edge
+            + (29 + 8 * high) * contact
+            + (11 + 8 * high) * recover);
+        angle = (float) (-34 - 28 * wind + (92 + 10 * (1 - high)) * edge + 5 * contact - 14 * recover);
+        face.nod += (float) (4 * contact - 2 * wind);
+        face.left += (float) (perk * (.8 * wind - .9 * arm));
+        face.right -= (float) (perk * (1.45 * contact + .22 * recover));
+        return perk * (16 * wind - 15 * arm + 6 * recover);
+    }
+
     /** Shoulder-relative targets keep long weapons clear of the head, even when ducking or backing away. */
     private void carry(double strength, double lower) {
         double hold = .45 + .55 * strength;
         switch (grip) {
-            case BLADE, THROW -> {
+            case BLADE -> {
+                double ready = hold * (1 - lower);
+                lean(5, soldier ? -24 : -30, 3, ready);
+                drop = .51 * ready;
+                advance = -.24 * ready;
+                hips = -7 * ready;
+                reach(right, -5.72 + .9 * lower, -1.45 - 3.65 * lower, 3.25 - .3 * lower, hold);
+                reach(left, 2.35 + .9 * lower, -2.45 - 2.15 * lower, 4.6 - .5 * lower, hold);
+                elevation = (float) (29 + 66 * lower);
+                angle = (float) (-34 + 7 * lower);
+            }
+            case THROW -> {
                 reach(right, -4.8, -3.65 - 1.45 * lower, 3.95 - lower, hold);
                 reach(left, 3.25, -3 - 1.6 * lower, 4.25, .78 * hold);
-                elevation = (float) ((grip == Grip.BLADE ? 42 : 58) + 53 * lower);
+                elevation = (float) (58 + 53 * lower);
                 angle = (float) (-16 - 11 * lower);
             }
             case BOW -> {
-                reach(left, 2.55 + 1.35 * lower, -2.8 - 1.65 * lower, 4.9 - lower, hold);
-                reach(right, -1.6 - 2.25 * lower, -2.9 - 1.4 * lower, 4.15 - lower, hold);
-                elevation = (float) (14 + 37 * lower);
-                angle = (float) (-28 - 15 * lower);
+                anchor(3, -21, 2, .36, .1, -7, hold * (1 - lower));
+                sight(left, 1.3 + 2.4 * lower, -2.45 - 2 * lower, 5.5 - 1.5 * lower, hold);
+                sight(right, -.8 - 3.05 * lower, -2.05 - 2.25 * lower, 3.5 - lower, hold);
+                elevation = (float) (16 + 35 * lower);
+                angle = (float) (-18 - 25 * lower);
             }
             case GUN, CROSSBOW -> {
-                double drop = (soldier ? .32 : .5) + .64 * lower;
-                reach(right, -1.7, -1.85 - drop, 3.55, hold);
-                reach(left, .48 + drop, -2.85 - 1.9 * drop, 6.2 - drop, hold);
-                elevation = (float) (34 * drop);
-                angle = (float) (18 + 14 * lower);
+                anchor(soldier ? 8 : 5, -22, 2, .55, .18, -8, hold * (1 - lower));
+                double low = (soldier ? 1.25 : 2) + lower;
+                sight(right, -1.9, -low, 3.65, hold);
+                sight(left, -.25 + lower, -low - 1.6 - lower, 7.1 - 1.6 * lower, hold);
+                elevation = (float) ((soldier ? 14 : 23) + 25 * lower);
+                angle = (float) (21 + 16 * lower);
             }
             case SHIELD -> {
                 reach(left, 2.3 + 1.3 * lower, -1.75 - 2 * lower, 5.7 - lower, hold);
@@ -288,51 +390,117 @@ final class LatteBattlePose {
     private double aim(LatteFeeling.Face face, double strength, double perk) {
         boolean firing = beat == Beat.RELEASE;
         double kick = firing ? pulse(age, .65, .92, soldier ? 3.6 : 5.8) : 0;
-        double lower = beat == Beat.LOAD ? smooth(age / 5) : 0;
-        double load = beat == Beat.LOAD ? pulse(age / Math.max(8, draw), .38, .53, .96) : 0;
+        double reload = beat == Beat.LOAD ? age / Math.max(8, draw) : 0;
+        double lower = pulse(reload, .18, .73, 1);
+        double load = pulse(reload, .38, .53, .96);
         double brace = strength * (1 - lower);
         double recoil = (soldier ? .58 : 1) * kick;
         double lift = -Math.sin(Math.toRadians(pitch));
         elevation = (float) (pitch * brace + 28 * lower - recoil * 9);
         angle = (float) (load * 13);
-        lean(3 + 4 * brace - 6 * recoil, grip == Grip.BOW ? -11 : -3, -4 * load, strength);
         face.left += (float) (perk * (.5 * brace - .46 * kick));
         face.right += (float) (perk * (.27 * brace - .72 * kick));
         face.nod += (float) (7 * lower - 3 * recoil);
         face.tilt -= (float) (perk * (4 * brace - 4 * lower));
         switch (grip) {
             case BOW -> {
-                double pull = firing ? 1 : smooth(age / Math.max(4, draw == 0 ? 20 : draw));
-                double loose = firing ? smooth(age / 3) : 0;
-                reach(left, 1.3, -2.6 + brace * (1.3 + lift * 3), 4.6 + 2.35 * brace, strength);
-                reach(right, -1.6 - 1.5 * loose, -2.4 + brace - loose, 5.58 - 2.7 * pull - .55 * loose, strength);
+                double duration = Math.max(4, draw == 0 ? 20 : draw);
+                double open = firing ? 1 : smooth(age / Math.min(6, duration * .32));
+                double pull = firing ? 1 : smooth((age / duration - .08) / .8);
+                // The hand flies back past the cheek. Keep that follow-through into the next nock.
+                double loose = firing ? smooth(age / 1.65) : nocking ? 1 - smooth((age - 4) / 3) : 0;
+                double tension = pull + (1 - pull) * loose;
+                double stretch = nocking ? 1 : open;
+                double height = -1.85 + 2.95 * stretch + lift * 3;
+                anchor(
+                    3 - 4 * tension,
+                    -28 - 22 * tension,
+                    -3 * tension,
+                    .42 + .18 * tension,
+                    .2 - .42 * tension,
+                    -9 - 6 * tension,
+                    strength);
+                sight(left, -.96, height + lift * 5, 5.88 + 3.56 * stretch + 1.24 * tension, strength);
+                sight(
+                    right,
+                    -1.72 - 1.36 * loose,
+                    height + .18 * tension - .52 * loose,
+                    4.82 + 2.38 * stretch - 4.88 * tension - 1.16 * loose,
+                    strength,
+                    stretch * .36 + .64 * tension);
+                face.tilt += (float) (6 * tension);
+                face.right -= (float) (perk * .57 * tension);
+                elevation = (float) (pitch * brace + 18 * (1 - stretch) - 3 * kick);
                 if (!firing && lower < .4) drawStage = pull < .35 ? 0 : pull < .77 ? 1 : 2;
             }
             case THROW -> {
+                lean(3 + 4 * brace - 6 * recoil, -3, -4 * load, strength);
                 double fling = firing ? pulse(age + .5, 2, 2.7, 8) : 0;
                 reach(right, -6.7 + 5 * fling, -.4 - 1.6 * fling, 2.75 + 4.8 * fling, strength);
                 reach(left, 3.85, -2.7, 4.6 - 2 * fling, strength * .68);
                 elevation = (float) (10 + 80 * fling);
             }
             default -> {
-                double y = -3.3 + 2.22 * brace + .18 * recoil;
-                reach(right, -1.66, y, 3.53 - recoil, strength);
-                reach(
-                    left,
-                    .8 + 1.64 * load,
-                    y - .67 + 2.8 * lift * brace - 1.48 * load,
-                    6.22 - recoil - 2.65 * load - .8 * lower,
+                // Mount the stock once. Only the short kick restarts during automatic fire.
+                double mount = 1 - lower;
+                double push = pulse(age - .32, .84, 1.21, 4) * (firing ? soldier ? .55 : 1 : 0);
+                anchor(
+                    (soldier ? 12 : 9) - 6 * push - 4 * lower,
+                    -24 + 14 * load - 3 * recoil,
+                    3 - 8 * load,
+                    (soldier ? .86 : .66) - .19 * push,
+                    .5 - .56 * push,
+                    -9,
                     strength);
+                double y = -3 + 3.45 * mount + lift * 2.6 * mount;
+                sight(right, -1.62, y + .29 * recoil, 3.45 - .82 * recoil, strength);
+                sight(
+                    left,
+                    -1.38 + 2.1 * load,
+                    y - .28 + 4.35 * lift * mount + .86 * recoil - 1.82 * load,
+                    7.8 - .87 * recoil - 3.6 * load - .74 * lower,
+                    strength);
+                face.turn -= (float) (3 * push);
+                face.nod += (float) (3 * push);
+                elevation = (float) (pitch * mount + 26 * lower - 9.5 * recoil);
             }
         }
         return perk * (9 * recoil - 4 * lower);
     }
 
+    private void anchor(double forward, double yaw, double roll, double sink, double drive, double hipYaw,
+        double weight) {
+        lean(forward, yaw, roll, weight);
+        drop = weight * sink;
+        advance = weight * drive;
+        hips = weight * hipYaw;
+    }
+
+    /** Undo the torso's ZYX rotation so both hands share the same sight line while the shoulders turn. */
+    private void sight(LatteArm arm, double x, double y, double z, double weight) {
+        sight(arm, x, y, z, weight, 0);
+    }
+
+    private void sight(LatteArm arm, double x, double y, double z, double weight, double draw) {
+        if (arm == null) return;
+        double rz = Math.toRadians(bank), ry = Math.toRadians(twist), rx = Math.toRadians(bend);
+        y += arm.shoulderHeight;
+        double lateral = x * Math.cos(rz) + y * Math.sin(rz);
+        double vertical = y * Math.cos(rz) - x * Math.sin(rz);
+        double forward = z * Math.cos(ry) + lateral * Math.sin(ry);
+        arm.reach(
+            channels,
+            lateral * Math.cos(ry) - z * Math.sin(ry),
+            vertical * Math.cos(rx) + forward * Math.sin(rx) - arm.shoulderHeight,
+            forward * Math.cos(rx) - vertical * Math.sin(rx),
+            weight,
+            draw);
+    }
+
     private void lean(double forward, double yaw, double bank, double strength) {
-        if (chest < 0) return;
-        channels[chest] += (float) (strength * forward);
-        channels[chest + 1] += (float) (strength * yaw);
-        channels[chest + 2] += (float) (strength * bank);
+        bend = strength * forward;
+        twist = strength * yaw;
+        this.bank = strength * bank;
     }
 
     private void reach(LatteArm arm, double x, double y, double z, double strength) {

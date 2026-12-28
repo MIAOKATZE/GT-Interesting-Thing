@@ -364,6 +364,13 @@ final class LatteModels {
                         actor.rotationYaw
                             + (float) Math.toDegrees(Math.atan2(owner.posX - actor.posX, owner.posZ - actor.posZ)));
                 }
+                // The server's attack cue replaces locomotion. Recover the stride under an armed action.
+                if (pose == LattePose.ATTACK && actor.combatBeat() != LatteActor.Beat.NONE
+                    && actor.combatGrip() != LatteActor.Grip.EMPTY) {
+                    pose = !actor.onGround && actor.motionY > .14 ? LattePose.JUMP
+                        : actor.limbSwingAmount > .72F ? LattePose.RUN
+                            : actor.limbSwingAmount > .13F ? LattePose.WALK : LattePose.IDLE;
+                }
                 pose = motion.battle.begin(
                     pose,
                     now,
