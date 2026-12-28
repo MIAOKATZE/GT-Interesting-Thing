@@ -48,6 +48,11 @@ final class LatteRig {
         return style == TABBY_RIG ? 3.35F : style == 0 ? 1.29F : 1.96F;
     }
 
+    /** Form or cursor look, not a rig index. The separate block cat keeps its own authored size. */
+    static double relativeHeight(int style) {
+        return style == 0 ? (double) visualHeight(0) / visualHeight(1) : 1;
+    }
+
     static LatteRig read(int style, InputStream input) throws IOException {
         DataInputStream in = new DataInputStream(input);
         check(in.readInt() == 0x4C545632);

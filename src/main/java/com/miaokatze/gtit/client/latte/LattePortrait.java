@@ -22,6 +22,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class LattePortrait extends Widget<LattePortrait> implements Interactable {
 
+    private static final float FLOOR = .963F;
     // Each handbook page draws one full figure. PagedWidget keeps hidden pages alive.
     private static LatteModels.Slot displayed;
     private final Supplier<Form> appearance;
@@ -47,6 +48,26 @@ public final class LattePortrait extends Widget<LattePortrait> implements Intera
     public LattePortrait(Supplier<Form> appearance, boolean thumbnail) {
         this.appearance = appearance;
         model = thumbnail ? null : new LatteModels.Slot();
+        // Scale the widget around the foot shadow. MUI2 applies the same transform to picking and drawing.
+        if (!thumbnail) transform((widget, stack) -> {
+            float scale = scale(appearance.get());
+            if (scale == 1) return;
+            stack.translate(getArea().width * .5F * (1 - scale), getArea().height * FLOOR * (1 - scale));
+            stack.scale(scale, scale);
+        });
+    }
+
+    private static float scale(Form form) {
+        return form == null ? 1 : (float) LatteRig.relativeHeight(form.ordinal());
+    }
+
+    /** The text stays at the player's GUI scale, just above the ears of the displayed look. */
+    public int captionDrop() {
+        float scale = scale(appearance.get());
+        boolean seated = !preview && LatteClient.view() != null
+            && LatteClient.pose()
+                .seated();
+        return Math.round(getArea().height * FLOOR * (1 - scale) + (seated ? 38 * scale : 0));
     }
 
     /** A standing turntable for the wardrobe and memories, independent of the companion's current action. */
@@ -84,6 +105,15 @@ public final class LattePortrait extends Widget<LattePortrait> implements Intera
     private static void render(Form form, int left, int upper, int w, int h, ModularGuiContext context,
         LattePortrait figure, boolean mounted) {
         if (form == null || w <= 0 || h <= 0) return;
+        // Inline busts do not own a widget transform. Keep the base of the crop on the panel edge.
+        if (figure == null) {
+            float scale = scale(form);
+            int width = Math.round(w * scale), height = Math.round(h * scale);
+            left += (w - width) / 2;
+            upper += h - height;
+            w = width;
+            h = height;
+        }
         Minecraft mc = Minecraft.getMinecraft();
         double sx = (double) mc.displayWidth / context.getScreenArea().width;
         double sy = (double) mc.displayHeight / context.getScreenArea().height;

@@ -132,12 +132,12 @@ final class LatteFormPages {
 
     ParentWidget<?> growth() {
         ParentWidget<?> p = scene();
+        LattePortrait portrait = new LattePortrait(() -> path).preview();
         p.child(
-            new LattePortrait(() -> path).preview()
-                .pos(20, 41)
+            portrait.pos(20, 41)
                 .size(169, 200)
                 .background((ctx, x, y, w, h, t) -> shadow(x + w / 2, y + 193)));
-        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 104, y + 31));
+        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 104, y + 31 + portrait.captionDrop()));
         ParentWidget<?> c = surface(p, 204, 38, 260, 222, (ctx, x, y, w, h, t) -> panel.style.sheet(x, y, w, h));
         surface(c, 12, 6, 236, 23, (ctx, x, y, w, h, t) -> {
             String title = path == v().form ? tr("next") : tr("previewPath", tr("style." + path.ordinal()));
@@ -267,8 +267,8 @@ final class LatteFormPages {
 
     ParentWidget<?> appearance() {
         ParentWidget<?> p = scene();
-        hero(p, () -> look, true);
-        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 123, y + 31));
+        LattePortrait portrait = hero(p, () -> look, true);
+        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 123, y + 31 + portrait.captionDrop()));
         ParentWidget<?> c = menu.card(p);
         surface(c, 13, 7, 198, 21, (ctx, x, y, w, h, t) -> {
             panel.controls.heading(SHIRT, name(look), x, y + 1, 115);

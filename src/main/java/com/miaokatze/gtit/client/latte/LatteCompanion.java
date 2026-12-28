@@ -101,10 +101,26 @@ public final class LatteCompanion {
     }
 
     @Desugar
-    record Frame(int x, int y, int width, int height, boolean floating) {
+    record Frame(int x, int y, int width, int height, boolean floating, int captionWidth) {
+
+        Frame(int x, int y, int width, int height, boolean floating) {
+            this(x, y, width, height, floating, width);
+        }
 
         Frame(int x, int y, int width, int height) {
             this(x, y, width, height, false);
+        }
+
+        /** Apply growth after layout so even a narrow sidebar keeps the size difference. */
+        Frame forLook(int style) {
+            double scale = LatteRig.relativeHeight(style);
+            if (scale == 1) return this;
+            int w = (int) Math.round(width * scale), h = (int) Math.round(height * scale);
+            return new Frame(centerX() - w / 2, y + height - h, w, h, floating, width);
+        }
+
+        int captionLeft() {
+            return centerX() - captionWidth / 2;
         }
 
         int centerX() {
@@ -120,7 +136,7 @@ public final class LatteCompanion {
         }
 
         int hideSize() {
-            return Math.min(26, width / 4);
+            return Math.max(11, Math.min(26, width / 4));
         }
 
         int hideX() {
@@ -194,11 +210,18 @@ public final class LatteCompanion {
         if (view != null && view.pose == LattePose.EMERGE) return null;
         int left = LatteChatClearance.leftLimit(height, height / 2 - CAPTION, height);
         Frame beside = fit(height, left, width / 2 - 96, height, settings.portraitSize);
-        if (beside != null || left == 0) return beside;
-        // Long chat lines need the whole bottom row. Move above them without moving the chat panel.
-        int bottom = LatteChatClearance.above(height);
-        int available = (bottom - CAPTION - 2) * 10 / 9;
-        return fit(height, Math.max(5, width / 2 - 96 - available), width / 2 - 96, bottom, settings.portraitSize);
+        if (beside == null && left != 0) {
+            // Long chat lines need the whole bottom row. Move above them without moving the chat panel.
+            int bottom = LatteChatClearance.above(height);
+            int available = (bottom - CAPTION - 2) * 10 / 9;
+            beside = fit(
+                height,
+                Math.max(5, width / 2 - 96 - available),
+                width / 2 - 96,
+                bottom,
+                settings.portraitSize);
+        }
+        return beside == null || view == null ? beside : beside.forLook(view.appearance.ordinal());
     }
 
     static Frame corner(int width, int height, int bottom, int scale) {
@@ -237,6 +260,11 @@ public final class LatteCompanion {
             || WorldCameras.currentOwnerId() != null) return null;
         // The handbook has its own live model and input targets, including the mount preview.
         if (ModularScreen.isActive("gtit", LatteHandbook.ID)) return null;
+        Frame frame = layout(screen);
+        return frame == null ? null : frame.forLook(view.appearance.ordinal());
+    }
+
+    private static Frame layout(GuiScreen screen) {
         Frame beside = margin(screen);
         if (beside != null) return beside;
         // Full-screen maps, child panels, editors and crowded inventories still get a small companion.

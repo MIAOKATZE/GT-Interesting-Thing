@@ -260,9 +260,9 @@ final class LatteHandbookPanel {
 
     private ParentWidget<?> home() {
         ParentWidget<?> p = scene();
-        hero(p, () -> v().appearance, false).onTap(this::talk, this::pet, false)
+        LattePortrait portrait = hero(p, () -> v().appearance, false).onTap(this::talk, this::pet, false)
             .name("latte-talk");
-        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 123, y + 31 + LatteClient.captionDrop()));
+        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 123, y + 31 + portrait.captionDrop()));
         panel.controls
             .button(
                 p,
@@ -405,9 +405,9 @@ final class LatteHandbookPanel {
 
     private ParentWidget<?> preferences() {
         ParentWidget<?> p = scene();
-        hero(p, () -> v().appearance, false).onTap(this::talk, this::pet, false)
+        LattePortrait portrait = hero(p, () -> v().appearance, false).onTap(this::talk, this::pet, false)
             .name("latte-settings-talk");
-        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 123, y + 31 + LatteClient.captionDrop()));
+        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawBookReply(x + 123, y + 31 + portrait.captionDrop()));
         ParentWidget<?> c = card(p);
         surface(c, 13, 6, 198, 21, (ctx, x, y, w, h, t) -> {
             panel.controls.heading(COG, tr("settings"), x, y, 109);

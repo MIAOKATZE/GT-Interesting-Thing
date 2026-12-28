@@ -119,6 +119,22 @@ final class LatteCursorSession {
         return min(min(w, h), min(96, max(45, h * .1725)) * percent * .01);
     }
 
+    void preview(int form, double x, double y, double w, double h) {
+        look = form;
+        double scale = LatteRig.relativeHeight(look);
+        side = (min(w, h) - 2) * scale;
+        centerX = x + w * .5;
+        centerY = y + h * .5;
+        motion = 0;
+        if (!chest.visible) return;
+        w *= scale;
+        h *= scale;
+        chest.previewStep(centerX - w * .5, centerY - h * .5, w, h, now, options.reducedMotion);
+        motion = chest.opened ? OPEN : 0;
+        chest.opened = false;
+        if (chest.visible) centerX -= w * .15 * chest.opacity;
+    }
+
     void step(int w, int h, double x, double y, long time, LatteCursorSettings settings, int form, boolean pulled) {
         if (w < 1 || h < 1 || !Double.isFinite(x) || !Double.isFinite(y)) {
             reset();
@@ -139,7 +155,8 @@ final class LatteCursorSession {
             layout = settings;
             path.arrange(settings.position, settings.distance);
         }
-        side = size(w, h, settings.size);
+        // The cursor rigs share a nominal height. Scale their whole canvas before solving paths and contacts.
+        side = size(w, h, settings.size) * LatteRig.relativeHeight(look);
         boolean quiet = editing || settings.reducedMotion;
         if (!settings.scroll || quiet || !settings.mouse || settings.toy != 0) scroll.reset();
         if (!settings.chest || hud || editing || !settings.mouse) chest.reset();

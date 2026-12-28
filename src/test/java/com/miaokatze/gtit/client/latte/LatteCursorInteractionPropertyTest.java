@@ -21,6 +21,35 @@ class LatteCursorInteractionPropertyTest {
     private static final LatteCursorSettings STANDARD = new LatteCursorSettings(new Properties());
 
     @Test
+    void onlyTheResolvedKittenLookShrinksThePointerAndItsPreview() {
+        LatteCursorSession live = new LatteCursorSession(), demo = new LatteCursorSession();
+        for (int shape = 0; shape <= LatteCursorSettings.LOOKS; ++shape) {
+            LatteCursorSettings options = STANDARD.with("shape", shape);
+            for (int appearance = 0; appearance < 3; ++appearance) {
+                int look = options.shape(appearance);
+                boolean kitten = shape == 0 ? appearance == 0 : shape == 1;
+                double scale = kitten ? 1.29 / 1.96 : 1;
+                for (int size : new int[] { 50, 100, 150 }) {
+                    live.step(640, 360, 320, 180, MS, options.with("size", size), look, false);
+                    assertEquals(scale, live.side / LatteCursorSession.size(640, 360, size), 1.e-6);
+                    assertEquals(.58, (live.centerX - 320) / live.side, 1.e-6);
+                }
+                demo.options = options;
+                demo.preview(look, 10, 8, 134, 92);
+                assertEquals(scale, demo.side / 90, 1.e-6);
+                assertEquals(77, demo.centerX);
+                assertEquals(54, demo.centerY);
+                demo.chest.preview(MS);
+                demo.now = 1001 * MS;
+                demo.preview(look, 10, 8, 134, 92);
+                assertEquals(scale, demo.chest.side / (134 * .49), 1.e-6);
+                assertTrue(demo.centerX < 77 && demo.chest.x > 77);
+                demo.reset();
+            }
+        }
+    }
+
+    @Test
     void focusingSearchKeepsThePointerButRetiresKeysSoundsAndToys() {
         for (int look = 0; look < 4; ++look) {
             LatteCursorSession session = new LatteCursorSession();
@@ -94,15 +123,19 @@ class LatteCursorInteractionPropertyTest {
 
     @Test
     void reachingTheRimLeavesASingleShortSparkAtTheOriginalButtonDown() {
+        for (int look = 0; look < LatteCursorSettings.LOOKS; ++look) checkLanding(look);
+    }
+
+    private static void checkLanding(int look) {
         for (int size : new int[] { 50, 100, 150 }) {
             for (int x : new int[] { 0, 301, 640 }) {
                 for (int y : new int[] { 0, 184, 360 }) {
                     LatteCursorSession s = new LatteCursorSession();
                     LatteCursorSettings settings = STANDARD.with("size", size);
-                    s.step(640, 360, x, y, MS, settings, 1, false);
+                    s.step(640, 360, x, y, MS, settings, look, false);
                     s.button(0, true, x, y, MS);
                     s.button(0, false, x, y, 40 * MS);
-                    s.step(640, 360, x + 1, y + 1, 75 * MS, settings, 1, false);
+                    s.step(640, 360, x + 1, y + 1, 75 * MS, settings, look, false);
                     assertEquals(LatteGesture.LEFT, s.cue);
                     s.landAt(38, 77);
                     if (x == 301 && y == 184) {
@@ -114,7 +147,7 @@ class LatteCursorInteractionPropertyTest {
                         assertEquals(x, s.centerX + (s.tipX - 64) * s.side / 128, 1.e-6);
                         assertEquals(y, s.centerY + (s.tipY - 64) * s.side / 128, 1.e-6);
                     }
-                    s.step(640, 360, x, y, 181 * MS, settings, 1, false);
+                    s.step(640, 360, x, y, 181 * MS, settings, look, false);
                     s.landAt(38, 77);
                     assertEquals(0, s.flash);
                 }

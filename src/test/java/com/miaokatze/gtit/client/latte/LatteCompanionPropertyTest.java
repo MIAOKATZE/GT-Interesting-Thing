@@ -89,6 +89,30 @@ class LatteCompanionPropertyTest {
         assertNull(initial.avoid(0, 0, 640, 360));
     }
 
+    @Property(tries = 230)
+    void growthKeepsTheBaselineAndTextWidthButMovesTheInteractiveAreaWithTheSleeve(
+        @ForAll @IntRange(min = 44, max = 193) int width, @ForAll boolean floating) {
+        var adult = new LatteCompanion.Frame(5, 83, width, width * 9 / 10, floating);
+        var kitten = adult.forLook(0);
+        assertSame(adult, adult.forLook(1));
+        assertSame(adult, adult.forLook(2));
+        assertEquals(adult.centerX(), kitten.centerX());
+        assertEquals(adult.y() + adult.height(), kitten.y() + kitten.height());
+        assertEquals(adult.captionLeft(), kitten.captionLeft());
+        assertEquals(adult.captionWidth(), kitten.captionWidth());
+        assertEquals(adult.floating(), kitten.floating());
+        double ratio = LatteRig.visualHeight(0) / LatteRig.visualHeight(1);
+        assertEquals(width * ratio, kitten.width(), .501);
+        assertEquals(adult.height() * ratio, kitten.height(), .501);
+        assertFalse(kitten.hit(adult.centerX(), adult.y() + adult.height() / 4));
+        assertTrue(kitten.hit(kitten.centerX(), kitten.centerY()));
+        assertTrue(kitten.hideSize() >= 11 && kitten.hideSize() <= 26);
+        assertTrue(kitten.hideX() + kitten.hideSize() < kitten.centerX());
+        assertEquals(adult.y() + adult.height(), kitten.hideY() + kitten.hideSize());
+        assertTrue(kitten.hideButton(kitten.hideX(), kitten.hideY()));
+        assertFalse(kitten.hit(kitten.hideX() + kitten.hideSize() - 1, kitten.hideY()));
+    }
+
     @Property(tries = 240)
     void aCrowdedWindowKeepsThePawButDoesNotTurnTheFigureIntoASecondControl(
         @ForAll @IntRange(min = 320, max = 1920) int w, @ForAll @IntRange(min = 180, max = 1080) int h,

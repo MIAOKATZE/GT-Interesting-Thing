@@ -92,13 +92,13 @@ final class LatteGearPage {
 
     ParentWidget<?> inventory() {
         ParentWidget<?> p = scene();
+        LattePortrait portrait = new LattePortrait(() -> v().appearance).onTap(menu::talk, menu::pet, true);
         p.child(
-            new LattePortrait(() -> v().appearance).onTap(menu::talk, menu::pet, true)
-                .name("latte-gear-talk")
+            portrait.name("latte-gear-talk")
                 .pos(49, 46)
                 .size(151, 186)
                 .background((ctx, x, y, w, h, t) -> shadow(x + w / 2, y + 179)));
-        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawGearReply(x + 124, y + 32 + LatteClient.captionDrop()));
+        p.overlay((ctx, x, y, w, h, t) -> LatteClient.drawGearReply(x + 124, y + 32 + portrait.captionDrop()));
         gear(p, 16, false, HEAD, CHEST, LEGS, BOOTS);
         gear(p, 204, false, MELEE, RANGED, AMMO, OFFHAND);
         int[] charms = new int[CHARM_COUNT];

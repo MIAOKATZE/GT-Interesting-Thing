@@ -250,23 +250,14 @@ public final class LatteCursor {
         double dt = Math.max(0, Math.min(.1, (now - previewTime) * 1e-9));
         previewTime = now;
         DEMO.options = LatteCursorSettings.current();
-        DEMO.look = look;
         DEMO.now = now;
         DEMO.cue = DEMO.gesture.sample(now);
-        DEMO.motion = 0;
-        if (DEMO.chest.visible) {
-            DEMO.chest.previewStep(x, y, w, h, now, DEMO.options.reducedMotion);
-            DEMO.motion = DEMO.chest.opened ? LatteCursorSession.OPEN : 0;
-            DEMO.chest.opened = false;
-        }
+        DEMO.preview(look, x, y, w, h);
         shape = look + 1;
         action = DEMO.row = DEMO.scroll.sample(now) ? LatteGesture.ROLL : DEMO.gesture.row();
         DEMO.phase = DEMO.scroll.active ? DEMO.scroll.phase()
             : action == 0 ? (now - previewStart) % 3_300_000_000L / 3_300_000_000D : DEMO.gesture.phase;
         DEMO.heading = DEMO.scroll.active ? (float) DEMO.scroll.yaw : Float.NaN;
-        DEMO.side = Math.min(w, h) - 2;
-        DEMO.centerX = x + w * .5 - (DEMO.chest.visible ? w * .15 * DEMO.chest.opacity : 0);
-        DEMO.centerY = y + h * .5;
         DEMO.attention.pose(
             now * 1e-9,
             dt,

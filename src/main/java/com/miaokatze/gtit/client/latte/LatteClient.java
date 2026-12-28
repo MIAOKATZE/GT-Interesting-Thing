@@ -223,11 +223,6 @@ public final class LatteClient {
         if (bookReplyVisible()) BUBBLE.drawBook(center, top);
     }
 
-    /** Only a live, seated figure needs the lower caption. Wardrobe previews stay upright. */
-    public static int captionDrop() {
-        return view != null && view.pose.seated() ? 38 : 0;
-    }
-
     public static boolean gearReplyVisible() {
         return bookReplyVisible() || LatteCompanion.gearPrompt() != null;
     }
@@ -348,8 +343,8 @@ public final class LatteClient {
             (int) Math.round(frame.height() * sy))) return false;
         int min = MC.currentScreen == null
             ? LatteChatClearance.leftLimit(height, frame.y() - 38, frame.y() + frame.height())
-            : frame.x();
-        BUBBLE.draw(min, frame.x() + frame.width() + 3, frame.centerX(), frame.y(), hint);
+            : frame.captionLeft();
+        BUBBLE.draw(min, frame.captionLeft() + frame.captionWidth() + 3, frame.centerX(), frame.y(), hint);
         return true;
     }
 
