@@ -18,6 +18,7 @@ import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
@@ -31,6 +32,7 @@ class LatteNavigationPropertyTest {
         var body = allocate(LatteActor.class);
         body.worldObj = allocate(WorldServer.class);
         body.width = LatteActor.WIDTH;
+        body.height = 1.12F;
         set(
             body.worldObj,
             "chunkProvider",
@@ -72,12 +74,47 @@ class LatteNavigationPropertyTest {
             body.posZ = z + .5;
             set(body, "boundingBox", AxisAlignedBB.getBoundingBox(start + .2, 64, z + .2, start + .8, 66, z + .8));
             body.onGround = true;
-            assertEquals(z == goal, LatteLanding.localSearchLoaded(body, goal, z, 8, 16));
-            assertEquals(z == goal, LatteLanding.localSearchLoaded(body, goal, z, 8, 8));
-            assertFalse(LatteLanding.localSearchLoaded(body, goal, z, 8, 7.99F));
+            assertEquals(z == goal, LatteLanding.localSearchLoaded(body, goal, 64, z, 8, 16));
+            assertEquals(z == goal, LatteLanding.localSearchLoaded(body, goal, 64, z, 8, 8));
+            assertFalse(LatteLanding.localSearchLoaded(body, goal, 64, z, 8, 7.99F));
             body.onGround = false;
-            assertFalse(LatteLanding.localSearchLoaded(body, goal, z, 8, 16));
+            assertFalse(LatteLanding.localSearchLoaded(body, goal, 64, z, 8, 16));
         }
+    }
+
+    static final class CubeWorld extends WorldServer {
+
+        int bottom, top;
+
+        private CubeWorld() {
+            super(null, null, "fixture", 0, null, null);
+        }
+
+        @Override
+        public boolean checkChunksExist(int x, int y, int z, int maxX, int maxY, int maxZ) {
+            return y >= bottom && maxY <= top;
+        }
+    }
+
+    @Property(tries = 16)
+    void pursuitInASingleLoadedCubeLayer(@ForAll @IntRange(min = 0, max = 15) int layer) {
+        var world = allocate(CubeWorld.class);
+        world.bottom = layer * 16;
+        world.top = world.bottom + 15;
+        var body = allocate(LatteActor.class);
+        body.worldObj = world;
+        body.width = LatteActor.WIDTH;
+        body.height = 1.12F;
+        body.onGround = true;
+        int feet = world.bottom + 11;
+        set(body, "boundingBox", AxisAlignedBB.getBoundingBox(-228.8, feet, -430.8, -228.2, feet + 1.12, -430.2));
+        assertTrue(LatteLanding.localSearchLoaded(body, -221, feet, -431, 8, 16));
+        assertFalse(LatteLanding.localSearchLoaded(body, -221, world.top - 1, -431, 9, 16));
+        assertFalse(LatteLanding.localSearchLoaded(body, -221, world.bottom + 1, -431, 13, 16));
+        var finder = new LatteLanding.LocalFinder(world, allocate(PathNavigate.class), feet - 2, feet + 2);
+        var size = new PathPoint(1, 2, 1);
+        assertEquals(-2, finder.getVerticalOffset(body, -223, feet - 3, -431, size));
+        assertEquals(-2, finder.getVerticalOffset(body, -223, feet + 2, -431, size));
     }
 
     @Test

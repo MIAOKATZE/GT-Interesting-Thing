@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.latte;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -80,7 +81,7 @@ final class LatteLanding {
         double px = floor(owner.posX + dx) + .5;
         double pz = floor(owner.posZ + dz) + .5;
         double x = px - owner.posX, z = pz - owner.posZ;
-        if (x * x + z * z < .81 || !loaded(world, owner.posX, owner.posZ, px, pz)) return null;
+        if (x * x + z * z < .81 || !loaded(world, owner.posX, owner.boundingBox.minY, owner.posZ, px, pz)) return null;
         double py = surface(world, px, owner.boundingBox.minY, pz);
         if (!free(world, px, py, pz, form, body)) return null;
         Vec3 eye = Vec3.createVectorHelper(owner.posX, owner.posY + owner.getEyeHeight(), owner.posZ);
@@ -97,7 +98,7 @@ final class LatteLanding {
             double angle = i * Math.PI / 4;
             double px = floor(x) + .5 + Math.round(Math.cos(angle));
             double pz = floor(z) + .5 + Math.round(Math.sin(angle));
-            if (!loaded(world, x, z, px, pz)) continue;
+            if (!loaded(world, x, y, z, px, pz)) continue;
             double py = surface(world, px, y, pz);
             if (!free(world, px, py, pz, form, body)) continue;
             if (Math.abs(py - y) < .05 && clear(world, body.boundingBox.addCoord(px - x, 0, pz - z), body))
@@ -178,23 +179,34 @@ final class LatteLanding {
         float range = nav.getPathSearchRange();
         int radius = (int) (range + (enemy == null ? 8 : 16));
         int bx = floor(body.posX), bz = floor(body.posZ);
+        int by = floor(body.posY + (enemy == null ? 0 : 1));
         int gx = floor((enemy == null ? x + .5F : enemy.posX) - body.width * .5);
+        int gy = enemy == null ? y : floor(enemy.boundingBox.minY);
         int gz = floor((enemy == null ? z + .5F : enemy.posZ) - body.width * .5);
         World world = body.worldObj;
-        if (world.checkChunksExist(bx - radius, 0, bz - radius, bx + radius, 255, bz + radius)
-            && searchLoaded(body, gx, gz, (int) Math.ceil(range)))
+        int sy = floor(body.boundingBox.minY + .5), span = (int) Math.ceil(range);
+        // CubicChunks checks every 16-block cube in Y too. Cover the actual vanilla ChunkCache,
+        // then the possible drop and step-up probes of nodes strictly inside the goal radius.
+        if (world.checkChunksExist(bx - radius, by - radius, bz - radius, bx + radius, by + radius, bz + radius)
+            && searchLoaded(
+                body,
+                gx,
+                gz,
+                span,
+                Math.min(sy, gy - span + 1) - body.getMaxSafePointTries() - 1,
+                Math.max(sy, gy + span - 1) + floor(body.height + 1F)))
             return enemy == null ? nav.getPathToXYZ(x, y, z) : nav.getPathToEntityLiving(enemy);
         // A single loaded chunk can still contain an entire corridor. Limit the native pathfinder's
         // goal radius (including its four neighbour probes) instead of requesting the large cache.
         // PathFinder tests neighbours against a Euclidean radius around the goal. A Chebyshev
         // bound can reject both first steps on a diagonal, even with the whole route loaded.
-        int gy = enemy == null ? y : floor(enemy.boundingBox.minY);
-        int reach = searchRadius(
-            floor(body.boundingBox.minX) - gx,
-            floor(body.boundingBox.minY + .5) - gy,
-            floor(body.boundingBox.minZ) - gz);
-        if (!localSearchLoaded(body, gx, gz, reach, range)) return null;
-        PathFinder finder = new PathFinder(world, true, nav.getCanBreakDoors(), nav.getAvoidsWater(), true);
+        int reach = searchRadius(floor(body.boundingBox.minX) - gx, sy - gy, floor(body.boundingBox.minZ) - gz);
+        if (!localSearchLoaded(body, gx, gy, gz, reach, range)) return null;
+        PathFinder finder = new LocalFinder(
+            world,
+            nav,
+            Math.min(sy, gy) - 2,
+            Math.max(sy, gy) + floor(body.height + 1F));
         return enemy == null ? finder.createEntityPathTo(body, x, y, z, reach)
             : finder.createEntityPathTo(body, enemy, reach);
     }
@@ -203,8 +215,35 @@ final class LatteLanding {
         return Math.max(2, (int) Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz)));
     }
 
-    static boolean localSearchLoaded(LatteActor body, int gx, int gz, int reach, float range) {
-        return body.onGround && reach <= range && searchLoaded(body, gx, gz, reach);
+    static boolean localSearchLoaded(LatteActor body, int gx, int gy, int gz, int reach, float range) {
+        return body.onGround && reach <= range && searchLoaded(body, gx, gy, gz, reach);
+    }
+
+    /** One extra step at either end, including the floor below and the actor's entire headroom. */
+    static boolean searchLoaded(LatteActor body, int gx, int gy, int gz, int reach) {
+        int sy = floor(body.boundingBox.minY + .5);
+        return searchLoaded(body, gx, gz, reach, Math.min(sy, gy) - 2, Math.max(sy, gy) + floor(body.height + 1F));
+    }
+
+    /**
+     * getSafePoint can probe several blocks below a node. A missing floor must reject the step,
+     * just like lava (-2), instead of being mistaken for solid support. Disable the unbounded swim scan.
+     */
+    static final class LocalFinder extends PathFinder {
+
+        private final int bottom, top;
+
+        LocalFinder(World world, PathNavigate nav, int bottom, int top) {
+            super(world, true, nav.getCanBreakDoors(), nav.getAvoidsWater(), false);
+            this.bottom = bottom;
+            this.top = top;
+        }
+
+        @Override
+        public int getVerticalOffset(Entity entity, int x, int y, int z, PathPoint size) {
+            if (y < bottom || y + size.yCoord - 1 > top) return -2;
+            return super.getVerticalOffset(entity, x, y, z, size);
+        }
     }
 
     /**
@@ -212,24 +251,29 @@ final class LatteLanding {
      * lower corner of the actor's box and can already be outside the goal's search radius.
      */
     static boolean searchLoaded(LatteActor body, int x, int z, int reach) {
+        return searchLoaded(body, x, floor(body.boundingBox.minY + .5), z, reach);
+    }
+
+    private static boolean searchLoaded(LatteActor body, int x, int z, int reach, int bottom, int top) {
         int sx = floor(body.boundingBox.minX), sz = floor(body.boundingBox.minZ);
         int extra = floor(body.width + 1F) - 1;
         return body.worldObj.checkChunksExist(
             Math.min(sx - 1, x - reach),
-            0,
+            bottom,
             Math.min(sz - 1, z - reach),
             Math.max(sx + 1, x + reach) + extra,
-            255,
+            top,
             Math.max(sz + 1, z + reach) + extra);
     }
 
-    private static boolean loaded(World world, double x, double z, double px, double pz) {
+    private static boolean loaded(World world, double x, double feet, double z, double px, double pz) {
+        // surface() scans feet ±1.05 and World checks one block below every collision box.
         return world.checkChunksExist(
             floor(Math.min(x, px)),
-            0,
+            floor(feet - 1.05) - 1,
             floor(Math.min(z, pz)),
             floor(Math.max(x, px)),
-            255,
+            floor(feet + 2),
             floor(Math.max(z, pz)));
     }
 
@@ -290,9 +334,9 @@ final class LatteLanding {
         AxisAlignedBB floor = AxisAlignedBB
             .getBoundingBox(box.minX, box.minY - .05, box.minZ, box.maxX, box.minY, box.maxZ);
         return world.checkChunksExist(
-            floor(box.minX),
-            floor(box.minY) - 1,
-            floor(box.minZ),
+            floor(box.minX) - (box.minX < 0 ? 1 : 0),
+            floor(floor.minY) - 1,
+            floor(box.minZ) - (box.minZ < 0 ? 1 : 0),
             floor(box.maxX),
             floor(box.maxY),
             floor(box.maxZ)) && world.checkNoEntityCollision(box, except)
