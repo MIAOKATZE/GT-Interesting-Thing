@@ -94,7 +94,7 @@ final class LatteGunPose {
     Beat beat;
     float partial, age, shotAge, elapsed;
     int duration;
-    double scale, x, y, z, dx, dy, dz, kick;
+    double scale, x, y, z, dx, dy, dz, serviceX, serviceY, serviceZ, kick;
     float spin;
     ItemStack display;
     Object gun, feed;
@@ -114,11 +114,11 @@ final class LatteGunPose {
         ready = false;
     }
 
-    boolean apply(LatteBattlePose pose, double age, double pitch, int duration, double strength) {
-        if (actor == null || pose.left == null || pose.right == null) return false;
+    void apply(LatteBattlePose pose, double age, int duration) {
+        if (actor == null || pose.left == null || pose.right == null) return;
         ItemStack item = actor.combatItem();
         provider = provider(item);
-        if (provider == null) return false;
+        if (provider == null) return;
         double now = actor.ticksExisted + (double) partial;
         // Firing replaces the public magazine snapshot, but it must not restart a spinning barrel.
         boolean reset = tracked == null || tracked.getItem() != item.getItem() || now < last;
@@ -138,7 +138,7 @@ final class LatteGunPose {
         this.age = (float) age;
         this.duration = duration;
         shotAge = event && beat == Beat.RELEASE ? this.age : shotAge + elapsed;
-        kick = 0;
+        kick = serviceX = serviceY = serviceZ = 0;
         try {
             Native api = provider.get();
             ready = api != null && api.sample(this, item, changed, event);
@@ -146,20 +146,20 @@ final class LatteGunPose {
             provider.report(error);
             ready = false;
         }
-        if (!ready) return false;
-        if (beat == Beat.AIM || beat == Beat.RELEASE) {
-            pose.angle = 0;
-            pose.elevation = (float) (pitch - 3 * kick);
-        }
-        // The player rig's primary palm is expressed relative to the shoulders. Rotate the offset to
-        // the supporting palm in precisely the order that LatteBite applies at the primary socket.
-        double elevation = Math.toRadians(pose.elevation), yaw = Math.toRadians(pose.angle);
-        double s = Math.sin(elevation), c = Math.cos(elevation), sy = Math.sin(yaw), cy = Math.cos(yaw);
-        double py = originY + y * c - z * s, pz = y * s + z * c;
-        double vy = dy * c - dz * s, vz = dy * s + dz * c;
-        double amount = .55 + .45 * strength;
-        pose.twoHands(x * cy + pz * sy, py, pz * cy - x * sy, cy * dx + sy * vz, vy, cy * vz - sy * dx, amount);
-        return true;
+        if (!ready) return;
+        // Pitch only follows the target. Gun kick belongs to the moving weapon parts.
+        double elevation = Math.toRadians(pose.elevation);
+        double s = Math.sin(elevation), c = Math.cos(elevation);
+        pose.twoHands(
+            x,
+            originY + y * c - z * s,
+            y * s + z * c,
+            dx,
+            dy * c - dz * s,
+            dy * s + dz * c,
+            serviceX,
+            serviceY * c - serviceZ * s,
+            serviceY * s + serviceZ * c);
     }
 
     /** A known gun with missing native assets is not a flat sprite. Other Core items stay on their own path. */

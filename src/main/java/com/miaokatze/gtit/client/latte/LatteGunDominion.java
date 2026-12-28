@@ -7,6 +7,7 @@ import static com.miaokatze.gtit.client.latte.LatteGunPose.field;
 import static com.miaokatze.gtit.client.latte.LatteGunPose.method;
 
 import java.lang.invoke.MethodHandle;
+import java.lang.reflect.Field;
 import java.util.Map;
 
 import net.minecraft.client.model.ModelBiped;
@@ -82,7 +83,6 @@ final class LatteGunDominion implements LatteGunPose.Native {
         float.class,
         float.class);
     private final MethodHandle wrist = method(sampler, "wrist", clip, String.class, float.class, float.class);
-    private final MethodHandle shipping = method(type("client.ShippingActionTracks"), "of", definition);
     private final MethodHandle target = method(
         type("client.GunObserver"),
         "target",
@@ -93,7 +93,11 @@ final class LatteGunDominion implements LatteGunPose.Native {
         float[].class,
         boolean.class);
 
-    LatteGunDominion() throws ReflectiveOperationException {}
+    private final Field clock = hands.getDeclaredField("partialTicks");
+
+    LatteGunDominion() throws ReflectiveOperationException {
+        clock.setAccessible(true);
+    }
 
     @Override
     public boolean sample(LatteGunPose p, ItemStack item, boolean changed, boolean event) throws Throwable {
@@ -117,11 +121,11 @@ final class LatteGunDominion implements LatteGunPose.Native {
             state.setBoolean("reloading", p.beat == Beat.LOAD);
             if (p.beat == Beat.RELEASE) {
                 fire.invoke(state, owner, now, empty);
-                // GTMD's original recoil spring and observer muzzle effects, once per confirmed serial.
-                shot.invoke(effects.invoke(p.gun), p.actor, gun.invoke(model), true);
+                // Request muzzle effects only. The player observer spring also rotates the whole gun.
+                shot.invoke(effects.invoke(p.gun), p.actor, gun.invoke(model), false);
             }
         }
-        float[] left = null, right = null;
+        float[] left = null;
         if (p.beat == Beat.LOAD && p.duration > 0) {
             Map<?, ?> actions = (Map<?, ?>) clips.invoke(bank.invoke(model));
             String name = empty && actions.containsKey("reload_empty") ? "reload_empty" : "reload";
@@ -131,16 +135,20 @@ final class LatteGunDominion implements LatteGunPose.Native {
                 float at = (float) progress.invoke(model, motion, state, p.actor, p.partial);
                 float mix = (float) weight.invoke(state, now, p.partial, (float) blend.invoke(model));
                 left = (float[]) wrist.invoke(motion, "lefthand_pos", at, mix);
-                right = (float[]) wrist.invoke(motion, "observer_righthand_pos", at, mix);
-                if (right == null && shipping.invoke(gun.invoke(model)) != null)
-                    right = (float[]) wrist.invoke(motion, "righthand_pos", at, mix);
             }
         }
         // The native observer uses ModelBiped pixels (+Y down, -Z forward). Keep the two wrists and
         // assembled model on one scale when fitting the shorter sleeves; LatteBite supplies aim rotation.
-        float[] a = (float[]) target.invoke(profile, false, 0F, 0F, right, true);
-        float[] b = (float[]) target.invoke(profile, true, 0F, 0F, left, true);
+        float[] a = (float[]) target.invoke(profile, false, 0F, 0F, (float[]) null, true);
+        float[] b = (float[]) target.invoke(profile, true, 0F, 0F, (float[]) null, true);
         fit(p, a, b);
+        if (left != null) {
+            float[] moving = (float[]) target.invoke(profile, true, 0F, 0F, left, true);
+            double unit = p.scale / 16;
+            p.serviceX = (moving[0] - b[0]) * unit;
+            p.serviceY = (b[1] - moving[1]) * unit;
+            p.serviceZ = (b[2] - moving[2]) * unit;
+        }
         return true;
     }
 
@@ -164,6 +172,13 @@ final class LatteGunDominion implements LatteGunPose.Native {
     public void draw(LatteGunPose p) throws Throwable {
         GL11.glScaled(p.scale, -p.scale, -p.scale);
         p.context[0] = p.actor;
-        draw.invoke(p.gun, ItemRenderType.EQUIPPED, p.display, true, false, -1F, p.context);
+        // The magazine and its supporting hand must sample the same instant, including off-screen passes.
+        float previous = clock.getFloat(p.gun);
+        try {
+            clock.setFloat(p.gun, p.partial);
+            draw.invoke(p.gun, ItemRenderType.EQUIPPED, p.display, true, false, -1F, p.context);
+        } finally {
+            clock.setFloat(p.gun, previous);
+        }
     }
 }

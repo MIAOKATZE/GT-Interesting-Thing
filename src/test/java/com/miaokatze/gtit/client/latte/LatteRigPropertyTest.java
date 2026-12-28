@@ -135,7 +135,7 @@ class LatteRigPropertyTest {
         assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
         for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
             LatteRig rig = LatteProjectionPropertyTest.rig(style);
-            for (Grip grip : new Grip[] { Grip.BOW, Grip.GUN, Grip.CROSSBOW }) {
+            for (Grip grip : new Grip[] { Grip.BOW, Grip.CROSSBOW }) {
                 LatteMotion motion = new LatteMotion(rig);
                 LatteBattlePose battle = motion.battle = new LatteBattlePose(rig);
                 int right = battle.right.socket, left = battle.left.socket;
@@ -156,6 +156,39 @@ class LatteRigPropertyTest {
                     Vec3 support = point(motion.transforms, left, rig.bones[left].rest);
                     assertTrue(support.zCoord < bow.zCoord - .2);
                     assertTrue(battle.elevation < 0);
+                }
+            }
+        }
+    }
+
+    @Test
+    void firingAndReloadingNeverLiftTheGunOrDragTheFiringHand() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
+        for (int style = 1; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            LatteMotion motion = new LatteMotion(rig);
+            LatteBattlePose battle = motion.battle = new LatteBattlePose(rig);
+            int tick = 0;
+            for (float pitch : new float[] { 0, -17, 23 }) {
+                for (Beat beat : new Beat[] { Beat.READY, Beat.LOAD, Beat.AIM, Beat.RELEASE, Beat.RELEASE, Beat.WARN,
+                    Beat.READY }) {
+                    long now = TimelineTimebase.fromLegacyTicks20(++tick);
+                    battle.begin(LattePose.IDLE, now, tick, beat, Grip.GUN, style, 46, pitch, 0, 0);
+                    float[] pose = battle.overlay(motion, LattePose.IDLE);
+                    assertEquals(pitch, battle.elevation);
+                    assertEquals(0F, battle.angle);
+                    battle.twoHands(-3, -1, 3, 4, 0, 4, 0, 0, 0);
+                    float[] fixed = pose.clone();
+                    for (int dy = -38; dy <= 20; dy++) {
+                        battle.twoHands(-3, -1, 3, 4, 0, 4, 2, dy, 9);
+                        int bone = battle.right.socket;
+                        for (int link = 0; link < 3; link++) {
+                            bone = rig.bones[bone].parent;
+                            for (int channel = bone * 9; channel < bone * 9 + 9; channel++)
+                                assertEquals(fixed[channel], pose[channel]);
+                        }
+                    }
+                    assertFalse(java.util.Arrays.equals(fixed, pose), "The free hand should still follow the magazine");
                 }
             }
         }

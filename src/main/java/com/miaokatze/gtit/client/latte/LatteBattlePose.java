@@ -76,6 +76,7 @@ final class LatteBattlePose {
             nocking = next == Beat.AIM && beat == Beat.RELEASE && grip == Grip.BOW && item == grip && now >= last;
             // Hold the previous grip across the cut between clips, never across an unequip or a hidden scene.
             settling = socket >= 0 && item == grip
+                && item != Grip.GUN
                 && now >= last
                 && now - last < 5 * TICK
                 && (carryingPose(beat) || carryingPose(next));
@@ -169,7 +170,12 @@ final class LatteBattlePose {
             face.left -= (float) (.38 * wound);
             face.right -= (float) (.62 * wound);
         }
-        switch (beat) {
+        if (grip == Grip.GUN) {
+            // The target sets the sight line. A reload, a shot and a new burst all keep the same stock seat.
+            anchor(soldier ? 12 : 9, -24, 3, soldier ? .86 : .66, .5, -9, 1);
+            elevation = (float) pitch;
+            gun.apply(this, age, draw);
+        } else switch (beat) {
             case READY -> {
                 face.left += (float) (perk * (.34 + .7 * peek));
                 face.right += (float) (perk * (.3 + .6 * pulse(age - 2, 3, 4, 10)));
@@ -263,7 +269,6 @@ final class LatteBattlePose {
             case AIM, RELEASE, LOAD -> tailLift = aim(face, strength, perk);
             default -> {}
         }
-        if (grip == Grip.GUN) gun.apply(this, age, pitch, draw, strength);
         if (settling) {
             double weight = 1 - smooth(age / (beat == Beat.SWING || beat == Beat.GUARD ? 1.4 : soldier ? 2.25 : 3.25));
             if (weight == 0) settling = false;
@@ -373,7 +378,7 @@ final class LatteBattlePose {
                 elevation = (float) (16 + 35 * lower);
                 angle = (float) (-18 - 25 * lower);
             }
-            case GUN, CROSSBOW -> {
+            case CROSSBOW -> {
                 anchor(soldier ? 8 : 5, -22, 2, .55, .18, -8, hold * (1 - lower));
                 double low = (soldier ? 1.25 : 2) + lower;
                 sight(right, -1.9, -low, 3.65, hold);
@@ -482,7 +487,7 @@ final class LatteBattlePose {
     }
 
     /** Undo the torso's ZYX rotation so both hands share the same sight line while the shoulders turn. */
-    void sight(LatteArm arm, double x, double y, double z, double weight) {
+    private void sight(LatteArm arm, double x, double y, double z, double weight) {
         sight(arm, x, y, z, weight, 0);
     }
 
@@ -495,16 +500,26 @@ final class LatteBattlePose {
     private final double[] grips = new double[6];
 
     /** Keep the observer's two contact points rigid, even when this rig has shorter arms than ModelBiped. */
-    void twoHands(double x, double y, double z, double dx, double dy, double dz, double weight) {
+    void twoHands(double x, double y, double z, double dx, double dy, double dz, double serviceX, double serviceY,
+        double serviceZ) {
         local(right, x, y, z, 0);
         local(left, x + dx, y + dy, z + dz, 3);
+        double sx = grips[3], sy = grips[4], sz = grips[5];
         // Alternating projections onto the two reach spheres, with the firing hand taking priority.
         for (int pass = 0; pass < 6; pass++) {
             boolean moved = left.seat(grips, 3);
             if (!right.seat(grips, 0) && !moved) break;
         }
-        right.reach(channels, grips[0], grips[1], grips[2], weight);
-        left.reach(channels, grips[3], grips[4], grips[5], weight);
+        right.reach(channels, grips[0], grips[1], grips[2], 1);
+        // A loose magazine may travel farther than either arm. Only the free hand follows that path.
+        if (serviceX != 0 || serviceY != 0 || serviceZ != 0) {
+            double tx = grips[3] - sx, ty = grips[4] - sy, tz = grips[5] - sz;
+            local(left, x + dx + serviceX, y + dy + serviceY, z + dz + serviceZ, 3);
+            grips[3] += tx;
+            grips[4] += ty;
+            grips[5] += tz;
+        }
+        left.reach(channels, grips[3], grips[4], grips[5], 1);
     }
 
     private void local(LatteArm arm, double x, double y, double z, int i) {

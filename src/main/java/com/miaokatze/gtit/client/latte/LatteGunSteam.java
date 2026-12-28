@@ -84,18 +84,23 @@ final class LatteGunSteam implements LatteGunPose.Native {
         if ("lm12".equals(model) && p.shotAge < 5)
             p.spin = (p.spin + omega * Math.min(2, p.elapsed) * Math.min(1, (5 - p.shotAge) / 3)) % 360;
         Vec3 a = (Vec3) grip.invoke();
-        Vec3 b;
+        Vec3 b = (Vec3) support.invoke(p.gun), moving = null;
         p.feed = null;
         if ("singularity".equals(model)) {
             b = (Vec3) single.invoke(0F);
         } else if (p.beat == Beat.LOAD && p.age < p.duration) {
             int selected = (int) mode.invoke(item, p.gun);
             p.feed = exchange.invoke(p.gun, selected, false, p.duration, p.age);
-            b = (Vec3) hand.invoke(p.feed);
-        } else b = (Vec3) support.invoke(p.gun);
+            moving = (Vec3) hand.invoke(p.feed);
+        }
         // In the portable gun frame +Y is up and the muzzle points down -Z. Keep that frame rigid
         // between the carry handle and fore-end, even when the off hand leaves to change the belt.
         fit(p, a, b, heldScale, right, up, forward, p.actor.getEyeHeight());
+        if (moving != null) {
+            p.serviceX = (b.xCoord - moving.xCoord) * p.scale;
+            p.serviceY = (moving.yCoord - b.yCoord) * p.scale;
+            p.serviceZ = (b.zCoord - moving.zCoord) * p.scale;
+        }
         return true;
     }
 
