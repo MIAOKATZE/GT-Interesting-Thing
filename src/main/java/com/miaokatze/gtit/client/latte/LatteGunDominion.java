@@ -11,7 +11,6 @@ import java.lang.reflect.Field;
 import java.util.Map;
 
 import net.minecraft.client.model.ModelBiped;
-import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -25,7 +24,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtit.latte.LatteActor.Beat;
 
-/** Use the GTMD observer pass at the actual right wrist. Only the private measuring rig receives player sleeves. */
+/** GTMD supplies the two observer targets. Only Latte solves the reach of her own sleeves. */
 final class LatteGunDominion implements LatteGunPose.Native {
 
     private static Class<?> type(String name) throws ClassNotFoundException {
@@ -77,51 +76,40 @@ final class LatteGunDominion implements LatteGunPose.Native {
         ItemStack.class,
         visuals,
         float.class);
-    private final MethodHandle rest = method(
+    private final MethodHandle service = field(type("client.GunObserver$Arm"), "service");
+    private final MethodHandle target = method(
         observer,
-        "begin",
-        RenderPlayer.class,
+        "target",
         type("client.model.HeldGunPose"),
-        float[].class);
+        boolean.class,
+        float.class,
+        float.class,
+        float[].class,
+        boolean.class);
+    private final MethodHandle id = method(type("pack.IndexedDefinition"), "getId");
+    private final MethodHandle impulse = method(
+        type("client.GunEffects"),
+        "heldImpulse",
+        Entity.class,
+        type("pack.PackId"));
+    private final MethodHandle weight = field(sampler, "poseWeight"), action = field(sampler, "clip"),
+        blend = field(visuals, "reloadBlendSeconds");
+    private final MethodHandle progress = method(
+        reloadCue,
+        "progress",
+        NBTTagCompound.class,
+        int.class,
+        long.class,
+        float.class);
+    private final MethodHandle reach = method(type("client.model.ReloadFraming"), "reach", String.class, float.class);
     private final MethodHandle end = method(observer, "end", RenderPlayer.class);
     private final MethodHandle yaw = method(observer, "yaw", float.class);
     private final Field clock = hands.getDeclaredField("partialTicks");
     private final RenderPlayer player = new RenderPlayer();
     private final ModelBiped skeleton = player.modelBipedMain;
-    private final Palm right, left;
 
     LatteGunDominion() throws ReflectiveOperationException {
         clock.setAccessible(true);
-        Field palm = observer.getDeclaredField("PALM_Y");
-        palm.setAccessible(true);
-        float length = palm.getFloat(null);
-        right = new Palm(skeleton, skeleton.bipedRightArm, -1, length);
-        left = new Palm(skeleton, skeleton.bipedLeftArm, 1, length);
-        skeleton.bipedRightArm = right;
-        skeleton.bipedLeftArm = left;
-    }
-
-    // GunObserver poses the original arm inside postRender and restores it on return. Capture the
-    // actual player palm there, without drawing Steve or reading back the OpenGL matrix.
-    private static final class Palm extends ModelRenderer {
-
-        final float[] position = new float[3];
-        private final float side, length;
-
-        Palm(ModelBiped parent, ModelRenderer arm, float side, float length) {
-            super(parent);
-            setRotationPoint(arm.rotationPointX, arm.rotationPointY, arm.rotationPointZ);
-            this.side = side;
-            this.length = length;
-        }
-
-        @Override
-        public void postRender(float unit) {
-            double z = length * Math.sin(rotateAngleX);
-            position[0] = rotationPointX + (float) (side * Math.cos(rotateAngleY) + z * Math.sin(rotateAngleY));
-            position[1] = rotationPointY + (float) (length * Math.cos(rotateAngleX));
-            position[2] = rotationPointZ + (float) (z * Math.cos(rotateAngleY) - side * Math.sin(rotateAngleY));
-        }
     }
 
     @Override
@@ -156,23 +144,36 @@ final class LatteGunDominion implements LatteGunPose.Native {
         }
         float look = (float) Math.toRadians(MathHelper.wrapAngleTo180_float(p.heading - p.yaw));
         p.heading = (float) Math.toDegrees((float) yaw.invoke(look));
-        skeleton.bipedHead.rotateAngleY = look;
-        skeleton.bipedHead.rotateAngleX = (float) Math.toRadians(p.pitch);
+        float pitch = (float) Math.toRadians(p.pitch);
+        Object pose = samplerOf.invoke(p.gun);
+        p.recoil = (float) impulse.invoke(effects.invoke(p.gun), p.actor, id.invoke(gun.invoke(model)));
+        p.exchange = 0;
         try {
-            arms.invoke(samplerOf.invoke(p.gun), player, p.actor, p.display, model, p.partial);
-            skeleton.bipedRightArm.postRender(1F / 16);
-            skeleton.bipedLeftArm.postRender(1F / 16);
-            float x = left.position[0], y = left.position[1], z = left.position[2];
-            if (p.beat == Beat.LOAD) {
-                // Only the fore-end contact participates in seating. The player's moving hand is
-                // applied after seating, so a dropped magazine cannot drag the weapon with it.
-                rest.invoke(player, profile, (float[]) null);
-                skeleton.bipedLeftArm.postRender(1F / 16);
+            // arms resolves the native reload, including the observer-specific hand channels.
+            // Capture their targets before GunObserver.solve projects them onto Steve's arms.
+            arms.invoke(pose, player, p.actor, p.display, model, p.partial);
+            float[] right = (float[]) service.invoke(skeleton.bipedRightArm);
+            float[] left = (float[]) service.invoke(skeleton.bipedLeftArm);
+            float[] primary = (float[]) target.invoke(profile, false, look, pitch, right, true);
+            float[] support = (float[]) target.invoke(profile, true, look, pitch, (float[]) null, true);
+            fit(p, primary, support);
+            if (left != null) {
+                // A loose magazine moves independently of the fore-end. Never seat the gun against it.
+                float[] moving = (float[]) target.invoke(profile, true, look, pitch, left, true);
+                double unit = p.scale / 16;
+                p.serviceX = (moving[0] - support[0]) * unit;
+                p.serviceY = (support[1] - moving[1]) * unit;
+                p.serviceZ = (support[2] - moving[2]) * unit;
             }
-            fit(p, right.position, left.position);
-            p.serviceX = (x - left.position[0]) * p.scale / 16;
-            p.serviceY = (left.position[1] - y) * p.scale / 16;
-            p.serviceZ = (left.position[2] - z) * p.scale / 16;
+            if (p.beat == Beat.LOAD) {
+                float phase = (float) progress.invoke(state, owner, now, p.partial);
+                String clip = (String) action.invoke(pose);
+                // GunPose already computed HeldReloadCue.poseWeight. Unblended clips expose
+                // the player's native reach envelope instead of an instantaneous full lean.
+                if (phase >= 0 && clip != null)
+                    p.exchange = (float) blend.invoke(model) > 0 ? (float) weight.invoke(pose)
+                        : (float) reach.invoke(clip, phase);
+            }
         } finally {
             end.invoke(player);
         }

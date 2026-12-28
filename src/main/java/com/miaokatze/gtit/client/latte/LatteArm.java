@@ -72,19 +72,32 @@ final class LatteArm {
         }
     }
 
-    /** Project both grips by one translation. Clamping the hand alone would detach it from the fore-end. */
-    boolean seat(double[] points, int i) {
-        double x = points[i] - root[0], y = points[i + 1], z = points[i + 2] - root[2];
-        double distance = length(x, y, z);
-        double extent = upper + fore - .01;
-        if (distance <= extent + 1e-5) return false;
-        double step = extent / distance - 1;
-        for (int j = 0; j < 6; j += 3) {
-            points[j] += x * step;
-            points[j + 1] += y * step;
-            points[j + 2] += z * step;
+    double span() {
+        return upper + fore;
+    }
+
+    // Like the player sleeve, let the shoulder protract before lengthening the sleeve. The
+    // hand stays its original size. The free arm must never push the receiver back through the chest.
+    void grip(float[] pose, double x, double y, double z) {
+        double dx = x - root[0], dz = z - root[2], distance = length(dx, y, dz);
+        double reach = span() - .02;
+        if (distance > reach) {
+            double slide = Math.min(distance - reach, upper * .27);
+            double offset = slide / distance;
+            pose[shoulder * 9 + 3] += (float) (dx * offset);
+            pose[shoulder * 9 + 4] += (float) (y * offset);
+            pose[shoulder * 9 + 5] += (float) (dz * offset);
+            double stretch = Math.min(1.24, (distance - slide) / reach);
+            for (int axis = 6; axis < 9; axis++) {
+                pose[shoulder * 9 + axis] *= (float) stretch;
+                pose[wrist * 9 + axis] /= (float) stretch;
+            }
+            double ratio = (1 - offset) / stretch;
+            x = root[0] + dx * ratio;
+            y *= ratio;
+            z = root[2] + dz * ratio;
         }
-        return true;
+        reach(pose, x, y, z, 1);
     }
 
     /** Target in chest space, y measured from the shoulder. The elbow bends down and out. */

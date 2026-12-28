@@ -173,7 +173,13 @@ final class LatteBattlePose {
         if (grip == Grip.GUN) {
             // Leave the live body clip intact. Only the player observer can supply gun and hand transforms.
             elevation = (float) pitch;
+            handling = impulse = 0;
             gun.apply(this, age, draw);
+            face.nod += (float) (12 * handling - 3 * impulse);
+            face.tilt -= (float) (5 * handling);
+            face.left -= (float) (.38 * impulse);
+            face.right -= (float) (.57 * impulse);
+            tailLift = 6 * impulse - 4 * handling;
         } else switch (beat) {
             case READY -> {
                 face.left += (float) (perk * (.34 + .7 * peek));
@@ -498,27 +504,45 @@ final class LatteBattlePose {
 
     private final double[] grips = new double[6];
 
-    /** Keep the observer's two contact points rigid, even when this rig has shorter arms than ModelBiped. */
+    private double handling, impulse;
+
+    // The native observer supplies every grip, the reach envelope and the shot impulse. Map
+    // the same signals into the companion's shoulder girdle without rotating the muzzle twice.
+    void firearm(double x, double y, double z, double dx, double dy, double dz, double serviceX, double serviceY,
+        double serviceZ, double exchange, double recoil) {
+        double span = right.span();
+        double separation = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double extension = Math.min(1, separation / span);
+        double progress = draw <= 0 ? 0 : Math.min(1, Math.max(0, age / draw));
+        // Ease the whole body into the handoff, including clips with a hard on/off blend.
+        handling = Math.min(1, Math.max(0, exchange)) * Math.sin(Math.PI * progress);
+        impulse = Math.max(0, Math.min(1.25, recoil));
+        double brace = 1 - .38 * handling;
+        anchor(
+            6 + 5 * extension + 5 * handling - 5 * impulse,
+            -(15 + 18 * extension) * brace + 4 * impulse,
+            2 - 6 * handling,
+            span * (.075 + .079 * handling),
+            span * (.058 - .082 * impulse - .045 * handling),
+            -9 * brace,
+            1);
+
+        // A six-axis hand target assumes Steve's shoulders. Fit the grip to the new reach, with
+        // a clear space for the feed in front of the torso. Never translate the pair for a loose part.
+        double side = Math.max(-.64 * span, Math.min(.28 * span, x));
+        double forward = Math.max(span * .46, Math.min(span * .77, z));
+        double rightX = side + (.08 * side - .08 * span) * handling;
+        double rightY = y - span * .145 * handling + span * .029 * impulse;
+        double rightZ = forward + span * (.20 * handling - .115 * impulse);
+        twoHands(rightX, rightY, rightZ, dx, dy, dz, serviceX, serviceY, serviceZ);
+    }
+
     void twoHands(double x, double y, double z, double dx, double dy, double dz, double serviceX, double serviceY,
         double serviceZ) {
         local(right, x, y, z, 0);
-        local(left, x + dx, y + dy, z + dz, 3);
-        double sx = grips[3], sy = grips[4], sz = grips[5];
-        // Alternating projections onto the two reach spheres, with the firing hand taking priority.
-        for (int pass = 0; pass < 6; pass++) {
-            boolean moved = left.seat(grips, 3);
-            if (!right.seat(grips, 0) && !moved) break;
-        }
-        right.reach(channels, grips[0], grips[1], grips[2], 1);
-        // A loose magazine may travel farther than either arm. Only the free hand follows that path.
-        if (serviceX != 0 || serviceY != 0 || serviceZ != 0) {
-            double tx = grips[3] - sx, ty = grips[4] - sy, tz = grips[5] - sz;
-            local(left, x + dx + serviceX, y + dy + serviceY, z + dz + serviceZ, 3);
-            grips[3] += tx;
-            grips[4] += ty;
-            grips[5] += tz;
-        }
-        left.reach(channels, grips[3], grips[4], grips[5], 1);
+        local(left, x + dx + serviceX, y + dy + serviceY, z + dz + serviceZ, 3);
+        right.grip(channels, grips[0], grips[1], grips[2]);
+        left.grip(channels, grips[3], grips[4], grips[5]);
     }
 
     private void local(LatteArm arm, double x, double y, double z, int i) {

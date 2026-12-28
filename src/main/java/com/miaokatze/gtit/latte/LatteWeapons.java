@@ -488,6 +488,7 @@ public final class LatteWeapons {
     void retire() {
         cancelAim();
         feed.clear();
+        observer.clear();
         trigger.reset();
         checkPacks = true;
         nextMimicScan = 0;
@@ -558,6 +559,7 @@ public final class LatteWeapons {
     }
 
     private final LatteFireLane lane = new LatteFireLane();
+    private final LatteGuns.Observer observer = new LatteGuns.Observer();
     private final LatteDominion.TriggerState trigger = new LatteDominion.TriggerState();
     private int delay;
 
@@ -580,7 +582,7 @@ public final class LatteWeapons {
                 delay = lane.dominion.windup(reload);
             } else if (k.gun()) {
                 if (k == Kind.NODE && field != null) return false;
-                delay = LatteGuns.windup(k, weapon, ammo, now);
+                delay = observer.windup(s.bond.pack, k, weapon, ammo, now);
             } else delay = LatteTinkers.windup(k, weapon, ammo);
             if (!duet) delay = LatteCadence.draw(s.growth.training, k, delay);
             return delay >= 0 && lane.aim(s.body, target, choice, duet);
@@ -600,7 +602,7 @@ public final class LatteWeapons {
     ItemStack carry(LatteSession s, EntityLivingBase target, long time, boolean close) {
         if (!close && !firing) {
             LatteLoadout ranged = select(s, target, time, false);
-            if (ranged != null) return ranged.weapon;
+            if (ranged != null) return observer.held(ranged.weapon);
         }
         int slot = LatteLoadout.melee(s.bond.pack, s.growth.training);
         return slot < 0 ? null : s.bond.pack.getStackInSlot(slot);
@@ -623,7 +625,7 @@ public final class LatteWeapons {
             LatteLoadout selected = select(s, target, time, duet);
             if (selected == null) return Fire.CLOSE;
             if (!s.body.canEntityBeSeen(target)) {
-                obstructedWeapon = selected.weapon;
+                obstructedWeapon = observer.held(selected.weapon);
                 return Fire.CLOSE;
             }
             k = selected.type;
@@ -636,7 +638,7 @@ public final class LatteWeapons {
                 .aim(time, changed, delay, duet ? LatteEncounter.interval(s.growth) : 8, () -> lane.clear(s, target));
             if (state == Fire.CLOSE) {
                 laneBlocked = true;
-                obstructedWeapon = weapon;
+                obstructedWeapon = observer.held(weapon);
                 return state;
             }
             aim = target;
@@ -652,7 +654,7 @@ public final class LatteWeapons {
                     .clearPathEntity();
             if (state == Fire.DRAW) {
                 if (!duet && !s.handingTotem(time))
-                    s.body.combat(shot.loading(feed) ? Beat.LOAD : Beat.AIM, weapon, windup.duration);
+                    s.body.combat(shot.loading(feed) ? Beat.LOAD : Beat.AIM, observer.held(weapon), windup.duration);
                 committed = state;
                 return state;
             }
@@ -696,6 +698,7 @@ public final class LatteWeapons {
             windup.released(time, wait, k == Kind.GTMD ? 1 : 4);
             if (!duet && !s.handingTotem(time)) {
                 if (committed == Fire.DRAW) s.body.combat(Beat.LOAD, weapon, wait);
+                else if (k.gun()) s.body.combat(Beat.RELEASE, observer.view(s.bond.pack, weapon, ammo));
                 else s.body.combat(Beat.RELEASE, weapon.stackSize > 0 ? weapon : shot.original);
             }
             if (k.gun()) delayMimic(s.bond, s.owner.worldObj.getTotalWorldTime());
@@ -830,7 +833,8 @@ public final class LatteWeapons {
             Kind k = kind(weapon);
             if (k == Kind.CORE) return ammo != null && borrowed == null && MobFirearms.loaded(weapon) == 0;
             if ((k == Kind.QLZ || k == Kind.GTMD) && reserve && feed.same(liveWeapon, liveAmmo)) return feed.left == 0;
-            return (k == Kind.QLZ || k == Kind.GTMD || k == Kind.NODE || k == Kind.CROSS) && ammo != null;
+            if (k.gun()) return ammo != null && !LatteGuns.linked(weapon, ammo);
+            return (k == Kind.GTMD || k == Kind.CROSS) && ammo != null;
         }
 
         /** Core can load external rounds. A waived reload lives only for this uninterrupted draw, never in the pack. */

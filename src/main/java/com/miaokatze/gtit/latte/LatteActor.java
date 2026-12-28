@@ -301,6 +301,8 @@ public final class LatteActor extends EntityCreature {
         if (data.hasKey("mode", 8) && data.getString("mode")
             .length() <= 32) state.setString("mode", data.getString("mode"));
         if (data.hasKey("magazine", 99)) state.setInteger("magazine", Math.max(0, data.getInteger("magazine")));
+        if ("gtsr.weapon".equals(key) && data.hasKey("reserve", 99))
+            state.setInteger("reserve", Math.max(0, data.getInteger("reserve")));
         if (data.hasKey("chamber", 99)) state.setBoolean("chamber", data.getBoolean("chamber"));
         visible.setTag(key, state);
     }

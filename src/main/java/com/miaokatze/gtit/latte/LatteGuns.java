@@ -6,6 +6,7 @@ package com.miaokatze.gtit.latte;
 import static com.miaokatze.gtit.latte.LatteWeapons.*;
 
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.util.Collections;
 import java.util.Random;
 import java.util.Set;
@@ -87,6 +88,7 @@ final class LatteGuns {
         final MethodHandle capacity = staticMethod(modes, "capacity", int.class, kinds, int.class);
         final MethodHandle interval = staticMethod(modes, "interval", int.class, kinds, int.class);
         final MethodHandle reload = reloadMethod();
+        final Inventory inventory = inventory();
         final int legacyFeed = legacyFeed();
         final BulletBooks books = new BulletBooks(
             enchant,
@@ -120,6 +122,14 @@ final class LatteGuns {
 
         int loadTime(Object kind, int mode, int rounds) throws Throwable {
             return reload == null ? 40 : (int) reload.invoke(kind, mode, 0, rounds);
+        }
+
+        private Inventory inventory() throws ReflectiveOperationException {
+            try {
+                return new Inventory(control, kinds, type("Snapshot"));
+            } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException legacy) {
+                return null;
+            }
         }
 
         private MethodHandle damageMethod() throws ReflectiveOperationException {
@@ -179,6 +189,92 @@ final class LatteGuns {
         final MethodHandle burst = virtualMethod(node, "explosionDamage", float.class, boolean.class);
 
         Api() throws ReflectiveOperationException {}
+    }
+
+    /** Read the same linked-pack and round totals as the observer packet, without creating a player session. */
+    private static final class Inventory {
+
+        final MethodHandle create, populate;
+        final java.lang.reflect.Field mode, type, magazine, reserve;
+
+        Inventory(Class<?> controller, Class<?> kind, Class<?> snapshot) throws ReflectiveOperationException {
+            create = constructor(snapshot);
+            var read = controller
+                .getDeclaredMethod("inventoryState", snapshot, ItemStack[].class, kind, NBTTagCompound.class);
+            read.setAccessible(true);
+            populate = MethodHandles.lookup()
+                .unreflect(read);
+            mode = snapshot.getField("mode");
+            type = snapshot.getField("ammoType");
+            magazine = snapshot.getField("magazine");
+            reserve = snapshot.getField("reserve");
+        }
+
+        Object snapshot(ItemStack[] items, Object kind, int selected, int ammoType, NBTTagCompound data)
+            throws Throwable {
+            Object result = create.invoke();
+            mode.setInt(result, selected);
+            type.setInt(result, ammoType);
+            populate.invoke(result, items, kind, data);
+            return result;
+        }
+    }
+
+    /** Cache only display stacks. A stable stack identity keeps a sustained reload on the original animation clock. */
+    static final class Observer {
+
+        private ItemStack gun, supply, shown;
+        private int revision, loaded;
+
+        ItemStack view(LattePack pack, ItemStack weapon, ItemStack ammo) throws Throwable {
+            if (!ready() || api.inventory == null) return weapon;
+            if (gun == weapon && supply == ammo && revision == pack.revision()) return shown;
+            Inventory inventory = api.inventory;
+            Object kind = api.lookup.invoke(weapon);
+            int mode = (int) api.mode.invoke(weapon, kind);
+            NBTTagCompound state = weapon.hasTagCompound() ? weapon.getTagCompound()
+                .getCompoundTag("gtsr.weapon") : new NBTTagCompound();
+            int old = state.getInteger("loadedType") == 1 ? 1 : 0;
+            int type = ammo == null ? old : (boolean) api.matches.invoke(ammo, kind, 1) ? 1 : 0;
+            int end = LatteLoadout.end(pack);
+            ItemStack[] items = new ItemStack[1 + end - LattePack.CARGO];
+            if (pack.canTake(LattePack.AMMO)) items[0] = pack.getStackInSlot(LattePack.AMMO);
+            for (int i = LattePack.CARGO; i < end; i++)
+                if (pack.canTake(i)) items[i - LattePack.CARGO + 1] = pack.getStackInSlot(i);
+            Object before = inventory.snapshot(items, kind, mode, old, state);
+            Object selected = type == old ? before : inventory.snapshot(items, kind, mode, type, state);
+            loaded = inventory.magazine.getInt(before);
+            ItemStack icon = observerItem(weapon, mode, loaded, inventory.reserve.getInt(selected));
+            if (weapon != gun || !ItemStack.areItemStacksEqual(shown, icon)) shown = icon;
+            gun = weapon;
+            supply = ammo;
+            revision = pack.revision();
+            return shown;
+        }
+
+        int windup(LattePack pack, Kind k, ItemStack weapon, ItemStack ammo, long now) throws Throwable {
+            view(pack, weapon, ammo);
+            return LatteGuns.windup(k, weapon, ammo, now, loaded);
+        }
+
+        ItemStack held(ItemStack weapon) {
+            return gun == weapon ? shown : weapon;
+        }
+
+        void clear() {
+            gun = supply = shown = null;
+            loaded = 0;
+        }
+    }
+
+    static ItemStack observerItem(ItemStack weapon, int mode, int magazine, int reserve) {
+        ItemStack icon = new ItemStack(weapon.getItem(), 1, weapon.getItemDamage());
+        NBTTagCompound state = new NBTTagCompound();
+        state.setInteger("mode", mode);
+        state.setInteger("magazine", magazine);
+        state.setInteger("reserve", reserve);
+        icon.setTagInfo("gtsr.weapon", state);
+        return icon;
     }
 
     private static Api api;
@@ -333,7 +429,22 @@ final class LatteGuns {
         return rounds >= 0 && rounds <= (kind == Kind.QLZ ? Math.max(capacity, legacy) : capacity);
     }
 
+    static boolean linked(ItemStack gun, ItemStack ammo) {
+        if (ammo == null || !ammo.hasTagCompound() || !gun.hasTagCompound()) return false;
+        String id = ammo.getTagCompound()
+            .getCompoundTag("gtsr.weapon")
+            .getString("id");
+        return !id.isEmpty() && id.equals(
+            gun.getTagCompound()
+                .getCompoundTag("gtsr.weapon")
+                .getString("loadedPack"));
+    }
+
     static int windup(Kind k, ItemStack gun, ItemStack ammo, long now) throws Throwable {
+        return windup(k, gun, ammo, now, 0);
+    }
+
+    private static int windup(Kind k, ItemStack gun, ItemStack ammo, long now, int loadedBelt) throws Throwable {
         if (!ready()) return -1;
         Object nativeKind = api.lookup.invoke(gun);
         if (nativeKind == null) return -1;
@@ -356,11 +467,11 @@ final class LatteGuns {
             int reload = api.loadTime(nativeKind, mode, units);
             return reload <= 0 ? -1 : n == null ? reload : Math.max(reload, latch(n, now));
         }
-        String id = ammo.hasTagCompound() ? ammo.getTagCompound()
-            .getCompoundTag("gtsr.weapon")
-            .getString("id") : "";
-        int link = n != null && !id.isEmpty() && id.equals(n.getString("loadedPack")) ? 0 : 50;
-        return link + (k == Kind.LM12 ? mode == 1 ? 10 : 20 : 0);
+        int spin = k == Kind.LM12 ? mode == 1 ? 10 : 20 : 0;
+        if (linked(gun, ammo)) return spin;
+        if (api.reload == null) return 50 + spin;
+        int reload = (int) api.reload.invoke(nativeKind, mode, loadedBelt, units);
+        return reload > 0 ? Math.max(reload, spin) : -1;
     }
 
     private static String packId(ItemStack stack) throws Throwable {

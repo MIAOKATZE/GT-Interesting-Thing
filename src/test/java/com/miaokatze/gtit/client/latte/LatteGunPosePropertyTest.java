@@ -15,12 +15,13 @@ import org.junit.jupiter.api.Test;
 class LatteGunPosePropertyTest {
 
     @Test
-    void nativeObserversAreLimitedToTheOriginalWeapons() {
-        assertSame(LatteGunPose.Provider.DOMINION, LatteGunPose.provider("gtmd:modern_kinetic_gun"));
+    void routeAlreadyClassifiedGunsWithoutMaintainingASecondSteamCatalogue() {
+        assertSame(LatteGunPose.Provider.DOMINION, LatteGunPose.candidate("gtmd:modern_kinetic_gun"));
         for (String kind : new String[] { "LM12", "T20", "QLZ04", "Singularity" })
-            assertSame(LatteGunPose.Provider.STEAM, LatteGunPose.provider("gtsr:Portable" + kind));
-        for (String name : new String[] { null, "", "gtmd:ammo", "other:modern_kinetic_gun", "gtsr:PortableLM12Part" })
-            assertNull(LatteGunPose.provider(name));
+            assertSame(LatteGunPose.Provider.STEAM, LatteGunPose.candidate("gtsr:Portable" + kind));
+        assertSame(LatteGunPose.Provider.STEAM, LatteGunPose.candidate("gtsr:FutureWeapon"));
+        for (String name : new String[] { null, "", "gtmd:ammo", "other:modern_kinetic_gun",
+            "gtsr_extra:PortableLM12" }) assertNull(LatteGunPose.candidate(name));
     }
 
     @Test

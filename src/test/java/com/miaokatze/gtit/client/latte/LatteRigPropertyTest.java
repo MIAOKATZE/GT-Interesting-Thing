@@ -162,6 +162,30 @@ class LatteRigPropertyTest {
     }
 
     @Test
+    void nativeReachAndRecoilMoveTheFiringArmAndReturnToTheSameGuard() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
+        for (int style = 1; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            LatteMotion motion = new LatteMotion(rig);
+            LatteBattlePose battle = motion.battle = new LatteBattlePose(rig);
+            float[] guard = null;
+            for (int frame = 0; frame <= 3; frame++) {
+                long now = TimelineTimebase.fromLegacyTicks20(frame == 0 ? 1 : 21);
+                battle.begin(LattePose.IDLE, now, 1, Beat.LOAD, Grip.GUN, style, 40, 0, 0, 0);
+                float[] pose = battle.overlay(motion, LattePose.IDLE);
+                battle.firearm(-5, -1, 4, 5, 0, 4, 0, 0, 0, frame == 1 ? 1 : 0, frame == 2 ? 1 : 0);
+                int bone = rig.bones[battle.right.socket].parent;
+                int start = rig.bones[bone].parent * 9;
+                float[] arm = java.util.Arrays.copyOfRange(pose, start, start + 9);
+                if (frame == 0) guard = arm;
+                else if (frame == 3) assertArrayEquals(guard, arm, .0001F);
+                else assertFalse(java.util.Arrays.equals(guard, arm));
+                assertEquals(0F, battle.elevation);
+            }
+        }
+    }
+
+    @Test
     void theCommonOverlayAddsNoGunPitchAndTheMagazineCannotDragTheFiringArm() throws IOException {
         assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
         for (int style = 1; style < LatteRig.TABBY_RIG; style++) {

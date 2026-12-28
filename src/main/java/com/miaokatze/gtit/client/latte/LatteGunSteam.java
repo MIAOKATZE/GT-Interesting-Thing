@@ -44,6 +44,10 @@ final class LatteGunSteam implements LatteGunPose.Native {
         .getDouble(null);
     private final float omega = client("outpost.GatlingFxProfile").getField("MOTOR_OMEGA_MAX")
         .getFloat(null);
+    private final MethodHandle recoil = method(client("WeaponMotion"), "recoil", kind, float.class),
+        reach = method(client("WeaponMotion"), "reach", float.class),
+        seat = method(common("WeaponReload"), "seat", kind, int.class);
+    private final Field reserve = snapshot.getField("reserve");
     private final MethodHandle lookup = method(common("PortableWeapons"), "kind", ItemStack.class),
         mode = method(common("WeaponController"), "mode", ItemStack.class, kind), key = field(kind, "modelKey"),
         id = field(kind, "id"), grip = method(pose, "localGrip"),
@@ -107,29 +111,35 @@ final class LatteGunSteam implements LatteGunPose.Native {
         Object s = frame.snapshot;
         weapon.setInt(s, (int) id.invoke(p.gun));
         selected.setInt(s, (int) mode.invoke(item, p.gun));
-        magazine.setInt(
-            s,
-            item.hasTagCompound() ? item.getTagCompound()
-                .getCompoundTag("gtsr.weapon")
-                .getInteger("magazine") : 0);
         boolean loading = p.beat == Beat.LOAD && p.age < p.duration;
+        int loaded = 0, spare = 0;
+        if (item.hasTagCompound()) {
+            var tag = item.getTagCompound()
+                .getCompoundTag("gtsr.weapon");
+            loaded = tag.getInteger("magazine");
+            spare = tag.getInteger("reserve");
+        }
+        if (loading && p.age >= (int) seat.invoke(p.gun, p.duration)) loaded = Math.max(loaded, spare);
+        magazine.setInt(s, loaded);
+        reserve.setInt(s, spare);
         duration.setInt(s, loading ? p.duration : 0);
         ticks.setInt(s, loading ? p.duration - (int) p.age : 0);
         float age = Math.min(1000, p.shotAge);
         shot.setInt(s, (int) age);
         frame.sample = loading ? p.age - (int) p.age : age - (int) age;
         received.setLong(frame.state, clock.getLong(null));
-        if ("lm12".equals(key.invoke(p.gun))) {
-            if (p.beat == Beat.RELEASE) p.spin = (p.spin + omega * p.elapsed) % 360;
-            previous.setFloat(frame.state, p.spin);
-            angle.setFloat(frame.state, p.spin);
-        }
+        // Only a renderer with a rotor consumes this channel.
+        if (p.beat == Beat.RELEASE) p.spin = (p.spin + omega * p.elapsed) % 360;
+        previous.setFloat(frame.state, p.spin);
+        angle.setFloat(frame.state, p.spin);
+        p.recoil = (float) recoil.invoke(p.gun, age);
 
         // Only borrow the detached observer's unoccupied id during this synchronous call.
         if (states.putIfAbsent(entity, frame.state) != null) return false;
         Vec3 left;
         try {
             left = (Vec3) hand.invoke(player, p.gun, frame.sample);
+            if (loading) p.exchange = (float) reach.invoke((float) progress.invoke(player, frame.sample));
         } finally {
             states.remove(entity, frame.state);
         }

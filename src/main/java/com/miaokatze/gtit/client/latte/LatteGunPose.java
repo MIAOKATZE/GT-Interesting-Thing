@@ -20,6 +20,8 @@ import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.miaokatzecore.client.render.GlScope;
 import com.mojang.authlib.GameProfile;
 
+import cpw.mods.fml.common.Loader;
+
 /** One world actor's bridge to the installed weapon's observer renderer. Never change the local player. */
 final class LatteGunPose {
 
@@ -42,6 +44,7 @@ final class LatteGunPose {
         Native get() throws ReflectiveOperationException {
             if (!checked) {
                 checked = true;
+                if (!Loader.isModLoaded(this == STEAM ? "gtsr" : "gtmd")) return null;
                 api = this == STEAM ? new LatteGunSteam() : new LatteGunDominion();
             }
             return api;
@@ -55,18 +58,16 @@ final class LatteGunPose {
         }
     }
 
-    static Provider provider(String key) {
+    static Provider candidate(String key) {
         if (key == null) return null;
-        return switch (key) {
-            case "gtsr:PortableLM12", "gtsr:PortableT20", "gtsr:PortableQLZ04", "gtsr:PortableSingularity" -> Provider.STEAM;
-            case "gtmd:modern_kinetic_gun" -> Provider.DOMINION;
-            default -> null;
-        };
+        // Only Grip.GUN enters this adapter. Let the installed catalogue resolve its own variants.
+        if (key.startsWith("gtsr:")) return Provider.STEAM;
+        return "gtmd:modern_kinetic_gun".equals(key) ? Provider.DOMINION : null;
     }
 
-    private static Provider provider(ItemStack item) {
+    private static Provider candidate(ItemStack item) {
         return item == null || item.getItem() == null ? null
-            : provider(Item.itemRegistry.getNameForObject(item.getItem()));
+            : candidate(Item.itemRegistry.getNameForObject(item.getItem()));
     }
 
     // The two native observer layers are client implementation classes. Resolve their members once on first use.
@@ -88,7 +89,7 @@ final class LatteGunPose {
     // The world renderer scales a bone unit to blocks. Observer layers already speak blocks.
     static final double PLAYER_SCALE = 15D / 16;
     final double unitsPerBlock, shoulder;
-    double originY;
+    double originY, recoil, exchange;
     private ItemStack tracked;
     private int signal;
     private boolean ready;
@@ -152,7 +153,7 @@ final class LatteGunPose {
     void apply(LatteBattlePose pose, double age, int duration) {
         if (actor == null || pose.left == null || pose.right == null) return;
         ItemStack item = actor.combatItem();
-        provider = provider(item);
+        provider = candidate(item);
         if (provider == null) return;
         double now = actor.ticksExisted + (double) partial;
         // Firing replaces the public magazine snapshot, but it must not restart a spinning barrel.
@@ -173,7 +174,7 @@ final class LatteGunPose {
         this.age = (float) age;
         this.duration = duration;
         shotAge = event && beat == Beat.RELEASE ? this.age : shotAge + elapsed;
-        serviceX = serviceY = serviceZ = 0;
+        recoil = exchange = serviceX = serviceY = serviceZ = 0;
         try {
             Native api = provider.get();
             ready = api != null && api.sample(this, item, changed, event);
@@ -188,12 +189,12 @@ final class LatteGunPose {
             pose.angle = -heading;
             pose.elevation = pitch;
         }
-        pose.twoHands(x, originY + y, z, dx, dy, dz, serviceX, serviceY, serviceZ);
+        pose.firearm(x, originY + y, z, dx, dy, dz, serviceX, serviceY, serviceZ, exchange, recoil);
     }
 
     /** A known gun with missing native assets is not a flat sprite. Other Core items stay on their own path. */
     boolean render(ItemStack item) {
-        Provider source = provider(item);
+        Provider source = candidate(item);
         if (source == null) return false;
         if (!ready || provider != source || tracked != item) return true;
         try (GlScope ignored = new GlScope()) {

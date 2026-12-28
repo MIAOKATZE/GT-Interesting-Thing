@@ -21,6 +21,33 @@ import com.miaokatze.gtit.latte.LatteWeapons.Shot;
 
 class LatteLoadoutPropertyTest {
 
+    @Property(tries = 80)
+    void linkedBeltCountsAreOnlyPublishedOnDetachedObserverStacks(@ForAll @IntRange(min = 0, max = 500) int rounds,
+        @ForAll @IntRange(min = 0, max = 5000) int reserve) {
+        ItemStack gun = new ItemStack(new Item()), belt = new ItemStack(new Item());
+        NBTTagCompound state = new NBTTagCompound(), data = new NBTTagCompound();
+        gun.setTagInfo("gtsr.weapon", state);
+        belt.setTagInfo("gtsr.weapon", data);
+        assertFalse(LatteGuns.linked(gun, belt));
+        data.setString("id", "other");
+        state.setString("loadedPack", "source");
+        assertFalse(LatteGuns.linked(gun, belt));
+        data.setString("id", "source");
+        assertTrue(LatteGuns.linked(gun, belt));
+        ItemStack before = gun.copy();
+        ItemStack icon = LatteGuns.observerItem(gun, 1, rounds, reserve);
+        assertNotSame(gun, icon);
+        NBTTagCompound view = icon.getTagCompound()
+            .getCompoundTag("gtsr.weapon");
+        assertEquals(1, view.getInteger("mode"));
+        assertEquals(rounds, view.getInteger("magazine"));
+        assertEquals(reserve, view.getInteger("reserve"));
+        assertFalse(view.hasKey("loadedPack"));
+        view.setInteger("magazine", 0);
+        assertTrue(ItemStack.areItemStacksEqual(before, gun));
+        assertTrue(LatteGuns.linked(gun, belt));
+    }
+
     private static LattePack pack(int rows) {
         LattePack pack = new LattePack(null);
         if (rows > 1)
