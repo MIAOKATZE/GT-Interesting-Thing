@@ -15,6 +15,8 @@ import net.minecraft.util.Vec3;
 
 import org.junit.jupiter.api.Test;
 
+import com.miaokatze.gtit.latte.LatteActor.Beat;
+import com.miaokatze.gtit.latte.LatteActor.Grip;
 import com.miaokatze.gtit.latte.LattePose;
 import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
 
@@ -24,6 +26,75 @@ class LatteRigPropertyTest {
     @Test
     void malformedHeaderIsRejectedBeforeAllocation() {
         assertThrows(IOException.class, () -> LatteRig.read(0, new ByteArrayInputStream(new byte[48])));
+    }
+
+    @Test
+    void approachingStrikingAndRecoveringKeepTheSelectedItemInItsAssignedPalm() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory(), "Optional private runtime pack");
+        for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            for (Grip grip : Grip.values()) {
+                if (grip == Grip.EMPTY) continue;
+                LatteMotion motion = new LatteMotion(rig);
+                LatteBattlePose battle = motion.battle = new LatteBattlePose(rig);
+                int hand = (grip == Grip.BOW || grip == Grip.SHIELD ? battle.left : battle.right).socket;
+                int time = 0;
+                Beat action = switch (grip) {
+                    case BLADE -> Beat.SWING;
+                    case SHIELD -> Beat.GUARD;
+                    default -> Beat.AIM;
+                };
+                for (Beat beat : new Beat[] { Beat.READY, action, Beat.READY, Beat.WARN, Beat.RETREAT, Beat.EASE }) {
+                    LattePose base = switch (beat) {
+                        case READY -> LattePose.RUN;
+                        case RETREAT -> LattePose.WALK;
+                        default -> LattePose.IDLE;
+                    };
+                    for (int tick = 0; tick < (beat == Beat.EASE ? 22 : 9); tick++) {
+                        sample(rig, motion, style, time++, base, beat, grip);
+                        String label = LatteRig.NAMES[style] + "/" + grip + "/" + beat + "/" + tick;
+                        assertEquals(hand, battle.socket, label);
+                        assertTrue(motion.visible[hand], label);
+                        if (beat != Beat.AIM || grip != Grip.BOW) assertEquals(-1, battle.drawStage, label);
+                        Vec3 at = point(motion.transforms, hand, rig.bones[hand].rest);
+                        assertTrue(Double.isFinite(at.xCoord + at.yCoord + at.zCoord), label);
+                    }
+                }
+                sample(rig, motion, style, time, LattePose.IDLE, Beat.NONE, Grip.EMPTY);
+                assertEquals(-1, battle.socket);
+            }
+        }
+    }
+
+    @Test
+    void aBlockedLaneLowersTheBowWithoutDrawingAgainOrReplacingAnInteraction() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory(), "Optional private runtime pack");
+        for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            LatteMotion motion = new LatteMotion(rig);
+            LatteBattlePose battle = motion.battle = new LatteBattlePose(rig);
+            sample(rig, motion, style, 0, LattePose.IDLE, Beat.AIM, Grip.BOW);
+            sample(rig, motion, style, 29, LattePose.IDLE, Beat.AIM, Grip.BOW);
+            assertEquals(2, battle.drawStage);
+            float elevation = battle.elevation;
+            sample(rig, motion, style, 30, LattePose.IDLE, Beat.WARN, Grip.BOW);
+            assertEquals(elevation, battle.elevation, .001F);
+            assertEquals(-1, battle.drawStage);
+            sample(rig, motion, style, 35, LattePose.IDLE, Beat.WARN, Grip.BOW);
+            assertTrue(battle.elevation > elevation);
+            assertEquals(battle.left.socket, battle.socket);
+            sample(rig, motion, style, 36, LattePose.PET, Beat.WARN, Grip.BOW);
+            assertEquals(-1, battle.socket);
+            assertEquals(Beat.NONE, battle.beat);
+        }
+    }
+
+    private static void sample(LatteRig rig, LatteMotion motion, int style, int time, LattePose base, Beat beat,
+        Grip grip) {
+        long now = TimelineTimebase.fromLegacyTicks20(time);
+        motion.face.rest();
+        LattePose pose = motion.battle.begin(base, now, beat.ordinal(), beat, grip, style, 30, 0, 0, 0);
+        motion.update(rig, pose, 0, now, 0, 0, 0, false);
     }
 
     @Test

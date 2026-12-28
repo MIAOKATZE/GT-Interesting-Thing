@@ -100,9 +100,16 @@ final class LatteCombat {
         closest = Double.POSITIVE_INFINITY;
         outside = blocked = -1;
         close = false;
+        if (s.body != null && !s.handingTotem(time)) ready(time);
         if (s.body != null && !s.body.getNavigator()
             .noPath()) s.body.getNavigator()
                 .clearPathEntity();
+    }
+
+    // Lock-on and the end of a transient animation may occur between two AI decisions.
+    void ready(long time) {
+        boolean melee = close || !LatteSession.beyondReach(s.body.getDistanceSqToEntity(s.threat));
+        s.body.combat(Beat.READY, s.weapons.carry(s, s.threat, time, melee));
     }
 
     boolean engaged(EntityLivingBase e) {
@@ -125,6 +132,7 @@ final class LatteCombat {
     }
 
     void clear() {
+        if (focus != null && s.body != null) s.body.combat(Beat.EASE, null);
         s.threat = focus = alternative = null;
         outside = blocked = -1;
         close = false;
@@ -147,7 +155,6 @@ final class LatteCombat {
         clear();
         s.body.getNavigator()
             .clearPathEntity();
-        s.body.combat(Beat.EASE, null);
     }
 
     void fired(long time) {
@@ -192,16 +199,16 @@ final class LatteCombat {
         }
         if (time < retreatUntil || sq < 25 && primed(enemy)) {
             s.weapons.cancelAim();
-            body.combat(Beat.RETREAT, null);
+            body.combat(Beat.RETREAT, s.weapons.carry(s, enemy, time, close || sq <= 9));
             returnToOwner(time, true);
             return;
         }
         if (!LatteSession.beyondReach(sq)) {
-            body.combat(Beat.READY, null);
             close = true;
             outside = blocked = -1;
             s.weapons.cancelAim();
             if (!body.canEntityBeSeen(enemy)) {
+                ready(time);
                 pursue(time);
                 return;
             }
@@ -211,7 +218,7 @@ final class LatteCombat {
                 nextShot = time + SWITCH;
                 progressAt = time;
                 s.strike(enemy);
-            }
+            } else ready(time);
             if (form == Form.SOLDIER && gap < 2.45) {
                 // Stay just inside real reach. On a ledge the checked step can fail without a blind fallback.
                 space(time, enemy, gap, 2.72);
@@ -227,20 +234,26 @@ final class LatteCombat {
             if (sq < 16) outside = -1;
             else if (outside < 0) outside = time;
             if (outside < 0 || time - outside < SWITCH) {
+                ready(time);
                 if (sq < 16) pursue(time);
                 return;
             }
             close = false;
         }
-        if (time < nextShot) return;
+        if (time < nextShot) {
+            ready(time);
+            return;
+        }
         if (s.weapons.ranged(s, enemy, time)) {
             // A trained shooter can give ground while aiming. Never advance through a good firing line.
             if (form == Form.SOLDIER && gap < 5.5) space(time, enemy, gap, Math.min(6, gap + 1.15));
             blocked = -1;
             return;
         }
+        // Keep the actual selected ranged weapon while repositioning around a wall or a friendly.
+        if (s.weapons.obstructedWeapon() != null) body.combat(Beat.WARN, s.weapons.obstructedWeapon());
+        else body.combat(Beat.READY, s.weapons.carry(s, enemy, time, true));
         if (s.weapons.blockedLane()) {
-            body.combat(Beat.WARN, null);
             if (blocked < 0) blocked = time;
             if (time - blocked < 8) return;
             if (time - blocked < 32) {
@@ -261,7 +274,6 @@ final class LatteCombat {
             returnToOwner(time, false);
             return;
         }
-        b.combat(Beat.READY, null);
         if (time < nextMove) return;
         if (form == Form.COMPANION && enemy.getDistanceSqToEntity(s.owner) <= 25
             && b.getDistanceSqToEntity(s.owner) > 9) {

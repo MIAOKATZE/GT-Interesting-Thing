@@ -142,7 +142,7 @@ final class LatteActivities {
                 bond.seatYaw = Bond.heading(s.body.rotationYaw);
                 bond.stay = true;
                 bond.place(s.body.dimension, s.body.posX, s.body.posY, s.body.posZ);
-                s.threat = null;
+                s.combat.clear();
                 s.body.getNavigator()
                     .clearPathEntity();
                 s.act(LattePose.SIT, 50, Cue.STAY);

@@ -12,15 +12,12 @@ final class LattePresence {
     private double gap, goalX, goalY, goalZ;
     private long routedAt = -1;
     private int routeDelay;
-    private boolean yielding;
-    private float facing;
     private double routeX, routeY, routeZ, routeGap;
     private long sampled = -1;
     private float before;
     private long lastLoss = -1;
     private boolean warned;
     private long quietSince = -1;
-    private long pointedAt = -1;
     private double x, y, z;
 
     /** Forge's hurt callback precedes armor, absorption and even cancellation by later handlers. */
@@ -40,7 +37,7 @@ final class LattePresence {
     }
 
     void clear() {
-        sampled = lastLoss = quietSince = pointedAt = -1;
+        sampled = lastLoss = quietSince = -1;
         arrived();
         warned = false;
     }
@@ -50,12 +47,10 @@ final class LattePresence {
     }
 
     /** Sample actual movement independently of path requests. A working route keeps its vanilla timeout. */
-    boolean routeDue(long time, int phase, boolean obstructing, boolean active, double distanceSq, double px, double py,
-        double pz, float yaw) {
-        boolean fresh = routedAt < 0 || time < routedAt || time - routedAt > 100;
+    boolean routeDue(long time, int phase, boolean active, double distanceSq, double px, double py, double pz) {
+        boolean fresh = routedAt < 0 || time < routedAt || (!active && time - routedAt > 100);
         double dx = px - routeX, dy = py - routeY, dz = pz - routeZ;
-        boolean changed = obstructing != yielding || dx * dx + dy * dy + dz * dz > 1
-            || obstructing && Math.abs(Math.IEEEremainder(yaw - facing, 360)) > 25;
+        boolean changed = dx * dx + dy * dy + dz * dz > 1;
         if (fresh) {
             // Spread the first search over three routine ticks, even after a server-wide dimension transfer.
             if (Math.floorMod(time / 4 + phase, 3L) != 0) return false;
@@ -65,11 +60,9 @@ final class LattePresence {
         if (!resume && time - routedAt < routeDelay) return false;
         routeDelay = resume ? NAVIGATION : Math.min(80, routeDelay * 2);
         routedAt = time;
-        yielding = obstructing;
         routeX = px;
         routeY = py;
         routeZ = pz;
-        facing = yaw;
         routeGap = distance;
         return true;
     }
@@ -144,25 +137,5 @@ final class LattePresence {
         // Bound the landing search even when there is no safe ground.
         stalledAt = time;
         return true;
-    }
-
-    /** One short pause per approach. Holding the crosshair still must eventually free the block behind her. */
-    boolean pauseForHand(long time, boolean aimed) {
-        if (!aimed) {
-            pointedAt = -1;
-            return false;
-        }
-        if (pointedAt < 0 || time < pointedAt) pointedAt = time;
-        return time - pointedAt < 32;
-    }
-
-    /** Only yield when standing on the owner or in the narrow corridor in front of the crosshair. */
-    static boolean obstructs(double dx, double dz, float yaw) {
-        double distance = dx * dx + dz * dz;
-        if (distance < .81) return true;
-        if (distance > 9) return false;
-        double radians = Math.toRadians(yaw);
-        return dz * Math.cos(radians) - dx * Math.sin(radians) > 0
-            && Math.abs(dx * Math.cos(radians) + dz * Math.sin(radians)) < .7;
     }
 }

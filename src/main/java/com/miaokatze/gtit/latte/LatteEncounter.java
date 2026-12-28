@@ -205,8 +205,7 @@ final class LatteEncounter {
             say(player, "bring");
             return;
         }
-        s.threat = null;
-        s.weapons.cancelAim();
+        s.combat.clear();
         s.bond.changed();
         s.body.getNavigator()
             .clearPathEntity();

@@ -232,9 +232,8 @@ public final class LatteActor extends EntityCreature {
         }
         easeAfter = false;
         combatEnd = ticksExisted + next.duration;
-        if (item == null
-            && (next == Beat.WARN || next == Beat.EASE || next == Beat.READY && combatGrip() == Grip.BLADE))
-            item = showing;
+        // A newly empty slot must clear the hand. Only a final lowering motion inherits the previous item.
+        if (next == Beat.EASE && item == null) item = showing;
         if (beat == next && showing == item && !next.impulse()) return;
         beat = next;
         combatStart = ticksExisted;
@@ -243,13 +242,14 @@ public final class LatteActor extends EntityCreature {
             ItemStack icon = displayItem(item);
             if (!ItemStack.areItemStacksEqual(icon, combatItem())) dataWatcher.updateObject(HELD, icon);
         }
-        Grip grip = item == null ? Grip.EMPTY : next == Beat.GUARD ? Grip.SHIELD : switch (LatteWeapons.kind(item)) {
+        Grip grip = item == null ? Grip.EMPTY
+            : next == Beat.EASE ? combatGrip() : next == Beat.GUARD ? Grip.SHIELD : switch (LatteWeapons.kind(item)) {
             case BOW, SHORT, LONG -> Grip.BOW;
             case CROSS -> Grip.CROSSBOW;
             case KNIFE, STAR, SPEAR -> Grip.THROW;
             case CORE, LM12, T20, QLZ, NODE -> Grip.GUN;
             default -> Grip.BLADE;
-        };
+            };
         int state = Math.max(0, Math.min(255, windup)) << 8 | grip.ordinal() << 4 | next.ordinal();
         dataWatcher.updateObject(COMBAT, next == Beat.NONE ? 0 : ++sequence << 16 | state);
     }
@@ -309,7 +309,11 @@ public final class LatteActor extends EntityCreature {
                 retire();
                 return;
             }
-            if (beat != Beat.NONE && ticksExisted - combatEnd >= 0) combat(easeAfter ? Beat.EASE : Beat.NONE, null);
+            if (beat != Beat.NONE && ticksExisted - combatEnd >= 0) {
+                if (this == session.body && session.threat != null && !session.handingTotem(session.now()))
+                    session.combat.ready(session.now());
+                else combat(easeAfter ? Beat.EASE : Beat.NONE, null);
+            }
             if (posY < 1 || !Double.isFinite(posY) || !Double.isFinite(posX) || !Double.isFinite(posZ)) {
                 session.recover(this);
             }

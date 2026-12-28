@@ -63,7 +63,7 @@ class LatteNavigationPropertyTest {
             int[] expected = { 0, 12, 36, 84, 164, 244 };
             int calls = 0;
             for (int tick = 0; tick <= 300; tick += 4) {
-                boolean due = p.routeDue(tick, ownerHash, false, false, gap, 0, 64, 0, 0);
+                boolean due = p.routeDue(tick, ownerHash, false, gap, 0, 64, 0);
                 if (due) {
                     assertEquals(start + expected[calls], tick);
                     calls++;
@@ -72,26 +72,25 @@ class LatteNavigationPropertyTest {
             }
             assertEquals(expected.length, calls);
             // A new goal wakes the navigator immediately despite the 80-tick wait.
-            assertTrue(p.routeDue(304, ownerHash, false, false, gap, 2, 64, 0, 0));
+            assertTrue(p.routeDue(304, ownerHash, false, gap, 2, 64, 0));
         }
     }
 
     @Test
-    void activeRoutesAreLeftAloneUntilTheShoulderOrOwnerMoves() {
+    void activeRoutesAreLeftAloneUntilTheOwnerMoves() {
         var p = new LattePresence();
-        assertTrue(p.routeDue(0, 0, true, false, 4, 0, 64, 0, 359));
-        for (int tick = 4; tick < 100; tick += 4) {
-            assertFalse(p.routeDue(tick, 0, true, true, 4, 0, 64, 0, 1));
-        }
-        assertTrue(p.routeDue(100, 0, true, true, 4, 0, 64, 0, 90));
-        assertFalse(p.routeDue(104, 0, false, true, 25, 5, 64, 0, 90));
-        assertTrue(p.routeDue(112, 0, false, true, 25, 5, 64, 0, 90));
+        assertTrue(p.routeDue(0, 0, false, 25, 0, 64, 0));
+        for (int tick = 4; tick <= 220; tick += 4) assertFalse(p.routeDue(tick, 0, true, 25, 0, 64, 0));
+        assertTrue(p.routeDue(224, 0, true, 25, 2, 64, 0));
+        assertFalse(p.routeDue(228, 0, true, 25, 5, 64, 0));
+        assertTrue(p.routeDue(236, 0, true, 25, 5, 64, 0));
         p.arrived();
-        assertTrue(p.routeDue(120, 0, false, false, 25, 5, 64, 0, 90));
+        assertTrue(p.routeDue(240, 0, false, 25, 5, 64, 0));
     }
 
     @Property(tries = 80)
-    void aPartialPathOrTheRightColumnOnTheWrongFloorIsNotAYield(@ForAll @IntRange(min = -256, max = 256) int x) {
+    void aPartialPathOrTheRightColumnOnTheWrongFloorDoesNotReachTheGoal(
+        @ForAll @IntRange(min = -256, max = 256) int x) {
         PathEntity path = new PathEntity(new PathPoint[] { new PathPoint(x - 1, 64, -3), new PathPoint(x, 64, -3) });
         assertTrue(LatteLanding.reaches(path, x, 64, -3));
         assertFalse(LatteLanding.reaches(path, x, 63, -3));

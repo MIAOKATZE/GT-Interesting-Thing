@@ -9,6 +9,7 @@ final class LatteArm {
     final int socket;
     private final int shoulder, elbow, wrist, side;
     private final float[] root, middle, palm;
+    private final float[] previous = new float[9];
     private final double upper, fore;
 
     /** Only the carrying hand is tagged. The other has a mirrored, empty locator on the arm subtree. */
@@ -51,6 +52,20 @@ final class LatteArm {
 
     private static double length(double x, double y, double z) {
         return Math.sqrt(x * x + y * y + z * z);
+    }
+
+    /** Keep only the three joint rotations. A change of grip must never freeze a walking character's legs. */
+    void remember(float[] pose) {
+        System.arraycopy(pose, shoulder * 9, previous, 0, 3);
+        System.arraycopy(pose, elbow * 9, previous, 3, 3);
+        System.arraycopy(pose, wrist * 9, previous, 6, 3);
+    }
+
+    void settle(float[] pose, double weight) {
+        for (int i = 0; i < previous.length; i++) {
+            int offset = (i < 3 ? shoulder : i < 6 ? elbow : wrist) * 9 + i % 3;
+            pose[offset] += (float) (weight * LatteStride.delta(pose[offset], previous[i]));
+        }
     }
 
     /** Target in chest space, y measured from the shoulder. The elbow bends down and out. */

@@ -447,6 +447,7 @@ public final class LatteWeapons {
     private int mimicRevision;
     private boolean checkPacks = true;
     private boolean laneBlocked;
+    private ItemStack obstructedWeapon;
     private EntityLivingBase aim;
     LatteGuns.Field field;
 
@@ -455,6 +456,11 @@ public final class LatteWeapons {
         drawing = null;
         aim = null;
         laneBlocked = false;
+        obstructedWeapon = null;
+    }
+
+    ItemStack obstructedWeapon() {
+        return obstructedWeapon;
     }
 
     boolean blockedLane() {
@@ -566,13 +572,29 @@ public final class LatteWeapons {
         }
     }
 
+    private LatteLoadout select(LatteSession s, EntityLivingBase target, long time, boolean duet) {
+        int preferred = drawing == null ? -1 : drawing.weaponSlot;
+        return LatteLoadout
+            .ranged(s.bond.pack, s.growth.training, preferred, choice -> ready(s, target, time, duet, choice));
+    }
+
+    /** Raising a weapon never starts a draw, commits a payment or resets an attack clock. */
+    ItemStack carry(LatteSession s, EntityLivingBase target, long time, boolean close) {
+        if (!close && !firing) {
+            LatteLoadout ranged = select(s, target, time, false);
+            if (ranged != null) return ranged.weapon;
+        }
+        int slot = LatteLoadout.melee(s.bond.pack, s.growth.training);
+        return slot < 0 ? null : s.bond.pack.getStackInSlot(slot);
+    }
+
     private Fire fire(LatteSession s, EntityLivingBase target, long time, boolean duet) {
         if (firing || swinging) return Fire.CLOSE;
         laneBlocked = false;
+        obstructedWeapon = null;
         if (s.body == null || s.body.worldObj.isRemote
             || (duet ? !s.battle.canShoot(target) : !hostile(s, target))
-            || s.body.getDistanceSqToEntity(target) > 24 * 24
-            || !s.body.canEntityBeSeen(target)) {
+            || s.body.getDistanceSqToEntity(target) > 24 * 24) {
             cancelAim();
             return Fire.CLOSE;
         }
@@ -580,10 +602,12 @@ public final class LatteWeapons {
         Kind k = Kind.NONE;
         Fire committed = Fire.CLOSE;
         try {
-            int preferred = drawing == null ? -1 : drawing.weaponSlot;
-            LatteLoadout selected = LatteLoadout
-                .ranged(s.bond.pack, s.growth.training, preferred, choice -> ready(s, target, time, duet, choice));
+            LatteLoadout selected = select(s, target, time, duet);
             if (selected == null) return Fire.CLOSE;
+            if (!s.body.canEntityBeSeen(target)) {
+                obstructedWeapon = selected.weapon;
+                return Fire.CLOSE;
+            }
             k = selected.type;
             ItemStack weapon = selected.weapon, ammo = selected.ammo;
             long worldTime = s.body.worldObj.getTotalWorldTime();
@@ -594,6 +618,7 @@ public final class LatteWeapons {
                 .aim(time, changed, delay, duet ? LatteEncounter.interval(s.growth) : 8, () -> lane.clear(s, target));
             if (state == Fire.CLOSE) {
                 laneBlocked = true;
+                obstructedWeapon = weapon;
                 return state;
             }
             aim = target;

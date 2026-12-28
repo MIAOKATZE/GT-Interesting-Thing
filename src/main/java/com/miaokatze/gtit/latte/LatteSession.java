@@ -11,7 +11,6 @@ import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stats.StatList;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -32,7 +31,6 @@ import com.miaokatze.gtit.main.GTInterestingThing;
 final class LatteSession {
 
     private static final int COMPANY_RANGE = 12;
-    private static final double[][] STEPS = { { 1, 1.65 }, { 1, -1.65 }, { 2, 0 }, { 2.75, 0 }, { 0, 1 }, { 0, -1 } };
 
     final EntityPlayerMP owner;
     final Bond bond;
@@ -989,18 +987,7 @@ final class LatteSession {
     }
 
     private void follow(long time, double distance) {
-        boolean yieldSpace = distance <= 9 && owner.fishEntity == null
-            && Math.abs(body.posY - owner.posY) < 1.5
-            && LattePresence.obstructs(body.posX - owner.posX, body.posZ - owner.posZ, owner.rotationYaw);
-        if (!yieldSpace) presence.pauseForHand(time, false);
-        else if (presence.pauseForHand(time, pointedAt())) {
-            presence.arrived();
-            body.getNavigator()
-                .clearPathEntity();
-            face(body, owner);
-            return;
-        }
-        if (distance > 9 || yieldSpace) {
+        if (distance > 9) {
             resting = false;
             presence.wake();
             if (time >= poseEnd && !returning()
@@ -1018,17 +1005,15 @@ final class LatteSession {
             if (!presence.routeDue(
                 time,
                 bond.owner.hashCode(),
-                yieldSpace,
                 !body.getNavigator()
                     .noPath(),
                 distance,
                 owner.posX,
                 owner.posY,
-                owner.posZ,
-                owner.rotationYaw)) return;
+                owner.posZ)) return;
             double pace = 1.05 + growth.agility / 250D;
             if (bond.charm(Kind.PLUME)) pace *= 1.2;
-            if (!stepAside(pace, yieldSpace) && distance > 9) LatteLanding.approach(body, owner, pace);
+            if (!followShoulder(pace)) LatteLanding.approach(body, owner, pace);
         } else {
             presence.arrived();
             if (!body.getNavigator()
@@ -1040,31 +1025,14 @@ final class LatteSession {
         }
     }
 
-    private boolean pointedAt() {
-        Vec3 eye = Vec3.createVectorHelper(owner.posX, owner.posY + owner.getEyeHeight(), owner.posZ);
-        Vec3 look = owner.getLook(1F);
-        // Match vanilla's pick margin without relying on the client picking API on a dedicated server.
-        AxisAlignedBB box = body.boundingBox.expand(.1, .1, .1);
-        return box.isVecInside(eye)
-            || box.calculateIntercept(eye, eye.addVector(look.xCoord * 4, look.yCoord * 4, look.zCoord * 4)) != null;
-    }
-
-    /** Prefer a walkable place behind one shoulder. Never teleport or dig to get out of a player's way. */
-    private boolean stepAside(double pace, boolean yielding) {
+    /** Only called when catching up from outside the follow radius. */
+    private boolean followShoulder(double pace) {
         double yaw = Math.toRadians(owner.rotationYaw);
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
-        double side = (body.posX - owner.posX) * cos + (body.posZ - owner.posZ) * sin >= 0 ? 1 : -1;
-        // Shoulders first, then straight back along a narrow corridor, finally an adjacent doorway.
-        int searches = 0;
-        for (int i = 0; i < (yielding ? STEPS.length : 2); i++) {
-            double back = STEPS[i][0], lateral = side * STEPS[i][1];
-            Vec3 spot = LatteLanding
-                .offset(owner, body, growth.form(), back * sin + lateral * cos, lateral * sin - back * cos);
-            if (spot == null
-                || LattePresence.obstructs(spot.xCoord - owner.posX, spot.zCoord - owner.posZ, owner.rotationYaw))
-                continue;
-            if (LatteLanding.walkTo(body, spot, pace)) return true;
-            if (++searches == 2) break;
+        double side = (body.posX - owner.posX) * cos + (body.posZ - owner.posZ) * sin >= 0 ? 1.65 : -1.65;
+        for (int i = 0; i < 2; i++, side = -side) {
+            Vec3 spot = LatteLanding.offset(owner, body, growth.form(), sin + side * cos, side * sin - cos);
+            if (spot != null && LatteLanding.walkTo(body, spot, pace)) return true;
         }
         return false;
     }
