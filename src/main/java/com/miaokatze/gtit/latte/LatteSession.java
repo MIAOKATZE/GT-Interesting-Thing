@@ -10,6 +10,7 @@ import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.stats.StatList;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -967,6 +968,14 @@ final class LatteSession {
         boolean yieldSpace = distance <= 9 && owner.fishEntity == null
             && Math.abs(body.posY - owner.posY) < 1.5
             && LattePresence.obstructs(body.posX - owner.posX, body.posZ - owner.posZ, owner.rotationYaw);
+        if (!yieldSpace) presence.pauseForHand(time, false);
+        else if ((time % LattePresence.NAVIGATION == 0 || !body.getNavigator()
+            .noPath()) && presence.pauseForHand(time, pointedAt())) {
+                body.getNavigator()
+                    .clearPathEntity();
+                face(body, owner);
+                return;
+            }
         if (distance > 9 || yieldSpace) {
             resting = false;
             presence.wake();
@@ -995,6 +1004,15 @@ final class LatteSession {
             if (time >= poseEnd) rest(time, true);
             if (!resting) face(body, owner);
         }
+    }
+
+    private boolean pointedAt() {
+        Vec3 eye = Vec3.createVectorHelper(owner.posX, owner.posY + owner.getEyeHeight(), owner.posZ);
+        Vec3 look = owner.getLook(1F);
+        // Match vanilla's pick margin without relying on the client picking API on a dedicated server.
+        AxisAlignedBB box = body.boundingBox.expand(.1, .1, .1);
+        return box.isVecInside(eye)
+            || box.calculateIntercept(eye, eye.addVector(look.xCoord * 4, look.yCoord * 4, look.zCoord * 4)) != null;
     }
 
     /** Prefer a walkable place behind one shoulder. Never teleport or dig to get out of a player's way. */

@@ -15,6 +15,7 @@ final class LattePresence {
     private long lastLoss = -1;
     private boolean warned;
     private long quietSince = -1;
+    private long pointedAt = -1;
     private double x, y, z;
 
     /** Forge's hurt callback precedes armor, absorption and even cancellation by later handlers. */
@@ -34,7 +35,7 @@ final class LattePresence {
     }
 
     void clear() {
-        sampled = lastLoss = quietSince = followedAt = -1;
+        sampled = lastLoss = quietSince = followedAt = pointedAt = -1;
         warned = false;
     }
 
@@ -108,6 +109,16 @@ final class LattePresence {
         // Bound the landing search even when there is no safe ground.
         stalledAt = time;
         return true;
+    }
+
+    /** One short pause per approach. Holding the crosshair still must eventually free the block behind her. */
+    boolean pauseForHand(long time, boolean aimed) {
+        if (!aimed) {
+            pointedAt = -1;
+            return false;
+        }
+        if (pointedAt < 0 || time < pointedAt) pointedAt = time;
+        return time - pointedAt < 32;
     }
 
     /** Only yield when standing on the owner or in the narrow corridor in front of the crosshair. */

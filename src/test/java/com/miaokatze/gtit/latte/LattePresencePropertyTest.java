@@ -174,6 +174,18 @@ class LattePresencePropertyTest {
     }
 
     @Test
+    void anAimedHandGetsTimeToClickThenThePathClearsEvenWhenStillAiming() {
+        LattePresence p = new LattePresence();
+        assertFalse(p.pauseForHand(0, false));
+        for (int i = 0; i <= 80; i++) assertEquals(i < 32, p.pauseForHand(10 + i, true));
+        assertFalse(p.pauseForHand(91, false));
+        assertTrue(p.pauseForHand(92, true));
+        assertFalse(p.pauseForHand(128, true));
+        p.clear();
+        assertTrue(p.pauseForHand(129, true));
+    }
+
+    @Test
     void yieldingDependsOnTheOwnersDirectionAndSleepRequiresARealPause() {
         assertTrue(LattePresence.obstructs(0, 2, 0));
         assertFalse(LattePresence.obstructs(0, 2, 180));
