@@ -10,7 +10,6 @@ import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Field;
 import java.util.Map;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.entity.RenderPlayer;
@@ -227,9 +226,8 @@ final class LatteGunDominion implements LatteGunPose.Native {
         if (!(p.feed instanceof ModelBiped)) p.feed = new ModelBiped();
         ModelBiped model = (ModelBiped) p.feed;
         model.heldItemRight = 1;
-        model.aimedBow = p.beat == Beat.AIM || p.beat == Beat.RELEASE;
+        model.aimedBow = true;
         model.setRotationAngles(0, 0, p.actor.ticksExisted + p.partial, p.heading, p.pitch, 1F / 16, p.actor);
-        p.aligned = true;
         fit(p, hand(model.bipedRightArm, -1, palm), hand(model.bipedLeftArm, 1, palm));
     }
 
@@ -242,18 +240,15 @@ final class LatteGunDominion implements LatteGunPose.Native {
             (float) (point.zCoord + arm.rotationPointZ) };
     }
 
-    /** RenderPlayer's ordinary held-item transform, relative to the palm already solved above. */
-    private static void equipped(LatteGunPose p, ModelRenderer arm, float palm) {
-        GL11.glRotatef((float) Math.toDegrees(arm.rotateAngleZ), 0, 0, 1);
-        GL11.glRotatef((float) Math.toDegrees(arm.rotateAngleY), 0, 1, 0);
-        GL11.glRotatef((float) Math.toDegrees(arm.rotateAngleX), 1, 0, 0);
-        GL11.glTranslatef(0, (7 - palm) / 16, 1F / 16);
-        GL11.glTranslatef(.25F, .1875F, -.1875F);
-        GL11.glScalef(.375F, .375F, .375F);
-        GL11.glRotatef(60, 0, 0, 1);
-        GL11.glRotatef(-90, 1, 0, 0);
-        GL11.glRotatef(20, 0, 0, 1);
-        Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(p.actor, p.display, 0);
+    /**
+     * GunHands places an unprofiled EQUIPPED model at the centre of the Forge item cube.
+     * The socket is already a player palm. Undo the cube transform and convert the two signed
+     * axes to the observer basis. GunHands owns the scale, animation and thirdperson_hand pivot.
+     */
+    private static void fromItemCube() {
+        GL11.glRotatef(180, 0, 0, 1);
+        GL11.glRotatef(-90, 0, 1, 0);
+        GL11.glTranslatef(-.5F, -.5F, -.5F);
     }
 
     // RenderPlayer.preRenderCallback scales the standard 16-pixel model by 15/16.
@@ -280,8 +275,9 @@ final class LatteGunDominion implements LatteGunPose.Native {
         float previous = clock.getFloat(p.gun);
         try {
             clock.setFloat(p.gun, p.partial);
-            if (p.feed instanceof ModelBiped model) equipped(p, model.bipedRightArm, (float) palm.invoke());
-            else draw.invoke(p.gun, ItemRenderType.EQUIPPED, p.display, true, false, -1F, p.context);
+            boolean profiled = !(p.feed instanceof ModelBiped);
+            if (!profiled) fromItemCube();
+            draw.invoke(p.gun, ItemRenderType.EQUIPPED, p.display, profiled, false, -1F, p.context);
         } finally {
             clock.setFloat(p.gun, previous);
         }

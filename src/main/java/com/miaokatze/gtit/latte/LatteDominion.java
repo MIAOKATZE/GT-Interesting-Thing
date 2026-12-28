@@ -355,7 +355,9 @@ final class LatteDominion {
             if (box.isVecInside(start) || box.calculateIntercept(start, end) != null) return;
         }
         double distance = start.distanceTo(end);
-        if (from.worldObj.func_147447_a(start, end, false, true, false) != null) return;
+        if (from.worldObj
+            .func_147447_a(Vec3.createVectorHelper(start.xCoord, start.yCoord, start.zCoord), end, false, true, false)
+            != null) return;
         double amount = (double) api.damage.invoke(spec, mode, distance) * multiplier(s.growth.training, true);
         if (amount > 0 && Double.isFinite(amount) && hostile(s, target)) hit(s, target, direction, amount);
         if (splash > 0) {

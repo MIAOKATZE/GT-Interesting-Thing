@@ -29,6 +29,8 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
+import com.miaokatze.gtit.latte.LatteActor.Beat;
+
 /** GTSR portable weapon adapter. No simulated player, input packets, or access to the owner's inventory. */
 final class LatteGuns {
 
@@ -95,6 +97,7 @@ final class LatteGuns {
         final MethodHandle spinInterval = staticMethod(modes, "lm12Interval", int.class, int.class, int.class);
         final int spinStep = modes.getField("SPIN_STEP")
             .getInt(null);
+        final java.lang.reflect.Field reloadTicks = kinds.getField("reloadTicks");
         final MethodHandle speed = staticMethod(modes, "projectileSpeed", double.class, kinds, int.class);
         final MethodHandle gravity = staticMethod(modes, "gravity", double.class, kinds, int.class);
         final int draw = modes.getField("DRAW_TICKS")
@@ -103,6 +106,7 @@ final class LatteGuns {
             .getInt(null);
         final MethodHandle reload = reloadMethod();
         final Inventory inventory = inventory();
+        final Feed feed = feed();
         final int legacyFeed = legacyFeed();
         final BulletBooks books = new BulletBooks(
             enchant,
@@ -154,6 +158,14 @@ final class LatteGuns {
             try {
                 return new Inventory(control, kinds, type("Snapshot"));
             } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException legacy) {
+                return null;
+            }
+        }
+
+        private Feed feed() throws ReflectiveOperationException {
+            try {
+                return new Feed(control, kinds);
+            } catch (NoSuchMethodException legacy) {
                 return null;
             }
         }
@@ -211,6 +223,7 @@ final class LatteGuns {
     /** Player-only field controllers cannot run on a companion. Bind their geometry, receipts and damage directly. */
     private static final class Fields {
 
+        final Pulses pulses = new Pulses(Api.type("EntityContainmentField$Pulses"));
         final MethodHandle beam, hurt, anchored, radiation, radius, lifetime, source, hit, bounds, candidates, distance,
             intercept, behind, exposed, origin;
         final int period, ticks;
@@ -298,6 +311,29 @@ final class LatteGuns {
         }
     }
 
+    /** Same per-world shooter/target window as native radiation. Independent fields cannot stack one pulse. */
+    static final class Pulses {
+
+        private final Map<World, Object> worlds = new WeakHashMap<>();
+        private final MethodHandle create, advance, claim;
+
+        Pulses(Class<?> ledger) throws ReflectiveOperationException {
+            var ctor = ledger.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            create = MethodHandles.lookup()
+                .unreflectConstructor(ctor);
+            advance = Fields.internal(ledger, "advance", long.class);
+            claim = Fields.internal(ledger, "claim", UUID.class, UUID.class);
+        }
+
+        boolean claim(World world, long now, UUID shooter, UUID target) throws Throwable {
+            Object ledger = worlds.get(world);
+            if (ledger == null) worlds.put(world, ledger = create.invoke());
+            advance.invoke(ledger, now);
+            return (boolean) claim.invoke(ledger, shooter, target);
+        }
+    }
+
     /** Read the same linked-pack and round totals as the observer packet, without creating a player session. */
     private static final class Inventory {
 
@@ -306,11 +342,8 @@ final class LatteGuns {
 
         Inventory(Class<?> controller, Class<?> kind, Class<?> snapshot) throws ReflectiveOperationException {
             create = constructor(snapshot);
-            var read = controller
-                .getDeclaredMethod("inventoryState", snapshot, ItemStack[].class, kind, NBTTagCompound.class);
-            read.setAccessible(true);
-            populate = MethodHandles.lookup()
-                .unreflect(read);
+            populate = Fields
+                .internal(controller, "inventoryState", snapshot, ItemStack[].class, kind, NBTTagCompound.class);
             mode = snapshot.getField("mode");
             type = snapshot.getField("ammoType");
             magazine = snapshot.getField("magazine");
@@ -327,12 +360,62 @@ final class LatteGuns {
         }
     }
 
+    private static ItemStack[] supplies(LattePack pack) {
+        int end = LatteLoadout.end(pack);
+        ItemStack[] items = new ItemStack[1 + end - LattePack.CARGO];
+        if (pack.canTake(LattePack.AMMO)) items[0] = pack.getStackInSlot(LattePack.AMMO);
+        for (int i = LattePack.CARGO; i < end; i++)
+            if (pack.canTake(i)) items[i - LattePack.CARGO + 1] = pack.getStackInSlot(i);
+        return items;
+    }
+
+    /** GTSR resolves a seated belt by identity, and only after it runs out considers inventory order. */
+    static final class Feed {
+
+        final MethodHandle find, first, remaining;
+
+        Feed(Class<?> controller, Class<?> kind) throws ReflectiveOperationException {
+            find = Fields.internal(controller, "findPack", ItemStack[].class, kind, int.class, String.class);
+            first = Fields.internal(controller, "firstReserve", ItemStack[].class, kind, int.class, String.class);
+            remaining = Fields.internal(controller, "remaining", ItemStack.class);
+        }
+
+        ItemStack select(ItemStack[] items, Object kind, NBTTagCompound state, boolean belt) throws Throwable {
+            String id = state == null ? "" : state.getString("loadedPack");
+            int type = selected(state);
+            if (type < 0) type = first.invoke(items, kind, 1, "") == null ? 0 : 1;
+            if (belt && !id.isEmpty()) {
+                ItemStack loaded = (ItemStack) find.invoke(items, kind, type, id);
+                if (loaded != null && (int) remaining.invoke(loaded) > 0) return loaded;
+            }
+            ItemStack spare = (ItemStack) first.invoke(items, kind, type, id);
+            if (spare == null) return null;
+            // ReloadSource assigns an id only when loading. Previewing an unlabelled pack must not mint one.
+            NBTTagCompound data = state(spare);
+            String source = data == null ? "" : data.getString("id");
+            return source.isEmpty() || find.invoke(items, kind, type, source) == spare ? spare : null;
+        }
+    }
+
+    static boolean nativeFeed(Kind k) {
+        return (k == Kind.LM12 || k == Kind.T20 || k == Kind.QLZ) && ready() && api.feed != null;
+    }
+
+    static ItemStack feed(LattePack pack, Kind k, ItemStack gun) {
+        try {
+            return api.feed.select(supplies(pack), api.lookup.invoke(gun), state(gun), k != Kind.QLZ);
+        } catch (Throwable error) {
+            unavailable("GTSR supply", error);
+            return null;
+        }
+    }
+
     /** Cache only display stacks. A stable stack identity keeps a sustained reload on the original animation clock. */
     static final class Observer {
 
-        private ItemStack gun, supply, shown;
+        private ItemStack gun, supply, shown, seated;
         private int revision, loaded;
-        private int motor, motorMode, interval;
+        private int motor, motorMode, interval, reloadTicks, startTicks;
         private long fired;
         private long refresh = Long.MAX_VALUE;
         private float cooling;
@@ -346,6 +429,7 @@ final class LatteGuns {
         ItemStack view(LattePack pack, ItemStack weapon, ItemStack ammo, long now) throws Throwable {
             if (!ready() || api.inventory == null) return weapon;
             if (gun == weapon && supply == ammo && revision == pack.revision()) return shown;
+            seated = null;
             if (gun != weapon) motor = 0;
             Inventory inventory = api.inventory;
             Object kind = api.lookup.invoke(weapon);
@@ -355,11 +439,7 @@ final class LatteGuns {
             int old = state.getInteger("loadedType") == 1 ? 1 : 0;
             int type = state.hasKey("ammoType") ? selected(state)
                 : ammo == null || ammo.stackSize < 1 ? old : (boolean) api.matches.invoke(ammo, kind, 1) ? 1 : 0;
-            int end = LatteLoadout.end(pack);
-            ItemStack[] items = new ItemStack[1 + end - LattePack.CARGO];
-            if (pack.canTake(LattePack.AMMO)) items[0] = pack.getStackInSlot(LattePack.AMMO);
-            for (int i = LattePack.CARGO; i < end; i++)
-                if (pack.canTake(i)) items[i - LattePack.CARGO + 1] = pack.getStackInSlot(i);
+            ItemStack[] items = supplies(pack);
             Object before = inventory.snapshot(items, kind, mode, old, state);
             Object selected = type == old ? before : inventory.snapshot(items, kind, mode, type, state);
             loaded = inventory.magazine.getInt(before);
@@ -401,7 +481,38 @@ final class LatteGuns {
 
         int windup(LattePack pack, Kind k, ItemStack weapon, ItemStack ammo, long now) throws Throwable {
             view(pack, weapon, ammo, now);
-            return LatteGuns.windup(k, weapon, ammo, now, loaded);
+            return LatteGuns.windup(k, weapon, ammo, now, this);
+        }
+
+        /** Negative while the feed is moving. Any extra cooldown precedes motor acceleration. */
+        static int motorAge(int duration, long left, int reload, int startup) {
+            if (duration - left < reload) return -1;
+            return (int) Math.max(0, Math.min(startup, startup - left));
+        }
+
+        /** Both phases use the original release deadline. The seated belt is still only a preview until commit. */
+        void raiseMotor(LatteActor body, ItemStack weapon, int duration, long left) throws Throwable {
+            int age = motorAge(duration, left, reloadTicks, startTicks);
+            if (age < 0) {
+                body.combat(Beat.LOAD, held(weapon), reloadTicks);
+                return;
+            }
+            int aim = duration - reloadTicks;
+            if (gun != weapon || shown == null || supply == null || reloadTicks == 0 && motor > 0) {
+                body.combat(Beat.AIM, held(weapon), aim);
+                return;
+            }
+            if (seated == null) {
+                seated = shown.copy();
+                NBTTagCompound view = state(seated);
+                view.setInteger("magazine", (int) api.remaining.invoke(supply));
+                view.setInteger("loadedType", view.getInteger("ammoType"));
+            }
+            NBTTagCompound view = state(seated);
+            int limit = (int) api.spinLimit.invoke(view.getInteger("mode"));
+            view.setFloat("spin", Math.min(1F, age * api.spinStep / (float) limit));
+            body.combat(Beat.AIM, seated, aim);
+            body.syncGun(seated);
         }
 
         ItemStack held(ItemStack weapon) {
@@ -439,8 +550,8 @@ final class LatteGuns {
         }
 
         void clear() {
-            gun = supply = shown = null;
-            motor = loaded = 0;
+            gun = supply = shown = seated = null;
+            motor = loaded = reloadTicks = startTicks = 0;
             refresh = Long.MAX_VALUE;
         }
     }
@@ -471,6 +582,19 @@ final class LatteGuns {
         return source != null && "com.miaokatze.gtsr.common.weapons.WeaponDamageSource".equals(
             source.getClass()
                 .getName());
+    }
+
+    /** An unstable spark explodes inside the native detonate call, before any persistent node is admitted. */
+    static float instantBonus(Entity direct) {
+        if (api == null || !api.node.isInstance(direct)) return 1;
+        try {
+            WeakReference<Field> owner = flights.get(api.nodeProfile.invoke(direct));
+            Field field = owner == null ? null : owner.get();
+            return field != null && field.node == null && field.flying() ? field.bonus : 1;
+        } catch (Throwable error) {
+            unavailable("GTSR impact", error);
+            return 1;
+        }
     }
 
     /** A canister and its fragments share a unique immutable snapshot. Keep no world or shooter references. */
@@ -696,8 +820,13 @@ final class LatteGuns {
 
     /** A transferred weapon may still be closing its latch. Like GTSR, discard foreign-world deadlines. */
     static int latch(NBTTagCompound n, long now) {
+        return latch(n, now, 44);
+    }
+
+    static int latch(NBTTagCompound n, long now, int reloadTicks) {
+        if (n == null || !n.hasKey("feedReady", 4)) return 0;
         long left = n.getLong("feedReady") - now;
-        return left > 0 && left <= 44 ? (int) left : 0;
+        return left > 0 && left <= reloadTicks ? (int) left : 0;
     }
 
     // Native resizeLauncher may leave excess rounds if their original mimic pack cannot accept a refund.
@@ -718,16 +847,17 @@ final class LatteGuns {
     }
 
     static int windup(Kind k, ItemStack gun, ItemStack ammo, long now) throws Throwable {
-        return windup(k, gun, ammo, now, 0);
+        return windup(k, gun, ammo, now, null);
     }
 
-    private static int windup(Kind k, ItemStack gun, ItemStack ammo, long now, int loadedBelt) throws Throwable {
+    private static int windup(Kind k, ItemStack gun, ItemStack ammo, long now, Observer observer) throws Throwable {
         if (!ready()) return -1;
         Object nativeKind = api.lookup.invoke(gun);
         if (nativeKind == null) return -1;
         int mode = (int) api.mode.invoke(gun, nativeKind);
         if (!api.supports(k, mode) || k == Kind.QLZ && mode == 1 && trackingFailed) return -1;
         NBTTagCompound n = state(gun);
+        int closing = latch(n, now, api.reloadTicks.getInt(nativeKind));
         int delay = k == Kind.NODE ? mode == 1 ? api.charge : api.draw : 4;
         if (n != null) delay = Math.max(delay, cooldown(n, now));
         if (k == Kind.CONTAINMENT && beam(gun, now)) return delay;
@@ -736,7 +866,7 @@ final class LatteGuns {
             if (k == Kind.QLZ || k == Kind.NODE) {
                 int loaded = magazine(k, gun);
                 if (!fits(k, loaded, (int) api.capacity.invoke(nativeKind, mode), api.legacyFeed)) return -1;
-                if (loaded > 0) return k == Kind.QLZ ? Math.max(delay, latch(n, now)) : delay;
+                if (loaded > 0) return Math.max(delay, closing);
             }
         }
         int units = available(k, nativeKind, n, ammo);
@@ -744,13 +874,19 @@ final class LatteGuns {
         if (k == Kind.NODE || k == Kind.CONTAINMENT) return delay;
         if (k == Kind.QLZ) {
             int reload = api.loadTime(nativeKind, mode, units);
-            return reload <= 0 ? -1 : n == null ? reload : Math.max(reload, latch(n, now));
+            return reload <= 0 ? -1 : Math.max(reload, closing);
         }
         int spin = k == Kind.LM12 ? ((int) api.spinStart.invoke(mode) + api.spinStep - 1) / api.spinStep : 0;
-        if (linked(gun, ammo)) return n == null ? spin : Math.max(spin, cooldown(n, now));
-        if (api.reload == null) return 50 + spin;
-        int reload = (int) api.reload.invoke(nativeKind, mode, loadedBelt, units);
-        return reload > 0 ? Math.max(reload, spin) : -1;
+        if (observer != null) {
+            observer.reloadTicks = 0;
+            observer.startTicks = spin;
+        }
+        // The player controller cannot drive the motor until the belt is seated and latched.
+        if (linked(gun, ammo)) return Math.max(closing + spin, cooldown(n, now));
+        int loadedBelt = observer == null ? 0 : observer.loaded;
+        int reload = api.reload == null ? 50 : (int) api.reload.invoke(nativeKind, mode, loadedBelt, units);
+        if (observer != null) observer.reloadTicks = reload;
+        return reload > 0 ? Math.max(reload, closing) + spin : -1;
     }
 
     static int cooldown(NBTTagCompound n, long now) {
@@ -820,14 +956,15 @@ final class LatteGuns {
     static int prepare(LatteSession s, EntityLivingBase target, Kind k, Shot pending, long time) throws Throwable {
         ItemStack gun = pending.weapon;
         LatteActor body = s.body;
-        if (!ready() || s.weapons.field != null && persistent(k, gun)) return -1;
+        if (!ready() || s.weapons.inFlight(k)) return -1;
         Object nativeKind = api.lookup.invoke(gun);
         if (nativeKind == null) return -1;
         int mode = (int) api.mode.invoke(gun, nativeKind);
         if (!api.supports(k, mode) || k == Kind.QLZ && mode == 1 && trackingFailed) return -1;
         long now = body.worldObj.getTotalWorldTime();
         NBTTagCompound n = (NBTTagCompound) api.data.invoke(gun);
-        if (cooldown(n, now) != 0) return -1;
+        if (cooldown(n, now) != 0 || latch(n, now, api.reloadTicks.getInt(nativeKind)) > 0) return -1;
+        n.removeTag("feedReady");
         int interval = k == Kind.LM12 ? (int) api.spinInterval.invoke(s.weapons.observer.spin(mode, now), mode)
             : (int) api.interval.invoke(nativeKind, mode);
         boolean reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
@@ -851,8 +988,6 @@ final class LatteGuns {
         } else if (k == Kind.NODE) {
             if (!core(n, rounds, reserve)) return -1;
         } else if (k == Kind.QLZ) {
-            if (latch(n, now) > 0) return -1;
-            n.removeTag("feedReady");
             if (reserve) {
                 // Preserve the real magazine and receipts. Waived rounds exist only in the session's feed clock.
                 pending.feedCapacity = capacity;
@@ -936,6 +1071,7 @@ final class LatteGuns {
      */
     static final class Field {
 
+        Field older;
         private final World world;
         private final float bonus;
         private final Entity spark;
@@ -1027,6 +1163,14 @@ final class LatteGuns {
             return beam == null;
         }
 
+        boolean flying() {
+            return spark != null && !spark.isDead;
+        }
+
+        Kind kind() {
+            return spark == null ? Kind.CONTAINMENT : Kind.NODE;
+        }
+
         void release(LatteSession s) throws Throwable {
             if (spark != null) {
                 icon = s.weapons.observer.shown;
@@ -1099,7 +1243,8 @@ final class LatteGuns {
                 double distance = (double) f.distance.invoke(mob, x, y, z);
                 if (distance > r * r || !(boolean) f.exposed.invoke(world, end, f.bounds.invoke(mob))) continue;
                 if (node == null) {
-                    f.hit.invoke(source, mob, damage);
+                    if (f.pulses.claim(world, world.getTotalWorldTime(), s.body.getUniqueID(), mob.getUniqueID()))
+                        f.hit.invoke(source, mob, damage);
                     continue;
                 }
                 if (distance <= radius * radius) {

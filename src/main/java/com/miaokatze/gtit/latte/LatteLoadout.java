@@ -143,7 +143,12 @@ final class LatteLoadout {
         int rounds = type == Kind.CORE ? MobFirearms.loaded(weapon) : LatteGuns.magazine(type, weapon);
         if (rounds < 0) return null;
         if (rounds > 0) return new LatteLoadout(pack, index, INTERNAL, type);
-        int supply = find(pack, AMMO, stack -> stack != weapon && matches(type, weapon, stack));
+        int supply;
+        if (LatteGuns.nativeFeed(type)) {
+            ItemStack source = LatteGuns.feed(pack, type, weapon);
+            if (source == null || !matches(type, weapon, source)) return null;
+            supply = find(pack, AMMO, stack -> stack == source);
+        } else supply = find(pack, AMMO, stack -> stack != weapon && matches(type, weapon, stack));
         return supply == MISSING ? null : new LatteLoadout(pack, index, supply, type);
     }
 

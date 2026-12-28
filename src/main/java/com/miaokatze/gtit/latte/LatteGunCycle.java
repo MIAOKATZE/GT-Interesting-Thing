@@ -72,7 +72,7 @@ final class LatteGunCycle {
             cycling = method(machine, "bolting"), cycle = method(machine, "cycleAfterShot", long.class),
             spent = method(machine, "spentCase"), restoreCase = method(machine, "restoreSpentCase", boolean.class),
             resume = method(machine, "resumeCycle", long.class), next = method(machine, "nextShot"),
-            heatState = method(machine, "heat"),
+            heatState = method(machine, "heat"), cool = method(heat, "tickHeld"),
             loadHeat = method(heat, "restore", double.class, boolean.class, long.class),
             amount = method(heat, "amount"), locked = method(heat, "locked"), idle = method(heat, "idleTicks"),
             charge = method(machine, "charge"), inaccuracy = method(machine, "shotInaccuracyMultiplier"),
@@ -89,7 +89,8 @@ final class LatteGunCycle {
                 int.class,
                 String.class),
             arrow = method(combat("SteamArrow"), "selected", ItemStack.class),
-            loaded = method(quiver, "loaded", ItemStack.class),
+            loaded = method(quiver, "loaded", ItemStack.class), set = method(quiver, "set", ItemStack.class, int.class),
+            unit = method(flux, "unitKey"),
             fill = method(quiver, "load", ItemStack.class, int.class, IntUnaryOperator.class),
             pay = LatteWeapons.constructor(payment, ItemStack.class, drive, boolean.class),
             settle = method(payment, "settle", boolean.class), tank = method(flux, "tank"),
@@ -123,7 +124,10 @@ final class LatteGunCycle {
         source = snapshot = external = null;
     }
 
+    private boolean paidInternal;
+
     private int take(int maximum) {
+        if (paidInternal) return Math.max(0, maximum);
         return take(active, maximum);
     }
 
@@ -136,6 +140,10 @@ final class LatteGunCycle {
         return n;
     }
 
+    static boolean waive(Shot shot, String unit) {
+        return "gttacz.flux.electric".equals(unit) ? shot.preserve : shot.reserve;
+    }
+
     private Object supply() {
         return Proxy.newProxyInstance(
             api.supply.getClassLoader(),
@@ -143,14 +151,17 @@ final class LatteGunCycle {
             (proxy, method, args) -> switch (method.getName()) {
             case "consume" -> {
             int requested = (int) args[0];
-            if (gun.resource != null)
-                yield active.preserve ? requested : (int) api.spend.invoke(gun.resource, active.weapon, requested);
+            if (gun.resource != null) {
+            // A tank is already checked for a full shot by the loadout. Waive only the right kind of payment.
+            if (waive(active, (String) api.unit.invoke(gun.resource))) yield requested;
+            yield (int) api.spend.invoke(gun.resource, active.weapon, requested);
+            }
             yield take(requested);
             }
-            case "hasNext" -> active.ammo != null && active.ammo.stackSize > 0;
+            case "hasNext" -> paidInternal || active.ammo != null && active.ammo.stackSize > 0;
             case "hasDrawArrow" -> active.ammo != null
                 || ((String) read(api.arrow.invoke(active.weapon), "ammoId")).isEmpty();
-            case "spendDrawSteam" -> active.preserve || (boolean) api.power.invoke(drive, active.weapon);
+            case "spendDrawSteam" -> active.reserve || (boolean) api.power.invoke(drive, active.weapon);
             default -> throw new UnsupportedOperationException(method.getName());
             });
     }
@@ -161,6 +172,10 @@ final class LatteGunCycle {
         int loaded = gun.resource == api.loom ? 0 : (int) api.sealedMagazine.invoke(gun.id, data);
         rounds = api.restore.invoke(gun.id, gun.capacity, loaded, data.getBoolean("chamber"), data);
         if (gun.bolt == Bolt.CLOSED) api.migrate.invoke(gun.id, data, rounds);
+        // Only a real, validated round can back the virtual feed. No cartridge is minted on the live gun.
+        paidInternal = shot.reserve && shot.ammo == null
+            && (gun.resource == api.loom ? (int) api.loaded.invoke(shot.weapon) > 0
+                : (int) api.total.invoke(rounds) > 0);
         state = api.create.invoke(gun.spec, rounds, gun.selector, (double) time);
         api.restoreCase.invoke(state, data.getBoolean("pumpSpentCase"));
         heat = api.heatState.invoke(state);
@@ -229,19 +244,25 @@ final class LatteGunCycle {
             active = shot;
             snapshot = null;
             if (shot.ammo != null && gun.resource == null) api.select.invoke(shot.weapon, gun.ammo);
-            if (!resume) start(shot, time);
-            else if (shot.reserve && gun.resource == api.loom && savedBolts > 0)
-                api.fill.invoke(shot.weapon, gun.capacity, (IntUnaryOperator) max -> Math.min(max, savedBolts));
+            if (!resume || shot.reserve && gun.sealed && (int) api.total.invoke(rounds) == 0) start(shot, time);
+            else if (shot.reserve && gun.resource == api.loom) api.set.invoke(shot.weapon, savedBolts);
         }
         if (time <= last) return false;
         // During recovery the trigger stays released. Only a clear lane at the actual release can pay.
         long now = body.worldObj.getTotalWorldTime();
+        // The AI sleeps between decisions. Catch up only the thermal clock, never replay old trigger inputs.
+        if (time > last + 1 && (double) api.amount.invoke(heat) > 0) {
+            for (long tick = last + 1; tick < time; tick++) {
+                api.cool.invoke(heat);
+                if ((double) api.amount.invoke(heat) == 0) break;
+            }
+        }
         feed(shot, time);
         if (ready && !loaded() && !(boolean) api.cycling.invoke(state)) {
             if (gun.drawTicks > 0 && (int) api.draw.invoke(state) >= gun.drawTicks) api.releaseDraw.invoke(state, time);
             else api.press.invoke(state, time);
         }
-        Object payment = gun.resource == api.loom ? api.pay.invoke(shot.weapon, drive, shot.preserve) : port;
+        Object payment = gun.resource == api.loom ? api.pay.invoke(shot.weapon, drive, shot.reserve) : port;
         last = time;
         boolean fired = (boolean) api.advance.invoke(state, time, true, payment);
         if (gun.resource == api.loom) api.settle.invoke(payment, fired);
@@ -270,16 +291,32 @@ final class LatteGunCycle {
         save(shot, now, time, fired);
         if (fired) {
             if (shot.reserve) {
-                // No provisional rounds, virtual chamber, changed cartridge or replacement bolt may escape this action.
-                shot.weapon.setTagCompound(
-                    (NBTTagCompound) live.getTagCompound()
-                        .copy());
+                restorePaid(shot.weapon.getTagCompound(), live.getTagCompound());
             } else if (gun.sealed && (int) api.total.invoke(rounds) == 0) shot.weapon.stackSize = 0;
         }
         return fired;
     }
 
     private int savedBolts;
+
+    /** Revert the virtual feed, leaving heat, action state and non-ammunition payments intact. */
+    static void restorePaid(NBTTagCompound result, NBTTagCompound original) {
+        for (String key : CARTRIDGE) restore(result, original, key);
+        NBTTagCompound data = result.getCompoundTag("gttaczCombat");
+        NBTTagCompound paid = original.getCompoundTag("gttaczCombat");
+        for (String key : ROUNDS) restore(data, paid, key);
+    }
+
+    private static final String[] CARTRIDGE = { "gtmdRound", "gtmdReserve", "gttaczLoomBolts" };
+    private static final String[] ROUNDS = { "magazine", "chamber", "magazineCarryover", "splitChamber" };
+
+    private static void restore(NBTTagCompound result, NBTTagCompound original, String key) {
+        if (original.hasKey(key)) result.setTag(
+            key,
+            original.getTag(key)
+                .copy());
+        else result.removeTag(key);
+    }
 
     void committed(ItemStack item) {
         snapshot = item.copy();

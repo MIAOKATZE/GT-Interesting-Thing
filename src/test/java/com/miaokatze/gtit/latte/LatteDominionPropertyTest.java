@@ -93,6 +93,41 @@ class LatteDominionPropertyTest {
         assertFalse(LatteDominion.valid(n));
     }
 
+    @Property(tries = 64)
+    void ammoWaiverKeepsPhysicalFeedButNeverUndoesActionState(@ForAll @IntRange(min = 0, max = 30) int paid,
+        @ForAll boolean chamber, @ForAll boolean preserve) {
+        ItemStack live = gun(paid, chamber);
+        state(live).setString("mode", "BURST");
+        live.getTagCompound()
+            .setString("gtmdRound", "paid");
+        Shot shot = new Shot(live, null);
+        shot.preserve = preserve;
+        shot.reserve = !preserve;
+        assertEquals(preserve, LatteGunCycle.waive(shot, "gttacz.flux.electric"));
+        assertEquals(!preserve, LatteGunCycle.waive(shot, "gttacz.flux.singularity"));
+        shot.weapon.getTagCompound()
+            .setInteger("gttaczLoomBolts", 6);
+        shot.weapon.getTagCompound()
+            .setString("gtmdRound", "virtual");
+        state(shot.weapon).setInteger("magazine", 30);
+        state(shot.weapon).setBoolean("chamber", !chamber);
+        state(shot.weapon).setDouble("heat", 9);
+        state(shot.weapon).setInteger("manualCycleTicks", 11);
+        LatteGunCycle.restorePaid(shot.weapon.getTagCompound(), live.getTagCompound());
+        assertEquals(
+            "paid",
+            shot.weapon.getTagCompound()
+                .getString("gtmdRound"));
+        assertFalse(
+            shot.weapon.getTagCompound()
+                .hasKey("gttaczLoomBolts"));
+        assertEquals(paid, state(shot.weapon).getInteger("magazine"));
+        assertEquals(chamber, state(shot.weapon).getBoolean("chamber"));
+        assertEquals("BURST", state(shot.weapon).getString("mode"));
+        assertEquals(9, state(shot.weapon).getDouble("heat"));
+        assertEquals(11, state(shot.weapon).getInteger("manualCycleTicks"));
+    }
+
     @Test
     void onlyAnUnsetSelectorCanUseThePackDefault() {
         for (FireMode chosen : FireMode.values()) {

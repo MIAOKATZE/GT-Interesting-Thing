@@ -311,7 +311,9 @@ public final class LatteWeapons {
                 if (tags.getBoolean(SHOT)) event.ammount *= 1.25F;
                 if (tags.getBoolean(SHOT + ".flame")) event.entityLiving.setFire(5);
             }
-        } else if (direct == actor && !event.source.isProjectile() && actor.session.weapons.swinging)
+        } else if (event.source.isExplosion() && LatteGuns.nativeDamage(event.source))
+            event.ammount *= LatteGuns.instantBonus(direct);
+        else if (direct == actor && !event.source.isProjectile() && actor.session.weapons.swinging)
             event.ammount *= multiplier(actor.session.growth.training, false);
     }
 
@@ -467,6 +469,20 @@ public final class LatteWeapons {
     private EntityLivingBase aim;
     LatteGuns.Field field;
 
+    /** Only an undetonated spark holds the trigger. A deployed area lives independently of the next shot. */
+    boolean inFlight(Kind kind) {
+        if (kind == Kind.NODE) {
+            for (LatteGuns.Field current = field; current != null; current = current.older)
+                if (current.flying()) return true;
+        }
+        return false;
+    }
+
+    void deploy(LatteGuns.Field area) {
+        area.older = field;
+        field = area;
+    }
+
     /** Break a draw on a range change without clearing the last shot's cooldown or a live field. */
     void cancelAim() {
         drawing = null;
@@ -498,7 +514,7 @@ public final class LatteWeapons {
         trigger.reset();
         checkPacks = true;
         nextMimicScan = 0;
-        if (field != null) field.cancel();
+        for (LatteGuns.Field current = field; current != null; current = current.older) current.cancel();
         field = null;
     }
 
@@ -510,15 +526,20 @@ public final class LatteWeapons {
 
     void tick(LatteSession s, long time) {
         observer.settle(s.body);
-        if (field != null) {
+        LatteGuns.Field newer = null;
+        for (LatteGuns.Field current = field; current != null; current = current.older) {
             try {
-                if (!field.tick(s, time)) field = null;
+                if (current.tick(s, time)) {
+                    newer = current;
+                    continue;
+                }
             } catch (RuntimeException | LinkageError error) {
                 // Some targets may already have been hit. Retire the field instead of replaying its pulse.
-                field.cancel();
-                field = null;
-                failed(s, Kind.NODE, time, error);
+                current.cancel();
+                failed(s, current.kind(), time, error);
             }
+            if (newer == null) field = current.older;
+            else newer.older = current.older;
         }
         if (firing || (time & 3) != 0) return;
         LattePack pack = s.bond.pack;
@@ -588,7 +609,7 @@ public final class LatteWeapons {
                 if (lane.dominion == null || !lane.dominion.reaches(s.body.getDistanceSqToEntity(target))) return false;
                 delay = lane.dominion.windup(false);
             } else if (k.gun()) {
-                if (field != null && LatteGuns.persistent(k, weapon)) return false;
+                if (inFlight(k)) return false;
                 delay = observer.windup(s.bond.pack, k, weapon, ammo, now);
             } else delay = LatteTinkers.windup(k, weapon, ammo);
             if (!duet) delay = LatteCadence.draw(s.growth.training, k, delay);
@@ -677,8 +698,11 @@ public final class LatteWeapons {
                 return committed;
             }
             if (state == Fire.DRAW) {
-                if (!duet && !s.handingTotem(time))
-                    s.body.combat(shot.loading(feed) ? Beat.LOAD : Beat.AIM, observer.held(weapon), windup.duration);
+                if (!duet && !s.handingTotem(time)) {
+                    if (k == Kind.LM12) observer.raiseMotor(s.body, weapon, windup.duration, windup.due - time);
+                    else s.body
+                        .combat(shot.loading(feed) ? Beat.LOAD : Beat.AIM, observer.held(weapon), windup.duration);
+                }
                 committed = state;
                 return state;
             }
@@ -967,7 +991,7 @@ public final class LatteWeapons {
                     apply(live, weapon);
                     pack.used(weaponSlot);
                 }
-                if (!duet && field != null && field.active()) s.weapons.field = field;
+                if (!duet && field != null && field.active()) s.weapons.deploy(field);
                 paid = true;
                 return true;
             } finally {
