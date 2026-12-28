@@ -27,6 +27,7 @@ final class LatteBubble {
     private int age;
     private int created;
     private int lastMeow = -LatteBubbleTiming.COOLDOWN;
+    private int lastWorry = -WORRY_GAP;
     private int width;
     private int x0, x1, y0, y1;
     private boolean audible;
@@ -38,6 +39,7 @@ final class LatteBubble {
         dismiss();
         voices.reset();
         lastMeow = -LatteBubbleTiming.COOLDOWN;
+        lastWorry = -WORRY_GAP;
     }
 
     private void dismiss() {
@@ -90,9 +92,12 @@ final class LatteBubble {
             return;
         }
         if (view.cue == Cue.SYNC || view.cue == Cue.SHOW || view.cue == Cue.MEMORY) return;
+        // Her body still reacts to every serious injury. No repeated warning captions during a rough trip.
+        if (view.cue == Cue.WORRY && time - lastWorry < WORRY_GAP) return;
         if (!replaces(current, view.cue, time - created, inBook)) return;
         String text = voices.phrase(view);
         if (text == null) return;
+        if (view.cue == Cue.WORRY) lastWorry = time;
         book = inBook;
         inWorld = atActor;
         lines = text.split("\\|", 2);
@@ -122,7 +127,7 @@ final class LatteBubble {
         }
         age++;
         if (!audible) return;
-        Tone tone = book ? timing.bookSound(age, time - lastMeow) : timing.sound(age, time - lastMeow);
+        Tone tone = timing.replySound(current, book, age, time - lastMeow);
         if (tone == null) return;
         if (tone.meow()) lastMeow = time;
         play(tone);
@@ -180,10 +185,12 @@ final class LatteBubble {
         boolean talking = lines != null && age >= 0;
         if (!talking && hint == null) return;
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
-        String help = talking ? null
-            : "pat".equals(hint)
-                ? LatteClient.tr("cursor.pat", LatteBinding.label(Minecraft.getMinecraft().gameSettings.keyBindSneak))
-                : LatteClient.tr("cursor." + hint);
+        String help = talking ? null : switch (hint) {
+            case "pat" -> LatteClient
+                .tr("cursor.pat", LatteBinding.label(Minecraft.getMinecraft().gameSettings.keyBindSneak));
+            case "hide" -> LatteClient.tr("cursor.hide", LatteCursorSettings.current().portraitHideSeconds);
+            default -> LatteClient.tr("cursor." + hint);
+        };
         int wanted = talking ? width : font.getStringWidth(help);
         int size = widthFor(maxX - minX - 4, wanted, talking);
         int left = Math.max(minX + 2, Math.min(maxX - size - 2, center - size / 2));
@@ -243,6 +250,18 @@ final class LatteBubble {
             false);
     }
 
+    static void drawHide(int x, int y, int size, boolean hot, boolean pressed) {
+        LattePawKey key = LatteModels.pawKey();
+        if (key != null) key.draw(x, y, size, hot, pressed);
+        else {
+            // Keep the control operable when a resource pack only contains the world rig.
+            if (size >= 16) Art.BODY.draw(x, y, size, size);
+            int pad = size >= 16 ? 3 : 0;
+            Art.PAW.draw(x + pad, y + pad + (pressed ? 1 : 0), size - 2 * pad, size - 2 * pad);
+        }
+    }
+
+    private static final int WORRY_GAP = 60 * 20;
     private static final int INK = 0xff502c29;
     private static final int PADDING = 7;
     private static final int MARK = 14;

@@ -42,6 +42,21 @@ class LatteChatClearancePropertyTest {
     }
 
     @Test
+    void expandedChatKeepsItsLinksAndInputBarEvenWhenThereIsNoRoomAboveIt() {
+        int right = rightEdge(320, 1F);
+        for (int height : new int[] { 270, 360, 540 }) {
+            for (int scale : new int[] { 75, 100, 125 }) {
+                int top = height - 31 - 20 * 9;
+                var f = LatteCompanion.chatCorner(480, height, top, right, scale);
+                assertNotNull(f);
+                assertFalse(f.covers(0, top, right, height - top));
+                assertTrue(f.y() + f.height() <= height - 28);
+                assertTrue(f.x() + f.width() <= 480);
+            }
+        }
+    }
+
+    @Test
     void hiddenHistoryAndRowsTouchingOnlyTheEdgeDoNotObstructTheHud() {
         List<ChatLine> rows = Arrays.asList(new ChatLine(1, null, 0), new ChatLine(300, null, 0));
         assertFalse(overlaps(rows, 0, 1, 300, 1, 1, 0, 90));

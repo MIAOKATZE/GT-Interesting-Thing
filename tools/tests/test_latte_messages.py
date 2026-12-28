@@ -46,13 +46,24 @@ def required_messages():
         yield f"line.worry.{side}.check"
         for index in range(4):
             yield f"line.talk.{side}.{index}"
-    for state in ("touch", "chat", "share", "unsafe", "play", "far", "busy", "full", "space", "pat", "stow", "open"):
+    for state in ("touch", "chat", "share", "unsafe", "play", "far", "busy", "full", "space", "pat", "stow", "open", "hide"):
         yield f"cursor.{state}"
+    yield "offline"
+    yield "book.tab.8"
+    yield "book.hint.mount"
+    for key in ("gui", "mui", "hud", "mountedOnly", "keyboard"):
+        yield "cursor." + key
+        yield "cursor.hint." + key
+    for scope in ("portraitHud", "portraitGui", "portraitMotion"):
+        yield "book." + scope
+        yield "book.hint." + scope
+    for option in ("portraitSize", "portraitHideSeconds"):
+        yield "book.hint." + option
     for cue in ("welcome", "sated", "follow", "stay", "coffee", "feed", "wave", "grow", "rescue", "appearance"):
         yield f"line.{cue}"
     for src in (
         "LatteHandbookPanel.java", "LatteJournalPage.java", "LatteFormPages.java",
-        "LatteGearPage.java", "LatteMealTray.java", "LatteControls.java",
+        "LatteGearPage.java", "LatteMealTray.java", "LatteControls.java", "LatteMountPage.java",
     ):
         text = (JAVA / src).read_text("utf-8")
         for key in re.findall(r'(?<![\w.])tr\("([a-zA-Z0-9_.]+)"\s*[),]', text):
@@ -70,6 +81,10 @@ class LatteMessageTests(unittest.TestCase):
             self.assertEqual([], duplicates, lang)
             self.assertEqual(set(), required - dict(pairs).keys(), lang)
             localized = dict(pairs)
+            for key in ("book.mount.size", "book.mount.hide", "cursor.hide"):
+                formatted = localized[key] % (125 if key.endswith(".size") else 60)
+                self.assertLessEqual(len(formatted), limit, (lang, key))
+                self.assertIn("125%" if key.endswith(".size") else "60", formatted, (lang, key))
             for side in ("near", "away"):
                 replies = [localized[f"line.worry.{side}.{n}"] for n in (0, 1, 2, "fright", "check")]
                 self.assertEqual(len(replies), len(set(replies)), (lang, side))

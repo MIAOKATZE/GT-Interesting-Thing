@@ -51,6 +51,8 @@ final class LatteModels {
     private static final Slot[] CARDS = new Slot[Form.values().length];
     private static final SceneSnapshot EMPTY = new SceneSnapshot("gtit.latte", 0, 0, Collections.emptyList());
     private static MiaoVisionRenderer renderer;
+    private static LattePawKey pawKey;
+    private static boolean missingKey;
 
     private LatteModels() {}
 
@@ -75,6 +77,8 @@ final class LatteModels {
         for (Slot value : ACTORS.values()) value.close();
         ACTORS.clear();
         PORTRAIT.close();
+        pawKey = null;
+        missingKey = false;
         for (Slot card : CARDS) if (card != null) card.close();
         RIGS.clear();
         java.util.Arrays.fill(FAILED, false);
@@ -101,6 +105,22 @@ final class LatteModels {
         }
     }
 
+    /** Share the cursor's immutable switch geometry, never its pose or keyboard event stream. */
+    static LattePawKey pawKey() {
+        if (pawKey == null && !missingKey) {
+            try {
+                int form = LatteClient.view() == null ? 0 : LatteClient.view().appearance.ordinal();
+                int id = LatteRig.CURSOR_BASE + LatteCursorSettings.current()
+                    .shape(form);
+                pawKey = new LattePawKey(RIGS.getOrLoad(id, LatteModels::load));
+            } catch (IOException | RuntimeException e) {
+                missingKey = true;
+                GTInterestingThing.LOG.warn("Unable to load Latte's portrait key", e);
+            }
+        }
+        return pawKey;
+    }
+
     static long clock(float partial) {
         Entity player = Minecraft.getMinecraft().thePlayer;
         return player == null ? 0
@@ -112,6 +132,34 @@ final class LatteModels {
     static boolean portrait(int style, LattePose pose, boolean interested, float yaw, float pitch, float partial, int x,
         int y, int width, int height) {
         return portrait(PORTRAIT, style, pose, interested, yaw, pitch, partial, 0, x, y, width, height);
+    }
+
+    /** Keep the full lens while the portrait slips through the bottom edge of the framebuffer. */
+    static boolean depart(int style, LattePose pose, float phase, int x, int y, int width, int height) {
+        if (x < 0 || width < 2 || height < 2 || y <= -height || !Float.isFinite(phase) || !PORTRAIT.bind(style))
+            return false;
+        LatteRig rig = PORTRAIT.instance.resource();
+        if (PORTRAIT.strike == null) PORTRAIT.strike = new LatteMotion(rig);
+        boolean seated = pose.seated() || pose == LattePose.SIT;
+        PORTRAIT.strike.depart(rig, PORTRAIT.instance.pose(), seated, phase);
+        SceneBounds bounds = PORTRAIT.bust(pose);
+        if (pose == LattePose.SIT || pose == LattePose.RISE) {
+            double end = PORTRAIT.bust(seated ? LattePose.SEATED : LattePose.IDLE).minY;
+            double bottom = bounds.minY + (end - bounds.minY) * LatteScroll.smooth(phase / .24);
+            bounds = new SceneBounds(-9, bottom, -8, 9, bottom + 22, 8);
+        }
+        if (renderer == null) renderer = new MiaoVisionRenderer();
+        SceneViewport viewport = new SceneViewport(x, Math.max(0, y), width, height);
+        PORTRAIT.departure = viewport;
+        PORTRAIT.bottom = y;
+        PORTRAIT.submitted = false;
+        try {
+            renderer
+                .render(EMPTY, bounds, viewport, new SceneCamera(9, 3.5, 1.73), PORTRAIT, ScenePresentation.VISIBLE);
+            return PORTRAIT.submitted;
+        } finally {
+            PORTRAIT.departure = null;
+        }
     }
 
     static void thumbnail(Form form, int x, int y, int width, int height) {
@@ -170,6 +218,8 @@ final class LatteModels {
         private int style = -1;
         private ModelInstance<LatteRig, LatteMotion> instance;
         private LatteMotion strike;
+        private SceneViewport departure;
+        private int bottom;
         private boolean entering;
         private boolean eating;
         private LatteProjection.Lens lens;
@@ -296,6 +346,14 @@ final class LatteModels {
             // The bite is authored against the mouth. Let the eyes return to the cursor after she swallows.
             eating = pose.eating() && rig.clips.get(pose) != rig.clips.get(LattePose.IDLE);
             if (eating) yaw = pitch = 0;
+            if (this == PORTRAIT) {
+                boolean react = LatteCursorSettings.current().portraitMotion;
+                motion.mounted(react ? form : -1);
+                if (!react) {
+                    yaw = pitch = 0;
+                    interested = false;
+                }
+            }
             motion.update(rig, pose, outfit, now, yaw, pitch, leadTicks, interested);
             return true;
         }
@@ -308,12 +366,20 @@ final class LatteModels {
         @Override
         public void beforeBodies(SceneSnapshot snapshot) {
             submitted = true;
-            draw(1F, eating && LatteClient.view() != null ? LatteClient.view().serving : null);
+            if (departure != null) {
+                // MiaoVision owns the scissor and saves the viewport around this callback. Only GL's
+                // origin can pass below zero. A shorter viewport would visibly squash her ears.
+                if (bottom < 0) GL11.glViewport(departure.x, bottom, departure.width, departure.height);
+                draw(strike, 1F, null);
+            } else draw(1F, eating && LatteClient.view() != null ? LatteClient.view().serving : null);
         }
 
         void draw(float light, ItemStack serving) {
+            draw(instance.pose(), light, serving);
+        }
+
+        private void draw(LatteMotion motion, float light, ItemStack serving) {
             LatteRig rig = instance.resource();
-            LatteMotion motion = instance.pose();
             GL11.glPushAttrib(
                 GL11.GL_ENABLE_BIT | GL11.GL_TEXTURE_BIT
                     | GL11.GL_CURRENT_BIT

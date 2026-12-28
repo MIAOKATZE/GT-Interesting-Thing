@@ -141,6 +141,12 @@ final class LatteBubbleTiming {
         return tone == reply ? tone : null;
     }
 
+    /** Keep the full sound sequence for the two milestones. Everyday gestures get at most one short sound. */
+    Tone replySound(Cue cue, boolean book, int age, int sinceMeow) {
+        if (instant(cue) || !book && (cue == Cue.WELCOME || cue == Cue.GROW)) return sound(age, sinceMeow);
+        return bookSound(age, sinceMeow);
+    }
+
     Tone sound(int age, int sinceMeow) {
         Tone tone = sounds[age];
         return tone != null && tone.meow() && sinceMeow < COOLDOWN ? null : tone;

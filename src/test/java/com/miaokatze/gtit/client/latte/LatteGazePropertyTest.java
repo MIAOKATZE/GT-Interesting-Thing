@@ -10,10 +10,51 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtit.client.latte.LatteMotion.Gaze;
+import com.miaokatze.gtit.client.latte.LatteMotion.Mounted;
 import com.miaokatze.gtit.latte.LattePose;
 import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
 
 class LatteGazePropertyTest {
+
+    @Test
+    void nearEarLeadsTheOtherAndASleepingCatKeepsHerHeadDown() {
+        for (int style = 0; style < 3; style++) {
+            for (LattePose pose : new LattePose[] { LattePose.IDLE, LattePose.SEATED, LattePose.NAP, LattePose.DOZE }) {
+                for (int side : new int[] { -1, 1 }) {
+                    Mounted cat = new Mounted(style);
+                    Gaze gaze = new Gaze();
+                    gaze.eyeX = side * 16;
+                    cat.follow(gaze, null, pose, 0, -1, false);
+                    long dt = TimelineTimebase.fromMilliseconds(20);
+                    for (int frame = 0; frame < 300; frame++) {
+                        cat.follow(gaze, pose, pose, (frame + 1) * dt, dt, true);
+                        if (frame == 6) assertTrue(side * (cat.earL - cat.earR) > .2);
+                        if (frame == 19) assertEquals(pose == LattePose.IDLE || pose == LattePose.SEATED, cat.lift > 3);
+                        if (frame >= 58) assertEquals(0, Math.abs(cat.earL) + Math.abs(cat.earR) + cat.lift);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void wakingIsSilentAndOpeningAnotherWindowDoesNotRewindTheGreeting() {
+        Gaze gaze = new Gaze();
+        Mounted cat = new Mounted(0);
+        long dt = TimelineTimebase.fromMilliseconds(100);
+        cat.follow(gaze, null, LattePose.NAP, 0, -1, false);
+        cat.follow(gaze, LattePose.NAP, LattePose.SEATED, dt, dt, false);
+        cat.follow(gaze, LattePose.SEATED, LattePose.SEATED, 2 * dt, dt, false);
+        double ear = cat.earL;
+        assertTrue(ear > .9);
+        cat.follow(gaze, LattePose.SEATED, LattePose.SEATED, 2 * dt, 0, true);
+        assertEquals(ear, cat.earL);
+        cat.follow(gaze, LattePose.SEATED, LattePose.SEATED, 7 * dt, 5 * dt, false);
+        for (int frame = 8; frame < 32; frame++) {
+            cat.follow(gaze, LattePose.SEATED, LattePose.SEATED, frame * dt, dt, frame % 2 == 0);
+            assertEquals(0, Math.abs(cat.earL) + Math.abs(cat.earR) + cat.lift);
+        }
+    }
 
     private static Gaze follow(int frames) {
         Gaze gaze = new Gaze();

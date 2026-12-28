@@ -62,7 +62,13 @@ final class LatteChatClearance {
         }
     }
 
-    /** Logical HUD coordinates, top inclusive and bottom exclusive. The caller hides Latte while typing. */
+    /** Top edge of the native chat area, including the player's GUI scale and chat height settings. */
+    static int above(int screenHeight) {
+        GuiNewChat chat = Minecraft.getMinecraft().ingameGUI.getChatGUI();
+        return screenHeight - 31 - (int) Math.ceil(chat.func_146232_i() * 9 * chat.func_146244_h());
+    }
+
+    /** Logical HUD coordinates, top inclusive and bottom exclusive. */
     static int leftLimit(int screenHeight, int top, int bottom) {
         // GuiIngameForge positions chat at height - 48. GuiNewChat translates another 20 before scaling.
         int baseline = screenHeight - 28;

@@ -14,6 +14,23 @@ import com.miaokatze.gtit.latte.LatteGrowth.Form;
 class LatteBubbleTimingPropertyTest {
 
     @Test
+    void anEverydayReplyCanNeverStartAStringOfSounds() {
+        for (Cue cue : Cue.values()) {
+            for (Form form : Form.values()) {
+                for (boolean book : new boolean[] { true, false }) {
+                    var timing = new LatteBubbleTiming(cue, form, true, "听到脚步声了。|你回来啦。");
+                    int heard = 0;
+                    for (int t = 0; t < timing.length(); t++) {
+                        if (timing.replySound(cue, book, t, LatteBubbleTiming.COOLDOWN) != null) heard++;
+                    }
+                    if (!book && (cue == Cue.WELCOME || cue == Cue.GROW)) assertTrue(heard > 1);
+                    else assertEquals(1, heard, cue.name());
+                }
+            }
+        }
+    }
+
+    @Test
     void bubbleMetricsRespectChatAndShrinkTheStampBeforeText() {
         for (int available : new int[] { 36, 48, 62, 69, 112, 154, 188 }) {
             int left = 73;

@@ -8,7 +8,6 @@ import static com.miaokatze.gtit.latte.LatteService.say;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtit.latte.LatteChannel.Action;
@@ -82,16 +81,13 @@ final class LatteActivities {
             s.send(Cue.SYNC);
             return;
         }
-        if (action == Action.DUET || action == Action.WITHDRAW) {
-            s.battle.choose(action);
+        // Old clients can still send these ordinals. Never look up chunks or start a match.
+        if (action == Action.CLUE || action == Action.DUET || action == Action.WITHDRAW) {
+            say(player, "offline");
             return;
         }
         if (g.trial.busy()) {
             say(player, "busy");
-            return;
-        }
-        if (action == Action.CLUE) {
-            locate();
             return;
         }
         if (action == Action.FOLLOW || action == Action.RECALL) {
@@ -317,51 +313,6 @@ final class LatteActivities {
     private void syncInventory() {
         player.inventory.markDirty();
         player.openContainer.detectAndSendChanges();
-    }
-
-    void checkLead() {
-        if (g.targetX == LatteGrowth.NO_CLUE || player.dimension != 0
-            || !g.ready()
-            || Math.abs(g.targetX - player.posX) > 80
-            || Math.abs(g.targetZ - player.posZ) > 80) return;
-        if (BattlefieldMap.get(player.worldObj)
-            .excluded(player.worldObj, g.targetX, g.targetZ)) {
-            // Update the handbook silently if she is away or the owner is working in a container.
-            locate(s.together() && player.openContainer == player.inventoryContainer);
-        }
-    }
-
-    void locate() {
-        locate(true);
-    }
-
-    private void locate(boolean announce) {
-        if (!g.ready()) {
-            say(player, "busy");
-            return;
-        }
-        if (player.dimension != 0) {
-            say(player, "overworld");
-            return;
-        }
-        ChunkCoordinates c = BattlefieldMap.get(player.worldObj)
-            .nearest(player.worldObj, player.posX, player.posZ);
-        if (c == null) {
-            g.targetX = g.targetZ = LatteGrowth.NO_CLUE;
-            bond.changed();
-            s.send(Cue.SYNC);
-            if (announce) say(player, "lost");
-            return;
-        }
-        g.targetX = c.posX;
-        g.targetZ = c.posZ;
-        bond.changed();
-        if (!announce) {
-            s.send(Cue.SYNC);
-            return;
-        }
-        say(player, c.posY == 0 ? "lead" : "found", g.targetX, g.targetZ);
-        s.act(LattePose.LISTEN, 38, Cue.TRAIL);
     }
 
     private void equip() {

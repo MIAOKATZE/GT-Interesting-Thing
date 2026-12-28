@@ -217,13 +217,12 @@ public final class LatteChannel {
             v.foePose = session.battle.pose();
             v.foeTicks = session.battle.remaining();
         }
-        v.targetX = g.targetX;
-        v.targetZ = g.targetZ;
+        // Keep the wire layout for older handbooks without advertising a retired destination.
+        v.targetX = v.targetZ = LatteGrowth.NO_CLUE;
         v.stay = b.stay;
         v.mounted = b.mounted;
         v.voice = b.voice;
         v.camera = b.camera;
-        v.near = session.atShelf();
         v.loading = session.ticketed();
         v.rescue = remaining(b.rescue, session.now());
         v.meal = remaining(b.meal, session.now());

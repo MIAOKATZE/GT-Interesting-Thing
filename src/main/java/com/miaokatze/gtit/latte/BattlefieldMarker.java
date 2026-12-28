@@ -74,7 +74,7 @@ public final class BattlefieldMarker extends Block {
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float u, float v,
         float w) {
         if (!isPaw(world.getBlockMetadata(x, y, z))) return false;
-        if (!world.isRemote && player instanceof EntityPlayerMP human) LatteService.visit(human, x, z);
+        if (!world.isRemote && player instanceof EntityPlayerMP human) LatteService.say(human, "offline");
         return true;
     }
 }

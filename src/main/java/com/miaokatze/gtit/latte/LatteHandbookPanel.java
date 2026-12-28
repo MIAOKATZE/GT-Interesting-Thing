@@ -41,8 +41,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 final class LatteHandbookPanel {
 
-    private static final int[] ORDER = { 0, LatteCanvas.INVENTORY, 1, 2, 3, 4 };
-    private static final Glyph[] SYMBOLS = { PAW, LEAF, SHIRT, COMPASS, COG, PACK };
+    private static final int[] ORDER = { 0, LatteCanvas.INVENTORY, 1, 2, 3, LatteMountPage.PAGE, 4 };
+    private static final Glyph[] SYMBOLS = { PAW, PACK, LEAF, SHIRT, COMPASS, PIN, COG };
     static final BooleanSupplier ALWAYS = () -> true;
     static final String KEY = "gtit.latte.book.";
     final EntityPlayer player;
@@ -52,6 +52,7 @@ final class LatteHandbookPanel {
     final PagedWidget.Controller nav = new PagedWidget.Controller();
     private final LatteJournalPage journal;
     private final LatteFormPages forms;
+    private boolean askedForArena;
 
     static ModularPanel create(EntityPlayer player, LattePack pack, PanelSyncManager sync) {
         return new LatteHandbookPanel(player, pack, sync).build();
@@ -70,9 +71,9 @@ final class LatteHandbookPanel {
             .pos(0, 0)
             .size(WIDTH, HEIGHT)
             .controller(nav)
-            .initialPage(v().trial.busy() ? 3 : 0)
             .onPageChange(index -> {
                 panel.page = index;
+                askedForArena = false;
                 LatteClient.clearBookReply();
                 meals.hide();
                 forms.showPage(index);
@@ -84,7 +85,8 @@ final class LatteHandbookPanel {
             .addPage(preferences())
             .addPage(new LatteGearPage(this).inventory())
             .addPage(journal.album())
-            .addPage(new LatteCursorPage(this).page());
+            .addPage(new LatteCursorPage(this).page())
+            .addPage(new LatteMountPage(this).page());
         panel.body.child(pages);
         for (int i = 0; i < ORDER.length; i++) tab(i, ORDER[i]);
         ButtonWidget<?> exit = tap(panel.bar, "exit", 449, 3, 22, 21, this::freeHand, panel::closeIfOpen);
@@ -115,8 +117,8 @@ final class LatteHandbookPanel {
 
     private void tab(int order, int index) {
         ButtonWidget<?> tab = new ButtonWidget<>().name("latte-tab-" + index)
-            .pos(13 + order * 71, 0)
-            .size(69, TOP)
+            .pos(13 + order * 62, 0)
+            .size(60, TOP)
             .disableHoverBackground();
         tab.background((ctx, x, y, w, h, t) -> {
             boolean selected = index == panel.page || index == 0 && panel.page == 6
@@ -141,12 +143,12 @@ final class LatteHandbookPanel {
                     if (selected) star(b, x + w / 2, y + h - 2, panel.style.accent);
                 });
             }
-            SYMBOLS[index].at(x + 6, y + 5);
+            SYMBOLS[order].at(x + 4, y + 5);
             text(
                 tr("tab." + index),
-                x + 23,
+                x + 21,
                 y + 1,
-                w - 27,
+                w - 23,
                 h - 3,
                 selected ? panel.style.accent : hot ? panel.style.positive : panel.style.muted,
                 Alignment.Center);
@@ -202,7 +204,6 @@ final class LatteHandbookPanel {
 
     void send(Action action) {
         LatteChannel.ask(action);
-        if (action == Action.DUET) panel.closeIfOpen();
     }
 
     private static String timer(int ticks, String ready) {
@@ -369,67 +370,36 @@ final class LatteHandbookPanel {
             .addTooltipLine(IKey.dynamic(() -> tr(xp ? mastered() ? "hint.done" : "newStage" : "loyalAt")));
     }
 
-    private static boolean atArena() {
-        return idle() && v().near && !v().stay && v().together;
-    }
-
-    private String battlefield() {
-        if (v().targetX == LatteGrowth.NO_CLUE) return tr("unknown");
-        return tr("coords", v().targetX, v().targetZ);
-    }
-
-    private String trailHint() {
-        if (v().trial.duelling()) return tr("hint.withdraw");
-        if (player.dimension != 0) return tr("overworld");
-        if (!v().near) return tr(v().targetX == LatteGrowth.NO_CLUE ? "findCourt" : "visitCourt");
-        return tr(atArena() ? "courtReady" : "bringLatte");
-    }
-
     private ParentWidget<?> journey() {
         ParentWidget<?> p = scene();
         hero(p, () -> v().appearance, false);
-        ParentWidget<?> c = card(p);
+        ParentWidget<?> c = surface(p, 235, 82, 224, 134, (ctx, x, y, w, h, t) -> panel.style.sheet(x, y, w, h));
         surface(c, 13, 15, 198, 46, (ctx, x, y, w, h, t) -> {
             pixels(b -> cut(b, x, y, 80, 46, panel.style.border));
             LatteCanvas.court(x + 2, y + 2);
-            panel.controls.heading(COMPASS, tr("arena"), x + 88, y + 2, 110);
-            text(battlefield(), x + 90, y + 25, 108, 18, panel.style.muted);
-        }).tooltipAutoUpdate(true)
-            .addTooltipLine(IKey.dynamic(this::battlefield));
-        panel.controls
-            .button(
-                c,
-                "clue",
-                13,
-                71,
-                198,
-                COMPASS,
-                () -> act(Action.CLUE),
-                NORMAL,
-                () -> idle() && player.dimension == 0,
-                () -> send(Action.CLUE))
-            .setEnabledIf(w -> idle())
-            .addTooltipLine(IKey.lang(KEY + "hint.clue"));
-        surface(c, 13, 70, 198, 23, (ctx, x, y, w, h, t) -> {
-            text(tr("duet"), x, y, 100, 15, panel.style.accent);
-            text(
-                v().health + " / " + LatteGrowth.TABBY_HP,
-                x + 100,
-                y,
-                w - 100,
-                15,
-                panel.style.ink,
-                Alignment.CenterRight);
-            panel.style.meter(x, y + 17, w, v().health, LatteGrowth.TABBY_HP, panel.style.positive);
-        }).setEnabledIf(w -> v().trial.duelling());
-        surface(c, 13, 106, 198, 60, (ctx, x, y, w, h, t) -> {
-            panel.style.rule(x, y, w);
-            panel.controls.heading(PAW, tr("spar"), x, y + 11, w);
-            text(trailHint(), x + 1, y + 36, w - 2, 18, panel.style.muted);
+            panel.controls.heading(COMPASS, tr("arena"), x + 88, y + 13, 110);
         });
-        action(c, 13, 174, 198, BLADE, Action.DUET, LatteHandbookPanel::atArena).setEnabledIf(w -> idle());
-        action(c, 13, 174, 198, BACK, Action.WITHDRAW, () -> v().trial.duelling())
-            .setEnabledIf(w -> v().trial.duelling());
+        panel.controls.button(
+            c,
+            "clue",
+            13,
+            74,
+            198,
+            COMPASS,
+            () -> act(Action.CLUE),
+            NORMAL,
+            this::freeHand,
+            () -> askedForArena = true);
+        surface(c, 13, 101, 198, 20, (ctx, x, y, w, h, t) -> {
+            if (askedForArena) text(
+                StatCollector.translateToLocal("gtit.latte.offline"),
+                x,
+                y,
+                w,
+                h,
+                panel.style.muted,
+                Alignment.Center);
+        });
         return p;
     }
 
@@ -451,18 +421,18 @@ final class LatteHandbookPanel {
                 Alignment.CenterRight);
         }).addTooltipLine(IKey.lang(KEY + "hint.shortcut"));
         panel.controls
-            .toggle(
+            .button(
                 c,
-                "mount",
-                12,
-                27,
-                200,
-                PAW,
-                () -> tr("hud"),
-                () -> v().mounted,
-                KEY + "hint.mount",
-                () -> send(Action.MOUNT))
-            .addTooltipLine(IKey.lang(KEY + "hint.offer"));
+                "mount-settings",
+                13,
+                28,
+                198,
+                PIN,
+                () -> tr("mount.settings"),
+                NORMAL,
+                this::freeHand,
+                () -> nav.setPage(LatteMountPage.PAGE))
+            .addTooltipLine(IKey.lang(KEY + "hint.mount"));
         panel.controls.toggle(
             c,
             "voice",

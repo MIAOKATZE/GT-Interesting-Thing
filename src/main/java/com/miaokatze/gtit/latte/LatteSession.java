@@ -367,8 +367,14 @@ final class LatteSession {
         lastManage = canManage();
         lastBusy = busy();
         lastTogether = together();
-        if (conversation.distance(lastTogether, bond.stay, now()) && body != null && cue == Cue.SYNC && !busy()) {
+        if (conversation.distance(lastTogether, bond.stay, now()) && body != null && cue == Cue.SYNC && !lastBusy) {
             face(body, owner);
+            // A proper homecoming wakes her on the same snapshot. Leave active gestures and chat alone.
+            if (body.pose() == LattePose.NAP) {
+                presence.wake();
+                resting = false;
+                body.pose(LattePose.SEATED);
+            }
         }
         lastReturn = returning();
         LatteChannel.send(this, cue);
@@ -417,14 +423,6 @@ final class LatteSession {
             case COMPANION -> sit ? 23 : 24;
             case SOLDIER -> sit ? 23 : 22;
         };
-    }
-
-    void visit(int x, int z) {
-        battle.visit(x, z);
-    }
-
-    boolean atShelf() {
-        return battle.near();
     }
 
     void interact(EntityPlayerMP player) {
@@ -835,7 +833,6 @@ final class LatteSession {
             if (nearby()) LatteRescue.faceOwner(body, owner);
             return;
         }
-        if (time % 20 == 0 && time >= poseEnd && threat == null) actions.checkLead();
         if (bond.stay) {
             weapons.cancelAim();
             if (atTable(time) && body.worldObj == owner.worldObj) face(body, owner);

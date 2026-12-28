@@ -68,16 +68,21 @@ public final class LattePortrait extends Widget<LattePortrait> implements Intera
 
     @Override
     public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
-        render(appearance.get(), 0, 0, getArea().width, getArea().height, context, model == null ? null : this);
+        render(appearance.get(), 0, 0, getArea().width, getArea().height, context, model == null ? null : this, false);
     }
 
     /** A non-interactive bust in the current widget's local coordinates, including any parent transforms. */
     public static void thumbnail(Form form, int x, int y, int w, int h, ModularGuiContext ctx) {
-        render(form, x, y, w, h, ctx, null);
+        render(form, x, y, w, h, ctx, null, false);
+    }
+
+    /** Preview the live portrait without creating a new animation clock or an inventory drop target. */
+    public static void mounted(Form form, int x, int y, int w, int h, ModularGuiContext ctx) {
+        render(form, x, y, w, h, ctx, null, true);
     }
 
     private static void render(Form form, int left, int upper, int w, int h, ModularGuiContext context,
-        LattePortrait figure) {
+        LattePortrait figure, boolean mounted) {
         if (form == null || w <= 0 || h <= 0) return;
         Minecraft mc = Minecraft.getMinecraft();
         double sx = (double) mc.displayWidth / context.getScreenArea().width;
@@ -88,8 +93,24 @@ public final class LattePortrait extends Widget<LattePortrait> implements Intera
         int bottom = (int) Math.ceil(context.transformY(left, upper + h) * sy);
         if (x < 0 || top < 0 || right > mc.displayWidth || bottom > mc.displayHeight || right <= x || bottom <= top)
             return;
-        if (figure == null) {
+        if (figure == null && !mounted) {
             LatteModels.thumbnail(form, x, mc.displayHeight - bottom, right - x, bottom - top);
+            return;
+        }
+        double u = (context.getAbsMouseX() * sx - x) / (right - x);
+        double v = (context.getAbsMouseY() * sy - top) / (bottom - top);
+        if (mounted) {
+            LatteModels.portrait(
+                form.ordinal(),
+                LatteClient.view() == null ? LattePose.IDLE : LatteClient.pose(),
+                u >= 0 && u < 1 && v >= 0 && v < 1,
+                LatteCompanion.yaw(u),
+                LatteCompanion.pitch(v),
+                context.getPartialTicks(),
+                x,
+                mc.displayHeight - bottom,
+                right - x,
+                bottom - top);
             return;
         }
         figure.dragWidth = Math.max(1, (int) Math.round((right - x) / sx));
@@ -103,8 +124,6 @@ public final class LattePortrait extends Widget<LattePortrait> implements Intera
                 context.getAbsMouseX(),
                 context.getAbsMouseY());
         }
-        double u = (context.getAbsMouseX() * sx - x) / (right - x);
-        double v = (context.getAbsMouseY() * sy - top) / (bottom - top);
         figure.drawFigure(form, u, v, context.getPartialTicks(), x, mc.displayHeight - bottom, right - x, bottom - top);
     }
 

@@ -21,6 +21,28 @@ class LatteCursorInteractionPropertyTest {
     private static final LatteCursorSettings STANDARD = new LatteCursorSettings(new Properties());
 
     @Test
+    void focusingSearchKeepsThePointerButRetiresKeysSoundsAndToys() {
+        for (int look = 0; look < 4; ++look) {
+            LatteCursorSession session = new LatteCursorSession();
+            session.step(640, 360, 200, 180, MS, STANDARD, look, false);
+            session.key(Keyboard.KEY_N, true, 2 * MS);
+            assertTrue(session.gesture.holding());
+            session.editing(true);
+            double start = session.centerX;
+            for (int i = 1; i < 400; i++) {
+                session.step(640, 360, 520, 140, i * 100 * MS, STANDARD, look, false);
+                assertTrue(session.side > 0);
+                assertFalse(session.gesture.holding() || session.chest.visible || session.laser);
+                assertEquals(0, session.motion);
+                assertEquals(0, session.cue);
+            }
+            assertTrue(session.centerX > start);
+            session.editing(false);
+            assertTrue(session.key(Keyboard.KEY_N, true, 40001 * MS));
+        }
+    }
+
+    @Test
     void nativeSlotOperationsRetirePropsAndPendingMouseHitsEvenWithinTheSameTick() {
         LatteCursorSession s = new LatteCursorSession();
         LatteCursorSettings play = STANDARD.with("toy", 3);

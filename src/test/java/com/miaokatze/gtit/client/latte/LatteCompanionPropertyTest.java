@@ -89,6 +89,74 @@ class LatteCompanionPropertyTest {
         assertNull(initial.avoid(0, 0, 640, 360));
     }
 
+    @Property(tries = 240)
+    void aCrowdedWindowKeepsThePawButDoesNotTurnTheFigureIntoASecondControl(
+        @ForAll @IntRange(min = 320, max = 1920) int w, @ForAll @IntRange(min = 180, max = 1080) int h,
+        @ForAll @IntRange(min = 3, max = 5) int quarter) {
+        int scale = 25 * quarter;
+        var compact = LatteCompanion.corner(w, h, h - 28, scale);
+        assertNotNull(compact);
+        assertTrue(compact.floating());
+        assertTrue(compact.x() >= 0 && compact.y() >= 38);
+        assertTrue(compact.x() + compact.width() <= w);
+        assertEquals(h - 28, compact.y() + compact.height());
+        var full = LatteCompanion.fit(h, 5, w / 2 - 95, h - 28, scale);
+        assertNotNull(full);
+        assertFalse(full.floating());
+        for (var frame : new LatteCompanion.Frame[] { compact, full }) {
+            assertFalse(frame.hideButton(frame.x(), frame.y()));
+            assertFalse(frame.hideButton(frame.centerX(), frame.centerY()));
+            assertTrue(frame.hideSize() >= 11 && frame.hideSize() <= 26);
+            assertTrue(frame.hideSize() * 4 <= frame.width());
+            assertEquals(frame.y() + frame.height(), frame.hideY() + frame.hideSize());
+            assertTrue(frame.hideY() > frame.centerY() && frame.hideX() >= 0);
+            assertTrue(frame.hideX() + frame.hideSize() < frame.centerX());
+            for (int dx = 0; dx < frame.hideSize(); dx++) {
+                for (int dy = 0; dy < frame.hideSize(); dy++) {
+                    int x = frame.hideX() + dx, y = frame.hideY() + dy;
+                    assertTrue(frame.hideButton(x, y));
+                    assertFalse(frame.hit(x, y));
+                }
+            }
+        }
+    }
+
+    @Test
+    void thePawAndBothEarsLeaveTogetherEvenAboveTallChatPanels() {
+        for (int bottom : new int[] { 126, 260, 332, 360 }) {
+            var f = LatteCompanion.corner(640, 360, bottom, 100);
+            var exit = new LatteCompanion.Departure(f, 640, 360, 1, 0, LattePose.IDLE, 0);
+            assertEquals(0, exit.offset(0));
+            assertTrue(exit.offset(.13) > 0);
+            assertTrue(exit.offset(.43) < 0);
+            double last = exit.offset(.43);
+            for (int i = 44; i <= 100; ++i) {
+                double delta = exit.offset(i * .01);
+                assertTrue(delta >= last);
+                assertEquals(bottom + delta, f.hideY() + delta + f.hideSize(), .0001);
+                last = delta;
+            }
+            assertEquals(360, f.y() + last, .0001);
+        }
+    }
+
+    @Test
+    void thePawNeverInvadesTheFaceAndScalingKeepsTheFeetAnchored() {
+        int last = 0;
+        for (int scale : new int[] { 75, 100, 125 }) {
+            var f = LatteCompanion.fit(360, 5, 225, 332, scale);
+            assertTrue(f.width() > last);
+            assertEquals(332, f.y() + f.height());
+            assertEquals(225, f.x() + f.width());
+            assertTrue(f.hit(f.centerX(), f.centerY()));
+            last = f.width();
+        }
+        assertEquals(-7F, LatteCompanion.yaw(.5));
+        assertEquals(0F, LatteCompanion.pitch(.36));
+        assertEquals(13F, LatteCompanion.pitch(100));
+        assertEquals(-27F, LatteCompanion.yaw(-100));
+    }
+
     @Property(tries = 400)
     void sidebarAvoidanceOnlyMovesLeftOrShrinksWithoutCoveringTheControl(@ForAll @IntRange(min = -60, max = 280) int x,
         @ForAll @IntRange(min = -25, max = 360) int y, @ForAll @IntRange(min = 0, max = 220) int w,

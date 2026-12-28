@@ -168,6 +168,7 @@ public final class LatteClient {
     }
 
     static void apply(View state) {
+        if (!state.mounted) LatteCompanion.restore();
         view = state;
         received = clock;
         if (state.cue == Cue.MEMORY) freshEntry = state.memories;
@@ -189,10 +190,10 @@ public final class LatteClient {
 
     private static boolean visibleReply() {
         if (BUBBLE.bookReply()) return LatteHandbook.showingCompanion();
-        if (MC.currentScreen != null) return LatteCompanion.bounds(MC.currentScreen) != null;
         if (BUBBLE.worldReply()) return freeView() && view.together
             && view.dimension == MC.thePlayer.dimension
             && MC.theWorld.getEntityByID(view.actor) instanceof LatteActor;
+        if (MC.currentScreen != null) return LatteCompanion.bounds(MC.currentScreen) != null;
         return showPortrait() && hudRoom();
     }
 
@@ -299,7 +300,8 @@ public final class LatteClient {
                     e.partialTicks,
                     clamp(glance, 21),
                     clamp(MC.thePlayer.rotationPitch * .17F, 12),
-                    null);
+                    null,
+                    false);
             }
             return;
         }
@@ -328,7 +330,7 @@ public final class LatteClient {
     }
 
     static boolean drawPortrait(LatteCompanion.Frame frame, int width, int height, float partial, float yaw,
-        float pitch, String hint) {
+        float pitch, String hint, boolean curious) {
         // Use both framebuffer dimensions. Odd player resolutions round up independently at GUI scale 3.
         double sx = (double) MC.displayWidth / width, sy = (double) MC.displayHeight / height;
         int left = (int) Math.round(frame.x() * sx);
@@ -336,7 +338,7 @@ public final class LatteClient {
         if (!LatteModels.portrait(
             view.appearance.ordinal(),
             pose(),
-            LatteCompanion.interested(hint),
+            curious,
             yaw,
             pitch,
             partial,
@@ -344,7 +346,9 @@ public final class LatteClient {
             bottom,
             (int) Math.round(frame.width() * sx),
             (int) Math.round(frame.height() * sy))) return false;
-        int min = MC.currentScreen == null ? LatteChatClearance.leftLimit(height, frame.y() - 38, height) : 0;
+        int min = MC.currentScreen == null
+            ? LatteChatClearance.leftLimit(height, frame.y() - 38, frame.y() + frame.height())
+            : frame.x();
         BUBBLE.draw(min, frame.x() + frame.width() + 3, frame.centerX(), frame.y(), hint);
         return true;
     }

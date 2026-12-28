@@ -80,10 +80,10 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
-    void onlyMuiStartsVisibleAndTheTwoOptionalViewsAreIndependent() {
+    void allMenusStartVisibleAndWorldViewRemainsOptIn() {
         LatteCursorSettings s = defaults();
         assertTrue(s.visible(true, true, false));
-        assertFalse(s.visible(false, true, true));
+        assertTrue(s.visible(false, true, true));
         assertFalse(s.visible(false, false, true));
         assertTrue(s.enabled && s.keyboard && s.legends && s.mouse && s.glow && s.rescueSounds && s.cursorSounds);
         assertFalse(s.reducedMotion || s.mountedOnly);
@@ -99,6 +99,54 @@ class LatteCursorSettingsPropertyTest {
                 assertEquals(allowed && views.gui, views.visible(false, true, mounted));
                 assertEquals(allowed && views.hud, views.visible(false, false, mounted));
             }
+        }
+    }
+
+    @Test
+    void oldCursorChoicesAndNewPortraitChoicesRemainIndependent() throws IOException {
+        Properties old = new Properties();
+        old.setProperty("gui", "false");
+        old.setProperty("hud", "true");
+        old.setProperty("size", "50");
+        old.setProperty("reducedMotion", "true");
+        LatteCursorSettings loaded = new LatteCursorSettings(old);
+        assertTrue(loaded.portraitHud && loaded.portraitGui && loaded.portraitMotion);
+        assertEquals(100, loaded.portraitSize);
+        assertEquals(30, loaded.portraitHideSeconds);
+        for (int mask = 0; mask < 8; mask++) {
+            for (int size : new int[] { 75, 100, 125 }) {
+                for (int seconds : new int[] { 15, 30, 60 }) {
+                    LatteCursorSettings saved = roundTrip(
+                        loaded.with("portraitHud", (mask & 1) != 0)
+                            .with("portraitGui", (mask & 2) != 0)
+                            .with("portraitMotion", (mask & 4) != 0)
+                            .with("portraitSize", size)
+                            .with("portraitHideSeconds", seconds)
+                            .resetKeys());
+                    assertEquals((mask & 1) != 0, saved.portraitHud);
+                    assertEquals((mask & 2) != 0, saved.portraitGui);
+                    assertEquals((mask & 4) != 0, saved.portraitMotion);
+                    assertEquals(size, saved.portraitSize);
+                    assertEquals(seconds, saved.portraitHideSeconds);
+                    assertTrue(saved.hud && saved.reducedMotion);
+                    assertFalse(saved.visible(false, true, true));
+                    assertEquals(50, saved.size);
+                }
+            }
+        }
+    }
+
+    @Test
+    void invalidPortraitChoicesCannotHideHerIndefinitelyOrEscapeTheSizeRange() throws IOException {
+        for (String value : new String[] { "-1", "0", "45", "99", "150", "2147483648", "broken" }) {
+            LatteCursorSettings restored = roundTrip(
+                defaults().with("portraitSize", value)
+                    .with("portraitHideSeconds", value)
+                    .with("portraitGui", false));
+            assertEquals(100, restored.portraitSize);
+            assertEquals(30, restored.portraitHideSeconds);
+            assertFalse(restored.portraitGui);
+            assertTrue(restored.gui);
         }
     }
 

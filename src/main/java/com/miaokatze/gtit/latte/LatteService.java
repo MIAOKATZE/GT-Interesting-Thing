@@ -36,7 +36,6 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
-import cpw.mods.fml.common.registry.GameRegistry;
 
 /** Server-thread entry points. Only online owners have live actors and Forge tickets. */
 public final class LatteService {
@@ -55,9 +54,6 @@ public final class LatteService {
             LatteActor.TRACKING_RANGE,
             2,
             true);
-        BattlefieldMap ruins = new BattlefieldMap();
-        GameRegistry.registerWorldGenerator(ruins, 845);
-        MinecraftForge.EVENT_BUS.register(ruins);
         // Tickets are leases, not save state. A reconnected owner gets a new lease at her actual position.
         ForgeChunkManager.setForcedChunkLoadingCallback(
             GTInterestingThing.instance,
@@ -171,13 +167,6 @@ public final class LatteService {
 
     static LatteSession session(EntityPlayer owner) {
         return owner instanceof EntityPlayerMP player ? active(player) : null;
-    }
-
-    static void visit(EntityPlayerMP p, int x, int z) {
-        LatteSession s = active(p);
-        if (s == null) say(p, "no_cat");
-        else if (!s.growth.ready()) say(p, "busy");
-        else s.visit(x, z);
     }
 
     static void request(EntityPlayerMP p, Action verb) {

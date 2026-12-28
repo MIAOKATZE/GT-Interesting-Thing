@@ -162,6 +162,7 @@ final class LatteRig {
     static final class Bone {
 
         static final int LETTER = 5, WIDE = 6;
+        static final int LEFT_EAR = 7, RIGHT_EAR = 8, BANGS = 9, LOCK = 10, BOB = 11;
         final int parent;
         final boolean palette;
         final boolean film;

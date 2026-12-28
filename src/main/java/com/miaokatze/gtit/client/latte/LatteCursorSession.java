@@ -24,6 +24,7 @@ final class LatteCursorSession {
     double side, phase, centerX, centerY, pointerX, pointerY;
     float heading, yaw, pitch;
     boolean laser, follow, hud;
+    private boolean editing;
     private boolean pinned;
     private double pressX, pressY;
     double tipX, tipY, flash;
@@ -45,6 +46,18 @@ final class LatteCursorSession {
 
     void activity(boolean keyboard, long time) {
         chest.activity(keyboard, time);
+    }
+
+    void editing(boolean focused) {
+        if (editing == focused) return;
+        editing = focused;
+        if (focused) {
+            gesture.reset();
+            scroll.reset();
+            toy.clear();
+            chest.reset();
+            pinned = laser = false;
+        }
     }
 
     void carry(long time) {
@@ -127,9 +140,9 @@ final class LatteCursorSession {
             path.arrange(settings.position, settings.distance);
         }
         side = size(w, h, settings.size);
-        boolean quiet = settings.reducedMotion;
+        boolean quiet = editing || settings.reducedMotion;
         if (!settings.scroll || quiet || !settings.mouse || settings.toy != 0) scroll.reset();
-        if (!settings.chest || hud || !settings.mouse) chest.reset();
+        if (!settings.chest || hud || editing || !settings.mouse) chest.reset();
         else {
             if (gesture.holding() || pulled) chest.activity(false, time);
             chest.step(w, h, x, y, path.x, path.y + side * 38 / 128, side, now, quiet, space);

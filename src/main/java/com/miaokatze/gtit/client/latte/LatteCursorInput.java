@@ -94,7 +94,8 @@ public final class LatteCursorInput {
             || gui instanceof GuiEditSign
             || gui instanceof GuiCommandBlock
             || gui instanceof GuiControls controls && controls.buttonId != null) return true;
-        if (nei && LatteNei.editing()) return true;
+        ModularScreen mui = ModularScreen.getCurrent();
+        if (nei && gui instanceof GuiContainer && LatteNei.active(mui) && LatteNei.editing()) return true;
         // An editor can also live in a MUI2 overlay above an ordinary inventory. Only inspect focus:
         // OverlayStack.interact would update event state and interfere with the original dispatch.
         overlayFocused = false;
@@ -103,7 +104,6 @@ public final class LatteCursorInput {
                 .isFocused(),
             true);
         if (overlayFocused) return true;
-        ModularScreen mui = ModularScreen.getCurrent();
         // MUI2 always has a LocatedWidget wrapper. It enables repeat events for the whole screen, too.
         if (mui != null) return mui.getContext()
             .isFocused();
@@ -115,9 +115,11 @@ public final class LatteCursorInput {
     // Recipe-viewer-free MUI2 panels skip the NEI draw hook. Their queued tooltip still paints in screen space.
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void beforeTooltip(RichTooltipEvent.Pre event) {
-        if (LatteCursor.drawn() || ModularScreen.getCurrent() == null) return;
+        if (ModularScreen.getCurrent() == null) return;
         GuiScreen gui = Minecraft.getMinecraft().currentScreen;
-        if (gui != null) LatteCursor.screen(gui, event.getX(), event.getY());
+        if (gui == null) return;
+        LatteCompanion.draw(gui, event.getX(), event.getY());
+        if (!LatteCursor.drawn()) LatteCursor.screen(gui, event.getX(), event.getY());
     }
 
     // Enter may commit a single-line editor and remove its focus before the normal observer runs.

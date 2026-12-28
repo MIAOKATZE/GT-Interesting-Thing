@@ -6,6 +6,7 @@ package com.miaokatze.gtit.client.latte;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.inventory.Slot;
 
+import com.cleanroommc.modularui.screen.ModularScreen;
 import com.miaokatze.gtit.client.latte.LatteCompanion.Frame;
 
 import codechicken.nei.BookmarkPanel;
@@ -25,6 +26,12 @@ final class LatteNei implements IContainerDrawHandler {
         GuiContainerManager.addDrawHandler(new LatteNei());
     }
 
+    static boolean active(ModularScreen screen) {
+        return screen == null || screen.getContext()
+            .getRecipeViewerSettings()
+            .isRecipeViewerEnabled(screen);
+    }
+
     static boolean hasFooter() {
         return LayoutManager.instance() != null && !NEIClientConfig.isHidden();
     }
@@ -39,18 +46,25 @@ final class LatteNei implements IContainerDrawHandler {
             || bookmarks != null && bookmarks.inEditingState();
     }
 
+    static Frame belowBookmarks(Frame frame) {
+        if (!hasFooter() || NEIClientConfig.isBookmarkPanelHidden()) return frame;
+        BookmarkPanel bookmarks = LayoutManager.bookmarkPanel;
+        ItemsGrid<?, ?> grid = bookmarks == null ? null : bookmarks.getGrid();
+        if (grid == null || grid.getColumns() < 1
+            || grid.getMask()
+                .isEmpty())
+            return frame;
+        // Leave the whole last populated row free, including group controls and the scroll rail.
+        int last = grid.getLastRowIndex();
+        if (grid.getRowIndex(frame.y() - 38) > last) return frame;
+        int bottom = frame.y() + frame.height();
+        int rows = Math.max(0, grid.getRowIndex(bottom) - last - 1);
+        return frame.avoid(0, 0, frame.x() + frame.width(), bottom - rows * ItemsGrid.SLOT_SIZE);
+    }
+
     static boolean clear(GuiContainer gui, Frame f) {
         if (reserved(gui, f.x(), f.y() - 38, f.width(), f.height() + 38)) return false;
-        if (LayoutManager.instance() == null || NEIClientConfig.isHidden()) return true;
-        BookmarkPanel bookmarks = LayoutManager.bookmarkPanel;
-        if (editing()) return false;
-        if (bookmarks != null && !NEIClientConfig.isBookmarkPanelHidden()) {
-            ItemsGrid<?, ?> grid = bookmarks.getGrid();
-            if (grid != null && grid.getColumns() > 0
-                && !grid.getMask()
-                    .isEmpty()
-                && grid.getRowIndex(f.y() - 38) <= grid.getLastRowIndex()) return false;
-        }
+        if (!hasFooter()) return true;
         return free(f.centerX(), f.centerY()) && free(f.centerX(), f.y() + f.height() - 1)
             && free(f.centerX(), f.y() - 22);
     }

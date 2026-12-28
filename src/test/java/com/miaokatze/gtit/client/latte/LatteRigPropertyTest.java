@@ -25,6 +25,35 @@ class LatteRigPropertyTest {
     }
 
     @Test
+    void leavingStartsOnTheLastVisibleFrameAndCannotRewindTheLiveActor() throws IOException {
+        File root = new File("plan/latte/runtime/assets/gtit/latte");
+        assumeTrue(root.isDirectory(), "Optional private runtime pack");
+        for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            for (LattePose pose : new LattePose[] { LattePose.IDLE, LattePose.SEATED, LattePose.NAP, LattePose.EAT }) {
+                LatteMotion live = new LatteMotion(rig), exit = new LatteMotion(rig);
+                live.mounted(style);
+                for (int i = 0; i < 10; i++)
+                    live.update(rig, pose, 0, TimelineTimebase.fromLegacyTicks20(i), i * 2, 6, 0, i > 4);
+                float[] before = live.transforms.clone();
+                exit.depart(rig, live, pose.seated(), 0);
+                assertArrayEquals(live.visible, exit.visible);
+                for (int i = 0; i < live.visible.length; i++) {
+                    if (!live.visible[i]) continue;
+                    for (int p = i * 12; p < (i + 1) * 12; p++) assertEquals(before[p], exit.transforms[p], .0001F);
+                }
+                for (int i = 1; i <= 30; i++) {
+                    exit.depart(rig, live, pose.seated(), i / 30F);
+                    for (float value : exit.transforms) assertTrue(Float.isFinite(value));
+                }
+                assertFalse(java.util.Arrays.equals(before, exit.transforms));
+                assertArrayEquals(before, live.transforms);
+                assertEquals(9F, live.elapsedTicks());
+            }
+        }
+    }
+
+    @Test
     void cartonOnlyDrawsDuringOpeningEvenIfTheGreetingIsInterrupted() throws IOException {
         File file = new File("plan/latte/runtime/assets/gtit/latte/kitten.ltv");
         assumeTrue(file.isFile(), "Optional private runtime pack");
@@ -121,6 +150,7 @@ class LatteRigPropertyTest {
             } else {
                 boolean toy = i >= LatteRig.TOY_BASE && i < LatteRig.CHEST;
                 boolean chest = i == LatteRig.CHEST;
+                if (!toy && !chest) assertDoesNotThrow(() -> new LattePawKey(rig), name);
                 if (chest) {
                     assertTrue(idle.loop, name);
                     assertEquals(3, rig.bones.length, name);

@@ -356,7 +356,7 @@ public final class LatteCursor {
     static void screen(GuiScreen screen, int mx, int my) {
         // Draw below the tooltip and carried stack if the host provides a foreground hook.
         // GuiScreen.Post is the fallback. Never sample a gesture or draw a second time this frame.
-        if (drawn || MC.currentScreen != screen) return;
+        if (drawn || screen == null || MC.currentScreen != screen) return;
         // Retain subpixel travel when several physical pixels map to one GUI pixel.
         double x = (Mouse.getX() + .5) * screen.width / MC.displayWidth;
         double y = (MC.displayHeight - Mouse.getY() - .5) * screen.height / MC.displayHeight;
@@ -368,10 +368,13 @@ public final class LatteCursor {
     }
 
     private static void draw(int width, int height, double mx, double my, boolean screen) {
-        if (width <= 0 || height <= 0 || !available()) {
+        if (width <= 0 || height <= 0 || LatteTotem.active() || !LatteCursorInput.visible(MC)) {
             hide();
             return;
         }
+        // Keep the pointer companion in search fields, even on screens which enable key repeat throughout.
+        // The input observer still rejects typed characters. No keycaps, props or calls while editing.
+        boolean editing = screen && LatteCursorInput.typing(MC);
         LatteCursorSettings s = LatteCursorSettings.current();
         long now = System.nanoTime();
         if (previous != MC.currentScreen || last == 0 || now - last > 600_000_000L) {
@@ -390,14 +393,16 @@ public final class LatteCursor {
             dragging = pulled = false;
         }
         boolean carried = screen && LatteCursorInput.carried(MC);
-        if (dragging && (!s.mouse || s.reducedMotion || !Mouse.isButtonDown(0) || carried)) dragging = pulled = false;
+        if (dragging && (!s.mouse || s.reducedMotion || !Mouse.isButtonDown(0) || carried || editing))
+            dragging = pulled = false;
         if (dragging && !pulled && Math.hypot(Mouse.getX() - grabX, Mouse.getY() - grabY) > 5) pulled = true;
         if (LIVE.chest.held && !Mouse.isButtonDown(0)) LIVE.chest.up(now);
         if (carried) LIVE.carry(now);
+        LIVE.editing(editing);
         LIVE.hud = !screen;
         LIVE.space = LatteCursorInput.ROOM;
         LIVE.step(width, height, mx, my, now, s, look(), dragging && pulled);
         drawn = LIVE.draw();
-        if (drawn) LatteSound.respond(LIVE);
+        if (drawn && !editing) LatteSound.respond(LIVE);
     }
 }

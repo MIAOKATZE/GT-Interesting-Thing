@@ -27,6 +27,9 @@ public final class LatteCursorSettings {
     public final boolean glow, rescueSounds, cursorSounds, legends;
     public final boolean leap, dizzy, laser, nuzzle, scroll, chest, ribbon, motionSounds;
     public final int shape, size, intensity, toy, volume, position, distance;
+    // The portrait and Cursor Cat share the local file, never each other's visibility or scale.
+    public final boolean portraitHud, portraitGui, portraitMotion;
+    public final int portraitSize, portraitHideSeconds;
 
     private final Properties options = new Properties();
     private final BitSet allow = new BitSet(Keyboard.KEYBOARD_SIZE);
@@ -35,7 +38,7 @@ public final class LatteCursorSettings {
     LatteCursorSettings(Properties source) {
         enabled = flag(source, "enabled", true);
         mui = flag(source, "mui", true);
-        gui = flag(source, "gui", false);
+        gui = flag(source, "gui", true);
         hud = flag(source, "hud", false);
         mountedOnly = flag(source, "mountedOnly", false);
         keyboard = flag(source, "keyboard", true);
@@ -60,6 +63,16 @@ public final class LatteCursorSettings {
         chest = flag(source, "chest", true);
         motionSounds = flag(source, "motionSounds", true);
         volume = number(source, "volume", 0, 100, 5, 55);
+        portraitHud = flag(source, "portraitHud", true);
+        portraitGui = flag(source, "portraitGui", true);
+        portraitMotion = flag(source, "portraitMotion", true);
+        portraitSize = number(source, "portraitSize", 75, 125, 25, 100);
+        portraitHideSeconds = switch (source.getProperty("portraitHideSeconds", "")) {
+            case "15" -> 15;
+            case "60" -> 60;
+            default -> 30;
+        };
+        options.setProperty("portraitHideSeconds", Integer.toString(portraitHideSeconds));
 
         for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
             if (!supported(code)) continue;
@@ -174,7 +187,7 @@ public final class LatteCursorSettings {
 
     byte[] encode() throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        options.store(bytes, "GTIT - local cursor cat preferences");
+        options.store(bytes, "GTIT - local portrait and cursor cat preferences");
         return bytes.toByteArray();
     }
 

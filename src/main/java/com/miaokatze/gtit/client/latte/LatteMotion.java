@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.latte;
 
+import static com.miaokatze.gtit.client.latte.LatteScroll.smooth;
+
 import com.miaokatze.gtit.latte.LattePose;
 import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
 
@@ -20,7 +22,9 @@ final class LatteMotion {
     private LattePose active;
     private long since;
     private long last;
+    private long fade;
     private final Gaze gaze = new Gaze();
+    private Mounted mounted;
 
     // Portrait motion uses game time. Opening a page, pausing and scrubbing a clip must not
     // accumulate any wall-clock drift. Gaze leads the turn, with a slower tilt only on a direct offer.
@@ -70,6 +74,84 @@ final class LatteMotion {
         }
     }
 
+    /** One glance per approach. The quiet ear answers a little later, even when she's asleep. */
+    static final class Mounted {
+
+        private final LatteSpring turn = new LatteSpring(), nod = new LatteSpring();
+        private final double gain;
+        private long noticed = -1;
+        private boolean near, left, responding;
+        private boolean enabled = true;
+        private double yaw, pitch;
+        double lift, earL, earR;
+
+        Mounted(int style) {
+            gain = style == 0 ? 1.16 : style == 2 ? .72 : 1;
+        }
+
+        void follow(Gaze gaze, LattePose previous, LattePose next, long now, long delta, boolean interested) {
+            if (delta == 0) return;
+            boolean resting = enabled && (next == LattePose.IDLE || next == LattePose.SEATED);
+            boolean asleep = enabled && sleeping(next);
+            if (delta < 0 || delta > TimelineTimebase.fromMilliseconds(400)) {
+                // Reopening a window must not replay a missed greeting or fling the hair across her face.
+                if (delta < 0) noticed = -1;
+                responding = false;
+                lift = earL = earR = 0;
+                turn.clear();
+                nod.clear();
+            } else {
+                boolean wake = resting && sleeping(previous);
+                if (wake || interested && !near
+                    && (resting || asleep)
+                    && (noticed < 0 || now - noticed >= TimelineTimebase.fromMilliseconds(3200))) {
+                    noticed = now;
+                    left = gaze.eyeX >= -7;
+                    responding = true;
+                }
+                double t = responding ? (now - noticed) / (double) TimelineTimebase.UNITS_PER_SECOND : 2;
+                if (t < 1.15 && (resting || asleep)) {
+                    double amount = gain * (asleep ? .44 : 1);
+                    earL = amount * flick(t - (left ? 0 : .095));
+                    earR = amount * flick(t - (left ? .095 : 0));
+                    lift = asleep ? 0 : gain * 4.8 * smooth((t - .07) / .27) * (1 - smooth((t - .49) / .66));
+                } else if (responding) {
+                    // Yield to an authored gesture, particularly the hand-to-mouth contact.
+                    if (t >= 1.15 || Math.abs(earL) + Math.abs(earR) + lift < .001) responding = false;
+                    double keep = responding ? 1 - Gaze.fraction(delta, 42) : 0;
+                    earL *= keep;
+                    earR *= keep;
+                    lift *= keep;
+                }
+                double dt = delta / (double) TimelineTimebase.UNITS_PER_SECOND;
+                turn.step(enabled ? drive(gaze.headX - yaw, dt) : 0, dt, 26);
+                nod.step(enabled ? drive(gaze.headY - lift - pitch, dt) : 0, dt, 32);
+            }
+            near = interested;
+            yaw = gaze.headX;
+            pitch = gaze.headY - lift;
+        }
+
+        private double drive(double angle, double dt) {
+            return gain * Math.max(-1, Math.min(1, angle / (dt * 150)));
+        }
+
+        private static double flick(double t) {
+            return smooth(t / .115) * (1 - smooth((t - .15) / .19))
+                - .26 * smooth((t - .22) / .13) * (1 - smooth((t - .35) / .18));
+        }
+    }
+
+    void mounted(int style) {
+        if (mounted == null) {
+            if (style >= 0) mounted = new Mounted(style);
+        } else {
+            mounted.enabled = style >= 0;
+            if (!mounted.enabled && !mounted.responding && !mounted.turn.moving() && !mounted.nod.moving())
+                mounted = null;
+        }
+    }
+
     LatteMotion(LatteRig rig) {
         int count = rig.bones.length;
         pose = new float[count * 9];
@@ -82,36 +164,76 @@ final class LatteMotion {
         return (float) (last - since) / TimelineTimebase.UNITS_PER_LEGACY_TICK_20HZ;
     }
 
+    private static boolean sleeping(LattePose pose) {
+        return pose == LattePose.NAP || pose == LattePose.DOZE;
+    }
+
+    private static long blend(LattePose previous, LattePose next) {
+        if (sleeping(next)) return TimelineTimebase.fromMilliseconds(680);
+        if (next == LattePose.IDLE || next == LattePose.SEATED) {
+            if (sleeping(previous)) return TimelineTimebase.fromMilliseconds(390);
+            if (previous == LattePose.PET || previous == LattePose.PET_SEATED)
+                return TimelineTimebase.fromMilliseconds(260);
+        }
+        return TimelineTimebase.fromMilliseconds(135);
+    }
+
     void update(LatteRig rig, LattePose next, int gear, long at, float yaw, float pitch, int leadTicks,
         boolean interested) {
         boolean first = active == null || at < last;
+        LattePose previous = active;
         if (first || next != active) {
             System.arraycopy(pose, 0, from, 0, pose.length);
             // A handbook opened mid-bite joins the same gesture and must not play it again.
             since = at - TimelineTimebase.fromLegacyTicks20(leadTicks);
-            if (first) from[0] = Float.NaN;
+            fade = first || at - last > TimelineTimebase.UNITS_PER_SECOND ? 0 : blend(active, next);
             active = next;
         }
         long elapsed = Math.max(0, at - since);
         LatteRig.Motion motion = rig.clips.get(next);
         motion.sample(elapsed, pose);
-        long fade = TimelineTimebase.fromMilliseconds(135);
-        if (next != LattePose.RESCUE && next != LattePose.EMERGE && elapsed < fade && !Float.isNaN(from[0])) {
+        if (next != LattePose.RESCUE && next != LattePose.EMERGE && elapsed < fade) {
             float mix = (float) elapsed / fade;
-            mix = mix * mix * (3 - 2 * mix);
-            for (int i = 0; i < pose.length; i++) pose[i] = from[i] + (pose[i] - from[i]) * mix;
+            blendFrom(from, mix * mix * (3 - 2 * mix));
         }
         if (next == LattePose.EMERGE) {
             // Hold her eyes above the front edge before turning them towards a diagonal caller.
             float age = elapsed / (float) TimelineTimebase.UNITS_PER_LEGACY_TICK_20HZ;
-            float weight = (float) (LatteScroll.smooth((age - 11) / 7)
-                * (1 - LatteScroll.smooth((age - LattePose.EMERGE_RELEASE) / 9)));
+            float weight = (float) (smooth((age - 11) / 7) * (1 - smooth((age - LattePose.EMERGE_RELEASE) / 9)));
             yaw *= weight;
             pitch *= weight;
         }
-        gaze.track(next, first ? -1 : at - last, yaw, pitch, interested);
+        long delta = first ? -1 : at - last;
+        gaze.track(next, delta, yaw, pitch, interested);
+        if (mounted != null) mounted.follow(gaze, previous, next, at, delta, interested);
         last = at;
         compose(rig, next == LattePose.EMERGE ? PARCEL : gear & ~PARCEL);
+    }
+
+    private void blendFrom(float[] source, float mix) {
+        for (int i = 0; i < pose.length; i++) {
+            float delta = pose[i] - source[i];
+            if (i % 9 < 3 && Math.abs(delta) > 180) delta = (float) LatteStride.delta(source[i], pose[i]);
+            pose[i] = source[i] + delta * mix;
+        }
+    }
+
+    /** A silent nuzzle in a scratch pose. The live portrait keeps its exact clock, gaze and server action. */
+    void depart(LatteRig rig, LatteMotion live, boolean seated, float phase) {
+        double t = Math.max(0, Math.min(1, phase));
+        // Lean into the first rub before the hop, then tuck the chin on the way down.
+        double seconds = .54 * Math.min(1, t / .42) + .52 * smooth((t - .42) / .58);
+        rig.clips.get(seated ? LattePose.PET_SEATED : LattePose.PET)
+            .sample(Math.round(seconds * TimelineTimebase.UNITS_PER_SECOND), pose);
+        float mix = live.active == null ? 1 : (float) smooth(t / .24);
+        if (mix < 1) blendFrom(live.pose, mix);
+        float keep = 1 - mix;
+        gaze.eyeX = live.gaze.eyeX * keep;
+        gaze.eyeY = live.gaze.eyeY * keep;
+        gaze.headX = live.gaze.headX * keep;
+        gaze.headY = live.gaze.headY * keep + (float) (13 * smooth((t - .46) / .38));
+        gaze.tilt = live.gaze.tilt * keep;
+        compose(rig, 0, live.mounted, keep);
     }
 
     void cursor(LatteRig rig, LatteRig.Motion state, double progress, float yaw, float pitch) {
@@ -146,6 +268,10 @@ final class LatteMotion {
     }
 
     private void compose(LatteRig rig, int gear) {
+        compose(rig, gear, mounted, 1);
+    }
+
+    private void compose(LatteRig rig, int gear, Mounted details, float weight) {
         for (int i = 0; i < rig.bones.length; i++) {
             LatteRig.Bone bone = rig.bones[i];
             int q = i * 9;
@@ -154,16 +280,33 @@ final class LatteMotion {
                 && Math.abs(pose[q + 7]) > 0.00001F
                 && Math.abs(pose[q + 8]) > 0.00001F;
             if (!visible[i]) continue;
-            compose(bone, q, i * 12);
+            compose(bone, q, i * 12, details, weight);
         }
     }
 
-    private void compose(LatteRig.Bone bone, int q, int offset) {
+    private void compose(LatteRig.Bone bone, int q, int offset, Mounted details, float weight) {
         float[] rest = bone.rest;
         boolean head = bone.modifier == 1;
-        double rx = Math.toRadians(rest[3] + pose[q] + (head ? gaze.headY : 0));
+        double pitch = rest[3] + pose[q] + (head ? gaze.headY : 0);
+        double roll = rest[5] + pose[q + 2] + (head ? gaze.tilt : 0);
+        // Secondary movement never enters the clip buffer or the next crossfade. Older rigs omit these tags.
+        if (details != null && weight > 0) {
+            if (head) pitch -= details.lift * weight;
+            else if (bone.modifier == LatteRig.Bone.LEFT_EAR || bone.modifier == LatteRig.Bone.RIGHT_EAR) {
+                boolean left = bone.modifier == LatteRig.Bone.LEFT_EAR;
+                double ear = (left ? details.earL : details.earR) * weight;
+                pitch -= 8 * ear;
+                roll += (left ? 11 : -11) * ear;
+            } else if (bone.modifier >= LatteRig.Bone.BANGS && bone.modifier <= LatteRig.Bone.BOB) {
+                double length = bone.modifier == LatteRig.Bone.BANGS ? .54
+                    : bone.modifier == LatteRig.Bone.LOCK ? 1 : .76;
+                pitch -= length * 4 * details.nod.position * weight;
+                roll -= length * 5 * details.turn.position * weight;
+            }
+        }
+        double rx = Math.toRadians(pitch);
         double ry = Math.toRadians(rest[4] + pose[q + 1] + (head ? gaze.headX : 0));
-        double rz = Math.toRadians(rest[5] + pose[q + 2] + (head ? gaze.tilt : 0));
+        double rz = Math.toRadians(roll);
         float x = (float) Math.cos(rx), y = (float) Math.cos(ry), z = (float) Math.cos(rz);
         float a = (float) Math.sin(rx), b = (float) Math.sin(ry), c = (float) Math.sin(rz);
         local[0] = z * y;
