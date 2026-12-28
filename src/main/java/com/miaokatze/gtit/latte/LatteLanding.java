@@ -82,7 +82,9 @@ final class LatteLanding {
         double bearing = Math.toDegrees(Math.atan2(owner.posX - attacker.posX, attacker.posZ - owner.posZ));
         boolean busy = owner.isUsingItem() || owner.isSwingInProgress
             || owner.openContainer != owner.inventoryContainer;
-        if (owner.getDistanceSqToEntity(attacker) < 6.25 || busy) bearing += 80;
+        // A side attack can already be clear of the owner's aim. Test the actual snapped cell below
+        // before rotating away from an attacker that would otherwise be in melee range.
+        if (owner.getDistanceSqToEntity(attacker) < 6.25) bearing += 80;
         return beside(owner, body, form, bearing, attacker, busy);
     }
 
