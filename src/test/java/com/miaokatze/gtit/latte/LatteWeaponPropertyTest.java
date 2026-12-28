@@ -31,6 +31,52 @@ import com.miaokatze.gtit.latte.LatteLedger.Bond;
 class LatteWeaponPropertyTest {
 
     @Test
+    void aCrossbowPublishesItsMaterialLayersButNotTheBoltOrToolInventory() {
+        ItemStack live = new ItemStack(new Item());
+        NBTTagCompound parts = new NBTTagCompound();
+        parts.setInteger("RenderHandle", 3);
+        parts.setInteger("RenderHead", 5);
+        parts.setInteger("RenderAccessory", 7);
+        parts.setInteger("RenderExtra", -1);
+        parts.setInteger("Accessory", 2);
+        parts.setInteger("HandleColor", 0x224488);
+        parts.setInteger("ExtraColor", 0x555555);
+        parts.setInteger("Effect1", 8);
+        parts.setInteger("DrawSpeed", 17);
+        parts.setBoolean("Loaded", true);
+        NBTTagCompound expected = (NBTTagCompound) parts.copy();
+        parts.setInteger("Reloading", 14);
+        parts.setInteger("Damage", 42);
+        parts.setTag("LoadedItem", new NBTTagCompound());
+        parts.setString("HeadColor", "wrong type");
+        live.setTagInfo("InfiTool", parts);
+        live.getTagCompound()
+            .setString("Private", "owner");
+
+        ItemStack icon = LatteActor.displayItem(live);
+        assertNotSame(live, icon);
+        assertFalse(
+            icon.getTagCompound()
+                .hasKey("Private"));
+        assertEquals(
+            expected,
+            icon.getTagCompound()
+                .getCompoundTag("InfiTool"));
+        parts.removeTag("Loaded");
+        assertEquals(
+            expected,
+            icon.getTagCompound()
+                .getCompoundTag("InfiTool"));
+        expected.removeTag("Loaded");
+        assertEquals(
+            expected,
+            LatteActor.displayItem(live)
+                .getTagCompound()
+                .getCompoundTag("InfiTool"));
+        assertTrue(parts.hasKey("LoadedItem"));
+    }
+
+    @Test
     void tinkerFletchingUsesTheNativeBowSpecificMassDivisor() {
         assertEquals(2, LatteTinkers.spread(Kind.SHORT, 1, 80, 2));
         assertEquals(3, LatteTinkers.spread(Kind.LONG, 1, 80, 2));

@@ -20,6 +20,7 @@ final class LatteFireLane {
     private double speed, mass, splash, margin;
     double rise;
     boolean automatic;
+    LatteDominion dominion;
 
     boolean aim(LatteActor body, EntityLivingBase target, LatteLoadout choice, boolean duet) throws Throwable {
         Kind k = choice.type;
@@ -29,6 +30,10 @@ final class LatteFireLane {
         margin = .4;
         automatic = false;
         if (duet) return true;
+        if (k == Kind.GTMD) {
+            automatic = dominion.automatic();
+            return true;
+        }
         if (k == Kind.CORE) {
             automatic = gun.getMaxItemUseDuration() > 0;
             return true;

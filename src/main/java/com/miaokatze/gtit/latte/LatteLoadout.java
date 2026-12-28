@@ -128,6 +128,7 @@ final class LatteLoadout {
                 .getCompoundTag("InfiTool")
                 .getBoolean("Loaded")) return loadedBolt(weapon) ? new LatteLoadout(pack, index, INTERNAL, type) : null;
         }
+        if (type == Kind.GTMD) return LatteDominion.pair(pack, index);
         int rounds = type == Kind.CORE ? MobFirearms.loaded(weapon) : LatteGuns.magazine(type, weapon);
         if (rounds < 0) return null;
         if (rounds > 0) return new LatteLoadout(pack, index, INTERNAL, type);

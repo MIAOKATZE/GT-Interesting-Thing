@@ -382,6 +382,7 @@ final class LatteModels {
                     actor.rotationPitch,
                     turn,
                     actor.hurtTime <= 0 ? 0 : (actor.hurtTime - partial) / Math.max(1, actor.maxHurtTime));
+                if (motion.battle.grip == LatteActor.Grip.GUN) motion.battle.gun.track(actor, partial);
                 if (motion.battle.beat != LatteActor.Beat.NONE) leadTicks = 0;
             }
             if (entering && pose == LattePose.IDLE) {

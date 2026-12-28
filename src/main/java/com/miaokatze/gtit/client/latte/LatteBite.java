@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.IIcon;
 import net.minecraftforge.client.ForgeHooksClient;
 import net.minecraftforge.client.IItemRenderer;
@@ -21,6 +22,7 @@ import net.minecraftforge.client.MinecraftForgeClient;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtit.latte.LatteActor.Beat;
 import com.miaokatze.gtit.latte.LatteActor.Grip;
 
 /** Draw an offered item in the live palm transform. No inventory, actor or gameplay state is changed here. */
@@ -52,7 +54,7 @@ final class LatteBite {
             GL11.glMultMatrix(HAND);
             GL11.glTranslatef(p[0] - .5F, p[1] - .5F, p[2] + .04F);
             GL11.glDepthFunc(GL11.GL_LEQUAL);
-            sprite(serving, -1);
+            sprite(serving, null);
         } finally {
             ForgeHooksClient.setRenderPass(previous);
             GL11.glPopMatrix();
@@ -75,7 +77,7 @@ final class LatteBite {
             GL11.glDepthFunc(GL11.GL_LEQUAL);
             GL11.glRotatef(pose.angle, 0, 1, 0);
             GL11.glRotatef(pose.elevation, 1, 0, 0);
-            if (pose.grip == Grip.GUN && gun(item)) return;
+            if (pose.grip == Grip.GUN && (pose.gun.render(item) || gun(item))) return;
             float size = rig.height * .39F;
             GL11.glScalef(size, size, size);
             switch (pose.grip) {
@@ -95,7 +97,7 @@ final class LatteBite {
                     GL11.glTranslatef(-.8F, -.2F, .04F);
                 }
             }
-            sprite(item, pose.drawStage);
+            sprite(item, pose);
         } finally {
             ForgeHooksClient.setRenderPass(pass);
             GL11.glPopMatrix();
@@ -128,11 +130,36 @@ final class LatteBite {
         }
     }
 
-    private static void sprite(ItemStack stack, int drawStage) {
+    /** ToolCore advertises zero vanilla passes. Its FlexibleToolRenderer examines ten material/effect slots. */
+    static int layers(ItemStack stack) {
+        if (stack.hasTagCompound() && stack.getTagCompound()
+            .hasKey("InfiTool", 10)) return 10;
         Item item = stack.getItem();
-        int passes;
+        return item.requiresMultipleRenderPasses() ? item.getRenderPasses(stack.getItemDamage()) : 1;
+    }
+
+    /** ProjectileWeapon uses the native DrawSpeed even when this companion needs longer to pull the string. */
+    static int useRemaining(ItemStack stack, LatteBattlePose pose) {
+        if (pose == null || pose.grip != Grip.BOW && pose.grip != Grip.CROSSBOW
+            || pose.beat != Beat.AIM && pose.beat != Beat.LOAD
+            || !stack.hasTagCompound()
+            || !stack.getTagCompound()
+                .hasKey("InfiTool", 10))
+            return -1;
+        NBTTagCompound parts = stack.getTagCompound()
+            .getCompoundTag("InfiTool");
+        int draw = parts.getInteger("DrawSpeed");
+        if (draw <= 0 || parts.getBoolean("Loaded")) return -1;
+        int max = stack.getMaxItemUseDuration();
+        return draw > max ? -1 : max - Math.round(draw * Math.max(0, Math.min(1, pose.bowPull)));
+    }
+
+    private static void sprite(ItemStack stack, LatteBattlePose pose) {
+        Item item = stack.getItem();
+        int passes, remaining;
         try {
-            passes = item.requiresMultipleRenderPasses() ? item.getRenderPasses(stack.getItemDamage()) : 1;
+            passes = layers(stack);
+            remaining = useRemaining(stack, pose);
             Minecraft.getMinecraft()
                 .getTextureManager()
                 .bindTexture(
@@ -147,9 +174,16 @@ final class LatteBite {
             IIcon icon;
             int color;
             try {
-                icon = drawStage >= 0 && item == Items.bow ? Items.bow.getItemIconForUseDuration(drawStage)
-                    : item.getIcon(stack, pass);
+                // The native bow and crossbow require the same stack reference for both parameters.
+                // This selects their animated material layers without editing a watched tag or the player's use state.
+                if (remaining >= 0)
+                    icon = item.getIcon(stack, pass, Minecraft.getMinecraft().thePlayer, stack, remaining);
+                else if (pose != null && pose.drawStage >= 0 && item == Items.bow)
+                    icon = Items.bow.getItemIconForUseDuration(pose.drawStage);
+                else icon = item.getIcon(stack, pass);
                 if (icon == null) continue;
+                if ("tinker:blanksprite".equals(icon.getIconName()) || "tinker:blankface".equals(icon.getIconName()))
+                    continue;
                 color = item.getColorFromItemStack(stack, pass);
             } catch (RuntimeException | LinkageError unsupported) {
                 continue;

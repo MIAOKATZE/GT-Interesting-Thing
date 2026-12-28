@@ -237,7 +237,9 @@ public final class LatteActor extends EntityCreature {
         if (beat == next && showing == item && !next.impulse()) return;
         beat = next;
         combatStart = ticksExisted;
-        if (showing != item) {
+        // Firing a preloaded crossbow clears Loaded in place, without replacing its stack.
+        if (showing != item || next == Beat.RELEASE && combatGrip() == Grip.CROSSBOW
+            || (next == Beat.RELEASE || next == Beat.AIM) && combatGrip() == Grip.GUN) {
             showing = item;
             ItemStack icon = displayItem(item);
             if (!ItemStack.areItemStacksEqual(icon, combatItem())) dataWatcher.updateObject(HELD, icon);
@@ -247,14 +249,18 @@ public final class LatteActor extends EntityCreature {
             case BOW, SHORT, LONG -> Grip.BOW;
             case CROSS -> Grip.CROSSBOW;
             case KNIFE, STAR, SPEAR -> Grip.THROW;
-            case CORE, LM12, T20, QLZ, NODE -> Grip.GUN;
+            case CORE, GTMD, LM12, T20, QLZ, NODE -> Grip.GUN;
             default -> Grip.BLADE;
             };
         int state = Math.max(0, Math.min(255, windup)) << 8 | grip.ordinal() << 4 | next.ordinal();
         dataWatcher.updateObject(COMBAT, next == Beat.NONE ? 0 : ++sequence << 16 | state);
     }
 
-    /** An icon and four public material swatches. Never forward a tool's private tags or a container. */
+    private static final String[] TOOL_APPEARANCE = { "RenderHandle", "RenderHead", "RenderAccessory", "RenderExtra",
+        "HandleColor", "HeadColor", "AccessoryColor", "ExtraColor", "Accessory", "DrawSpeed", "Effect1", "Effect2",
+        "Effect3", "Effect4", "Effect5", "Effect6", "Effect7", "Effect8", "Effect9" };
+
+    /** Only public layer colours, materials, effects and string state. Never send LoadedItem or the tool itself. */
     static ItemStack displayItem(ItemStack item) {
         if (item == null || item.getItem() == null) return null;
         ItemStack icon = new ItemStack(item.getItem(), 1, item.getHasSubtypes() ? item.getItemDamage() : 0);
@@ -262,11 +268,41 @@ public final class LatteActor extends EntityCreature {
             .hasKey("InfiTool", 10)) {
             NBTTagCompound tool = item.getTagCompound()
                 .getCompoundTag("InfiTool"), render = new NBTTagCompound();
-            for (String key : new String[] { "RenderHandle", "RenderHead", "RenderAccessory", "RenderExtra" })
-                if (tool.hasKey(key, 99)) render.setInteger(key, tool.getInteger(key));
+            for (String key : TOOL_APPEARANCE) if (tool.hasKey(key, 99)) render.setInteger(key, tool.getInteger(key));
+            if (tool.getBoolean("Broken")) render.setBoolean("Broken", true);
+            if (tool.getBoolean("Loaded")) render.setBoolean("Loaded", true);
             icon.setTagInfo("InfiTool", render);
         }
+        if (item.hasTagCompound()) {
+            String key = Item.itemRegistry.getNameForObject(item.getItem());
+            NBTTagCompound tag = item.getTagCompound();
+            if ("gtmd:modern_kinetic_gun".equals(key)) {
+                String id = tag.getString("GunId");
+                if (id.length() <= 96 && id.matches("[a-z0-9_]+:[a-z0-9_]+")) {
+                    NBTTagCompound visible = new NBTTagCompound();
+                    visible.setString("GunId", id);
+                    copyGunState(tag, visible, "gttaczCombat");
+                    icon.setTagCompound(visible);
+                }
+            } else if (key != null && key.startsWith("gtsr:") && tag.hasKey("gtsr.weapon", 10)) {
+                NBTTagCompound visible = new NBTTagCompound();
+                copyGunState(tag, visible, "gtsr.weapon");
+                icon.setTagCompound(visible);
+            }
+        }
         return icon;
+    }
+
+    /** Public model state only. Do not expose payment records or nested inventory contents. */
+    private static void copyGunState(NBTTagCompound source, NBTTagCompound visible, String key) {
+        if (!source.hasKey(key, 10)) return;
+        NBTTagCompound data = source.getCompoundTag(key), state = new NBTTagCompound();
+        if (data.hasKey("mode", 99)) state.setInteger("mode", data.getInteger("mode"));
+        if (data.hasKey("mode", 8) && data.getString("mode")
+            .length() <= 32) state.setString("mode", data.getString("mode"));
+        if (data.hasKey("magazine", 99)) state.setInteger("magazine", Math.max(0, data.getInteger("magazine")));
+        if (data.hasKey("chamber", 99)) state.setBoolean("chamber", data.getBoolean("chamber"));
+        visible.setTag(key, state);
     }
 
     /** Only the icon travels with the transient pose. Private names, containers and other tags stay server-side. */

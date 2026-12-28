@@ -111,6 +111,10 @@ class LatteRigPropertyTest {
             assertEquals(2, planted);
             for (int i = 0; i < 10; i++) {
                 sample(rig, motion, style, 10 + i, LattePose.ATTACK, Beat.SWING, Grip.BLADE);
+                if (i == 3) {
+                    Vec3 finish = point(motion.transforms, hand, rig.bones[hand].rest);
+                    assertTrue(finish.xCoord > 1 && battle.angle > 50, "Finish across the body");
+                }
                 if (i == 2) {
                     Vec3 edge = point(motion.transforms, hand, rig.bones[hand].rest);
                     Vec3 front = point(motion.transforms, shoulder, rig.bones[shoulder].rest);

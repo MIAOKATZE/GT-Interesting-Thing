@@ -31,7 +31,8 @@ final class LatteBattlePose {
     boolean repeat;
     Beat beat = Beat.NONE;
     Grip grip = Grip.EMPTY;
-    float elevation, angle;
+    float elevation, angle, bowPull;
+    final LatteGunPose gun;
     int drawStage, socket = -1;
 
     LatteBattlePose(LatteRig rig) {
@@ -39,6 +40,7 @@ final class LatteBattlePose {
         left = LatteArm.find(rig, 1);
         channels = new float[rig.bones.length * 9];
         stance = new LatteStance(rig);
+        gun = new LatteGunPose(rig);
         int tip = -1;
         if (rig.palm >= 0) {
             for (int i = 0; i < rig.bones.length; i++) {
@@ -159,7 +161,7 @@ final class LatteBattlePose {
         double strength = smooth(holding / (soldier ? 2.5 : 4.25));
         double peek = pulse(age, 3, 5, 10);
         double tailLift = 0;
-        angle = elevation = 0;
+        angle = elevation = bowPull = 0;
         bend = twist = bank = drop = advance = hips = 0;
         drawStage = -1;
         if (beat != Beat.EASE && beat != Beat.STARTLE) {
@@ -261,6 +263,7 @@ final class LatteBattlePose {
             case AIM, RELEASE, LOAD -> tailLift = aim(face, strength, perk);
             default -> {}
         }
+        if (grip == Grip.GUN) gun.apply(this, age, pitch, draw, strength);
         if (settling) {
             double weight = 1 - smooth(age / (beat == Beat.SWING || beat == Beat.GUARD ? 1.4 : soldier ? 2.25 : 3.25));
             if (weight == 0) settling = false;
@@ -307,35 +310,35 @@ final class LatteBattlePose {
         double t = age * (soldier ? 1.14 : kitten ? .94 : 1);
         double wind = pulse(t + .4, 1.15, .78, 2.05);
         double hip = pulse(t, 2.05, 3.35, 7.7);
-        double chest = pulse(t - .22, 2.68, 3.4, 8.25);
-        double arm = pulse(t - .54, 2.96, 3.7, 8.65);
+        double chest = pulse(t - .18, 2.48, 3.55, 8.25);
+        double arm = pulse(t - .46, 2.75, 3.95, 8.65);
         double contact = pulse(t - .32, 1.68, 2.12, 4.08);
-        double edge = pulse(t - .87, 3, 3.55, 8.9);
+        double edge = pulse(t - .75, 2.84, 3.8, 8.9);
         double recover = pulse(t - 3.25, 2.25, 2.65, 5.8);
         double speed = soldier ? .86 : kitten ? 1.1 : 1;
         double high = backswing ? 0 : 1;
         double coil = soldier ? 24 : 30;
         lean(
-            5 - 6 * wind + speed * (11 * contact + 4 * chest),
-            -coil - 9 * wind + (coil + 34) * chest,
-            3 + 5 * wind - (8 + 5 * high) * arm,
+            2 - 5 * wind + speed * (4 * contact + 3 * chest),
+            -coil - 12 * wind + (coil + 46) * chest,
+            2 + 6 * wind - (7 + 5 * high) * arm,
             1);
-        drop = .51 + speed * (.26 * wind + .74 * hip + .16 * contact);
+        drop = .42 + speed * (.18 * wind + .56 * hip + .12 * contact);
         advance = -.24 - .38 * wind + speed * (1.08 * hip + .48 * contact);
-        hips = -7 - 4 * wind + 21 * hip;
+        hips = -7 - 6 * wind + 25 * hip;
         // The hand crosses the body; the sword trails behind and only turns over beyond the target.
         reach(
             right,
-            -5.72 - 1.15 * wind + 4.15 * arm - 1.1 * recover,
-            -1.45 + (1.45 + high) * wind + (1.9 + high) * contact - (1.25 * high + .55) * arm - .95 * recover,
-            3.25 - 1.15 * wind + 2.18 * arm + 3.18 * contact - .62 * recover,
+            -5.72 - 1.9 * wind + 6.65 * arm - 1.25 * recover,
+            -1.45 + (1.65 + high) * wind + (1.65 + high) * contact - (2.7 * high + .3) * arm - .44 * recover,
+            3.25 - 1.35 * wind + 1.5 * arm + 3.6 * contact - .38 * recover,
             1);
-        reach(left, 2.35 + 3.05 * chest, -2.45 + .9 * wind - .25 * chest, 4.6 + wind - 5.42 * chest, 1);
-        elevation = (float) (29 - (7 + 19 * high) * wind
-            + (58 + 18 * high) * edge
-            + (29 + 8 * high) * contact
-            + (11 + 8 * high) * recover);
-        angle = (float) (-34 - 28 * wind + (92 + 10 * (1 - high)) * edge + 5 * contact - 14 * recover);
+        reach(left, 2.35 + 4.15 * chest, -2.45 + .9 * wind - .28 * chest, 4.6 + wind - 6.75 * chest, 1);
+        elevation = (float) (29 + (24 - 34 * high) * wind
+            + (46 + 39 * high) * edge
+            + (34 - 7 * high) * contact
+            + (11 + 2 * high) * recover);
+        angle = (float) (-34 - 39 * wind + (121 + 10 * (1 - high)) * edge + 12 * contact - 9 * recover);
         face.nod += (float) (4 * contact - 2 * wind);
         face.left += (float) (perk * (.8 * wind - .9 * arm));
         face.right -= (float) (perk * (1.45 * contact + .22 * recover));
@@ -348,8 +351,8 @@ final class LatteBattlePose {
         switch (grip) {
             case BLADE -> {
                 double ready = hold * (1 - lower);
-                lean(5, soldier ? -24 : -30, 3, ready);
-                drop = .51 * ready;
+                lean(2, soldier ? -24 : -30, 2, ready);
+                drop = .42 * ready;
                 advance = -.24 * ready;
                 hips = -7 * ready;
                 reach(right, -5.72 + .9 * lower, -1.45 - 3.65 * lower, 3.25 - .3 * lower, hold);
@@ -431,6 +434,7 @@ final class LatteBattlePose {
                 face.tilt += (float) (6 * tension);
                 face.right -= (float) (perk * .57 * tension);
                 elevation = (float) (pitch * brace + 18 * (1 - stretch) - 3 * kick);
+                if (!firing) bowPull = (float) pull;
                 if (!firing && lower < .4) drawStage = pull < .35 ? 0 : pull < .77 ? 1 : 2;
             }
             case THROW -> {
@@ -441,6 +445,7 @@ final class LatteBattlePose {
                 elevation = (float) (10 + 80 * fling);
             }
             default -> {
+                if (grip == Grip.CROSSBOW && !firing) bowPull = (float) smooth(age / Math.max(1, draw));
                 // Mount the stock once. Only the short kick restarts during automatic fire.
                 double mount = 1 - lower;
                 double push = pulse(age - .32, .84, 1.21, 4) * (firing ? soldier ? .55 : 1 : 0);
@@ -477,7 +482,7 @@ final class LatteBattlePose {
     }
 
     /** Undo the torso's ZYX rotation so both hands share the same sight line while the shoulders turn. */
-    private void sight(LatteArm arm, double x, double y, double z, double weight) {
+    void sight(LatteArm arm, double x, double y, double z, double weight) {
         sight(arm, x, y, z, weight, 0);
     }
 

@@ -70,7 +70,8 @@ class LatteVolleyPropertyTest {
             for (int i = 0; i < 16; i++) {
                 int gap = cadence.afterShot(form, k, false, time, wait);
                 assertTrue(gap >= wait);
-                if (form == Form.SOLDIER || k == Kind.NODE || !k.gun() && k != Kind.CORE) assertEquals(wait, gap);
+                if (form == Form.SOLDIER || k == Kind.NODE || !k.gun() && k != Kind.CORE && k != Kind.GTMD)
+                    assertEquals(wait, gap);
                 time += gap;
             }
         }

@@ -29,7 +29,8 @@ final class LatteCadence {
 
     /** Count only successful discharges. Repeatedly changing targets cannot turn a burst into sustained fire. */
     int afterShot(Form training, Kind weapon, boolean automatic, long now, int wait) {
-        if (training == Form.SOLDIER || weapon == Kind.NODE || !(weapon.gun() || weapon == Kind.CORE)) {
+        if (training == Form.SOLDIER || weapon == Kind.NODE
+            || !(weapon.gun() || weapon == Kind.CORE || weapon == Kind.GTMD)) {
             reset();
             return wait;
         }
