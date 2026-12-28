@@ -20,7 +20,7 @@ import com.miaokatze.gtit.latte.LatteWeapons.Windup;
 class LatteVolleyPropertyTest {
 
     @Test
-    void kittenCanUseVanillaWeaponsOnlyRegardlessOfPinnedAppearance() {
+    void kittenAvoidsGunsAndTinkersRegardlessOfPinnedAppearance() {
         LatteGrowth growth = new LatteGrowth();
         for (Form form : Form.values()) {
             growth.training = form;
@@ -28,7 +28,7 @@ class LatteVolleyPropertyTest {
             for (Kind k : Kind.values()) {
                 boolean weapon = k.slot() == LattePack.RANGED || k.slot() == LattePack.MELEE;
                 assertEquals(
-                    form == Form.KITTEN ? k == Kind.HAND || k == Kind.BOW : weapon,
+                    form == Form.KITTEN ? k == Kind.HAND || k == Kind.GT || k == Kind.BOW : weapon,
                     k.permitted(growth.form()),
                     form + "/" + k);
             }

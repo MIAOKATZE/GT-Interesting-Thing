@@ -218,8 +218,8 @@ class LatteWeaponPropertyTest {
             }
         }
         for (String unsupported : new String[] { "gtsr:PortableContainment", "other:PortableLM12",
-            "gtsr:ContainmentAmmo", "minecraft:diamond_pickaxe", "minecraft:crossbow", "TConstruct:arrow",
-            "minecraft:air", "" }) assertEquals(Kind.NONE, identify(unsupported));
+            "gtsr:ContainmentAmmo", "other:diamond_pickaxe", "minecraft:crossbow", "TConstruct:arrow", "minecraft:air",
+            "" }) assertEquals(Kind.NONE, identify(unsupported));
     }
 
     @Test
@@ -291,6 +291,8 @@ class LatteWeaponPropertyTest {
     @Test
     void arrowsAndBoltsAreNotInterchangeable() {
         assertEquals(Kind.HAND, identify("minecraft:iron_sword"));
+        assertEquals(Kind.HAND, identify("minecraft:diamond_pickaxe"));
+        assertEquals(Kind.HAND, identify("minecraft:iron_shovel"));
         assertEquals(Kind.TOOL, identify("TConstruct:rapier"));
         assertEquals(Kind.SHAFT, identify("TConstruct:GlassArrows"));
         for (Kind k : Kind.values()) {

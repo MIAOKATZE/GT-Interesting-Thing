@@ -53,12 +53,20 @@ final class LatteLoadout {
     }
 
     static int melee(LattePack pack, Form training) {
-        return find(
-            pack,
-            MELEE,
-            stack -> accepts(MELEE, stack) && permitted(training, stack)
-                && !LatteShield.accepts(stack)
-                && (kind(stack) != Kind.TOOL || intact(stack)));
+        return find(pack, MELEE, stack -> {
+            Kind type = kind(stack);
+            if (type.slot() != MELEE || !type.permitted(training) || LatteShield.accepts(stack)) return false;
+            // Carrying a tool in the bag is not consent to spend its charge or durability in a fight.
+            if (stack != pack.getStackInSlot(MELEE)
+                && (type == Kind.GT || stack.getItem() instanceof net.minecraft.item.ItemPickaxe
+                    || stack.getItem() instanceof net.minecraft.item.ItemSpade))
+                return false;
+            return switch (type) {
+                case TOOL -> intact(stack);
+                case GT -> LatteTools.ready(stack);
+                default -> true;
+            };
+        });
     }
 
     /** Only inspect tags here. A tooltip must never invoke a firing, loading or cooling callback. */

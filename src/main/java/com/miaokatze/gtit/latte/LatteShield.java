@@ -18,9 +18,13 @@ import com.miaokatze.gtit.register.CreativeTabManager;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.util.GTModHandler;
 
 /** Companion buckler. Other mods' shields retain their native durability and blocking checks. */
 public final class LatteShield extends Item {
+
+    // One durability point in GT's doDamageToItem convention.
+    private static final int GUARD_EU = 100;
 
     public LatteShield() {
         setUnlocalizedName("latte_shield");
@@ -110,10 +114,16 @@ public final class LatteShield extends Item {
             if (battle && !(boolean) OptionalShields.CAN_BLOCK.invoke(shield, stack, source)) return false;
             boolean tinkers = OptionalShields.TINKERS != null && OptionalShields.TINKERS.isInstance(shield);
             if (tinkers && !LatteTinkers.usable(stack)) return false;
-            body.combat(LatteActor.Beat.GUARD, stack);
             if (tinkers) {
                 if (!preserve && !LatteTinkers.block(body, stack)) return false;
+            } else if (battle && GTModHandler.isElectricItem(stack)) {
+                if (!GTModHandler.canUseElectricItem(stack, GUARD_EU)) return false;
+                if (!preserve
+                    && GTModHandler.dischargeElectricItem(stack, GUARD_EU, Integer.MAX_VALUE, true, false, true)
+                        < GUARD_EU)
+                    return false;
             } else if (!preserve) stack.damageItem(1, body);
+            body.combat(LatteActor.Beat.GUARD, stack);
         } catch (Throwable error) {
             if (error instanceof VirtualMachineError vm) throw vm;
             if (error instanceof ThreadDeath fatal) throw fatal;

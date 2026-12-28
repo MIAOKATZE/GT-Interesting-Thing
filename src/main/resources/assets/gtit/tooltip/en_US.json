@@ -2303,11 +2303,11 @@
         "common": [
           {
             "type": "line",
-            "text": "Latte's §bweapons and shields§r lose no durability in combat."
+            "text": "Latte's armor, weapons, shields and tools §bkeep durability and charge§r."
           },
           {
             "type": "line",
-            "text": "Existing wear stays unchanged."
+            "text": "Does not repair or recharge equipment. Ammo is separate."
           },
           {
             "type": "line",
@@ -2326,7 +2326,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "Latte's §bweapons and shields§r lose no durability in combat."
+            "text": "Latte's armor, weapons, shields and tools §bkeep durability and charge§r."
           },
           {
             "type": "line",

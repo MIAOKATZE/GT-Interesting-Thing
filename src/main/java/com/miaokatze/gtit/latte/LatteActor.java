@@ -9,10 +9,12 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
+import net.minecraftforge.common.ISpecialArmor;
 
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
 
@@ -330,6 +332,21 @@ public final class LatteActor extends EntityCreature {
         return session != null && session.body == this ? session.bond.armor() : super.getTotalArmorValue();
     }
 
+    private void wearArmor(DamageSource source, float damage) {
+        if (source.isUnblockable() || damage <= 0 || session.bond.charm(LatteCharm.Kind.PRESERVE)) return;
+        LattePack pack = session.bond.pack;
+        // EntityCreature has no vanilla armor inventory. Charge each piece after its defense was counted.
+        int wear = Math.max(1, (int) (damage / 4F));
+        for (int slot = LattePack.BOOTS; slot <= LattePack.HEAD; slot++) {
+            ItemStack stack = pack.getStackInSlot(slot);
+            if (stack == null || !(stack.getItem() instanceof ItemArmor armor)) continue;
+            if (armor instanceof ISpecialArmor special)
+                special.damageArmor(this, stack, source, wear, slot - LattePack.BOOTS);
+            else stack.damageItem(wear, this);
+            if (pack.getStackInSlot(slot) == stack) pack.used(slot);
+        }
+    }
+
     @Override
     public boolean attackEntityFrom(DamageSource source, float damage) {
         if (worldObj.isRemote || retired || session == null || source == null || !(damage > 0)) return false;
@@ -348,6 +365,7 @@ public final class LatteActor extends EntityCreature {
                 amount *= .5F;
             if (LatteShield.block(this, source)) amount *= .5F;
             float taken = applyArmorCalculations(source, amount);
+            wearArmor(source, amount);
             if (LatteService.assailant(source) != null) session.combat.injured(taken, session.now());
             setHealth(getHealth() - taken);
         }

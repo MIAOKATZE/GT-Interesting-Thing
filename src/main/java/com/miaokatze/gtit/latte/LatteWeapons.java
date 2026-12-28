@@ -53,6 +53,7 @@ public final class LatteWeapons {
 
         NONE,
         HAND,
+        GT,
         TOOL,
         BOW,
         SHORT,
@@ -78,7 +79,7 @@ public final class LatteWeapons {
         int slot() {
             return switch (this) {
                 case NONE -> -1;
-                case HAND, TOOL -> MELEE;
+                case HAND, GT, TOOL -> MELEE;
                 case ARROW, SHAFT, BOLT, LIGHT, MEDIUM, HEAVY, SEED, CORE_AMMO -> AMMO;
                 default -> RANGED;
             };
@@ -103,7 +104,8 @@ public final class LatteWeapons {
         }
 
         boolean permitted(Form training) {
-            return (slot() == RANGED || slot() == MELEE) && (training != Form.KITTEN || this == BOW || this == HAND);
+            return (slot() == RANGED || slot() == MELEE)
+                && (training != Form.KITTEN || this == BOW || this == HAND || this == GT);
         }
     }
 
@@ -111,6 +113,7 @@ public final class LatteWeapons {
         if (id == null) return Kind.NONE;
         return switch (id) {
             case "minecraft:wooden_sword", "minecraft:stone_sword", "minecraft:iron_sword", "minecraft:golden_sword", "minecraft:diamond_sword", "minecraft:wooden_axe", "minecraft:stone_axe", "minecraft:iron_axe", "minecraft:golden_axe", "minecraft:diamond_axe" -> Kind.HAND;
+            case "minecraft:wooden_pickaxe", "minecraft:stone_pickaxe", "minecraft:iron_pickaxe", "minecraft:golden_pickaxe", "minecraft:diamond_pickaxe", "minecraft:wooden_shovel", "minecraft:stone_shovel", "minecraft:iron_shovel", "minecraft:golden_shovel", "minecraft:diamond_shovel" -> Kind.HAND;
             case "minecraft:bow" -> Kind.BOW;
             case "minecraft:arrow" -> Kind.ARROW;
             case "TConstruct:broadsword", "TConstruct:longsword", "TConstruct:rapier", "TConstruct:cutlass", "TConstruct:dagger", "TConstruct:cleaver", "TConstruct:battleaxe" -> Kind.TOOL;
@@ -140,6 +143,8 @@ public final class LatteWeapons {
         if (registered != Kind.NONE) return registered;
         if (MobFirearms.isGun(stack)) return Kind.CORE;
         if (MobFirearms.isAmmo(stack)) return Kind.CORE_AMMO;
+        if (stack.hasTagCompound() && stack.getTagCompound()
+            .hasKey("GT.ToolStats", 10) && LatteTools.cost(stack) > 0) return Kind.GT;
         return TINKER_AMMO.get(
             stack.getItem()
                 .getClass());
@@ -366,16 +371,19 @@ public final class LatteWeapons {
         if (LatteLoadout.accessible(pack, index) && pack.getStackInSlot(index) == stack) pack.used(index);
     }
 
-    private void strike(LatteSession s, EntityLivingBase target, int base, Kind type, ItemStack stack, int index) {
+    private void strike(LatteSession s, EntityLivingBase target, int base, Kind type, ItemStack stack, int index)
+        throws Throwable {
         float damage = base;
-        if (type == Kind.HAND) {
-            for (AttributeModifier mod : stack.getAttributeModifiers()
+        boolean equipped = type == Kind.HAND || type == Kind.GT;
+        if (equipped) {
+            if (type == Kind.GT) damage += LatteTools.damage(stack);
+            else for (AttributeModifier mod : stack.getAttributeModifiers()
                 .get(SharedMonsterAttributes.attackDamage.getAttributeUnlocalizedName()))
                 if (mod.getOperation() == 0) damage += mod.getAmount();
             damage += EnchantmentHelper.func_152377_a(stack, target.getCreatureAttribute());
         }
         if (!target.attackEntityFrom(DamageSource.causeMobDamage(s.body), damage * multiplier(s.growth.training, false))
-            || type != Kind.HAND) return;
+            || !equipped) return;
         int fire = level(Enchantment.fireAspect, stack);
         if (fire > 0) target.setFire(4 * fire);
         int push = level(Enchantment.knockback, stack);
@@ -386,7 +394,8 @@ public final class LatteWeapons {
         }
         if (s.bond.charm(LatteCharm.Kind.PRESERVE) || !LatteLoadout.accessible(s.bond.pack, index)
             || s.bond.pack.getStackInSlot(index) != stack) return;
-        stack.getItem()
+        if (type == Kind.GT) LatteTools.wear(stack);
+        else stack.getItem()
             .hitEntity(stack, target, s.body);
         markUsed(s.bond.pack, index, stack);
     }
