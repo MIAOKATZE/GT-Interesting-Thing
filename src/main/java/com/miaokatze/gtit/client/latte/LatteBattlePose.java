@@ -521,8 +521,9 @@ final class LatteBattlePose {
         // Keep the receiver level. Lower the hips under it and turn the free shoulder toward the part.
         double sx = dx + serviceX, sy = dy + serviceY, sz = dz + serviceZ;
         double width = Math.sqrt(sx * sx + sy * sy + sz * sz) / span;
-        double low = Math.min(1, Math.max(0, (width - 1.30) / 1.45))
-            * smooth((sx / span - .55) / .86) * smooth(-sy / span) * Math.min(1, Math.max(0, exchange));
+        double low = Math.min(1, Math.max(0, (width - 1.30) / 1.45)) * smooth((sx / span - .55) / .86)
+            * smooth(-sy / span)
+            * Math.min(1, Math.max(0, exchange));
         double brace = 1 - .38 * handling;
         anchor(
             6 + 5 * extension + 5 * handling - 5 * impulse + 13 * low,
