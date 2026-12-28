@@ -517,12 +517,18 @@ final class LatteBattlePose {
         // Ease the whole body into the handoff, including clips with a hard on/off blend.
         handling = Math.min(1, Math.max(0, exchange)) * Math.sin(Math.PI * progress);
         impulse = Math.max(0, Math.min(1.25, recoil));
+        // A part carried out to the side and down may be beyond two normal arm lengths.
+        // Keep the receiver level. Lower the hips under it and turn the free shoulder toward the part.
+        double sx = dx + serviceX, sy = dy + serviceY, sz = dz + serviceZ;
+        double width = Math.sqrt(sx * sx + sy * sy + sz * sz) / span;
+        double low = Math.min(1, Math.max(0, (width - 1.30) / 1.45))
+            * smooth((sx / span - .55) / .86) * smooth(-sy / span) * Math.min(1, Math.max(0, exchange));
         double brace = 1 - .38 * handling;
         anchor(
-            6 + 5 * extension + 5 * handling - 5 * impulse,
-            -(15 + 18 * extension) * brace + 4 * impulse,
-            2 - 6 * handling,
-            span * (.075 + .079 * handling),
+            6 + 5 * extension + 5 * handling - 5 * impulse + 13 * low,
+            -(15 + 18 * extension) * brace + 4 * impulse + 8 * low,
+            2 - 6 * handling - 35 * low,
+            span * (.075 + .079 * handling + .58 * low),
             span * (.058 - .082 * impulse - .045 * handling),
             -9 * brace,
             1);
@@ -532,7 +538,7 @@ final class LatteBattlePose {
         double side = Math.max(-.64 * span, Math.min(.28 * span, x));
         double forward = Math.max(span * .46, Math.min(span * .77, z));
         double rightX = side + (.08 * side - .08 * span) * handling;
-        double rightY = y - span * .145 * handling + span * .029 * impulse;
+        double rightY = y + span * (.029 * impulse - .145 * handling + .73 * low);
         double rightZ = forward + span * (.20 * handling - .115 * impulse);
         twoHands(rightX, rightY, rightZ, dx, dy, dz, serviceX, serviceY, serviceZ);
     }

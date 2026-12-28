@@ -92,6 +92,7 @@ final class LatteGunPose {
     double originY, recoil, exchange;
     private ItemStack tracked;
     private int signal;
+    private double lastX, lastY, lastZ;
     private boolean ready;
     private double last;
     private Provider provider;
@@ -189,7 +190,22 @@ final class LatteGunPose {
             pose.angle = -heading;
             pose.elevation = pitch;
         }
-        pose.firearm(x, originY + y, z, dx, dy, dz, serviceX, serviceY, serviceZ, exchange, recoil);
+        // Some clips switch hand targets instantly on release. Limit only the free hand's travel
+        // across that cut, in arm lengths per game tick. Keep the original item and part clocks.
+        double ax = serviceX - lastX, ay = serviceY - lastY, az = serviceZ - lastZ;
+        double travel = Math.sqrt(ax * ax + ay * ay + az * az);
+        double limit = pose.left.span() * .48 * elapsed;
+        if (beat == Beat.LOAD && !event && travel > limit) {
+            double portion = limit / travel;
+            lastX += ax * portion;
+            lastY += ay * portion;
+            lastZ += az * portion;
+        } else {
+            lastX = serviceX;
+            lastY = serviceY;
+            lastZ = serviceZ;
+        }
+        pose.firearm(x, originY + y, z, dx, dy, dz, lastX, lastY, lastZ, exchange, recoil);
     }
 
     /** A known gun with missing native assets is not a flat sprite. Other Core items stay on their own path. */

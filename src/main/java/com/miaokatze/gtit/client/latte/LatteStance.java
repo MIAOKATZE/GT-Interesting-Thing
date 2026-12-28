@@ -65,7 +65,7 @@ final class LatteStance {
             || !Double.isFinite(advance)
             || !Double.isFinite(hipYaw)
             || !Double.isFinite(step)) return;
-        drop = Math.min(1.8, Math.max(0, drop));
+        drop = Math.min(span * .46, Math.max(0, drop));
         double reach = Math.sqrt(drop * (2 * span - drop));
         // Open the stance once on entry. The lead foot steps first, both heels stay put through a combo.
         double lead = LatteScroll.smooth(step / .57);

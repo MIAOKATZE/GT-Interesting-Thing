@@ -87,7 +87,7 @@ final class LatteArm {
             pose[shoulder * 9 + 3] += (float) (dx * offset);
             pose[shoulder * 9 + 4] += (float) (y * offset);
             pose[shoulder * 9 + 5] += (float) (dz * offset);
-            double stretch = Math.min(1.24, (distance - slide) / reach);
+            double stretch = Math.min(1.31, (distance - slide) / reach);
             for (int axis = 6; axis < 9; axis++) {
                 pose[shoulder * 9 + axis] *= (float) stretch;
                 pose[wrist * 9 + axis] /= (float) stretch;
