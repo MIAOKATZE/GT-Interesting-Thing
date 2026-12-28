@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.client.latte;
 
+import java.util.WeakHashMap;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.Tessellator;
@@ -11,13 +13,15 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtit.latte.LatteActor;
+import com.miaokatze.gtit.latte.LatteChannel.Cue;
+import com.miaokatze.gtit.latte.LatteChannel.View;
 import com.miaokatze.gtit.latte.LattePose;
 
 /** The server has already rescued the owner. No inventory, world time or survival state is changed here. */
 final class LatteTotem {
 
     private static final ResourceLocation IDOL = new ResourceLocation("gtit", "textures/latte/ward.png");
-    private static final int END = LattePose.RESCUE_STAND + 18;
+    private static final int END = 29;
     static final int STATE = GL11.GL_ENABLE_BIT | GL11.GL_TEXTURE_BIT
         | GL11.GL_CURRENT_BIT
         | GL11.GL_COLOR_BUFFER_BIT
@@ -30,12 +34,43 @@ final class LatteTotem {
 
     private LatteTotem() {}
 
-    static void start(int actor) {
-        rescuer = actor;
-        age = 0;
-        impacts = 0;
+    private static final WeakHashMap<LatteActor, Mark> MARKS = new WeakHashMap<>();
+    private static View reply;
+    private static boolean arrived, compact, delayed, sounded;
+    private static int dimension;
+
+    static void start(View state) {
+        Minecraft mc = Minecraft.getMinecraft();
+        delayed = state.cue == Cue.ARRIVAL;
+        arrived = state.arrived && state.actor >= 0
+            && mc.thePlayer != null
+            && mc.thePlayer.dimension == state.dimension;
+        rescuer = arrived ? state.actor : -1;
+        dimension = mc.thePlayer == null ? 0 : mc.thePlayer.dimension;
+        age = impacts = 0;
+        sounded = false;
         shader = false;
-        LatteSound.rescue(0);
+        compact = !arrived || state.sheltered || LatteCamera.busy(mc) || LatteCursorSettings.current().reducedMotion;
+        reply = arrived && !delayed && !compact && state.voice != 2 ? state : null;
+        if (!delayed) LatteSound.rescue(0);
+    }
+
+    static boolean compact() {
+        if (active() && !compact)
+            compact = LatteCursorSettings.current().reducedMotion || LatteCamera.busy(Minecraft.getMinecraft());
+        return compact;
+    }
+
+    static boolean cinematic() {
+        return active() && age < LattePose.RESCUE_STAND && !compact();
+    }
+
+    // Never queue a late caption behind another conversation, a control input or an active fight.
+    static View takeReply() {
+        if (age != LattePose.RESCUE_STAND) return null;
+        View pending = reply;
+        reply = null;
+        return compact() ? null : pending;
     }
 
     public static boolean shaderUsed() {
@@ -48,6 +83,9 @@ final class LatteTotem {
 
     static void reset() {
         age = -1;
+        reply = null;
+        arrived = false;
+        MARKS.clear();
         impacts = 0;
         shader = false;
     }
@@ -59,8 +97,37 @@ final class LatteTotem {
 
     static void tick() {
         if (age < 0) return;
-        if (++age >= END) age = -1;
-        else LatteSound.rescue(age);
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.thePlayer == null || mc.thePlayer.dimension != dimension || !mc.thePlayer.isEntityAlive()) {
+            reset();
+            return;
+        }
+        if (++age >= (arrived ? END : 15)) {
+            age = -1;
+            reply = null;
+            return;
+        }
+        if (compact()) reply = null;
+        if (!arrived) return;
+        // A missing actor must not produce a phantom landing.
+        int wind = LattePose.RESCUE_LAND - 4;
+        // Vanilla teleport interpolation can take three ticks. Allow one late sample, never a second one.
+        if (!sounded && (age == wind || age == wind + 1) || age == 12) {
+            if (!present(mc)) return;
+            LatteActor actor = (LatteActor) mc.theWorld.getEntityByID(rescuer);
+            if (actor.aidAlert()) reply = null;
+            if (age < 12) {
+                sounded = true;
+                LatteSound.rescue(wind);
+            } else if (!actor.aidAlert() && !compact) LatteSound.rescue(age);
+        }
+    }
+
+    private static boolean present(Minecraft mc) {
+        return mc.theWorld != null && mc.theWorld.getEntityByID(rescuer) instanceof LatteActor actor
+            && actor.isEntityAlive()
+            && actor.pose() == LattePose.RESCUE
+            && actor.getDistanceSqToEntity(mc.thePlayer) <= 25;
     }
 
     static boolean needsScene() {
@@ -82,7 +149,8 @@ final class LatteTotem {
             }
             if (!active() && settings.glow && !settings.reducedMotion) LatteRadiance.prepare();
         }
-        if (active() && settings.glow && !settings.reducedMotion) shader |= LatteRadiance.draw(age + partial);
+        if (active() && arrived && !compact() && settings.glow && present(Minecraft.getMinecraft()))
+            shader |= LatteRadiance.draw(age + partial);
     }
 
     static boolean active() {
@@ -98,14 +166,36 @@ final class LatteTotem {
             || player.getDistanceSq(actor.lastTickPosX, actor.lastTickPosY, actor.lastTickPosZ) > 25;
     }
 
-    static void summon(int id, float elapsed, double x, double y, double z, float partial) {
-        boolean owner = id == rescuer && age >= 0;
-        float t = owner ? age + partial : elapsed;
-        if (t < 0 || t > LattePose.RESCUE_STAND) return;
+    /** A seal stays where she landed even if another creature nudges her. Do not retain world entities. */
+    private static final class Mark {
+
+        private final double x, y, z;
+        private final int start;
+
+        Mark(LatteActor actor) {
+            start = actor.ticksExisted - actor.aidAge();
+            x = actor.posX;
+            y = actor.posY;
+            z = actor.posZ;
+        }
+    }
+
+    static void summon(LatteActor actor, float elapsed, double x, double y, double z, float partial) {
+        if (elapsed < 0 || elapsed >= LattePose.RESCUE_STAND) return;
+        boolean owner = actor.getEntityId() == rescuer && active();
         var settings = LatteCursorSettings.current();
         boolean full = settings.glow && !settings.reducedMotion;
-        if (owner && full && t >= LattePose.RESCUE_LAND) impacts++;
-        LatteSeal.world(t, x, y, z, full);
+        if (owner && full && elapsed >= LattePose.RESCUE_LAND) impacts = 1;
+        Mark mark = MARKS.get(actor);
+        if (mark == null || actor.ticksExisted - mark.start >= LattePose.RESCUE_STAND) {
+            mark = new Mark(actor);
+            MARKS.put(actor, mark);
+        }
+        double dx = mark.x - (actor.lastTickPosX + partial * (actor.posX - actor.lastTickPosX));
+        double dy = mark.y - (actor.lastTickPosY + partial * (actor.posY - actor.lastTickPosY));
+        double dz = mark.z - (actor.lastTickPosZ + partial * (actor.posZ - actor.lastTickPosZ));
+        if (dx * dx + dy * dy + dz * dz > 25) return;
+        LatteSeal.world(elapsed, x + dx, y + dy, z + dz, full, actor.style(), actor.aidKind() == 2);
     }
 
     static double ease(double f) {
@@ -116,9 +206,13 @@ final class LatteTotem {
     static void overlay(int width, int height, float partial) {
         if (age < 0 || height <= 0 || width <= 0) return;
         var settings = LatteCursorSettings.current();
-        boolean simple = settings.reducedMotion;
+        boolean simple = compact();
         float t = age + partial;
-        boolean burst = !simple && settings.glow && t >= LattePose.RESCUE_LAND && t < LattePose.RESCUE_LAND + 16;
+        boolean burst = !simple && arrived
+            && settings.glow
+            && present(Minecraft.getMinecraft())
+            && t >= LattePose.RESCUE_LAND
+            && t < LattePose.RESCUE_LAND + 16;
         if (!burst && t >= 20) return;
         GL11.glPushAttrib(STATE);
         GL11.glPushMatrix();
@@ -131,17 +225,17 @@ final class LatteTotem {
             if (!simple && settings.glow && Minecraft.getMinecraft().gameSettings.particleSetting != 2) {
                 sparks(burst ? (t - LattePose.RESCUE_LAND) / 16. : t / 20., height, burst);
             }
-            if (t >= 15) return;
+            if (delayed || t >= 15) return;
             // It is already active on the first frame. It clears the sightline as she drops in.
-            double retreat = ease((t - 3.5) / 7.5);
+            double retreat = ease((t - 2) / 6);
             double diameter = Math.min(width, height)
-                * (simple ? .132 : (.332 + .079 * Math.sin(2.5 * ease(t / 3.5)) - .264 * retreat));
+                * (simple ? .115 : (.20 + .027 * Math.sin(2.5 * ease(t / 3.5)) - .145 * retreat));
             diameter *= 1 - ease((t - 11) / 4.);
             if (diameter <= .25) return;
-            GL11.glTranslated(0, -height * (simple ? .25 : .316 * retreat), 0);
+            GL11.glTranslated(0, -height * (simple ? .226 : .156 + .155 * retreat), 0);
             if (!simple) {
                 GL11.glRotated(-8 * Math.cos(.40 * t) * (1 - retreat), 0, 0, 1);
-                GL11.glRotated(26 * Math.cos(t * .63) + 360 * ease((t - 4.5) / 7.5), 0, 1, 0);
+                GL11.glRotated(15 * Math.cos(t * .63) + 44 * ease((t - 4.5) / 7.5), 0, 1, 0);
             }
             GL11.glScaled(diameter, -diameter, diameter);
             item();
@@ -158,7 +252,7 @@ final class LatteTotem {
         GL11.glDisable(GL11.GL_ALPHA_TEST);
         Tessellator out = Tessellator.instance;
         out.startDrawingQuads();
-        int count = Minecraft.getMinecraft().gameSettings.particleSetting == 0 ? 84 : 30;
+        int count = Minecraft.getMinecraft().gameSettings.particleSetting == 0 ? 42 : 16;
         for (int i = 0; i < count; i++) {
             double f = (t - .009 * (i % 13)) * (1.12 + .085 * (i % 6));
             if (f < 0 || f >= 1) continue;

@@ -256,7 +256,6 @@ public final class LatteCompanion {
             || !MC.thePlayer.isEntityAlive()
             || MC.gameSettings.hideGUI
             || MC.gameSettings.showDebugInfo
-            || LatteTotem.active()
             || WorldCameras.currentOwnerId() != null) return null;
         // The handbook has its own live model and input targets, including the mount preview.
         if (ModularScreen.isActive("gtit", LatteHandbook.ID)) return null;
@@ -822,7 +821,6 @@ public final class LatteCompanion {
                 || now < start
                 || now - start >= MILLIS
                 || MC.gameSettings.hideGUI
-                || LatteTotem.active()
                 || WorldCameras.currentOwnerId() != null) return false;
             float phase = (now - start) / (float) MILLIS;
             double dy = offset(phase);

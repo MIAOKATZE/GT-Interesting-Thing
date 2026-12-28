@@ -96,7 +96,7 @@ public final class LatteCursor {
     }
 
     private static boolean available() {
-        return !LatteTotem.active() && LatteCursorInput.visible(MC) && !LatteCursorInput.typing(MC);
+        return LatteCursorInput.visible(MC) && !LatteCursorInput.typing(MC);
     }
 
     static void activity(boolean keyboard) {
@@ -359,7 +359,7 @@ public final class LatteCursor {
     }
 
     private static void draw(int width, int height, double mx, double my, boolean screen) {
-        if (width <= 0 || height <= 0 || LatteTotem.active() || !LatteCursorInput.visible(MC)) {
+        if (width <= 0 || height <= 0 || !LatteCursorInput.visible(MC)) {
             hide();
             return;
         }

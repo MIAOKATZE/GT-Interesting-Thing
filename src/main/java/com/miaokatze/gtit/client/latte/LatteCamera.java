@@ -50,7 +50,9 @@ final class LatteCamera implements WorldCameras.Source {
     void start(View state) {
         stop();
         Minecraft mc = Minecraft.getMinecraft();
-        if (state.cue != Cue.RESCUE || !state.camera
+        if (state.cue != Cue.RESCUE && state.cue != Cue.ARRIVAL || !state.arrived
+            || state.sheltered
+            || !state.camera
             || mc.theWorld == null
             || mc.thePlayer == null
             || mc.currentScreen != null
@@ -120,18 +122,25 @@ final class LatteCamera implements WorldCameras.Source {
             || !mc.inGameHasFocus
             || !Display.isCreated()
             || !Display.isActive()
+            || perspective != mc.gameSettings.thirdPersonView
+            || changedAim(yaw, pitch, owner.rotationYaw, owner.rotationPitch)) return true;
+        return busy(mc);
+    }
+
+    static boolean busy(Minecraft mc) {
+        EntityPlayerSP owner = mc.thePlayer;
+        if (owner == null || mc.currentScreen != null
+            || !mc.inGameHasFocus
             || owner.isUsingItem()
             || owner.isSwingInProgress
             || owner.isRiding()
             || owner.isPlayerSleeping()
-            || changedAim(yaw, pitch, owner.rotationYaw, owner.rotationPitch)
             || mc.mouseHelper.deltaX != 0
             || mc.mouseHelper.deltaY != 0) return true;
         MovementInput move = owner.movementInput;
         if (move != null && (move.moveForward != 0 || move.moveStrafe != 0 || move.jump || move.sneak)) return true;
         GameSettings keys = mc.gameSettings;
         return keys.hideGUI || keys.showDebugInfo
-            || perspective != keys.thirdPersonView
             || keys.keyBindAttack.getIsKeyPressed()
             || keys.keyBindUseItem.getIsKeyPressed()
             || keys.keyBindPickBlock.getIsKeyPressed()
@@ -161,7 +170,10 @@ final class LatteCamera implements WorldCameras.Source {
     @Override
     public WorldCameras.View sample(float partial, int width, int height) {
         if (lease == null || !lease.active()) return null;
-        if (height <= 0 || width <= 0 || interrupted(Minecraft.getMinecraft()) || !ready()) {
+        if (height <= 0 || width <= 0
+            || LatteCursorSettings.current().reducedMotion
+            || interrupted(Minecraft.getMinecraft())
+            || !ready()) {
             stop();
             return null;
         }

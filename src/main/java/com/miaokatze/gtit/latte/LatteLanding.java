@@ -38,6 +38,28 @@ final class LatteLanding {
         return inWorld(x, y, z, height) && clear(world, space(x, y, z, height), except);
     }
 
+    /** The moving mesh peaks above the standing box. Pinned appearances use their own ears and tail. */
+    static AxisAlignedBB descent(AxisAlignedBB box, int appearance) {
+        boolean kitten = appearance == Form.KITTEN.ordinal();
+        double x = (box.minX + box.maxX) * .5, z = (box.minZ + box.maxZ) * .5;
+        double r = kitten ? .64 : .78, height = kitten ? 4.25 : 5.35;
+        return AxisAlignedBB.getBoundingBox(x - r, box.minY, z - r, x + r, box.minY + height, z + r);
+    }
+
+    /** Only visuals use the extra room. A low roof must never veto an otherwise valid rescue. */
+    static boolean lowCeiling(LatteActor body) {
+        AxisAlignedBB rise = descent(body.boundingBox, body.style());
+        return !body.worldObj.checkChunksExist(
+            floor(rise.minX),
+            floor(rise.minY) - 1,
+            floor(rise.minZ),
+            floor(rise.maxX),
+            floor(rise.maxY),
+            floor(rise.maxZ))
+            || !body.worldObj.func_147461_a(rise)
+                .isEmpty();
+    }
+
     /** Check both the real floor and the headroom without counting the unopened parcel as either. */
     static boolean canOpen(World world, int x, int y, int z) {
         double px = x + .5, pz = z + .5;
@@ -56,15 +78,33 @@ final class LatteLanding {
         return beside(owner, body, form, owner.rotationYaw + (emergency ? 0 : 180));
     }
 
-    /** Interpose on the attacker's side. A close attacker can already occupy the first choice. */
+    static Vec3 interpose(EntityPlayerMP owner, LatteActor body, Form form, EntityLivingBase attacker) {
+        double bearing = Math.toDegrees(Math.atan2(owner.posX - attacker.posX, attacker.posZ - owner.posZ));
+        boolean busy = owner.isUsingItem() || owner.isSwingInProgress
+            || owner.openContainer != owner.inventoryContainer;
+        if (owner.getDistanceSqToEntity(attacker) < 6.25 || busy) bearing += 80;
+        return beside(owner, body, form, bearing, attacker, busy);
+    }
+
     static Vec3 beside(EntityPlayerMP owner, LatteActor body, Form form, double bearing) {
+        return beside(owner, body, form, bearing, null, false);
+    }
+
+    /** A guard may need a different spot if the first candidate blocks an active shot. */
+    private static Vec3 beside(EntityPlayerMP owner, LatteActor body, Form form, double bearing,
+        EntityLivingBase attacker, boolean busy) {
         if (!inWorld(owner.posX, owner.boundingBox.minY, owner.posZ, 0) || !Double.isFinite(bearing)) return null;
         for (int ring = 0; ring < 2; ring++) {
             double radius = ring == 0 ? 2.2 : 1.25;
             for (int i = 0; i < 8; i++) {
                 int turn = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 45;
                 Vec3 place = spot(owner, body, form, bearing + turn, radius);
-                if (place != null) return place;
+                if (place == null) continue;
+                if (attacker == null) return place;
+                if (place.squareDistanceTo(attacker.posX, attacker.posY, attacker.posZ) <= .81
+                    || place.squareDistanceTo(body.posX, body.posY, body.posZ) < .01) continue;
+                double yaw = Math.toDegrees(Math.atan2(owner.posX - place.xCoord, place.zCoord - owner.posZ));
+                if (!busy || Math.abs(MathHelper.wrapAngleTo180_double(yaw - owner.rotationYaw)) > 35) return place;
             }
         }
         return null;
@@ -293,6 +333,10 @@ final class LatteLanding {
         float height = LatteActor.height(b.growth.form());
         if (!inWorld(b.x, b.y, b.z, height) || !DimensionManager.isDimensionRegistered(b.dimension)) return null;
         try {
+            if (b.temporarySeat) {
+                WorldServer active = DimensionManager.getWorld(b.dimension);
+                return active != null && free(active, b.x, b.y, b.z, b.growth.form(), body) ? active : null;
+            }
             if (DimensionManager.getWorld(b.dimension) == null) DimensionManager.initDimension(b.dimension);
             WorldServer world = DimensionManager.getWorld(b.dimension);
             if (world == null) return null;
@@ -300,7 +344,7 @@ final class LatteLanding {
             // A seat on a chunk seam may need two or four saved columns for a collision query.
             for (int cx = floor(box.minX) >> 4; cx <= floor(box.maxX) >> 4; cx++) {
                 for (int cz = floor(box.minZ) >> 4; cz <= floor(box.maxZ) >> 4; cz++) {
-                    if (world.blockExists(cx << 4, 64, cz << 4)) continue;
+                    if (world.blockExists(cx << 4, floor(b.y), cz << 4)) continue;
                     if (!(world.theChunkProviderServer.currentChunkLoader instanceof AnvilChunkLoader disk)
                         || !disk.chunkExists(world, cx, cz)) return null;
                     world.theChunkProviderServer.loadChunk(cx, cz);

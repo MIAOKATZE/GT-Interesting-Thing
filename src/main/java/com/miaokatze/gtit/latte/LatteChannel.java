@@ -122,7 +122,8 @@ public final class LatteChannel {
         BALL,
         CIRCUIT,
         SATED,
-        INVITE
+        INVITE,
+        ARRIVAL
     }
 
     private static SimpleNetworkWrapper wire;
@@ -202,6 +203,11 @@ public final class LatteChannel {
         v.busy = session.busy();
         v.together = session.together();
         v.returning = session.returning();
+        v.stationed = session.rescuePosition();
+        if (cue == Cue.RESCUE || cue == Cue.ARRIVAL) {
+            v.arrived = session.rescueArrived();
+            v.sheltered = v.arrived && session.body.aidKind() == 2;
+        }
         v.posePhase = session.posePhase();
         v.actor = session.body == null ? -1 : session.body.getEntityId();
         v.dimension = session.body == null ? b.dimension : session.body.dimension;
@@ -420,6 +426,19 @@ public final class LatteChannel {
         public boolean busy;
         public boolean together;
         public boolean returning;
+        public boolean stationed, arrived, sheltered;
+
+        /** Cooldown expiry alone never promises a rescue. Shared with the handbook and its tooltip. */
+        String protection(int remainingSeconds) {
+            if (trial.busy()) return "unavailable";
+            if (returning) return "support";
+            if (actor < 0) return stay ? "asleep" : "unavailable";
+            if (!stay) return "guard";
+            if (together) return "near";
+            if (!stationed) return "unavailable";
+            return remainingSeconds > 0 ? "cooldown" : "ready";
+        }
+
         public int posePhase;
 
         public boolean unlocked(Form value) {
@@ -472,7 +491,13 @@ public final class LatteChannel {
             b.writeByte(focus);
             // Reuse the old two-byte budget. A timed pose is always shorter than 255 ticks.
             b.writeByte(
-                (pickup ? 1 : 0) | (canManage ? 2 : 0) | (together ? 4 : 0) | (returning ? 8 : 0) | (busy ? 16 : 0));
+                (pickup ? 1 : 0) | (canManage ? 2 : 0)
+                    | (together ? 4 : 0)
+                    | (returning ? 8 : 0)
+                    | (busy ? 16 : 0)
+                    | (stationed ? 32 : 0)
+                    | (arrived ? 64 : 0)
+                    | (sheltered ? 128 : 0));
             b.writeByte(posePhase);
             b.writeInt(actor);
             b.writeInt(dimension);
@@ -533,6 +558,9 @@ public final class LatteChannel {
             together = (flags & 4) != 0;
             returning = (flags & 8) != 0;
             busy = (flags & 16) != 0;
+            stationed = (flags & 32) != 0;
+            arrived = (flags & 64) != 0;
+            sheltered = (flags & 128) != 0;
             posePhase = b.readUnsignedByte();
             actor = b.readInt();
             dimension = b.readInt();

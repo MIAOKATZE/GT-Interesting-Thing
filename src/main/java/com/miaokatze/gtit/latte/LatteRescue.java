@@ -3,8 +3,10 @@
 
 package com.miaokatze.gtit.latte;
 
+import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
@@ -53,11 +55,11 @@ final class LatteRescue {
             owner.addPotionEffect(new PotionEffect(effect.id, duration, amplifier));
     }
 
-    static void faceOwner(LatteActor body, EntityPlayerMP owner) {
-        body.faceEntity(owner, 180, 90);
+    static void face(LatteActor body, EntityLivingBase target) {
+        body.faceEntity(target, 180, 90);
         body.rotationYawHead = body.renderYawOffset = body.rotationYaw;
         body.getLookHelper()
-            .setLookPositionWithEntity(owner, 180, 90);
+            .setLookPositionWithEntity(target, 180, 90);
     }
 
     static void faceOut(LatteActor body, EntityPlayerMP owner, EntityLivingBase foe) {
@@ -72,16 +74,31 @@ final class LatteRescue {
         body.rotationYawHead = body.renderYawOffset = body.rotationYaw;
     }
 
-    static void land(LatteSession s) {
+    private static boolean attacking(EntityLiving mob, LatteSession s) {
+        EntityLivingBase target = mob.getAttackTarget();
+        if (target == s.owner || target == s.body) return true;
+        // Old hostile AI stores its pursuit separately. Animals also use this slot to follow food.
+        return mob instanceof IMob && mob instanceof EntityCreature creature
+            && (creature.getEntityToAttack() == s.owner || creature.getEntityToAttack() == s.body);
+    }
+
+    /** Two local observations per rescue. No proximity targeting or forced changes to other mobs' AI. */
+    static void survey(LatteSession s, long time, boolean landing) {
         LatteActor body = s.body;
-        if (!s.together() || LatteSession.missing(body)) return;
-        // Query once. A creature between the pair is pushed away from the owner, never into them.
+        if (!s.together() || LatteSession.missing(body) || s.bond.stay || s.growth.trial.busy()) return;
+        int range = s.bond.charm(Kind.LENS) ? 24 : 18;
         var area = body.boundingBox.func_111270_a(s.owner.boundingBox)
-            .expand(RADIUS, RADIUS, RADIUS);
+            .expand(range, range, range);
+        EntityLivingBase nearest = null;
         for (Object entry : body.worldObj.getEntitiesWithinAABB(EntityLiving.class, area)) {
-            if (!(entry instanceof EntityLiving mob) || !LatteWeapons.opponent(s, mob)) continue;
+            if (!(entry instanceof EntityLiving mob)) continue;
+            boolean aiming = attacking(mob, s);
+            if ((!aiming && !s.combat.attackedPair(mob, time)) || !s.combat.candidate(mob)) continue;
+            if (aiming && LatteCombat.nearer(s.owner, mob, nearest)) nearest = mob;
+            if (!landing) continue;
             boolean close = s.owner.getDistanceSqToEntity(mob) <= RADIUS * RADIUS;
             if ((!close && body.getDistanceSqToEntity(mob) > RADIUS * RADIUS) || !body.canEntityBeSeen(mob)) continue;
+            // A creature between the pair is pushed away from the owner, never into them.
             EntityLivingBase center = close ? s.owner : body;
             double dx = center.posX - mob.posX;
             double dz = center.posZ - mob.posZ;
@@ -92,5 +109,6 @@ final class LatteRescue {
             }
             mob.knockBack(body, 1, dx, dz);
         }
+        if (nearest != null) s.combat.offer(nearest, LatteCombat.GUARD, time, 20);
     }
 }

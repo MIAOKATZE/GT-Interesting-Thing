@@ -367,9 +367,12 @@ public final class LatteService {
     public void death(LivingDeathEvent e) {
         if (!(e.entityLiving instanceof EntityPlayerMP p)) return;
         LatteSession s = active(p);
-        if (s != null && p.posY >= 0 && (s.battle.spare(e.source) || s.rescue(e.source))) {
-            e.setCanceled(true);
-            return;
+        if (s != null && p.posY >= 0) {
+            if (s.battle.spare(e.source)) {
+                e.setCanceled(true);
+                return;
+            }
+            if (s.rescue(e.source, e)) return;
         }
         // A normal death clears the inventory before ticking its container. Recovering the cursor afterwards
         // would write to a discarded player. Close both ends now, even if a later handler grants a second chance.

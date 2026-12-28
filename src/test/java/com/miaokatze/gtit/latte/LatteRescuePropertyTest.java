@@ -19,12 +19,22 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.entity.projectile.EntitySmallFireball;
 import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.IntHashMap;
 import net.minecraft.world.WorldServer;
 
 import org.junit.jupiter.api.Test;
 
 class LatteRescuePropertyTest {
+
+    private static WorldServer registered(LatteActor actor) {
+        WorldServer world = allocate(WorldServer.class);
+        IntHashMap entities = new IntHashMap();
+        entities.addKey(actor.getEntityId(), actor);
+        set(world, "entityIdMap", entities);
+        return world;
+    }
 
     private static LatteSession atDeath() {
         EntityPlayerMP owner = allocate(EntityPlayerMP.class);
@@ -33,6 +43,7 @@ class LatteRescuePropertyTest {
         set(owner, "dataWatcher", watcher);
         LatteSession s = new LatteSession(owner, new LatteLedger("rescue").adopt(UUID.randomUUID()));
         s.body = allocate(LatteActor.class);
+        s.body.worldObj = owner.worldObj = registered(s.body);
         s.bond.stay = true;
         s.bond.rescue = 2400;
         return s;
@@ -48,7 +59,7 @@ class LatteRescuePropertyTest {
         assertFalse(s.canRescue(2399));
         assertTrue(s.canRescue(2400));
         s.body.posX = 0;
-        s.body.worldObj = allocate(WorldServer.class);
+        s.body.worldObj = registered(s.body);
         assertTrue(s.canRescue(2400));
         s.bond.stay = false;
         assertFalse(s.canRescue(2400));
@@ -58,6 +69,95 @@ class LatteRescuePropertyTest {
         s.bond.returnAt = 0;
         s.owner.posY = -1;
         assertFalse(s.canRescue(2400));
+    }
+
+    @Test
+    void aStaleBodyOrReusedIdCannotAuthorizeAnEmergency() {
+        LatteSession s = atDeath();
+        s.body.posZ = 12.01;
+        assertTrue(s.rescuePosition());
+        assertFalse(s.canRescue(2399));
+        assertTrue(s.canRescue(2400));
+        s.body.worldObj = registered(allocate(LatteActor.class));
+        assertFalse(s.rescuePosition());
+        assertFalse(s.canRescue(2401));
+        assertEquals(2400, s.bond.rescue);
+    }
+
+    @Test
+    void temporarySeatsCannotBecomePermanentThroughAnEmergency() {
+        LatteSession s = atDeath();
+        s.bond.stay = false;
+        s.bond.temporarySeat = true;
+        s.bond.returnAt = 500;
+        var saved = s.bond.write();
+        assertFalse(saved.hasKey("ReturnAt"));
+        assertFalse(saved.getBoolean("Stay"));
+        assertTrue(s.returning());
+        s.close();
+        assertFalse(s.returning());
+        assertFalse(s.bond.temporarySeat);
+    }
+
+    @Test
+    void aSecondHitPostponesReturnAcrossReconnectEvenWhenTheFirstWarningWasEnough() {
+        LattePresence p = new LattePresence();
+        p.rescued(1000);
+        p.sample(1230, 20);
+        assertFalse(p.lostHealth(1230, 20));
+        assertTrue(p.lostHealth(1230, 19));
+        assertFalse(p.lostHealth(1230, 0));
+        assertFalse(p.lostHealth(1232, 19));
+        LatteSession s = atDeath();
+        s.bond.stay = false;
+        s.bond.returnAt = 1240;
+        s.bond.extendReturn(1230);
+        s.bond.read(s.bond.write());
+        assertEquals(1470, s.bond.returnAt);
+        s.cancelReturn();
+        s.bond.extendReturn(1231);
+        assertFalse(s.returning());
+    }
+
+    @Test
+    void cinematicCameraIsOptInAndTheSavedChoiceWins() {
+        var bond = atDeath().bond;
+        assertFalse(bond.camera);
+        bond.camera = true;
+        bond.read(bond.write());
+        assertTrue(bond.camera);
+    }
+
+    @Property(tries = 32)
+    void pinnedAppearanceOwnsTheDescentEnvelope(@ForAll @IntRange(min = 1, max = 248) int y, @ForAll boolean halfSlab) {
+        double feet = y + (halfSlab ? .5 : 0);
+        for (var training : LatteGrowth.Form.values()) {
+            var box = AxisAlignedBB.getBoundingBox(-1.8, feet, .2, -1.2, feet + LatteActor.height(training), .8);
+            for (var appearance : LatteGrowth.Form.values()) {
+                var rise = LatteLanding.descent(box, appearance.ordinal());
+                boolean kitten = appearance == LatteGrowth.Form.KITTEN;
+                assertEquals(feet, rise.minY);
+                assertEquals(kitten ? 4.25 : 5.35, rise.maxY - feet, .0001);
+                assertEquals(kitten ? .64 : .78, rise.maxX + 1.5, .0001);
+                assertEquals(kitten ? .64 : .78, .5 - rise.minZ, .0001);
+                assertEquals(feet + LatteActor.height(training), box.maxY);
+            }
+        }
+    }
+
+    @Property(tries = 80)
+    void sameTickThreatsHaveAnOrderIndependentWinner(@ForAll @IntRange(min = 1, max = 18) int x,
+        @ForAll @IntRange(min = 1, max = 18) int z) {
+        var owner = allocate(EntityPlayerMP.class);
+        var a = allocate(EntityZombie.class);
+        var b = allocate(EntityZombie.class);
+        a.setEntityId(11);
+        b.setEntityId(12);
+        a.posX = x;
+        b.posZ = z;
+        assertEquals(x <= z, LatteCombat.nearer(owner, a, b));
+        assertEquals(x > z, LatteCombat.nearer(owner, b, a));
+        assertTrue(LatteCombat.nearer(owner, b, null));
     }
 
     @Property(tries = 180)

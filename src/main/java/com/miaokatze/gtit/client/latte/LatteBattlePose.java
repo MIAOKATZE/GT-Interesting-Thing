@@ -15,6 +15,7 @@ import com.miaokatze.miaokatzecore.api.animation.TimelineTimebase;
 final class LatteBattlePose {
 
     private static final long TICK = TimelineTimebase.UNITS_PER_LEGACY_TICK_20HZ;
+    final LatteProtection aid;
     final LatteArm right, left;
     private final float[] channels;
     private final int chest, tail;
@@ -55,12 +56,14 @@ final class LatteBattlePose {
         }
         chest = right == null ? -1 : right.torso * 9;
         tail = tip < 0 ? -1 : rig.bones[tip].parent * 9;
+        aid = new LatteProtection(rig, tip);
     }
 
     /** A release restarts the recoil only. A repeated swing restarts its authored body clip too. */
     LattePose begin(LattePose pose, long now, int token, Beat next, Grip item, int style, int duration, float aim,
         float bank, float hurt) {
-        if (!overlay(pose)) {
+        boolean rising = pose == LattePose.RESCUE && aid.preparing() && next == Beat.READY;
+        if (!overlay(pose) && !rising) {
             next = Beat.NONE;
             token = 0;
             item = Grip.EMPTY;
@@ -97,7 +100,9 @@ final class LatteBattlePose {
             signal = token;
             draw = duration;
         }
+        if (rising) since = carrying = now - (aid.elapsed() - 22 * TICK);
         boolean plant = next != Beat.NONE && item != Grip.EMPTY
+            && pose != LattePose.RESCUE
             && pose != LattePose.WALK
             && pose != LattePose.RUN
             && pose != LattePose.JUMP;
@@ -146,7 +151,9 @@ final class LatteBattlePose {
     /** Use scratch channels so that crossfades never feed yesterday's offsets back into the current sample. */
     float[] overlay(LatteMotion motion, LattePose base) {
         LatteFeeling.Face face = motion.face;
-        if (beat == Beat.NONE) {
+        boolean landing = base == LattePose.RESCUE && aid.arrival();
+        boolean reacting = aid.reacting(base) && overlay(base);
+        if (beat == Beat.NONE && !landing && !reacting) {
             if (base == LattePose.RUN || base == LattePose.WALK) {
                 double settle = pulse(motion.elapsedTicks(), 2.5, 4, 11);
                 double flutter = (kitten ? 1.2 : soldier ? .62 : 1) * (.42 * settle + Math.abs(turn) / 64);
@@ -158,8 +165,12 @@ final class LatteBattlePose {
             return motion.pose;
         }
         System.arraycopy(motion.pose, 0, channels, 0, channels.length);
+        if (landing && beat == Beat.NONE) {
+            aid.landing(channels, face, chest, tail, right, left, kitten, soldier);
+            return channels;
+        }
         double perk = kitten ? 1.22 : soldier ? .63 : 1;
-        double strength = smooth(holding / (soldier ? 2.5 : 4.25));
+        double strength = smooth(holding / (soldier ? 2.5 : landing ? 3 : 4.25));
         double peek = pulse(age, 3, 5, 10);
         double tailLift = 0;
         angle = elevation = bowPull = 0;
@@ -274,6 +285,17 @@ final class LatteBattlePose {
             case AIM, RELEASE, LOAD -> tailLift = aim(face, strength, perk);
             default -> {}
         }
+        if (reacting) {
+            aid.react(channels, face, chest, tail, left, beat, grip, kitten, soldier, turn);
+            if (base == LattePose.IDLE
+                && (beat == Beat.READY || beat == Beat.NONE || beat == Beat.AIM || beat == Beat.LOAD)) {
+                double shift = aid.brace();
+                if (standing) {
+                    drop += (kitten ? .86 : .61) * shift;
+                    advance += .38 * shift;
+                } else if (shift > 0) stance.plant(channels, .95 * shift, .42 * shift, -10 * shift, shift);
+            }
+        }
         if (settling) {
             double weight = 1 - smooth(age / (beat == Beat.SWING || beat == Beat.GUARD ? 1.4 : soldier ? 2.25 : 3.25));
             if (weight == 0) settling = false;
@@ -306,6 +328,16 @@ final class LatteBattlePose {
             }
         }
         if (tail >= 0) channels[tail + 2] += (float) tailLift;
+        if (landing) {
+            double weight = aid.draw();
+            if (weight < 1) for (int i = 0; i < channels.length; i++) {
+                double from = motion.pose[i];
+                double delta = i % 9 < 3 ? LatteStride.delta(from, channels[i]) : channels[i] - from;
+                channels[i] = (float) (from + weight * delta);
+            }
+            aid.landing(channels, face, chest, tail, right, left, kitten, soldier);
+            if (weight < 1) return channels;
+        }
         LatteArm hand = grip == Grip.SHIELD || grip == Grip.BOW ? left : right;
         if (hand != null && grip != Grip.EMPTY && !(grip == Grip.THROW && beat == Beat.RELEASE && age >= 2))
             socket = hand.socket;

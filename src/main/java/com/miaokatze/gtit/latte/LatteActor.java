@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -43,6 +44,8 @@ public final class LatteActor extends EntityCreature {
     private static final int BOX_TURN = 25;
     private static final int COMBAT = 26;
     private static final int HELD = 27;
+    // A gesture belongs to the actor, not to a particular viewer's first frame.
+    private static final int AID = 28;
     private static final LattePose[] POSES = LattePose.values();
     private static final Beat[] BEATS = Beat.values();
     private static final Grip[] GRIPS = Grip.values();
@@ -56,6 +59,7 @@ public final class LatteActor extends EntityCreature {
     private int combatStart, combatEnd, sequence;
     private boolean easeAfter;
     private ItemStack showing;
+    private int aidEnd;
 
     public LatteActor(World world) {
         super(world);
@@ -81,6 +85,7 @@ public final class LatteActor extends EntityCreature {
         dataWatcher.addObject(BOX_TURN, (byte) 0);
         dataWatcher.addObject(COMBAT, 0);
         dataWatcher.addObjectByDataType(HELD, 5);
+        dataWatcher.addObject(AID, 0);
     }
 
     void bind(LatteSession owner, boolean tabby) {
@@ -157,6 +162,50 @@ public final class LatteActor extends EntityCreature {
 
     public LattePose pose() {
         return LatteGrowth.read(POSES, dataWatcher.getWatchableObjectInt(POSE));
+    }
+
+    void arrival(boolean sheltered, EntityLivingBase foe) {
+        gesture(sheltered ? 2 : 1, foe);
+    }
+
+    void arrivalTarget(EntityLivingBase foe) {
+        int signal = dataWatcher.getWatchableObjectInt(AID);
+        if (signal != 0) dataWatcher.updateObject(AID, LatteAid.turn(signal, bearing(foe)));
+    }
+
+    void interpose(EntityLivingBase foe) {
+        gesture(3, foe);
+    }
+
+    void relief() {
+        gesture(4, null);
+    }
+
+    private float bearing(EntityLivingBase foe) {
+        if (foe == null) return Float.NaN;
+        return (float) Math.toDegrees(Math.atan2(posX - foe.posX, foe.posZ - posZ)) - rotationYaw;
+    }
+
+    private void gesture(int kind, EntityLivingBase foe) {
+        aidEnd = ticksExisted + LatteAid.duration(kind);
+        dataWatcher.updateObject(AID, LatteAid.signal(kind, worldObj.getTotalWorldTime(), bearing(foe)));
+    }
+
+    public int aidKind() {
+        return dataWatcher.getWatchableObjectInt(AID) & 7;
+    }
+
+    public int aidAge() {
+        int signal = dataWatcher.getWatchableObjectInt(AID);
+        return signal == 0 ? -1 : LatteAid.age(signal, worldObj.getTotalWorldTime());
+    }
+
+    public float aidTurn() {
+        return LatteAid.degrees(dataWatcher.getWatchableObjectInt(AID));
+    }
+
+    public boolean aidAlert() {
+        return LatteAid.hasTarget(dataWatcher.getWatchableObjectInt(AID));
     }
 
     /** A world-only layer. An unchanged stance renews its lease without sending another packet. */
@@ -424,6 +473,10 @@ public final class LatteActor extends EntityCreature {
     public void onLivingUpdate() {
         fit();
         if (!worldObj.isRemote) {
+            if (aidEnd != 0 && ticksExisted - aidEnd >= 0) {
+                aidEnd = 0;
+                dataWatcher.updateObject(AID, 0);
+            }
             if (session == null) {
                 retire();
                 return;

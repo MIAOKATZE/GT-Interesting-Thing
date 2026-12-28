@@ -163,7 +163,7 @@ public final class LatteLedger extends WorldSavedData {
         boolean temporarySeat;
         float seatYaw;
         boolean mounted = true;
-        boolean camera = true;
+        boolean camera;
         int voice;
         int dimension;
         double x;
@@ -187,6 +187,13 @@ public final class LatteLedger extends WorldSavedData {
 
         void changed() {
             ledger.markDirty();
+        }
+
+        /** A real wound restarts the quiet interval even if the owner disconnects before the next AI tick. */
+        void extendReturn(long time) {
+            if (returnAt <= 0 || returnAt >= time + LattePresence.CALM) return;
+            returnAt = time + LattePresence.CALM;
+            changed();
         }
 
         static float heading(float yaw) {
@@ -253,7 +260,7 @@ public final class LatteLedger extends WorldSavedData {
             tag.setDouble("Y", y);
             tag.setDouble("Z", z);
             tag.setLong("Rescue", rescue);
-            if (!stay && returnAt > 0) tag.setLong("ReturnAt", returnAt);
+            if (!stay && !temporarySeat && returnAt > 0) tag.setLong("ReturnAt", returnAt);
             tag.setLong("Meal", meal);
             tag.setLong("Pet", affection);
             tag.setLong("Exercise", exercise);

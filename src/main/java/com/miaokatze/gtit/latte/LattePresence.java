@@ -71,15 +71,14 @@ final class LattePresence {
         return sampled >= 0;
     }
 
+    boolean lostHealth(long time, float health) {
+        return sampled >= 0 && time >= sampled && time - sampled <= 1 && health > 0 && health < before;
+    }
+
     LattePose resolve(long time, float health, float max, float absorption) {
-        long start = sampled;
+        boolean injured = lostHealth(time, health);
         sampled = -1;
-        if (start < 0 || time < start
-            || time - start > 1
-            || !(max > 0)
-            || !Float.isFinite(max)
-            || !(health > 0 && health < before)
-            || !Float.isFinite(absorption)) return null;
+        if (!injured || !(max > 0) || !Float.isFinite(max) || !Float.isFinite(absorption)) return null;
         boolean fresh = lastLoss < 0 || time < lastLoss || time - lastLoss > CALM;
         if (fresh) warned = false;
         lastLoss = time;

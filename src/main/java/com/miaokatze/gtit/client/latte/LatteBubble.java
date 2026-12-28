@@ -42,7 +42,7 @@ final class LatteBubble {
         lastWorry = -WORRY_GAP;
     }
 
-    private void dismiss() {
+    void dismiss() {
         lines = null;
         timing = null;
         current = null;

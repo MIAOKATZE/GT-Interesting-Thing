@@ -46,13 +46,25 @@ final class LatteCombat {
         return form == Form.KITTEN ? 4 : 8;
     }
 
-    private boolean legal(EntityLivingBase e) {
+    /** Stable even when two projectiles reach the owner in the same tick. */
+    static boolean nearer(EntityPlayerMP owner, EntityLivingBase candidate, EntityLivingBase current) {
+        if (current == null) return true;
+        double a = owner.getDistanceSqToEntity(candidate), b = owner.getDistanceSqToEntity(current);
+        return a < b || a == b && candidate.getEntityId() < current.getEntityId();
+    }
+
+    private boolean legal(EntityLivingBase e, boolean requirePresent) {
         return LatteWeapons.opponent(s, e) && e.worldObj == s.owner.worldObj
+            && (!requirePresent && !e.addedToChunk || e.worldObj.getEntityByID(e.getEntityId()) == e)
             && e.getDistanceSqToEntity(s.owner) <= (s.bond.charm(LatteCharm.Kind.LENS) ? 576 : 324);
     }
 
+    boolean candidate(EntityLivingBase e) {
+        return legal(e, true);
+    }
+
     private boolean valid(EntityLivingBase e, long hit, long time) {
-        return e != null && time >= hit && time - hit <= FORGET && legal(e);
+        return e != null && time >= hit && time - hit <= FORGET && legal(e, s.handingTotem(time));
     }
 
     private int priority(EntityLivingBase e, int why, long hit, long now) {
@@ -62,10 +74,20 @@ final class LatteCombat {
         return Math.min(why, GUARD);
     }
 
+    void reserve(EntityLivingBase e, int why, long time) {
+        if (e == focus) return;
+        if (!valid(alternative, otherHit, time)
+            || priority(e, why, time, time) >= priority(alternative, otherReason, otherHit, time)) {
+            alternative = e;
+            otherReason = why;
+            otherHit = time;
+        }
+    }
+
     boolean offer(EntityLivingBase e, int why, long time, int hold) {
-        if (e == null || s.bond.stay || s.growth.trial.busy() || !legal(e)) return false;
+        if (e == null || s.bond.stay || s.growth.trial.busy() || !legal(e, s.handingTotem(time))) return false;
         if (focus == e && s.threat == e) {
-            if (why > reason || time - lastHit > 40) reason = why;
+            if (why > reason || time - lastHit > 40 && time >= lockUntil) reason = why;
             lastHit = time;
             return true;
         }
@@ -73,13 +95,9 @@ final class LatteCombat {
         if (live) {
             int prior = priority(focus, reason, lastHit, time);
             int score = priority(e, why, time, time);
-            if (score < prior || score == prior && time < lockUntil) {
-                if (!valid(alternative, otherHit, time)
-                    || score >= priority(alternative, otherReason, otherHit, time)) {
-                    alternative = e;
-                    otherReason = why;
-                    otherHit = time;
-                }
+            if (score < prior || score == prior
+                && (time < lockUntil || reason == RESCUE && (score < 5 || !nearer(s.owner, e, focus)))) {
+                reserve(e, why, time);
                 return false;
             }
             alternative = focus;
@@ -100,7 +118,7 @@ final class LatteCombat {
         closest = Double.POSITIVE_INFINITY;
         outside = blocked = -1;
         close = false;
-        if (s.body != null && !s.handingTotem(time)) ready(time);
+        if (s.body != null && why != RESCUE && !s.handingTotem(time)) ready(time);
         if (s.body != null && !s.body.getNavigator()
             .noPath()) s.body.getNavigator()
                 .clearPathEntity();
@@ -120,6 +138,11 @@ final class LatteCombat {
         return e != null && e == focus && e == s.threat && reason >= GUARD;
     }
 
+    boolean attackedPair(EntityLivingBase e, long time) {
+        return e == focus && e == s.threat && reason != ASSIST && valid(e, lastHit, time)
+            || e == alternative && otherReason != ASSIST && valid(e, otherHit, time);
+    }
+
     void effectiveHit(EntityLivingBase target, long time) {
         if (target == focus && target == s.threat) lastHit = progressAt = time;
     }
@@ -132,7 +155,8 @@ final class LatteCombat {
     }
 
     void clear() {
-        if (focus != null && s.body != null) s.body.combat(Beat.EASE, null);
+        if (focus != null && s.body != null)
+            s.body.combat(s.body.pose() == LattePose.RESCUE ? Beat.NONE : Beat.EASE, null);
         s.threat = focus = alternative = null;
         outside = blocked = -1;
         close = false;

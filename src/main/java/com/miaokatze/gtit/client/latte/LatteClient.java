@@ -198,6 +198,18 @@ public final class LatteClient {
         previousYaw = MC.thePlayer.rotationYaw;
         glance = glance * .77F + clamp(delta * 1.4F, 6);
         CAMERA.tick();
+        View reply = LatteTotem.takeReply();
+        if (reply != null && !BUBBLE.active()
+            && view.actor == reply.actor
+            && view.together
+            && freeView()
+            && MC.theWorld.getEntityByID(view.actor) instanceof LatteActor body
+            && body.isEntityAlive()
+            && !body.aidAlert()
+            && body.combatBeat() == LatteActor.Beat.NONE
+            && !LatteCompanion.hidden()) {
+            BUBBLE.accept(reply, clock, false, !view.mounted || !hudRoom());
+        }
         if (BUBBLE.active()) BUBBLE.tick(clock, visibleReply());
         FEELING.tick(clock, view.busy || FEELING.asking() && !canInvite());
     }
@@ -241,9 +253,12 @@ public final class LatteClient {
             || state.cue == Cue.TALK && state.pose != LattePose.TALK && state.pose != LattePose.TALK_SEATED)
             FEELING.brighten(clock);
         if (state.cue == Cue.MEMORY) freshEntry = state.memories;
-        if (state.cue == Cue.RESCUE) {
-            LatteTotem.start(state.actor);
-            if (state.camera && !LatteCursorSettings.current().reducedMotion) CAMERA.start(state);
+        if (state.cue == Cue.RESCUE || state.cue == Cue.ARRIVAL) {
+            BUBBLE.dismiss();
+            CAMERA.stop();
+            LatteTotem.start(state);
+            if (state.camera && state.arrived && !LatteTotem.compact()) CAMERA.start(state);
+            return;
         }
         if (!state.camera) CAMERA.stop();
         // Consume action replies here. The next packet can already be the resulting memory or a plain sync.
@@ -306,7 +321,8 @@ public final class LatteClient {
 
     static LattePose pose() {
         // This same owner snapshot is sent for every world pose change, including while she stays in another world.
-        return view.pose;
+        // World descent belongs at the landing site. A portrait must stay inside its slot.
+        return view.pose == LattePose.RESCUE ? LattePose.LISTEN : view.pose;
     }
 
     static int elapsed(LattePose pose) {
@@ -330,7 +346,7 @@ public final class LatteClient {
     }
 
     private static boolean showPortrait() {
-        return view != null && view.mounted && view.pose != LattePose.EMERGE && !LatteTotem.active() && freeView();
+        return view != null && view.mounted && view.pose != LattePose.EMERGE && !LatteTotem.cinematic() && freeView();
     }
 
     private static boolean freeView() {

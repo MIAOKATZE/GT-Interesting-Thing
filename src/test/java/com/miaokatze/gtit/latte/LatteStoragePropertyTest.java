@@ -306,6 +306,9 @@ class LatteStoragePropertyTest {
         a.busy = (x & 512) != 0;
         a.together = (x & 128) != 0;
         a.returning = (x & 256) != 0;
+        a.stationed = (x & 512) != 0;
+        a.arrived = (x & 1024) != 0;
+        a.sheltered = (x & 2048) != 0;
         a.posePhase = cooldown & 255;
         a.lockedSlots = 1L << 35 | 1L << 42 | 1L << 43;
         ByteBuf buf = Unpooled.buffer();
@@ -326,6 +329,9 @@ class LatteStoragePropertyTest {
             assertEquals(trial.duelling() ? a.foeTicks : 0, b.foeTicks);
             assertEquals(pose, b.pose);
             assertEquals(cue, b.cue);
+            assertEquals(a.stationed, b.stationed);
+            assertEquals(a.arrived, b.arrived);
+            assertEquals(a.sheltered, b.sheltered);
             assertEquals(a.training, b.training);
             assertEquals(a.appearance, b.appearance);
             assertEquals(a.unlocked, b.unlocked);

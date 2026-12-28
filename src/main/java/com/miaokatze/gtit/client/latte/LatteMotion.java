@@ -191,9 +191,12 @@ final class LatteMotion {
             fade = first || at - last > TimelineTimebase.UNITS_PER_SECOND ? 0 : blend(active, next);
             active = next;
         }
+        boolean arrival = next == LattePose.RESCUE && battle != null && battle.aid.arrival();
+        // A tracking packet or a renderer cache miss can occur halfway through a landing.
+        if (arrival) since = at - battle.aid.elapsed();
         long elapsed = Math.max(0, at - since);
         LatteRig.Motion motion = rig.clips.get(next);
-        motion.sample(elapsed, pose);
+        motion.sample(arrival ? battle.aid.bodyTime(elapsed) : elapsed, pose);
         if (next != LattePose.RESCUE && next != LattePose.EMERGE && elapsed < fade) {
             float mix = (float) elapsed / fade;
             blendFrom(from, mix * mix * (3 - 2 * mix));
@@ -206,7 +209,7 @@ final class LatteMotion {
             pitch *= weight;
         }
         long delta = first ? -1 : at - last;
-        gaze.track(next, delta, yaw, pitch, interested);
+        gaze.track(next, arrival ? -1 : delta, yaw, pitch, interested);
         if (mounted != null) mounted.follow(gaze, previous, next, at, delta, interested);
         last = at;
         compose(

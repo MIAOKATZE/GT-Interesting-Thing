@@ -36,5 +36,7 @@ void main() {
     radiance += MINT*(.52*waveLight*wave+.13*glow(y-.06,4800.)*sweep);
     float focus = smoothstep(-1.5,.6,after)*(1.-smoothstep(-.04,.08,p.y));
     float clearFace = 1.-.94*focus*(1.-smoothstep(.055,.19,x));
-    gl_FragColor=vec4(radiance*outflow*clearFace,0.);
+    // Preserve a clear central sight line even on the first flash.
+    float sight = smoothstep(.06,.17,r);
+    gl_FragColor=vec4(radiance*outflow*clearFace*sight*.64,0.);
 }

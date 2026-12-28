@@ -357,8 +357,12 @@ final class LatteModels {
             long now = clock(partial);
             if (actor != null && form < LatteRig.TABBY_RIG) {
                 if (motion.battle == null) motion.battle = new LatteBattlePose(rig);
+                int kind = actor.aidKind();
+                if (kind == 0) motion.battle.aid.sample(0, 0, false, 0);
+                else motion.battle.aid.sample(kind, actor.aidAge() + partial, actor.aidAlert(), actor.aidTurn());
                 float turn = MathHelper.wrapAngleTo180_float(actor.prevRotationYaw - actor.rotationYaw);
-                if (live && actor.combatBeat() == LatteActor.Beat.EASE) {
+                if (pose == LattePose.RESCUE && !motion.battle.aid.arrival()) pose = LattePose.IDLE;
+                if (live && (actor.combatBeat() == LatteActor.Beat.EASE || kind == 4)) {
                     Entity owner = Minecraft.getMinecraft().thePlayer;
                     if (owner != null) turn = MathHelper.wrapAngleTo180_float(
                         actor.rotationYaw
@@ -625,6 +629,8 @@ final class LatteModels {
                 .elapsedTicks() : 0;
             float height = opening && rigId == 0 ? LatteRig.openingHeight(age) : LatteRig.visualHeight(rigId);
             float scale = height / slot.instance.resource().height;
+            LatteBattlePose battle = slot.instance.pose().battle;
+            if (battle != null) yaw = battle.aid.orient(yaw, clock(partial));
             GL11.glPushMatrix();
             try {
                 GL11.glTranslated(x, y, z);
@@ -646,9 +652,9 @@ final class LatteModels {
             }
             if (owned)
                 LatteClient.worldReply(actor, x, y, z, height, renderManager.playerViewY, renderManager.playerViewX);
-            if (actor.pose() == LattePose.RESCUE) {
+            if (actor.pose() == LattePose.RESCUE && battle != null && battle.aid.arrival()) {
                 LatteTotem.summon(
-                    actor.getEntityId(),
+                    actor,
                     slot.instance.pose()
                         .elapsedTicks(),
                     x,

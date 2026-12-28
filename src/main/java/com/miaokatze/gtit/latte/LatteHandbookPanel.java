@@ -480,14 +480,16 @@ final class LatteHandbookPanel {
             text(tr("gestures"), x + 3, y + 3, 65, 19, panel.style.ink);
             TOTEM.at(x + w - 115, y + 4);
             text(
-                tr("rescue", timer(v().rescue, tr("ready"))),
+                tr("ward." + v().protection(LattePortrait.seconds(v().rescue)), LattePortrait.seconds(v().rescue)),
                 x + w - 94,
                 y + 2,
                 91,
                 20,
                 panel.style.muted,
                 Alignment.CenterRight);
-        }).addTooltipLine(IKey.lang(KEY + "hint.rescue"));
+        }).addTooltipLine(IKey.dynamic(() -> tr("hint.ward." + v().protection(LattePortrait.seconds(v().rescue)))))
+            .addTooltipLine(IKey.dynamic(() -> tr("ward.time", timer(v().rescue, tr("ready")))))
+            .addTooltipLine(IKey.lang(KEY + "hint.rescue"));
         action(c, 13, 149, 96, PAW, Action.WAVE, LatteHandbookPanel::close);
         action(c, 115, 149, 96, BOW, Action.BOW, LatteHandbookPanel::close);
         action(c, 13, 176, 96, FEATHER, Action.STRETCH, LatteHandbookPanel::close);
