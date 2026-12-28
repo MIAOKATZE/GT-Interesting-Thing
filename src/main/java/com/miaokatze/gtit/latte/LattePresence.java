@@ -10,6 +10,11 @@ final class LattePresence {
     static final int NAVIGATION = 12;
     private long followedAt = -1, stalledAt;
     private double gap, goalX, goalY, goalZ;
+    private long routedAt = -1;
+    private int routeDelay;
+    private boolean yielding;
+    private float facing;
+    private double routeX, routeY, routeZ, routeGap;
     private long sampled = -1;
     private float before;
     private long lastLoss = -1;
@@ -35,8 +40,38 @@ final class LattePresence {
     }
 
     void clear() {
-        sampled = lastLoss = quietSince = followedAt = pointedAt = -1;
+        sampled = lastLoss = quietSince = pointedAt = -1;
+        arrived();
         warned = false;
+    }
+
+    void arrived() {
+        followedAt = routedAt = -1;
+    }
+
+    /** Sample actual movement independently of path requests. A working route keeps its vanilla timeout. */
+    boolean routeDue(long time, int phase, boolean obstructing, boolean active, double distanceSq, double px, double py,
+        double pz, float yaw) {
+        boolean fresh = routedAt < 0 || time < routedAt || time - routedAt > 100;
+        double dx = px - routeX, dy = py - routeY, dz = pz - routeZ;
+        boolean changed = obstructing != yielding || dx * dx + dy * dy + dz * dz > 1
+            || obstructing && Math.abs(Math.IEEEremainder(yaw - facing, 360)) > 25;
+        if (fresh) {
+            // Spread the first search over three routine ticks, even after a server-wide dimension transfer.
+            if (Math.floorMod(time / 4 + phase, 3L) != 0) return false;
+        } else if (!changed && active || time - routedAt < NAVIGATION) return false;
+        double distance = Math.sqrt(distanceSq);
+        boolean resume = fresh || changed || Math.abs(distance - routeGap) >= .5;
+        if (!resume && time - routedAt < routeDelay) return false;
+        routeDelay = resume ? NAVIGATION : Math.min(80, routeDelay * 2);
+        routedAt = time;
+        yielding = obstructing;
+        routeX = px;
+        routeY = py;
+        routeZ = pz;
+        facing = yaw;
+        routeGap = distance;
+        return true;
     }
 
     boolean pending() {

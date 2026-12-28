@@ -329,7 +329,7 @@ final class LatteHandbookPanel {
             pixels(b -> cut(b, x, y + 4, w, 17, panel.style.well));
             (v().stay ? HOUSE : BOOT).at(x + 3, y + 5, 15);
             text(
-                tr(v().returning ? "visiting" : v().stay ? "atHome" : "withYou"),
+                tr(v().returning ? "visiting" : !v().stay ? "withYou" : v().loading ? "atHome" : "temporary"),
                 x + 19,
                 y + 4,
                 w - 21,

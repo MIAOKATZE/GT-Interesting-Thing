@@ -43,7 +43,7 @@ public final class LattePlay {
             case CLOVER, MAPLE -> Cue.FLOWER;
             case BREWER, GRINDER, FROTHER, FLASK -> Cue.AROMA;
             case BELL -> Cue.BELL;
-            case STAR, PEARL, LENS -> Cue.SPARKLE;
+            case STAR, PEARL, LENS, PRESERVE, RESERVE -> Cue.SPARKLE;
             default -> null;
         };
         LatteCafe.Kind ingredient = LatteCafe.kind(stack);

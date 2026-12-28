@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtit.client.latte;
+
+/** World rigs have different bind angles, sleeve hierarchies and reach. Keep both links rigid. */
+final class LatteArm {
+
+    final int socket;
+    private final int shoulder, elbow, wrist, side;
+    private final float[] root, middle, palm;
+    private final double upper, fore;
+
+    /** Only the carrying hand is tagged. The other has a mirrored, empty locator on the arm subtree. */
+    static LatteArm find(LatteRig rig, int side) {
+        if (rig.palm < 0) return null;
+        float[] right = rig.bones[rig.palm].rest;
+        for (int i = 0; i < rig.bones.length; i++) {
+            LatteRig.Bone bone = rig.bones[i];
+            if (side < 0 ? i != rig.palm
+                : bone.modifier != 4 || bone.mesh.length != 0
+                    || Math.abs(bone.rest[0] + right[0]) >= .25
+                    || Math.abs(bone.rest[1] - right[1]) >= .1
+                    || Math.abs(bone.rest[2] - right[2]) >= .1)
+                continue;
+            if (bone.parent < 0) continue;
+            int elbow = rig.bones[bone.parent].parent;
+            if (elbow < 0 || rig.bones[elbow].parent < 0) continue;
+            LatteArm arm = new LatteArm(rig, i, side);
+            if (arm.upper > .1 && arm.fore > .1) return arm;
+        }
+        return null;
+    }
+
+    private LatteArm(LatteRig rig, int socket, int side) {
+        this.socket = socket;
+        this.side = side;
+        wrist = rig.bones[socket].parent;
+        elbow = rig.bones[wrist].parent;
+        shoulder = rig.bones[elbow].parent;
+        root = rig.bones[shoulder].rest;
+        middle = rig.bones[elbow].rest;
+        palm = rig.bones[socket].rest;
+        upper = distance(root, middle);
+        fore = distance(middle, palm);
+    }
+
+    private static double distance(float[] a, float[] b) {
+        return length(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    }
+
+    private static double length(double x, double y, double z) {
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
+    /** Target in chest space, y measured from the shoulder. The elbow bends down and out. */
+    void reach(float[] pose, double x, double y, double z, double weight) {
+        if (weight <= 0) return;
+        x -= root[0];
+        z -= root[2];
+        double d = length(x, y, z);
+        if (!(d > .001)) return;
+        x /= d;
+        y /= d;
+        z /= d;
+        d = Math.max(Math.abs(upper - fore) + .01, Math.min(upper + fore - .01, d));
+        double along = (upper * upper + d * d - fore * fore) / (2 * d);
+        double dot = side * .78 * x - y - .16 * z;
+        double px = side * .78 - x * dot, py = -1 - y * dot, pz = -.16 - z * dot;
+        double lift = Math.sqrt(Math.max(0, upper * upper - along * along)) / Math.max(.001, length(px, py, pz));
+        double ex = x * along + px * lift, ey = y * along + py * lift, ez = z * along + pz * lift;
+        turn(pose, shoulder, root, middle, upper, ex, ey, ez, weight);
+        // Express the forearm in its parent's rotated frame.
+        double dx = x * d - ex, dy = y * d - ey, dz = z * d - ez;
+        turn(
+            pose,
+            elbow,
+            middle,
+            palm,
+            fore,
+            xx * dx + yx * dy + zx * dz,
+            xy * dx + yy * dy + zy * dz,
+            xz * dx + yz * dy + zz * dz,
+            weight);
+        for (int i = 0; i < 3; i++) pose[wrist * 9 + i] *= (float) (1 - weight);
+    }
+
+    private double xx, xy, xz, yx, yy, yz, zx, zy, zz;
+
+    /** Shortest rotation between two segment directions, decomposed in LatteMotion's local ZYX order. */
+    private void turn(float[] pose, int joint, float[] a, float[] b, double span, double x, double y, double z,
+        double weight) {
+        double u = (b[0] - a[0]) / span, v = (b[1] - a[1]) / span, w = (b[2] - a[2]) / span;
+        x /= span;
+        y /= span;
+        z /= span;
+        double i = v * z - w * y, j = w * x - u * z, k = u * y - v * x;
+        double t = 1 / Math.max(.00001, 1 + u * x + v * y + w * z);
+        xx = 1 - (j * j + k * k) * t;
+        xy = i * j * t - k;
+        xz = i * k * t + j;
+        yx = i * j * t + k;
+        yy = 1 - (i * i + k * k) * t;
+        yz = j * k * t - i;
+        zx = i * k * t - j;
+        zy = j * k * t + i;
+        zz = 1 - (i * i + j * j) * t;
+        int at = joint * 9;
+        blend(pose, at, Math.atan2(zy, zz), a[3], weight);
+        blend(pose, at + 1, Math.atan2(-zx, Math.sqrt(xx * xx + yx * yx)), a[4], weight);
+        blend(pose, at + 2, Math.atan2(yx, xx), a[5], weight);
+    }
+
+    private static void blend(float[] pose, int channel, double radians, float rest, double weight) {
+        pose[channel] += (float) (weight * LatteStride.delta(pose[channel], Math.toDegrees(radians) - rest));
+    }
+}

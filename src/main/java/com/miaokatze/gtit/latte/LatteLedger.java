@@ -159,6 +159,8 @@ public final class LatteLedger extends WorldSavedData {
         boolean pickup;
         int counterTicks;
         boolean stay;
+        // A new order without a Forge lease lasts only while its chunk remains active in this session.
+        boolean temporarySeat;
         float seatYaw;
         boolean mounted = true;
         boolean camera = true;
@@ -241,7 +243,7 @@ public final class LatteLedger extends WorldSavedData {
             tag.setInteger("Health", growth.health);
             tag.setInteger("TargetX", growth.targetX);
             tag.setInteger("TargetZ", growth.targetZ);
-            tag.setBoolean("Stay", stay);
+            tag.setBoolean("Stay", stay && !temporarySeat);
             tag.setFloat("SeatYaw", heading(seatYaw));
             tag.setBoolean("Mounted", mounted);
             tag.setBoolean("Camera", camera);
@@ -309,6 +311,7 @@ public final class LatteLedger extends WorldSavedData {
             growth.targetX = tag.hasKey("TargetX") ? tag.getInteger("TargetX") : LatteGrowth.NO_CLUE;
             growth.targetZ = tag.hasKey("TargetZ") ? tag.getInteger("TargetZ") : LatteGrowth.NO_CLUE;
             stay = tag.getBoolean("Stay");
+            temporarySeat = false;
             seatYaw = heading(tag.getFloat("SeatYaw"));
             mounted = tag.getBoolean("Mounted");
             camera = tag.getBoolean("Camera");

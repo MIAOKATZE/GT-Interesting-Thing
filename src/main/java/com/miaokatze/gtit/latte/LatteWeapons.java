@@ -19,9 +19,9 @@ import net.minecraft.entity.IEntityOwnable;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.monster.EntityIronGolem;
-import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.entity.passive.EntityTameable;
+import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.entity.projectile.EntityFireball;
@@ -29,13 +29,13 @@ import net.minecraft.entity.projectile.EntityThrowable;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.Vec3;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
+import com.miaokatze.gtit.latte.LatteActor.Beat;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
 import com.miaokatze.gtit.latte.LatteLedger.Bond;
@@ -101,6 +101,10 @@ public final class LatteWeapons {
         boolean gun() {
             return this == LM12 || this == T20 || this == QLZ || this == NODE;
         }
+
+        boolean permitted(Form training) {
+            return (slot() == RANGED || slot() == MELEE) && (training != Form.KITTEN || this == BOW || this == HAND);
+        }
     }
 
     static Kind identify(String id) {
@@ -158,8 +162,20 @@ public final class LatteWeapons {
         return LatteLoadout.ranged(pack) != null;
     }
 
+    public static boolean permitted(Form training, ItemStack weapon) {
+        return kind(weapon).permitted(training);
+    }
+
+    public static boolean hasAmmo(LattePack pack, Form training) {
+        return LatteLoadout.ranged(pack, training, -1, candidate -> true) != null;
+    }
+
     public static boolean hasRanged(LattePack pack) {
-        return LatteLoadout.find(pack, RANGED, stack -> accepts(RANGED, stack)) >= 0;
+        return hasRanged(pack, Form.SOLDIER);
+    }
+
+    public static boolean hasRanged(LattePack pack, Form training) {
+        return LatteLoadout.find(pack, RANGED, stack -> accepts(RANGED, stack) && permitted(training, stack)) >= 0;
     }
 
     /** Only the single, prepaid bolt serialized by TConstruct is eligible for the cargo exception. */
@@ -192,13 +208,14 @@ public final class LatteWeapons {
     }
 
     static boolean hostile(LatteSession s, EntityLivingBase mob) {
-        // A neutral mob is eligible only while it is the actual assailant being answered.
-        return (mob instanceof IMob || s.retaliating(mob)) && opponent(s, mob);
+        // Unprovoked pigmen and endermen are IMob too. Never expand the fight with stray arrows or area effects.
+        return opponent(s, mob) && (mob == s.threat || s.engaged(mob));
     }
 
     static boolean opponent(LatteSession s, EntityLivingBase mob) {
         if (mob == null || mob instanceof EntityPlayer
             || mob instanceof LatteActor
+            || mob instanceof EntityVillager
             || !mob.isEntityAlive()
             || s.body == null
             || mob.worldObj != s.body.worldObj
@@ -220,6 +237,11 @@ public final class LatteWeapons {
 
     // Arrows can cross a friendly's path after launch. Do not affect unrelated vanilla or mod shots.
     private static final String SHOT = "gtit.latte.shot";
+
+    @SubscribeEvent
+    public void trackFragments(EntityJoinWorldEvent event) {
+        if (!event.world.isRemote) LatteGuns.trackFragments(event.entity, SHOT);
+    }
 
     /** Direct attribution wins. Only consult a projectile when the damage source omitted the shooter. */
     static boolean foreignPlayerHit(EntityPlayer owner, DamageSource source) {
@@ -316,15 +338,18 @@ public final class LatteWeapons {
             || s.body.getDistanceSqToEntity(target) > 9
             || !s.body.canEntityBeSeen(target)) return;
         LattePack pack = s.bond.pack;
-        int index = LatteLoadout.melee(pack);
+        int index = LatteLoadout.melee(pack, s.growth.training);
         ItemStack stack = index < 0 ? null : pack.getStackInSlot(index);
         Kind type = kind(stack);
         long now = s.now();
         if (swinging || firing || blocked(type, now)) return;
         try {
+            if (!s.handingTotem(now)) s.body.combat(Beat.SWING, stack);
             if (type == Kind.TOOL && LatteTinkers.usable(stack)) {
                 swinging = true;
-                if (LatteTinkers.attack(s.body, target, stack, base)) markUsed(pack, index, stack);
+                boolean preserve = s.bond.charm(LatteCharm.Kind.PRESERVE);
+                if (LatteTinkers.attack(s.body, target, preserve ? stack.copy() : stack, base) && !preserve)
+                    markUsed(pack, index, stack);
                 return;
             }
             strike(s, target, base, type, stack, index);
@@ -359,7 +384,8 @@ public final class LatteWeapons {
             double distance = Math.hypot(dx, dz);
             if (distance > .001) target.addVelocity(dx * push * .5 / distance, .1, dz * push * .5 / distance);
         }
-        if (!LatteLoadout.accessible(s.bond.pack, index) || s.bond.pack.getStackInSlot(index) != stack) return;
+        if (s.bond.charm(LatteCharm.Kind.PRESERVE) || !LatteLoadout.accessible(s.bond.pack, index)
+            || s.bond.pack.getStackInSlot(index) != stack) return;
         stack.getItem()
             .hitEntity(stack, target, s.body);
         markUsed(s.bond.pack, index, stack);
@@ -375,6 +401,7 @@ public final class LatteWeapons {
     static final class Windup {
 
         private long last, due, cooldown;
+        private int duration;
         private boolean active;
 
         Fire aim(long time, boolean changed, int delay, int gap, BooleanSupplier clear) {
@@ -383,14 +410,18 @@ public final class LatteWeapons {
                 active = false;
                 return Fire.CLOSE;
             }
-            if (start) due = Math.max(time + delay, cooldown);
+            if (start) {
+                due = Math.max(time + delay, cooldown);
+                duration = (int) Math.min(Integer.MAX_VALUE, due - time);
+            }
             last = time;
             active = true;
             return time < due ? Fire.DRAW : Fire.RELEASE;
         }
 
         void released(long time, int wait) {
-            cooldown = due = time + Math.max(4, wait);
+            duration = Math.max(4, wait);
+            cooldown = due = time + duration;
         }
 
         void reset() {
@@ -400,8 +431,12 @@ public final class LatteWeapons {
     }
 
     private final Windup windup = new Windup();
+    private final LatteCadence cadence = new LatteCadence();
     private Shot drawing;
     private long nextMimicScan;
+    private int mimicRevision;
+    private boolean checkPacks = true;
+    private boolean laneBlocked;
     private EntityLivingBase aim;
     LatteGuns.Field field;
 
@@ -409,12 +444,31 @@ public final class LatteWeapons {
     void cancelAim() {
         drawing = null;
         aim = null;
+        laneBlocked = false;
+    }
+
+    boolean blockedLane() {
+        return laneBlocked;
+    }
+
+    boolean due(long time) {
+        return drawing != null && windup.active && time == windup.due;
+    }
+
+    boolean winding(long time) {
+        return drawing != null && !drawing.finished && windup.active && time >= windup.last && time <= windup.due;
+    }
+
+    void retire() {
+        cancelAim();
+        checkPacks = true;
+        nextMimicScan = 0;
+        field = null;
     }
 
     void reset() {
-        cancelAim();
-        nextMimicScan = 0;
-        field = null;
+        retire();
+        cadence.reset();
         windup.reset();
     }
 
@@ -429,14 +483,16 @@ public final class LatteWeapons {
             }
         }
         if (firing || (time & 3) != 0) return;
+        LattePack pack = s.bond.pack;
+        if (!checkPacks && mimicRevision == pack.revision()) return;
         long now = s.owner.worldObj.getTotalWorldTime();
         if (waitingForMimic(s.bond, now) || (now < nextMimicScan && nextMimicScan - now <= LatteGuns.REFILL_STEP))
             return;
         nextMimicScan = now + LatteGuns.REFILL_STEP;
-        LattePack pack = s.bond.pack;
         int end = LatteLoadout.end(pack);
-        refill(s, pack, AMMO, now);
-        for (int i = CARGO; i < end; i++) refill(s, pack, i, now);
+        checkPacks = refill(s, pack, AMMO, now);
+        for (int i = CARGO; i < end; i++) checkPacks |= refill(s, pack, i, now);
+        mimicRevision = pack.revision();
     }
 
     /** Native quiet time followed by one refill interval. A new body must not reset this owner's wait. */
@@ -452,14 +508,16 @@ public final class LatteWeapons {
         return true;
     }
 
-    private void refill(LatteSession s, LattePack pack, int index, long time) {
+    private boolean refill(LatteSession s, LattePack pack, int index, long time) {
         ItemStack stack = pack.canTake(index) ? pack.getStackInSlot(index) : null;
-        if (stack == null || drawing != null && !drawing.finished && drawing.liveAmmo == stack) return;
+        if (LatteGuns.refill(stack) <= 0) return false;
+        if (drawing != null && !drawing.finished && drawing.liveAmmo == stack) return true;
         try {
             if (LatteGuns.recharge(stack, s.bond.owner, time)) markUsed(pack, index, stack);
         } catch (Throwable error) {
             failed(s, Kind.NONE, time, error);
         }
+        return true;
     }
 
     /** True while aiming or firing. False means the caller should close to melee range. */
@@ -471,8 +529,35 @@ public final class LatteWeapons {
         return fire(s, target, time, true);
     }
 
+    private final LatteFireLane lane = new LatteFireLane();
+    private int delay;
+
+    private boolean ready(LatteSession s, EntityLivingBase target, long time, boolean duet, LatteLoadout choice) {
+        Kind k = choice.type;
+        if (blocked(k, time)) return false;
+        ItemStack weapon = choice.weapon, ammo = choice.ammo;
+        long now = s.body.worldObj.getTotalWorldTime();
+        try {
+            if (k == Kind.BOW) delay = 20;
+            else if (k == Kind.CORE) {
+                double range = MobFirearms.range(weapon);
+                if (!(range > 0) || s.body.getDistanceSqToEntity(target) > range * range) return false;
+                delay = MobFirearms.windup(weapon, ammo, now);
+            } else if (k.gun()) {
+                if (k == Kind.NODE && field != null) return false;
+                delay = LatteGuns.windup(k, weapon, ammo, now);
+            } else delay = LatteTinkers.windup(k, weapon, ammo);
+            if (!duet) delay = LatteCadence.draw(s.growth.training, k, delay);
+            return delay >= 0 && lane.aim(s.body, target, choice, duet);
+        } catch (Throwable error) {
+            failed(s, k, time, error);
+            return false;
+        }
+    }
+
     private Fire fire(LatteSession s, EntityLivingBase target, long time, boolean duet) {
         if (firing || swinging) return Fire.CLOSE;
+        laneBlocked = false;
         if (s.body == null || s.body.worldObj.isRemote
             || (duet ? !s.battle.canShoot(target) : !hostile(s, target))
             || s.body.getDistanceSqToEntity(target) > 24 * 24
@@ -484,45 +569,34 @@ public final class LatteWeapons {
         Kind k = Kind.NONE;
         Fire committed = Fire.CLOSE;
         try {
-            LatteLoadout selected = LatteLoadout.ranged(s.bond.pack);
+            int preferred = drawing == null ? -1 : drawing.weaponSlot;
+            LatteLoadout selected = LatteLoadout
+                .ranged(s.bond.pack, s.growth.training, preferred, choice -> ready(s, target, time, duet, choice));
             if (selected == null) return Fire.CLOSE;
             k = selected.type;
-            if (blocked(k, time)) return Fire.CLOSE;
             ItemStack weapon = selected.weapon, ammo = selected.ammo;
             long worldTime = s.body.worldObj.getTotalWorldTime();
-            int delay;
-            double rise = 0;
-            if (k == Kind.BOW) delay = k.pairs(kind(ammo)) ? 20 : -1;
-            else if (k == Kind.CORE) {
-                double range = MobFirearms.range(weapon);
-                if (!(range > 0) || s.body.getDistanceSqToEntity(target) > range * range) return Fire.CLOSE;
-                delay = MobFirearms.windup(weapon, ammo, worldTime);
-            } else if (k.gun()) delay = LatteGuns.windup(k, weapon, ammo, worldTime);
-            else {
-                delay = LatteTinkers.windup(k, weapon, ammo);
-                if (delay >= 0 && !duet) {
-                    rise = LatteTinkers.rise(s.body, target, weapon, ammo);
-                    if (!Double.isFinite(rise)) return Fire.CLOSE;
-                }
+            boolean changed = aim != target || drawing == null || !drawing.matches(selected) || !drawing.authorized(s);
+            Fire state = windup
+                .aim(time, changed, delay, duet ? LatteEncounter.interval(s.growth) : 8, () -> lane.clear(s, target));
+            if (state == Fire.CLOSE) {
+                laneBlocked = true;
+                return state;
             }
-            if (delay < 0) return Fire.CLOSE;
-            boolean changed = aim != target || drawing == null || !drawing.matches(selected);
-            boolean straight = !duet && (k == Kind.CORE || k == Kind.LM12 || k == Kind.T20);
-            Fire state = windup.aim(
-                time,
-                changed,
-                delay,
-                duet ? LatteEncounter.interval(s.growth) : 8,
-                () -> clear(s, target, straight));
-            if (state == Fire.CLOSE) return state;
             aim = target;
-            if (changed || drawing.finished) drawing = new Shot(selected);
+            if (changed || drawing.finished) {
+                Shot next = new Shot(selected, s);
+                if (!changed) next.borrowed = drawing.borrowed;
+                drawing = next;
+            }
             Shot shot = drawing;
             if (!s.body.getNavigator()
                 .noPath())
                 s.body.getNavigator()
                     .clearPathEntity();
             if (state == Fire.DRAW) {
+                if (!duet && !s.handingTotem(time))
+                    s.body.combat(shot.loading() ? Beat.LOAD : Beat.AIM, weapon, windup.duration);
                 committed = state;
                 return state;
             }
@@ -535,23 +609,32 @@ public final class LatteWeapons {
                 arrow.setKnockbackStrength(level(Enchantment.punch, weapon));
                 arrow.getEntityData()
                     .setBoolean(SHOT + ".flame", level(Enchantment.flame, weapon) > 0);
-                boolean infinity = level(Enchantment.infinity, weapon) > 0;
-                arrow.canBePickedUp = infinity ? 2 : 1;
+                boolean infinity = shot.reserve || level(Enchantment.infinity, weapon) > 0;
+                arrow.canBePickedUp = shot.reserve ? 0 : infinity ? 2 : 1;
                 arrow.setIsCritical(true);
-                if (!shot.aim(s, target, arrow, 3, 1)) return Fire.CLOSE;
+                if (!shot.aim(s, target, arrow, 3, 1, lane.rise)) return Fire.CLOSE;
                 if (!infinity) shot.ammo.stackSize--;
-                shot.weapon.damageItem(1, s.body);
+                if (!shot.preserve) shot.weapon.damageItem(1, s.body);
                 wait = delay;
             } else if (k == Kind.CORE) {
-                shot.use = MobFirearms.prepare(shot.weapon, shot.ammo, worldTime);
+                shot.prepareCore(worldTime);
                 if (shot.use == null) return Fire.CLOSE;
                 wait = shot.use.waitTicks();
             } else if (k.gun()) wait = LatteGuns.prepare(s, target, k, shot, time);
-            else wait = LatteTinkers.prepare(s, target, k, shot, delay, rise);
+            else wait = LatteTinkers.prepare(s, target, k, shot, delay, lane.rise);
             if (wait < 0 || duet && !s.battle.canShoot(target) || !shot.commit(s, weapon, ammo, duet))
                 return Fire.CLOSE;
             committed = shot.use != null && !shot.use.fired() ? Fire.DRAW : Fire.RELEASE;
+            if (!duet && committed == Fire.RELEASE) {
+                s.fired(time);
+                wait = cadence
+                    .afterShot(s.growth.training, k, lane.automatic || k == Kind.CORE && wait <= 4, time, wait);
+            }
             windup.released(time, wait);
+            if (!duet && !s.handingTotem(time)) {
+                if (committed == Fire.DRAW) s.body.combat(Beat.LOAD, weapon, wait);
+                else s.body.combat(Beat.RELEASE, weapon.stackSize > 0 ? weapon : shot.original);
+            }
             if (k.gun()) delayMimic(s.bond, s.owner.worldObj.getTotalWorldTime());
             if (shot.use != null) {
                 shot.use.apply(s.body, duet ? null : target, multiplier(s.growth.training, true));
@@ -564,39 +647,20 @@ public final class LatteWeapons {
             failed(s, k, time, error);
             return committed;
         } finally {
-            if (committed == Fire.CLOSE) cancelAim();
+            if (committed == Fire.CLOSE) {
+                drawing = null;
+                aim = null;
+            }
             firing = false;
         }
-    }
-
-    private static boolean clear(LatteSession s, EntityLivingBase target, boolean straight) {
-        LatteActor from = s.body;
-        Vec3 eye = Vec3.createVectorHelper(from.posX, from.posY + from.getEyeHeight(), from.posZ);
-        Vec3 end = Vec3.createVectorHelper(target.posX, target.posY + target.height * .55, target.posZ);
-        AxisAlignedBB path = from.boundingBox
-            .addCoord(end.xCoord - eye.xCoord, end.yCoord - eye.yCoord, end.zCoord - eye.zCoord)
-            .expand(1, 1, 1);
-        for (Object o : from.worldObj.getEntitiesWithinAABB(EntityLivingBase.class, path)) {
-            if (!(o instanceof EntityLivingBase other) || other == from || other == target || hostile(s, other))
-                continue;
-            AxisAlignedBB bounds = other.boundingBox.expand(.4, .4, .4);
-            if (bounds.isVecInside(eye) || bounds.calculateIntercept(eye, end) != null) return false;
-        }
-        // Eye-to-eye visibility can be clear over a wall while the actual chest-height shot is blocked.
-        // Trace last because World.rayTraceBlocks advances its start vector in place.
-        return !straight || from.worldObj.rayTraceBlocks(eye, end) == null;
     }
 
     /** Inverse air trajectory. Find the first intercept before stopping to draw or spending any ammunition. */
     static double elevation(Kind ammo, double speed, double mass, double horizontalSq, double dy) {
         if (!(speed > 0) || speed > 100 || !(horizontalSq >= 0) || !Double.isFinite(dy)) return Double.NaN;
         // ProjectileBase moves once before applying drag and gravity. ArrowEntity uses the actual shaft mass.
-        double drag = ammo == Kind.STAR ? .85 : .99;
-        double gravity = switch (ammo) {
-            case SHAFT, BOLT -> mass / 36;
-            case SPEAR -> .07;
-            default -> .05;
-        };
+        double drag = LatteFireLane.drag(ammo);
+        double gravity = LatteFireLane.gravity(ammo, mass, 0);
         if (!(gravity >= 0) || !Double.isFinite(gravity)) return Double.NaN;
         double travel = 0, dropSpeed = 0, error = horizontalSq + dy * dy;
         if (!(error > 0) || !Double.isFinite(error)) return Double.NaN;
@@ -609,7 +673,7 @@ public final class LatteWeapons {
             error = miss;
             dy = next;
             speed *= drag;
-            dropSpeed = dropSpeed * drag + (ammo == Kind.STAR ? tick / 8 * .018 : gravity);
+            dropSpeed = dropSpeed * drag + LatteFireLane.gravity(ammo, mass, tick);
         }
         return Double.NaN;
     }
@@ -627,6 +691,9 @@ public final class LatteWeapons {
         private final ItemStack original, rounds, liveWeapon, liveAmmo;
         private final int weaponSlot, ammoSlot;
         private final boolean tracked;
+        private Form training;
+        private boolean preserve, reserve;
+        private ItemStack borrowed;
         private boolean finished;
         Entity projectile;
         LatteGuns.Field field;
@@ -638,6 +705,35 @@ public final class LatteWeapons {
 
         Shot(LatteLoadout selected) {
             this(selected.weapon, selected.weaponSlot, selected.ammo, selected.ammoSlot, true);
+        }
+
+        Shot(LatteLoadout selected, LatteSession s) {
+            this(selected);
+            training = s.growth.training;
+            preserve = s.bond.charm(LatteCharm.Kind.PRESERVE);
+            reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
+        }
+
+        private boolean authorized(LatteSession s) {
+            return training == s.growth.training && preserve == s.bond.charm(LatteCharm.Kind.PRESERVE)
+                && reserve == s.bond.charm(LatteCharm.Kind.RESERVE);
+        }
+
+        private boolean loading() {
+            Kind k = kind(weapon);
+            if (k == Kind.CORE) return ammo != null && borrowed == null && MobFirearms.loaded(weapon) == 0;
+            return (k == Kind.QLZ || k == Kind.NODE || k == Kind.CROSS) && ammo != null;
+        }
+
+        /** Core can load external rounds. A waived reload lives only for this uninterrupted draw, never in the pack. */
+        void prepareCore(long time) {
+            if (!reserve) {
+                use = MobFirearms.prepare(weapon, ammo, time);
+                return;
+            }
+            if (borrowed == null) borrowed = weapon.copy();
+            use = MobFirearms.prepare(borrowed, ammo == null ? null : ammo.copy(), time);
+            if (ammo == null && MobFirearms.loaded(borrowed) == 0) borrowed = null;
         }
 
         private Shot(ItemStack live, int slot, ItemStack supply, int source, boolean tracked) {
@@ -676,7 +772,8 @@ public final class LatteWeapons {
             LattePack pack = session.bond.pack;
             return (!tracked || (session.weapons.drawing == this && session.body != null
                 && !session.body.isDead
-                && sameSource(LatteLoadout.ranged(pack)))) && unchanged(pack);
+                && authorized(session)
+                && sameSource(LatteLoadout.current(pack, training, weaponSlot)))) && unchanged(pack);
         }
 
         boolean aim(LatteSession s, EntityLivingBase target, EntityArrow arrow, float speed, float spread) {
@@ -711,8 +808,10 @@ public final class LatteWeapons {
                     apply(supply, ammo);
                     pack.used(ammoSlot);
                 }
-                apply(live, weapon);
-                pack.used(weaponSlot);
+                if (!ItemStack.areItemStacksEqual(original, weapon)) {
+                    apply(live, weapon);
+                    pack.used(weaponSlot);
+                }
                 if (!duet && field != null) s.weapons.field = field;
                 paid = true;
                 return true;

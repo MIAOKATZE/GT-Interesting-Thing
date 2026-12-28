@@ -38,7 +38,9 @@ public final class LatteCharm extends Item {
         BREWER,
         GRINDER,
         FROTHER,
-        FLASK;
+        FLASK,
+        PRESERVE,
+        RESERVE;
 
         public String id() {
             return "latte_" + name().toLowerCase(Locale.ROOT);

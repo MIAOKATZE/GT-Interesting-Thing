@@ -6,8 +6,11 @@ package com.miaokatze.gtit.latte;
 import static com.miaokatze.gtit.latte.LatteWeapons.*;
 
 import java.lang.invoke.MethodHandle;
+import java.util.Collections;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -17,6 +20,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
@@ -50,7 +54,36 @@ final class LatteGuns {
             .get(null);
         final Object piercing = enchant.getField("piercing")
             .get(null);
-        final MethodHandle damage = staticMethod(enchant, "damage", float.class, kinds, ItemStack.class);
+        final MethodHandle damage = damageMethod();
+        final MethodHandle shotProfile = profileMethod();
+
+        private MethodHandle damageMethod() throws ReflectiveOperationException {
+            try {
+                return staticMethod(enchant, "damage", float.class, kinds, int.class, ItemStack.class);
+            } catch (NoSuchMethodException legacy) {
+                return staticMethod(enchant, "damage", float.class, kinds, ItemStack.class);
+            }
+        }
+
+        private MethodHandle profileMethod() throws ReflectiveOperationException {
+            try {
+                return virtualMethod(shots, "enchantments", snapshot);
+            } catch (NoSuchMethodException legacy) {
+                return null;
+            }
+        }
+
+        boolean supports(Kind kind, int mode) {
+            if (mode == 0 || kind == Kind.NODE) return true;
+            return damage.type()
+                .parameterCount() == 3 && (kind != Kind.QLZ || mode != 1 || shotProfile != null);
+        }
+
+        float damage(Object kind, int mode, ItemStack gun) throws Throwable {
+            return damage.type()
+                .parameterCount() == 3 ? (float) damage.invoke(kind, mode, gun) : (float) damage.invoke(kind, gun);
+        }
+
         final MethodHandle penetration = staticMethod(enchant, "penetration", float.class, kinds, ItemStack.class);
         final MethodHandle bullet = constructor(
             shots,
@@ -85,6 +118,31 @@ final class LatteGuns {
 
     private static Api api;
     private static boolean resolved;
+    private static final Set<Object> volleys = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** A canister and its fragments share a unique immutable snapshot. Keep no world or shooter references. */
+    static void trackFragments(Entity projectile, String marker) {
+        if (api == null) {
+            if (!"com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile".equals(
+                projectile.getClass()
+                    .getName())
+                || !ready()) return;
+        }
+        if (api.shotProfile == null || !api.shots.isInstance(projectile)) return;
+        try {
+            Object snapshot = api.shotProfile.invoke(projectile);
+            if (snapshot == null) return;
+            if (projectile.getEntityData()
+                .hasKey(marker)) volleys.add(snapshot);
+            else if (volleys.contains(snapshot)) mark(projectile);
+        } catch (Throwable error) {
+            if (error instanceof Error fatal && !(fatal instanceof LinkageError)) throw fatal;
+            if (!trackingFailed) unavailable("GTSR fragments", error);
+            trackingFailed = true;
+        }
+    }
+
+    private static boolean trackingFailed;
 
     private static boolean ready() {
         if (!resolved) {
@@ -199,12 +257,14 @@ final class LatteGuns {
         if (!ready()) return -1;
         Object nativeKind = api.lookup.invoke(gun);
         if (nativeKind == null) return -1;
+        int mode = (int) api.mode.invoke(gun, nativeKind);
+        if (!api.supports(k, mode) || k == Kind.QLZ && mode == 1 && trackingFailed) return -1;
         NBTTagCompound n = gun.hasTagCompound() ? gun.getTagCompound()
             .getCompoundTag("gtsr.weapon") : null;
         if (n != null) {
-            if (n.getBoolean("hot") && !(k == Kind.LM12 && (int) api.mode.invoke(gun, nativeKind) == 1)
-                && heat(n, nativeKind, now) > .25F) return -1;
-            if ((k == Kind.QLZ || k == Kind.NODE) && n.getInteger("magazine") > 0) return 4;
+            if (n.getBoolean("hot") && !(k == Kind.LM12 && mode == 1) && heat(n, nativeKind, now) > .25F) return -1;
+            if ((k == Kind.QLZ || k == Kind.NODE) && n.getInteger("magazine") > 0)
+                return n.getInteger("magazine") <= (int) api.capacity.invoke(nativeKind, mode) ? 4 : -1;
         }
         if (available(k, nativeKind, ammo) == 0) return -1;
         if (k == Kind.NODE) return 100;
@@ -213,7 +273,7 @@ final class LatteGuns {
             .getCompoundTag("gtsr.weapon")
             .getString("id") : "";
         int link = n != null && !id.isEmpty() && id.equals(n.getString("loadedPack")) ? 0 : 50;
-        return link + (k == Kind.LM12 ? (int) api.mode.invoke(gun, nativeKind) == 1 ? 10 : 20 : 0);
+        return link + (k == Kind.LM12 ? mode == 1 ? 10 : 20 : 0);
     }
 
     private static String packId(ItemStack stack) throws Throwable {
@@ -275,20 +335,33 @@ final class LatteGuns {
         LatteActor body = s.body;
         Object nativeKind = api.lookup.invoke(gun);
         int mode = (int) api.mode.invoke(gun, nativeKind);
+        if (!api.supports(k, mode) || k == Kind.QLZ && mode == 1 && trackingFailed) return -1;
         int interval = Math.max(4, (int) api.interval.invoke(nativeKind, mode));
         long now = body.worldObj.getTotalWorldTime();
         NBTTagCompound n = (NBTTagCompound) api.data.invoke(gun);
         if (n.getLong("nextShot") > now && n.getLong("nextShot") <= now + 20) return -1;
         int saving = (int) api.level.invoke(gun, api.saving);
         boolean magazine = k == Kind.QLZ || k == Kind.NODE;
+        boolean reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
         ItemStack rounds = magazine && n.getInteger("magazine") > 0 ? null : pending.ammo;
-        if (magazine) {
+        if (magazine && reserve) {
+            // A sample is never loaded into the physical chamber. A later mode switch can only refund paid ammo.
+            int count = magazine(n);
+            if (count < 0 || count > (int) api.capacity.invoke(nativeKind, mode)) return -1;
+            if (count == 0) {
+                if (available(k, nativeKind, rounds) == 0) return -1;
+                int type = (boolean) api.matches.invoke(rounds, nativeKind, 1) ? 1 : 0;
+                n.setInteger("loadedType", type);
+                n.setInteger("ammoType", type);
+            }
+            if (k == Kind.NODE) interval = 100;
+        } else if (magazine) {
             if (!chamber(k, nativeKind, n, rounds, mode, saving, body.getRNG())) return -1;
             if (n.getInteger("magazine") == 0) interval = k == Kind.NODE ? 100 : 40;
         } else {
             if (available(k, nativeKind, rounds) == 0) return -1;
             float value = Math.min(1, heat(n, nativeKind, now) + (k == Kind.LM12 ? .00625F : .04F));
-            int cost = (int) api.paid.invoke(1, saving, body.getRNG());
+            int cost = reserve ? 0 : (int) api.paid.invoke(1, saving, body.getRNG());
             if (!(boolean) api.debit.invoke(rounds, cost)) return -1;
             int type = (boolean) api.matches.invoke(rounds, nativeKind, 1) ? 1 : 0;
             n.setInteger("loadedType", type);
@@ -316,7 +389,7 @@ final class LatteGuns {
             if (k == Kind.QLZ) dy += .0175 * (dx * dx + dz * dz) / 9;
             body.rotationYawHead = body.rotationYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
             body.rotationPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
-            float damage = (float) api.damage.invoke(nativeKind, gun) * bonus * (k == Kind.T20 && mode == 1 ? .8F : 1);
+            float damage = api.damage(nativeKind, mode, gun) * bonus;
             float penetration = (float) api.penetration.invoke(nativeKind, gun);
             int fire = (int) api.level.invoke(gun, api.piercing) > 0 ? 0 : (int) api.level.invoke(gun, api.fire);
             Entity shot = (Entity) api.bullet.invoke(body.worldObj, body, nativeKind, damage, penetration, fire);
@@ -385,6 +458,12 @@ final class LatteGuns {
                 double dx = x - mob.posX, dy = y - mob.posY - mob.height * .5, dz = z - mob.posZ;
                 double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 if (dist > reach) continue;
+                if (world.func_147447_a(
+                    Vec3.createVectorHelper(x, y, z),
+                    Vec3.createVectorHelper(mob.posX, mob.posY + mob.height * .5, mob.posZ),
+                    false,
+                    true,
+                    false) != null) continue;
                 if (now >= end) mob.attackEntityFrom(
                     DamageSource.causeMobDamage(s.body)
                         .setExplosion(),

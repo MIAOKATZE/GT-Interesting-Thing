@@ -18,6 +18,7 @@ final class LatteMotion {
     final float[] transforms;
     final boolean[] visible;
     LatteActorPose actor;
+    LatteBattlePose battle;
     LatteProjection.Lens lens;
     private LattePose active;
     private long since;
@@ -183,7 +184,7 @@ final class LatteMotion {
         boolean interested) {
         boolean first = active == null || at < last;
         LattePose previous = active;
-        if (first || next != active) {
+        if (first || next != active || battle != null && battle.repeat) {
             System.arraycopy(pose, 0, from, 0, pose.length);
             // A handbook opened mid-bite joins the same gesture and must not play it again.
             since = at - TimelineTimebase.fromLegacyTicks20(leadTicks);
@@ -208,7 +209,12 @@ final class LatteMotion {
         gaze.track(next, delta, yaw, pitch, interested);
         if (mounted != null) mounted.follow(gaze, previous, next, at, delta, interested);
         last = at;
-        compose(rig, next == LattePose.EMERGE ? PARCEL : gear & ~PARCEL);
+        compose(
+            rig,
+            next == LattePose.EMERGE ? PARCEL : gear & ~PARCEL,
+            mounted,
+            1,
+            battle == null ? pose : battle.overlay(this, next));
     }
 
     private void blendFrom(float[] source, float mix) {
@@ -276,6 +282,10 @@ final class LatteMotion {
     }
 
     private void compose(LatteRig rig, int gear, Mounted details, float weight) {
+        compose(rig, gear, details, weight, pose);
+    }
+
+    private void compose(LatteRig rig, int gear, Mounted details, float weight, float[] pose) {
         for (int i = 0; i < rig.bones.length; i++) {
             LatteRig.Bone bone = rig.bones[i];
             int q = i * 9;
@@ -284,11 +294,11 @@ final class LatteMotion {
                 && Math.abs(pose[q + 7]) > 0.00001F
                 && Math.abs(pose[q + 8]) > 0.00001F;
             if (!visible[i]) continue;
-            compose(bone, q, i * 12, details, weight);
+            compose(bone, q, i * 12, details, weight, pose);
         }
     }
 
-    private void compose(LatteRig.Bone bone, int q, int offset, Mounted details, float weight) {
+    private void compose(LatteRig.Bone bone, int q, int offset, Mounted details, float weight, float[] pose) {
         float[] rest = bone.rest;
         boolean head = bone.modifier == 1;
         double pitch = rest[3] + pose[q] + (head ? gaze.headY + face.nod : 0);

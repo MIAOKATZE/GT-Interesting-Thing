@@ -6,6 +6,7 @@ package com.miaokatze.gtit.latte;
 import static com.miaokatze.gtit.latte.LatteService.say;
 
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
@@ -31,6 +32,7 @@ import com.miaokatze.gtit.main.GTInterestingThing;
 final class LatteSession {
 
     private static final int COMPANY_RANGE = 12;
+    private static final double[][] STEPS = { { 1, 1.65 }, { 1, -1.65 }, { 2, 0 }, { 2.75, 0 }, { 0, 1 }, { 0, -1 } };
 
     final EntityPlayerMP owner;
     final Bond bond;
@@ -53,13 +55,15 @@ final class LatteSession {
     final LatteConversation conversation = new LatteConversation();
     private boolean resting;
     private long poseStart, poseEnd;
-    private long nextStrike;
-    private long lastHit;
+    final LatteCombat combat = new LatteCombat(this);
     private long impactAt = -1;
-    private EntityLivingBase pendingAttacker, retaliation;
+    private EntityLivingBase pendingAttacker, confirmedAttacker;
     private float beforeAttack;
-    private long attackAt, priorityUntil, guardAgain;
+    private long attackAt, guardAgain;
     private long nextCatchUp;
+    private boolean pendingLanding, wasGrounded;
+    private double retryX, retryY, retryZ;
+    private float waitingHealth;
     private int lastWalked = -1;
     // Quarter-centimetres preserve the maple bonus between samples without rounding short walks away.
     private int walkRemainder;
@@ -192,15 +196,15 @@ final class LatteSession {
         resting = false;
         presence.clear();
         trust.reset();
-        weapons.reset();
+        weapons.retire();
         if (body != null) body.retire();
         if (ticket != null) ForgeChunkManager.releaseTicket(ticket);
         body = null;
         ticket = null;
         forced = null;
         triedTicket = false;
-        threat = null;
-        pendingAttacker = retaliation = null;
+        combat.clear();
+        pendingAttacker = confirmedAttacker = null;
         impactAt = -1;
         sitting = false;
         poseEnd = 0;
@@ -218,13 +222,16 @@ final class LatteSession {
         // /stop closes sessions before vanilla's final player save. It need not deliver a logout event first.
         LatteService.closeHandbook(owner);
         leaveArena();
+        if (bond.temporarySeat) bond.temporarySeat = bond.stay = false;
         bond.changed();
         remove();
     }
 
     void restore() {
         limitDeadlines(now());
-        if (!bond.stay || growth.trial.busy() || !sitAtHome()) recall();
+        if (!bond.stay || growth.trial.busy()
+            || bond.temporarySeat && (missing(body) || owner.worldObj != body.worldObj)
+            || !sitAtHome()) recall();
         battle.resume();
         send(Cue.SYNC);
     }
@@ -239,12 +246,25 @@ final class LatteSession {
         bond.changed();
     }
 
-    /** Never strand her in a sleeping chunk or repeatedly teleport her onto a removed floor. */
+    /** A saved instruction survives a temporary shortage. Never wake an unloaded seat just to lose it again. */
+    private boolean sleepingSeat() {
+        World home = DimensionManager.getWorld(bond.dimension);
+        return home != null && (ticket == null || body == null || body.worldObj != home)
+            && !home.blockExists(MathHelper.floor_double(bond.x), 64, MathHelper.floor_double(bond.z))
+            && ForgeChunkManager.ticketCountAvailableFor(GTInterestingThing.instance, home) <= 0;
+    }
+
     private boolean sitAtHome() {
+        if (sleepingSeat()) {
+            if (bond.temporarySeat) return false;
+            bond.stay = true;
+            park();
+            return true;
+        }
         World home = LatteLanding.home(bond, body);
         if (home == null) return false;
         bond.stay = true;
-        return appear(home, bond.x, bond.y, bond.z) && ticketed();
+        return appear(home, bond.x, bond.y, bond.z);
     }
 
     private boolean returnToSeat(long time) {
@@ -266,11 +286,35 @@ final class LatteSession {
     }
 
     private void recall(boolean emergency) {
+        bond.temporarySeat = false;
         bond.stay = false;
         bond.changed();
         Vec3 spot = LatteLanding.beside(owner, body, growth.form(), emergency);
-        if (spot == null) appear(owner.worldObj, owner.posX, Math.max(2, owner.posY), owner.posZ);
-        else appear(owner.worldObj, spot.xCoord, spot.yCoord, spot.zCoord);
+        if (spot != null && appear(owner.worldObj, spot.xCoord, spot.yCoord, spot.zCoord)) return;
+        // Keep the old safe body while the owner is airborne. Never put her inside the player as a fallback.
+        if (missing(body) || body.worldObj != owner.worldObj
+            || !LatteLanding.free(body.worldObj, body.posX, body.posY, body.posZ, growth.form(), body)) park();
+        else body.getNavigator()
+            .clearPathEntity();
+        pendingLanding = true;
+        nextCatchUp = now() + 60;
+        wasGrounded = owner.onGround;
+        retryX = owner.posX;
+        retryY = owner.posY;
+        retryZ = owner.posZ;
+    }
+
+    private void park() {
+        if (body != null) waitingHealth = body.getHealth();
+        remove();
+        pendingLanding = false;
+        nextCatchUp = now() + 60;
+    }
+
+    private boolean retryDue(long time) {
+        return time >= nextCatchUp || pendingLanding && time >= nextCatchUp - 48
+            && owner.onGround
+            && (!wasGrounded || owner.getDistanceSq(retryX, retryY, retryZ) > 1);
     }
 
     boolean unbox(World world, int meta) {
@@ -298,6 +342,7 @@ final class LatteSession {
             body = new LatteActor(world);
             body.bind(this, false);
             if (old != null) body.setHealth(Math.min(body.getMaxHealth(), old.getHealth()));
+            else if (waitingHealth > 0) body.setHealth(Math.min(body.getMaxHealth(), waitingHealth));
             if (distant) body.continueFrom(old);
             body.setLocationAndAngles(x, y, z, bond.stay ? bond.seatYaw : owner.rotationYaw + 180, 0);
             if (boxAxis >= 0) {
@@ -313,7 +358,7 @@ final class LatteSession {
                     body = old;
                     pin();
                     nextCatchUp = now() + 60;
-                } else remove();
+                } else park();
                 return false;
             }
             if (distant) {
@@ -331,6 +376,9 @@ final class LatteSession {
         }
         if (bond.stay) body.rotationYaw = bond.seatYaw;
         body.motionX = body.motionY = body.motionZ = body.fallDistance = 0;
+        presence.arrived();
+        waitingHealth = 0;
+        pendingLanding = false;
         nextCatchUp = 0;
         return true;
     }
@@ -358,12 +406,8 @@ final class LatteSession {
     }
 
     void recover(LatteActor actor) {
-        if (actor == body) {
-            if (owner.posY < 2) {
-                actor.motionY = 0;
-                actor.setPositionAndUpdate(actor.posX, 128, actor.posZ);
-            } else recall();
-        } else battle.resetTabby();
+        if (actor == body) recall();
+        else battle.resetTabby();
     }
 
     void send(Cue cue) {
@@ -552,10 +596,30 @@ final class LatteSession {
         return (action != Action.TALK && action != Action.FEED) || !atTable(time);
     }
 
-    void worry(DamageSource source, float amount) {
+    // Close the previous sample before another hit (including a fully absorbed one) can replace it.
+    private void confirmAttack(long time) {
+        EntityLivingBase e = pendingAttacker;
         pendingAttacker = null;
-        if (growth.trial.busy() || body == null || !(amount > 0) || !LatteService.noticeable(source)) return;
+        if (e == null || time < attackAt
+            || time - attackAt > 1
+            || owner.getHealth() <= 0
+            || owner.getHealth() >= beforeAttack
+            || !LatteWeapons.opponent(this, e)) return;
+        if (confirmedAttacker == null) confirmedAttacker = e;
+        else if (confirmedAttacker != e) {
+            if (owner.getDistanceSqToEntity(e) < owner.getDistanceSqToEntity(confirmedAttacker)) {
+                EntityLivingBase swap = confirmedAttacker;
+                confirmedAttacker = e;
+                e = swap;
+            }
+            combat.offer(e, LatteCombat.GUARD, time, 0);
+        }
+    }
+
+    void worry(DamageSource source, float amount) {
         long time = now();
+        confirmAttack(time);
+        if (growth.trial.busy() || body == null || !(amount > 0) || !LatteService.noticeable(source)) return;
         presence.sample(time, owner.getHealth());
         if (!bond.stay && !rescuing(time)) {
             pendingAttacker = LatteService.assailant(source);
@@ -567,18 +631,12 @@ final class LatteSession {
     private boolean resolveInjury(long time) {
         LattePose reaction = presence
             .resolve(time, owner.getHealth(), owner.getMaxHealth(), owner.getAbsorptionAmount());
-        EntityLivingBase attacker = pendingAttacker;
-        pendingAttacker = null;
+        confirmAttack(time);
+        EntityLivingBase attacker = confirmedAttacker;
+        confirmedAttacker = null;
         if (growth.trial.busy() || rescuing(time)) return false;
-        // LivingHurt runs before armor and absorption. Only answer a hit that actually took health.
-        if (attacker != null && !bond.stay
-            && time >= attackAt
-            && time - attackAt <= 1
-            && owner.getHealth() > 0
-            && owner.getHealth() < beforeAttack
-            && LatteWeapons.opponent(this, attacker)) {
+        if (attacker != null && !bond.stay && owner.isEntityAlive() && LatteWeapons.opponent(this, attacker))
             return intercept(attacker, time);
-        }
         if (reaction == null || atTable(time)) return false;
         if (reaction == LattePose.WORRY) act(reaction, 36, Cue.WORRY);
         else if (time >= poseEnd) act(reaction, 18, Cue.SYNC);
@@ -588,16 +646,19 @@ final class LatteSession {
 
     /** Only the first blow of a fight moves her. Repeated hits must not reset a draw or a melee cooldown. */
     private boolean intercept(EntityLivingBase attacker, long time) {
-        boolean moving = time >= guardAgain && (threat == null || !threat.isEntityAlive() || time - lastHit > 240);
-        if (moving) {
+        boolean moving = time >= guardAgain && (threat == null || !threat.isEntityAlive())
+            && body.getDistanceSqToEntity(attacker) > 9;
+        if (!combat.offer(attacker, LatteCombat.GUARD, time, 20)) return false;
+        if (moving && !(attacker instanceof EntityCreeper)) {
             double yaw = Math.toDegrees(Math.atan2(owner.posX - attacker.posX, attacker.posZ - owner.posZ));
+            if (owner.isUsingItem() || owner.getDistanceSqToEntity(attacker) < 6.25) yaw += 80;
             Vec3 spot = LatteLanding.beside(owner, body, growth.form(), yaw);
             guardAgain = time + 60;
-            if (spot != null) appear(owner.worldObj, spot.xCoord, spot.yCoord, spot.zCoord);
+            if (spot != null && spot.squareDistanceTo(attacker.posX, attacker.posY, attacker.posZ) > .81)
+                appear(owner.worldObj, spot.xCoord, spot.yCoord, spot.zCoord);
             if (body == null) return false;
         }
-        if (!prioritize(attacker, time, 40)) return false;
-        if (!moving) return false;
+        if (!moving) return true;
         fishing.clear();
         LatteRescue.faceOut(body, owner, attacker);
         act(LattePose.LISTEN, 10, Cue.SYNC);
@@ -605,41 +666,19 @@ final class LatteSession {
     }
 
     boolean retaliating(EntityLivingBase mob) {
-        return mob != null && mob == retaliation && mob == threat;
+        return combat.defending(mob);
     }
 
-    private boolean holdingTarget(long time) {
-        return time < priorityUntil && retaliating(threat)
-            && LatteWeapons.opponent(this, threat)
-            && threat.getDistanceSqToEntity(owner) <= targetRangeSq();
+    boolean engaged(EntityLivingBase mob) {
+        return combat.engaged(mob);
     }
 
-    private double targetRangeSq() {
-        return bond.charm(Kind.LENS) ? 576 : 324;
-    }
-
-    private void checkTarget(long time) {
-        if (threat != null && (time - lastHit > 240 || !LatteWeapons.hostile(this, threat)
-            || threat.getDistanceSqToEntity(owner) > targetRangeSq())) threat = null;
-        if (retaliation != null && retaliation != threat) {
-            retaliation = null;
-            priorityUntil = 0;
-        }
-    }
-
-    private boolean prioritize(EntityLivingBase attacker, long time, int ticks) {
-        if (!LatteWeapons.opponent(this, attacker) || attacker.worldObj != owner.worldObj
-            || threat != attacker && holdingTarget(time)) return false;
-        threat = retaliation = attacker;
-        lastHit = time;
-        priorityUntil = Math.max(priorityUntil, time + ticks);
-        return true;
+    void fired(long time) {
+        combat.fired(time);
     }
 
     void joined(EntityLivingBase target) {
-        if (!(target instanceof IMob)) return;
-        defend(target);
-        trust(target, true, now());
+        if (target instanceof IMob) combat.offer(target, LatteCombat.ASSIST, now(), 20);
     }
 
     void trust(EntityLivingBase foe, boolean ownerAttacked, long time) {
@@ -647,7 +686,7 @@ final class LatteSession {
             trust.reset();
             return;
         }
-        if (!LatteWeapons.hostile(this, foe)) return;
+        if (foe.isEntityAlive() && !LatteWeapons.opponent(this, foe)) return;
         int delta = ownerAttacked ? trust.assist(foe.getEntityId(), time)
             : trust.injured(
                 foe.getEntityId(),
@@ -667,17 +706,14 @@ final class LatteSession {
     }
 
     void sharedHit(EntityLivingBase target) {
-        if (!growth.trial.busy() && travelling()
-            && LatteWeapons.hostile(this, target)
-            && trust.struck(target.getEntityId(), now())) remember(LatteGrowth.HELP);
+        long time = now();
+        combat.effectiveHit(target, time);
+        if (!growth.trial.busy() && travelling() && trust.struck(target.getEntityId(), time))
+            remember(LatteGrowth.HELP);
     }
 
     void defend(EntityLivingBase entity) {
-        if (body != null && !bond.stay && !growth.trial.busy() && LatteWeapons.hostile(this, entity)) {
-            if (entity != threat && holdingTarget(now())) return;
-            threat = entity;
-            lastHit = now();
-        }
+        if (entity instanceof IMob) combat.offer(entity, LatteCombat.SELF, now(), 20);
     }
 
     boolean rescue(DamageSource source) {
@@ -692,14 +728,14 @@ final class LatteSession {
         presence.rescued(time);
         bond.returnAt = time + LattePresence.CALM;
         bond.changed();
-        threat = retaliation = pendingAttacker = null;
-        priorityUntil = 0;
+        combat.clear();
+        pendingAttacker = confirmedAttacker = null;
         // A denied spawn must not undo the rescue or knock creatures away from a distant, abandoned seat.
         impactAt = -1;
         if (nearby()) {
             LatteRescue.faceOwner(body, owner);
             impactAt = time + LattePose.RESCUE_LAND;
-            prioritize(LatteService.assailant(source), time, LattePose.RESCUE_STAND + 60);
+            combat.offer(LatteService.assailant(source), LatteCombat.RESCUE, time, LattePose.RESCUE_STAND + 60);
         }
         act(LattePose.RESCUE, LattePose.RESCUE_STAND, Cue.RESCUE);
         if (!bond.mounted) say(owner, "rescued");
@@ -709,7 +745,12 @@ final class LatteSession {
     boolean hit(LatteActor actor, DamageSource source, float damage) {
         if (actor != body) return battle.hit(actor, source, damage);
         if (LatteWeapons.foreignPlayerHit(owner, source)) return false;
-        if (source.getEntity() instanceof EntityLivingBase attacker && attacker instanceof IMob) {
+        if (source.getEntity() == owner || LatteWeapons.shooter(source.getSourceOfDamage()) == owner) {
+            actor.combat(LatteActor.Beat.STARTLE, null);
+            return false;
+        }
+        EntityLivingBase attacker = LatteService.assailant(source);
+        if (attacker instanceof IMob && LatteWeapons.opponent(this, attacker)) {
             defend(attacker);
             trust(attacker, false, now());
         }
@@ -719,7 +760,11 @@ final class LatteSession {
 
     void tick() {
         if (body == null) {
-            if (owner.ticksExisted % 60 == 0) restore();
+            long time = now();
+            if (retryDue(time)) {
+                if (bond.stay && sleepingSeat()) nextCatchUp = time + 60;
+                else restore();
+            }
             return;
         }
         long time = now();
@@ -732,7 +777,8 @@ final class LatteSession {
         }
         if (returning() && (bond.stay || growth.trial.busy())) cancelReturn();
         weapons.tick(this, time);
-        if (intercept || (time & 3) == 0 || time == poseEnd && body.pose() == LattePose.RESCUE) {
+        combat.recovered(time);
+        if (intercept || combat.due(time) || (time & 3) == 0 || time == poseEnd && body.pose() == LattePose.RESCUE) {
             if (missing(body) || (!bond.stay && body.worldObj != owner.worldObj)) {
                 restore();
                 return;
@@ -880,9 +926,9 @@ final class LatteSession {
             return;
         }
         if (bond.stay) {
-            weapons.cancelAim();
+            combat.clear();
             if (atTable(time) && body.worldObj == owner.worldObj) face(body, owner);
-            if (body.getDistanceSq(bond.x, bond.y, bond.z) > 3) {
+            if (body.getDistanceSq(bond.x, bond.y, bond.z) > 3 || body.onGround && Math.abs(body.posY - bond.y) > .5) {
                 if (!sitAtHome()) recall();
                 send(Cue.SYNC);
                 return;
@@ -892,36 +938,19 @@ final class LatteSession {
             return;
         }
         double distance = owner.getDistanceSqToEntity(body);
-        if ((distance > 22 * 22 || body.posY < 1) && owner.posY >= 2) {
-            if (time < nextCatchUp) return;
+        if (pendingLanding || distance > 22 * 22 || body.posY < 1) {
+            if (!retryDue(time)) return;
             recall();
             if (body == null || time < nextCatchUp) return;
             distance = owner.getDistanceSqToEntity(body);
         }
-        checkTarget(time);
+        combat.check(time);
         if (threat != null) {
             resting = false;
             presence.wake();
             fishing.clear();
             finishWatching(time);
-            face(body, threat);
-            if (beyondReach(body.getDistanceSqToEntity(threat))) {
-                if (!weapons.ranged(this, threat, time)) pursue(time);
-            } else {
-                weapons.cancelAim();
-                if (!body.canEntityBeSeen(threat)) {
-                    pursue(time);
-                    return;
-                }
-                if (!body.getNavigator()
-                    .noPath())
-                    body.getNavigator()
-                        .clearPathEntity();
-                if (time >= nextStrike) {
-                    nextStrike = time + Math.max(9, 21 - growth.agility / 9);
-                    strike(threat);
-                }
-            }
+            combat.fight(time);
         } else {
             weapons.cancelAim();
             if (returnToSeat(time)) return;
@@ -934,11 +963,6 @@ final class LatteSession {
             if (fishing.watch(this, time, distance)) return;
             follow(time, distance);
         }
-    }
-
-    private void pursue(long time) {
-        if (time % 12 == 0 && threat != null) body.getNavigator()
-            .tryMoveToEntityLiving(threat, 1.3);
     }
 
     private void rest(long time, boolean near) {
@@ -969,17 +993,16 @@ final class LatteSession {
             && Math.abs(body.posY - owner.posY) < 1.5
             && LattePresence.obstructs(body.posX - owner.posX, body.posZ - owner.posZ, owner.rotationYaw);
         if (!yieldSpace) presence.pauseForHand(time, false);
-        else if ((time % LattePresence.NAVIGATION == 0 || !body.getNavigator()
-            .noPath()) && presence.pauseForHand(time, pointedAt())) {
-                body.getNavigator()
-                    .clearPathEntity();
-                face(body, owner);
-                return;
-            }
+        else if (presence.pauseForHand(time, pointedAt())) {
+            presence.arrived();
+            body.getNavigator()
+                .clearPathEntity();
+            face(body, owner);
+            return;
+        }
         if (distance > 9 || yieldSpace) {
             resting = false;
             presence.wake();
-            if (time % LattePresence.NAVIGATION != 0) return;
             if (time >= poseEnd && !returning()
                 && owner.ridingEntity == null
                 && presence.stranded(time, distance, owner.posX, owner.posY, owner.posZ)) {
@@ -992,11 +1015,22 @@ final class LatteSession {
                     return;
                 }
             }
+            if (!presence.routeDue(
+                time,
+                bond.owner.hashCode(),
+                yieldSpace,
+                !body.getNavigator()
+                    .noPath(),
+                distance,
+                owner.posX,
+                owner.posY,
+                owner.posZ,
+                owner.rotationYaw)) return;
             double pace = 1.05 + growth.agility / 250D;
             if (bond.charm(Kind.PLUME)) pace *= 1.2;
-            if (!stepAside(pace) && distance > 9) body.getNavigator()
-                .tryMoveToEntityLiving(owner, pace);
+            if (!stepAside(pace, yieldSpace) && distance > 9) LatteLanding.approach(body, owner, pace);
         } else {
+            presence.arrived();
             if (!body.getNavigator()
                 .noPath())
                 body.getNavigator()
@@ -1016,21 +1050,21 @@ final class LatteSession {
     }
 
     /** Prefer a walkable place behind one shoulder. Never teleport or dig to get out of a player's way. */
-    private boolean stepAside(double pace) {
+    private boolean stepAside(double pace, boolean yielding) {
         double yaw = Math.toRadians(owner.rotationYaw);
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
-        double side = (body.posX - owner.posX) * cos + (body.posZ - owner.posZ) * sin >= 0 ? 1.65 : -1.65;
-        int y = MathHelper.floor_double(owner.boundingBox.minY);
-        for (int attempt = 0; attempt < 2; attempt++, side = -side) {
-            int x = MathHelper.floor_double(owner.posX + sin + side * cos);
-            int z = MathHelper.floor_double(owner.posZ - cos + side * sin);
-            World w = owner.worldObj;
-            if (w.blockExists(x, y, z) && World.doesBlockHaveSolidTopSurface(w, x, y - 1, z)
-                && w.isAirBlock(x, y, z)
-                && w.isAirBlock(x, y + 1, z)
-                && body.getNavigator()
-                    .tryMoveToXYZ(x + .5, y, z + .5, pace))
-                return true;
+        double side = (body.posX - owner.posX) * cos + (body.posZ - owner.posZ) * sin >= 0 ? 1 : -1;
+        // Shoulders first, then straight back along a narrow corridor, finally an adjacent doorway.
+        int searches = 0;
+        for (int i = 0; i < (yielding ? STEPS.length : 2); i++) {
+            double back = STEPS[i][0], lateral = side * STEPS[i][1];
+            Vec3 spot = LatteLanding
+                .offset(owner, body, growth.form(), back * sin + lateral * cos, lateral * sin - back * cos);
+            if (spot == null
+                || LattePresence.obstructs(spot.xCoord - owner.posX, spot.zCoord - owner.posZ, owner.rotationYaw))
+                continue;
+            if (LatteLanding.walkTo(body, spot, pace)) return true;
+            if (++searches == 2) break;
         }
         return false;
     }

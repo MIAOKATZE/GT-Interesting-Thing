@@ -80,6 +80,8 @@ public enum GTITItemList implements IItemContainer {
     LatteGrinder,
     LatteFrother,
     LatteFlask,
+    LattePreserve,
+    LatteReserve,
     LatteRoast,
     LatteCream,
     LatteDried,

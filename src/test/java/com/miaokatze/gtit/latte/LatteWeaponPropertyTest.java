@@ -31,6 +31,17 @@ import com.miaokatze.gtit.latte.LatteLedger.Bond;
 class LatteWeaponPropertyTest {
 
     @Test
+    void tinkerFletchingUsesTheNativeBowSpecificMassDivisor() {
+        assertEquals(2, LatteTinkers.spread(Kind.SHORT, 1, 80, 2));
+        assertEquals(3, LatteTinkers.spread(Kind.LONG, 1, 80, 2));
+        assertEquals(0, LatteTinkers.spread(Kind.SHORT, 1, 130, 2));
+        assertEquals(1, LatteTinkers.spread(Kind.SHORT, 1, 80, 0));
+        assertEquals(1, LatteTinkers.spread(Kind.SHORT, 1, 80, Float.NaN));
+        assertEquals(1, LatteTinkers.spread(Kind.SHORT, 1, Float.POSITIVE_INFINITY, 2));
+        assertEquals(.75, LatteTinkers.spread(Kind.CROSS, .75F, 60, 2));
+    }
+
+    @Test
     void aShieldChecksTheIncomingArrowEvenAfterTheArcherMoves() {
         LatteActor body = allocate(LatteActor.class);
         EntityZombie archer = allocate(EntityZombie.class);

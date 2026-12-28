@@ -82,6 +82,8 @@ public class ItemRegistrar {
         LatteGrinder.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.GRINDER));
         LatteFrother.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.FROTHER));
         LatteFlask.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.FLASK));
+        LattePreserve.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.PRESERVE));
+        LatteReserve.setAndRegister(() -> new LatteCharm(LatteCharm.Kind.RESERVE));
         LatteRoast.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.ROAST));
         LatteCream.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.CREAM));
         LatteDried.setAndRegister(() -> new LatteCafe(LatteCafe.Kind.DRIED));

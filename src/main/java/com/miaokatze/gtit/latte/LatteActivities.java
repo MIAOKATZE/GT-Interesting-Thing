@@ -8,6 +8,7 @@ import static com.miaokatze.gtit.latte.LatteService.say;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtit.latte.LatteChannel.Action;
@@ -95,6 +96,7 @@ final class LatteActivities {
             // She is already by the owner during a handoff. Never teleport the palm behind the camera.
             if (!s.handingTotem(s.now()) && (action == Action.RECALL || !close())) s.recall();
             bond.stay = false;
+            bond.temporarySeat = false;
             bond.changed();
             if (rise) s.act(LattePose.RISE, 48, Cue.FOLLOW);
             else if (s.busy() || s.poseRemaining() > 0) s.send(Cue.SYNC);
@@ -128,12 +130,14 @@ final class LatteActivities {
             }
             case FEED -> feed(time, meal);
             case STAY -> {
-                if (!s.body.onGround || s.body.isInWater()) {
+                if (!s.body.onGround || s.body.isInWater()
+                    || !LatteLanding.free(s.body.worldObj, s.body.posX, s.body.posY, s.body.posZ, g.form(), s.body)) {
                     say(player, "ground");
                     return;
                 }
                 s.cancelReturn();
                 s.pinSeat();
+                if (!bond.stay || s.ticketed()) bond.temporarySeat = !s.ticketed();
                 s.body.faceEntity(player, 180, 30);
                 bond.seatYaw = Bond.heading(s.body.rotationYaw);
                 bond.stay = true;
@@ -260,12 +264,24 @@ final class LatteActivities {
             say(player, "path");
             return;
         }
+        Vec3 spot = null;
+        if (LatteActor.height(path) > s.body.height) {
+            spot = LatteLanding.roomToGrow(s.body, path);
+            if (spot == null) {
+                say(player, "grow_space");
+                return;
+            }
+        }
         boolean first = !g.unlocked(path);
         if (first) {
             Kind emblem = path == Form.SOLDIER ? Kind.SENTINEL : null;
             if (!consume(Kind.COOKIE, emblem)) return;
         }
         if (!g.change(path)) return;
+        if (spot != null && s.body.getDistanceSq(spot.xCoord, spot.yCoord, spot.zCoord) > .0001) {
+            s.appear(s.body.worldObj, spot.xCoord, spot.yCoord, spot.zCoord);
+            if (bond.stay) bond.place(s.body.dimension, spot.xCoord, spot.yCoord, spot.zCoord);
+        }
         bond.changed();
         LatteSession.burst(s.body, "happyVillager", 15);
         s.act(LattePose.WIN, 44, first ? Cue.GROW : Cue.APPEARANCE);

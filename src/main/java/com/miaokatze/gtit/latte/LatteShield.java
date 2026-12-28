@@ -102,14 +102,18 @@ public final class LatteShield extends Item {
             || source.isFireDamage()
             || source.isExplosion()) return false;
         Item shield = stack.getItem();
+        boolean preserve = body.session.bond.charm(LatteCharm.Kind.PRESERVE);
         try {
             boolean battle = OptionalShields.BATTLE != null && OptionalShields.BATTLE.isInstance(shield);
             float angle = battle ? (float) OptionalShields.ANGLE.invoke(shield, stack) : 60;
             if (!facing(body, source, angle)) return false;
             if (battle && !(boolean) OptionalShields.CAN_BLOCK.invoke(shield, stack, source)) return false;
-            if (OptionalShields.TINKERS != null && OptionalShields.TINKERS.isInstance(shield)) {
-                if (!LatteTinkers.block(body, stack)) return false;
-            } else stack.damageItem(1, body);
+            boolean tinkers = OptionalShields.TINKERS != null && OptionalShields.TINKERS.isInstance(shield);
+            if (tinkers && !LatteTinkers.usable(stack)) return false;
+            body.combat(LatteActor.Beat.GUARD, stack);
+            if (tinkers) {
+                if (!preserve && !LatteTinkers.block(body, stack)) return false;
+            } else if (!preserve) stack.damageItem(1, body);
         } catch (Throwable error) {
             if (error instanceof VirtualMachineError vm) throw vm;
             if (error instanceof ThreadDeath fatal) throw fatal;
@@ -119,7 +123,7 @@ public final class LatteShield extends Item {
             }
             return false;
         }
-        pack.used(LattePack.OFFHAND);
+        if (!preserve) pack.used(LattePack.OFFHAND);
         body.worldObj.playSoundAtEntity(body, "random.anvil_land", .16F, 1.7F);
         return true;
     }

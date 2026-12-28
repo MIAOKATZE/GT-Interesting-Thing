@@ -181,7 +181,7 @@ class LatteCursorPropertyTest {
     void charmsAndIngredientsCanBeShownButNeverEaten() {
         for (LatteCharm.Kind kind : LatteCharm.Kind.values()) {
             boolean playful = switch (kind) {
-                case BELL, RIBBON, STAR, PLUME, KNOT, PEARL, LENS, CLOVER, MAPLE, BREWER, GRINDER, FROTHER, FLASK -> true;
+                case BELL, RIBBON, STAR, PLUME, KNOT, PEARL, LENS, CLOVER, MAPLE, BREWER, GRINDER, FROTHER, FLASK, PRESERVE, RESERVE -> true;
                 case MAGNET, BASKET, DEW, SCARF, POUCH, HONEY -> false;
             };
             checkNonFood(new ItemStack(new LatteCharm(kind)), playful);

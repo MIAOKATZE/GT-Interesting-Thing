@@ -345,11 +345,38 @@ final class LatteModels {
 
         boolean prepare(int form, LattePose pose, int outfit, float yaw, float pitch, float partial, int leadTicks,
             boolean interested, boolean live) {
+            return prepare(form, pose, outfit, yaw, pitch, partial, leadTicks, interested, live, null);
+        }
+
+        private boolean prepare(int form, LattePose pose, int outfit, float yaw, float pitch, float partial,
+            int leadTicks, boolean interested, boolean live, LatteActor actor) {
             if (batches != null && !entering && style == form && instance != null && instance.valid()) return true;
             if (!bind(form)) return false;
             LatteMotion motion = instance.pose();
             LatteRig rig = instance.resource();
             long now = clock(partial);
+            if (actor != null && form < LatteRig.TABBY_RIG) {
+                if (motion.battle == null) motion.battle = new LatteBattlePose(rig);
+                float turn = MathHelper.wrapAngleTo180_float(actor.prevRotationYaw - actor.rotationYaw);
+                if (live && actor.combatBeat() == LatteActor.Beat.EASE) {
+                    Entity owner = Minecraft.getMinecraft().thePlayer;
+                    if (owner != null) turn = MathHelper.wrapAngleTo180_float(
+                        actor.rotationYaw
+                            + (float) Math.toDegrees(Math.atan2(owner.posX - actor.posX, owner.posZ - actor.posZ)));
+                }
+                pose = motion.battle.begin(
+                    pose,
+                    now,
+                    actor.combatSignal(),
+                    actor.combatBeat(),
+                    actor.combatGrip(),
+                    actor.trainingStyle(),
+                    actor.windupTicks(),
+                    actor.rotationPitch,
+                    turn,
+                    actor.hurtTime <= 0 ? 0 : (actor.hurtTime - partial) / Math.max(1, actor.maxHurtTime));
+                if (motion.battle.beat != LatteActor.Beat.NONE) leadTicks = 0;
+            }
             if (entering && pose == LattePose.IDLE) {
                 // Start partway into the natural idle so the first blink follows shortly after she looks up.
                 double phase = form <= Form.COMPANION.ordinal() ? .27 : .125;
@@ -386,15 +413,15 @@ final class LatteModels {
                 // MiaoVision owns the scissor and saves the viewport around this callback. Only GL's
                 // origin can pass below zero. A shorter viewport would visibly squash her ears.
                 if (bottom < 0) GL11.glViewport(departure.x, bottom, departure.width, departure.height);
-                draw(strike, 1F, null);
+                draw(strike, 1F, null, null);
             } else draw(1F, eating && LatteClient.view() != null ? LatteClient.view().serving : null);
         }
 
         void draw(float light, ItemStack serving) {
-            draw(instance.pose(), light, serving);
+            draw(instance.pose(), light, serving, null);
         }
 
-        private void draw(LatteMotion motion, float light, ItemStack serving) {
+        private void draw(LatteMotion motion, float light, ItemStack serving, ItemStack weapon) {
             LatteRig rig = instance.resource();
             GL11.glPushAttrib(
                 GL11.GL_ENABLE_BIT | GL11.GL_TEXTURE_BIT
@@ -419,6 +446,7 @@ final class LatteModels {
                 GL11.glColor4f(1, 1, 1, 1);
                 for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light);
                 if (serving != null) LatteBite.draw(rig, motion, serving);
+                else if (weapon != null && motion.battle != null) LatteBite.held(rig, motion, weapon);
                 if (grasp != null) grasp.held(rig, motion);
             } finally {
                 if (material != 0) GL20.glUseProgram(0);
@@ -580,7 +608,8 @@ final class LatteModels {
                 partial,
                 owned ? LatteClient.elapsed(actor.pose()) : 0,
                 false,
-                owned)) {
+                owned,
+                actor)) {
                 func_147906_a(actor, actor.getCommandSenderName(), x, y + actor.height, z, 48);
                 return;
             }
@@ -599,7 +628,11 @@ final class LatteModels {
                 }
                 GL11.glRotatef(-yaw, 0, 1, 0);
                 GL11.glScalef(scale, scale, scale);
-                slot.draw(actor.hurtTime > 0 ? .83F : 1F, slot.eating ? actor.serving() : null);
+                slot.draw(
+                    slot.instance.pose(),
+                    actor.hurtTime > 0 ? .83F : 1F,
+                    slot.eating ? actor.serving() : null,
+                    actor.combatItem());
             } finally {
                 GL11.glPopMatrix();
             }

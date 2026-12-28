@@ -9,14 +9,19 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 import net.minecraftforge.client.ForgeHooksClient;
+import net.minecraftforge.client.IItemRenderer;
+import net.minecraftforge.client.IItemRenderer.ItemRenderType;
 import net.minecraftforge.client.MinecraftForgeClient;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+
+import com.miaokatze.gtit.latte.LatteActor.Grip;
 
 /** Draw an offered item in the live palm transform. No inventory, actor or gameplay state is changed here. */
 final class LatteBite {
@@ -47,14 +52,83 @@ final class LatteBite {
             GL11.glMultMatrix(HAND);
             GL11.glTranslatef(p[0] - .5F, p[1] - .5F, p[2] + .04F);
             GL11.glDepthFunc(GL11.GL_LEQUAL);
-            sprite(serving);
+            sprite(serving, -1);
         } finally {
             ForgeHooksClient.setRenderPass(previous);
             GL11.glPopMatrix();
         }
     }
 
-    private static void sprite(ItemStack stack) {
+    /** The attachment shares the animated hand's position. Its direction follows the shot, not the bent elbow. */
+    static void held(LatteRig rig, LatteMotion motion, ItemStack item) {
+        LatteBattlePose pose = motion.battle;
+        if (pose.socket < 0 || !motion.visible[pose.socket] || item.getItem() == null) return;
+        int o = pose.socket * 12;
+        float[] p = rig.bones[pose.socket].rest, m = motion.transforms;
+        int pass = MinecraftForgeClient.getRenderPass();
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(
+                m[o] * p[0] + m[o + 1] * p[1] + m[o + 2] * p[2] + m[o + 3],
+                m[o + 4] * p[0] + m[o + 5] * p[1] + m[o + 6] * p[2] + m[o + 7],
+                m[o + 8] * p[0] + m[o + 9] * p[1] + m[o + 10] * p[2] + m[o + 11]);
+            GL11.glDepthFunc(GL11.GL_LEQUAL);
+            GL11.glRotatef(pose.angle, 0, 1, 0);
+            GL11.glRotatef(pose.elevation, 1, 0, 0);
+            if (pose.grip == Grip.GUN && gun(item)) return;
+            float size = rig.height * .39F;
+            GL11.glScalef(size, size, size);
+            switch (pose.grip) {
+                case BOW -> {
+                    GL11.glRotatef(45, 1, 0, 0);
+                    GL11.glRotatef(-90, 0, 1, 0);
+                    GL11.glTranslatef(-.64F, -.62F, .04F);
+                }
+                case SHIELD -> GL11.glTranslatef(-.5F, -.5F, .15F);
+                case GUN, CROSSBOW -> {
+                    GL11.glRotatef(90, 0, 1, 0);
+                    GL11.glTranslatef(-.76F, -.36F, .04F);
+                }
+                default -> {
+                    GL11.glRotatef(-45, 1, 0, 0);
+                    GL11.glRotatef(90, 0, 1, 0);
+                    GL11.glTranslatef(-.8F, -.2F, .04F);
+                }
+            }
+            sprite(item, pose.drawStage);
+        } finally {
+            ForgeHooksClient.setRenderPass(pass);
+            GL11.glPopMatrix();
+        }
+    }
+
+    /** GTSR reserves EQUIPPED for its player pose. Its dropped-item pass draws the same model without a player. */
+    private static boolean gun(ItemStack item) {
+        String key = Item.itemRegistry.getNameForObject(item.getItem());
+        boolean portable = key != null && key.startsWith("gtsr:");
+        ItemRenderType type = portable ? ItemRenderType.ENTITY : ItemRenderType.EQUIPPED;
+        GL11.glPushMatrix();
+        try {
+            IItemRenderer renderer = MinecraftForgeClient.getItemRenderer(item, type);
+            if (renderer == null) return false;
+            GL11.glRotatef(180, 0, 1, 0);
+            if (portable) {
+                // Undo the drop's .35 scale and .22 rise, then place the factory grip under the right palm.
+                GL11.glScalef(7, 7, 7);
+                GL11.glTranslatef(0, -.56F, -.28F);
+                GL11.glScalef(1 / .35F, 1 / .35F, 1 / .35F);
+            } else GL11.glScalef(11, 11, 11);
+            GL11.glColor4f(1, 1, 1, 1);
+            renderer.renderItem(type, item);
+            return true;
+        } catch (RuntimeException | LinkageError unsupported) {
+            return false;
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private static void sprite(ItemStack stack, int drawStage) {
         Item item = stack.getItem();
         int passes;
         try {
@@ -73,7 +147,8 @@ final class LatteBite {
             IIcon icon;
             int color;
             try {
-                icon = item.getIcon(stack, pass);
+                icon = drawStage >= 0 && item == Items.bow ? Items.bow.getItemIconForUseDuration(drawStage)
+                    : item.getIcon(stack, pass);
                 if (icon == null) continue;
                 color = item.getColorFromItemStack(stack, pass);
             } catch (RuntimeException | LinkageError unsupported) {

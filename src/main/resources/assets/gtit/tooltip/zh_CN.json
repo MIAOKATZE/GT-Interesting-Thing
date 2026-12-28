@@ -2298,6 +2298,84 @@
       }
     },
     {
+      "id": "gtit:latte_preserve",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁战斗时，§b武器和盾牌§r不损耗耐久。"
+          },
+          {
+            "type": "line",
+            "text": "只保护她正在用的装备，无法修复已有磨损。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁战斗时，§b武器和盾牌§r不损耗耐久。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_reserve",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "拿铁使用§b弓、弩和枪械§r时不消耗弹药。"
+          },
+          {
+            "type": "line",
+            "text": "仍需备好匹配的弹药。省下的箭无法拾回。"
+          },
+          {
+            "type": "line",
+            "text": "手持饰品§a右键拿铁§r，放入第一个空饰品格。"
+          },
+          {
+            "type": "line",
+            "text": "拿铁能同时戴 §b8 件§r不同饰品，同款限一件。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "拿铁使用§b弓、弩和枪械§r时不消耗弹药。"
+          },
+          {
+            "type": "line",
+            "text": "§f添加模组： §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
       "id": "gtit:latte_flask",
       "tiers": {
         "common": [

@@ -2298,6 +2298,84 @@
       }
     },
     {
+      "id": "gtit:latte_preserve",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte's §bweapons and shields§r lose no durability in combat."
+          },
+          {
+            "type": "line",
+            "text": "Existing wear stays unchanged."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte's §bweapons and shields§r lose no durability in combat."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gtit:latte_reserve",
+      "tiers": {
+        "common": [
+          {
+            "type": "line",
+            "text": "Latte's §bbows, crossbows and guns§r use no ammunition."
+          },
+          {
+            "type": "line",
+            "text": "Keep matching ammo ready. Free arrows cannot be recovered."
+          },
+          {
+            "type": "line",
+            "text": "§aRight-click Latte§r to fill her first empty charm slot."
+          },
+          {
+            "type": "line",
+            "text": "Latte can wear §b8 different charms§r at once, one of each."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "Latte's §bbows, crossbows and guns§r use no ammunition."
+          },
+          {
+            "type": "line",
+            "text": "§fAdded by: §bGT§a-§6Interesting§c-§9Thing",
+            "role": "credit"
+          }
+        ]
+      }
+    },
+    {
       "id": "gtit:latte_flask",
       "tiers": {
         "common": [

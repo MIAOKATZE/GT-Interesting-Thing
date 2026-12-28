@@ -3,7 +3,12 @@
 
 package com.miaokatze.gtit.latte;
 
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.pathfinding.PathFinder;
+import net.minecraft.pathfinding.PathNavigate;
+import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -64,17 +69,121 @@ final class LatteLanding {
     }
 
     private static Vec3 spot(EntityPlayerMP owner, LatteActor body, Form form, double bearing, double radius) {
-        World world = owner.worldObj;
-        double x = owner.posX, z = owner.posZ;
         double a = Math.toRadians(bearing);
-        double px = floor(x - radius * Math.sin(a)) + .5;
-        double pz = floor(z + radius * Math.cos(a)) + .5;
-        if ((px - x) * (px - x) + (pz - z) * (pz - z) < .81 || !loaded(world, x, z, px, pz)) return null;
+        return offset(owner, body, form, -radius * Math.sin(a), radius * Math.cos(a));
+    }
+
+    /** Walking and teleporting agree on partial floors, liquids and the owner's personal space. */
+    static Vec3 offset(EntityPlayerMP owner, LatteActor body, Form form, double dx, double dz) {
+        World world = owner.worldObj;
+        double px = floor(owner.posX + dx) + .5;
+        double pz = floor(owner.posZ + dz) + .5;
+        double x = px - owner.posX, z = pz - owner.posZ;
+        if (x * x + z * z < .81 || !loaded(world, owner.posX, owner.posZ, px, pz)) return null;
         double py = surface(world, px, owner.boundingBox.minY, pz);
         if (!free(world, px, py, pz, form, body)) return null;
-        Vec3 eye = Vec3.createVectorHelper(x, owner.posY + owner.getEyeHeight(), z);
+        Vec3 eye = Vec3.createVectorHelper(owner.posX, owner.posY + owner.getEyeHeight(), owner.posZ);
         Vec3 hand = Vec3.createVectorHelper(px, py + LatteActor.height(form) * .6, pz);
         return world.func_147447_a(eye, hand, false, true, false) == null ? Vec3.createVectorHelper(px, py, pz) : null;
+    }
+
+    /** Never grow through a low ceiling. A single step into an adjacent open cell is enough. */
+    static Vec3 roomToGrow(LatteActor body, Form form) {
+        World world = body.worldObj;
+        double x = body.posX, y = body.boundingBox.minY, z = body.posZ;
+        if (free(world, x, y, z, form, body)) return Vec3.createVectorHelper(x, y, z);
+        for (int i = 0; i < 8; i++) {
+            double angle = i * Math.PI / 4;
+            double px = floor(x) + .5 + Math.round(Math.cos(angle));
+            double pz = floor(z) + .5 + Math.round(Math.sin(angle));
+            if (!loaded(world, x, z, px, pz)) continue;
+            double py = surface(world, px, y, pz);
+            if (!free(world, px, py, pz, form, body)) continue;
+            if (Math.abs(py - y) < .05 && clear(world, body.boundingBox.addCoord(px - x, 0, pz - z), body))
+                return Vec3.createVectorHelper(px, py, pz);
+        }
+        return null;
+    }
+
+    static boolean reaches(PathEntity path, int x, int y, int z) {
+        PathPoint end = path == null ? null : path.getFinalPathPoint();
+        return end != null && end.xCoord == x && end.yCoord == y && end.zCoord == z;
+    }
+
+    /** Strafe or back up without turning the shield away. World collision and ordinary ground drag still apply. */
+    static boolean adjust(LatteActor body, Vec3 spot, double pace) {
+        if (body == null || body.session == null || spot == null || !body.onGround) return false;
+        double dx = spot.xCoord - body.posX, dz = spot.zCoord - body.posZ;
+        double feet = body.boundingBox.minY, distance = Math.hypot(dx, dz);
+        if (distance > 1.5 || Math.abs(feet - spot.yCoord) > .05) return walkTo(body, spot, pace);
+        Form form = body.session.growth.form();
+        World w = body.worldObj;
+        if (!free(w, spot.xCoord, feet, spot.zCoord, form, body)
+            || !clear(w, body.boundingBox.addCoord(dx, 0, dz), body)
+            || distance > .6 && !free(w, body.posX + dx * .5, feet, body.posZ + dz * .5, form, body)) return false;
+        body.getNavigator()
+            .clearPathEntity();
+        if (distance < .05) return true;
+        double drag = w.getBlock(floor(body.posX), floor(feet) - 1, floor(body.posZ)).slipperiness * .91;
+        double speed = pace * body.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
+            .getAttributeValue();
+        double toward = (body.motionX * dx + body.motionZ * dz) / distance;
+        double impulse = Math.min(speed, distance * (1 - drag) - toward);
+        if (impulse > 0 && Double.isFinite(impulse)) strafe(body, dx / distance, dz / distance, (float) impulse);
+        return true;
+    }
+
+    static void strafe(LatteActor body, double dx, double dz, float speed) {
+        float yaw = body.rotationYaw * (float) Math.PI / 180;
+        float sin = MathHelper.sin(yaw), cos = MathHelper.cos(yaw);
+        body.moveFlying((float) (dx * cos + dz * sin), (float) (dz * cos - dx * sin), speed);
+    }
+
+    /** The vanilla pathfinder also returns partial paths. They may approach, but cannot prove a clear lane. */
+    static boolean walkTo(LatteActor body, Vec3 spot, double pace) {
+        if (spot == null || body == null || body.session == null) return false;
+        int x = floor(spot.xCoord), y = floor(spot.yCoord + .5), z = floor(spot.zCoord);
+        if (!free(body.worldObj, x + .5, spot.yCoord, z + .5, body.session.growth.form(), body)) return false;
+        PathNavigate nav = body.getNavigator();
+        if (!nav.noPath() && reaches(nav.getPath(), x, y, z)) {
+            nav.setSpeed(pace);
+            return true;
+        }
+        PathEntity path = pathTo(body, x, y, z);
+        return reaches(path, x, y, z) && start(nav, path, pace);
+    }
+
+    /** A partial route toward a distant owner remains useful until her navigator stops making progress. */
+    static boolean approach(LatteActor body, EntityPlayerMP owner, double pace) {
+        PathEntity path = pathTo(body, floor(owner.posX), floor(owner.boundingBox.minY + .5), floor(owner.posZ));
+        return path != null && start(body.getNavigator(), path, pace);
+    }
+
+    private static boolean start(PathNavigate nav, PathEntity path, double pace) {
+        if (nav.noPath()) nav.clearPathEntity();
+        else if (path.isSamePath(nav.getPath())) {
+            // setPath() restarts the vanilla stuck timer even when replacing a path with itself.
+            nav.setSpeed(pace);
+            return true;
+        }
+        return nav.setPath(path, pace);
+    }
+
+    private static PathEntity pathTo(LatteActor body, int x, int y, int z) {
+        PathNavigate nav = body.getNavigator();
+        // World.getEntityPathToXYZ builds a ChunkCache extending eight blocks beyond the search range.
+        int radius = (int) (nav.getPathSearchRange() + 8);
+        int bx = floor(body.posX), bz = floor(body.posZ);
+        World world = body.worldObj;
+        if (world.checkChunksExist(bx - radius, 0, bz - radius, bx + radius, 255, bz + radius))
+            return nav.getPathToXYZ(x, y, z);
+        // A single loaded chunk can still contain an entire corridor. Limit the native pathfinder's
+        // goal radius (including its four neighbour probes) instead of requesting the large cache.
+        int reach = Math.max(2, Math.max(Math.abs(bx - x), Math.abs(bz - z)));
+        if (!body.onGround || reach > 6 || !world.checkChunksExist(x - reach, 0, z - reach, x + reach, 255, z + reach))
+            return null;
+        return new PathFinder(world, true, nav.getCanBreakDoors(), nav.getAvoidsWater(), true)
+            .createEntityPathTo(body, x, y, z, reach);
     }
 
     private static boolean loaded(World world, double x, double z, double px, double pz) {

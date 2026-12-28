@@ -56,6 +56,9 @@ final class LatteGearPage {
         if (v().locked(index)) t.addLine(IKey.lang(KEY + "unavailable"));
         else if (index == OFFHAND) t.addLine(IKey.lang(KEY + "offhand"));
         else if (!isCargoSlot(index)) t.addLine(IKey.lang(KEY + "slot." + (isCharmSlot(index) ? CHARM : index)));
+        if ((index == RANGED || index == MELEE) && v().training == LatteGrowth.Form.KITTEN)
+            t.addLine(IKey.lang(KEY + "young"));
+        if (index >= BOOTS && index <= HEAD) t.addLine(IKey.lang(KEY + "armorRule"));
         if (index == AMMO && wrongAmmo()) t.addLine(IKey.lang(KEY + "ammo"));
         if (!close()) t.addLine(IKey.lang(KEY + "remote"));
     }
@@ -75,7 +78,7 @@ final class LatteGearPage {
                     boolean accepts = close() && !v().locked(index)
                         && !menu.freeHand()
                         && menu.pack.accepts(index, menu.player.inventory.getItemStack());
-                    boolean warn = index == AMMO && wrongAmmo();
+                    boolean warn = index == AMMO && wrongAmmo() || restricted(index);
                     int mark = accepts ? panel.style.positive : warn ? panel.style.negative : panel.style.track;
                     float pad = accepts || warn ? 2 : 1;
                     cut(b, l - pad, top - pad, 18 + 2 * pad, 18 + 2 * pad, mark, 2);
@@ -106,8 +109,17 @@ final class LatteGearPage {
         gear(p, 24, true, charms);
         surface(p, 23, 33, 202, 19, (ctx, x, y, w, h, t) -> {
             pixels(b -> cut(b, x, y, w, h, panel.style.panel));
-            text(tr(!close() ? "remote" : "ammo"), x + 5, y, w - 10, h, panel.style.ink, Alignment.Center);
-        }).setEnabledIf(w -> (!close() || wrongAmmo()) && !LatteClient.gearReplyVisible());
+            text(
+                tr(!close() ? "remote" : restricted(MELEE) || restricted(RANGED) ? "youngWeapon" : "ammo"),
+                x + 5,
+                y,
+                w - 10,
+                h,
+                panel.style.ink,
+                Alignment.Center);
+        }).setEnabledIf(
+            w -> (!close() || restricted(MELEE) || restricted(RANGED) || wrongAmmo())
+                && !LatteClient.gearReplyVisible());
         ParentWidget<?> c = surface(p, 246, 38, 206, 221, (ctx, x, y, w, h, t) -> {
             panel.style.sheet(x, y, w, h);
             panel.style.rule(x + 14, y + 101, w - 28);
@@ -191,7 +203,13 @@ final class LatteGearPage {
         return p;
     }
 
+    private boolean restricted(int slot) {
+        return (slot == MELEE || slot == RANGED) && v().training == LatteGrowth.Form.KITTEN
+            && menu.pack.getStackInSlot(slot) != null
+            && !LatteWeapons.permitted(v().training, menu.pack.getStackInSlot(slot));
+    }
+
     private boolean wrongAmmo() {
-        return menu.pack.needsAmmo();
+        return menu.pack.needsAmmo(v().training);
     }
 }

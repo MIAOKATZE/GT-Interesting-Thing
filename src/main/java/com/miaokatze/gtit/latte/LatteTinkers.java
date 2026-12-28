@@ -141,12 +141,12 @@ final class LatteTinkers {
             .nextInt(10) < 10 - tool(stack).getInteger("Unbreaking");
     }
 
-    private static float speed(ItemStack weapon, boolean thrown) throws Throwable {
+    static float speed(ItemStack weapon, boolean thrown) throws Throwable {
         return thrown ? (float) api.throwSpeed.invoke(weapon.getItem())
             : (float) api.speed.invoke(weapon.getItem(), weapon);
     }
 
-    static double rise(LatteActor from, EntityLivingBase target, ItemStack weapon, ItemStack ammo) throws Throwable {
+    static double mass(ItemStack weapon, ItemStack ammo) {
         // A preloaded crossbow has no supply slot. windup has already validated its single native bolt.
         Kind type = ammo == null ? Kind.BOLT : kind(ammo);
         float mass = 0;
@@ -156,7 +156,16 @@ final class LatteTinkers {
                 .getCompoundTag("InfiTool") : tool(ammo);
             mass = details.getFloat("Mass");
         }
-        return elevation(from, target, type, speed(weapon, weapon == ammo), mass);
+        return mass;
+    }
+
+    /** Match the two native createProjectile overrides without running the player-only launch path. */
+    static float spread(Kind bow, float base, float accuracy, float mass) {
+        if (bow != Kind.SHORT && bow != Kind.LONG || !Float.isFinite(accuracy) || !Float.isFinite(mass) || mass <= 0)
+            return base;
+        float divisor = bow == Kind.LONG ? Math.max(1, mass - 1) : mass;
+        float corrected = base + ((100 - accuracy) / 10) / divisor;
+        return Float.isFinite(corrected) ? Math.max(0, corrected) : base;
     }
 
     static int prepare(LatteSession s, EntityLivingBase target, Kind k, Shot shot, int delay, double rise)
@@ -170,7 +179,11 @@ final class LatteTinkers {
         Kind type = kind(ammo);
         World world = s.body.worldObj;
         EntityArrow projectile;
-        boolean debit = chamber == null && (type == Kind.ARROW || wears(s.body, ammo));
+        boolean reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
+        boolean debit = !reserve && chamber == null && (type == Kind.ARROW || wears(s.body, ammo));
+        if (type == Kind.SHAFT && tool(ammo).hasKey("Accuracy", 99)) {
+            spread = spread(k, spread, tool(ammo).getFloat("Accuracy"), tool(ammo).getFloat("Mass"));
+        }
         if (type == Kind.ARROW) projectile = new EntityArrow(world);
         else {
             // Same constructor and one-unit return stack used by TConstruct's own dispenser behavior.
@@ -182,17 +195,19 @@ final class LatteTinkers {
             if (type == Kind.SPEAR) tool(one).removeTag("Throwing");
             api.reference.invoke(projectile, one);
         }
-        projectile.canBePickedUp = chamber != null || debit ? 1 : 0;
+        projectile.canBePickedUp = !reserve && (chamber != null || debit) ? 1 : 0;
         if (!thrown && k != Kind.CROSS) projectile.setIsCritical(true);
         if (!shot.aim(s, target, projectile, speed, spread, rise)) return -1;
-        if (chamber != null) {
+        if (chamber != null && !reserve) {
             tool(weapon).removeTag("LoadedItem");
             tool(weapon).removeTag("Loaded");
         } else if (debit) {
             if (type == Kind.ARROW) ammo.stackSize--;
             else if ((int) api.debit.invoke(ammo.getItem(), 1, ammo) != 0) return -1;
         }
-        if (!thrown && wears(s.body, weapon)) api.wear.invoke(weapon, 1, s.body, false);
-        return chamber == null ? delay : Math.max(4, (int) api.draw.invoke(weapon.getItem(), weapon));
+        if (!thrown && !s.bond.charm(LatteCharm.Kind.PRESERVE) && wears(s.body, weapon))
+            api.wear.invoke(weapon, 1, s.body, false);
+        if (chamber == null) return delay;
+        return LatteCadence.draw(s.growth.training, k, Math.max(4, (int) api.draw.invoke(weapon.getItem(), weapon)));
     }
 }

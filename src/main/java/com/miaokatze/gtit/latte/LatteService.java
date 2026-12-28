@@ -4,6 +4,7 @@
 package com.miaokatze.gtit.latte;
 
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -25,6 +26,7 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerUseItemEvent;
 
+import com.github.bsideup.jabel.Desugar;
 import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
 import com.miaokatze.gtit.latte.LatteChannel.Topic;
@@ -43,6 +45,24 @@ import cpw.mods.fml.common.registry.EntityRegistry;
 public final class LatteService {
 
     private static final Map<UUID, LatteSession> ONLINE = new HashMap<>();
+
+    // LivingHurt is before absorption. Correlate each target only until its next hit or tick end.
+    private static final Map<EntityLivingBase, Impact> IMPACTS = new IdentityHashMap<>();
+
+    @Desugar
+    private record Impact(LatteSession session, float before, boolean owner) {
+
+        void resolve(EntityLivingBase victim) {
+            if (victim.getHealth() >= before || session.body == null
+                || session.bond.stay
+                || session.growth.trial.busy()
+                || !session.engaged(victim)
+                || victim.worldObj != session.owner.worldObj
+                || !session.owner.isEntityAlive()) return;
+            if (owner) session.trust(victim, true, session.now());
+            else session.sharedHit(victim);
+        }
+    }
 
     private LatteService() {}
 
@@ -74,6 +94,7 @@ public final class LatteService {
     public static void close() {
         for (LatteSession s : ONLINE.values()) s.close();
         ONLINE.clear();
+        IMPACTS.clear();
     }
 
     static void say(EntityPlayer player, String key, Object... args) {
@@ -264,7 +285,12 @@ public final class LatteService {
 
     @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || ONLINE.isEmpty()) return;
+        if (e.phase != TickEvent.Phase.END) return;
+        if (!IMPACTS.isEmpty()) {
+            IMPACTS.forEach((victim, impact) -> impact.resolve(victim));
+            IMPACTS.clear();
+        }
+        if (ONLINE.isEmpty()) return;
         // On 1.7.10 the MP player update is also driven by movement packets. A burst of packets must not
         // repeat a bite, a shot or a second of growth. Advance only real, connected owners on the server clock.
         for (Object player : MinecraftServer.getServer()
@@ -277,17 +303,30 @@ public final class LatteService {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void hurt(LivingHurtEvent event) {
-        if (event.entityLiving.worldObj.isRemote || event.ammount <= 0 || event.source == null) return;
-        if (event.entityLiving instanceof EntityPlayerMP p) {
+        EntityLivingBase victim = event.entityLiving;
+        if (victim.worldObj.isRemote) return;
+        Impact previous = IMPACTS.remove(victim);
+        if (previous != null) previous.resolve(victim);
+        if (event.ammount <= 0 || event.source == null) return;
+        if (victim instanceof EntityPlayerMP p) {
             LatteSession s = active(p);
             if (s != null) s.worry(event.source, event.ammount);
-        } else if (event.source.getEntity() instanceof EntityPlayerMP p) {
-            LatteSession s = active(p);
-            if (s != null) s.joined(event.entityLiving);
+            return;
+        }
+        LatteSession s;
+        boolean owner;
+        if (event.source.getEntity() instanceof EntityPlayerMP p) {
+            s = active(p);
+            if (s == null) return;
+            owner = true;
+            s.joined(victim);
         } else if (event.source.getEntity() instanceof LatteActor actor && actor.session != null
             && actor.session.body == actor) {
-                actor.session.sharedHit(event.entityLiving);
-            }
+                s = actor.session;
+                owner = false;
+            } else return;
+        if (s.engaged(victim) && LatteWeapons.opponent(s, victim))
+            IMPACTS.put(victim, new Impact(s, victim.getHealth(), owner));
     }
 
     /** She can notice an environmental injury without intervening in how the hazard kills. */

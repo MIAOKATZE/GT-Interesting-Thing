@@ -10,6 +10,7 @@ import java.util.function.Predicate;
 
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtit.latte.LatteGrowth.Form;
 import com.miaokatze.miaokatzecore.api.firearm.MobFirearms;
 
 /** Borrow a stack in place. Neither the owner's inventory nor any nested inventory is a source. */
@@ -51,11 +52,12 @@ final class LatteLoadout {
         return MISSING;
     }
 
-    static int melee(LattePack pack) {
+    static int melee(LattePack pack, Form training) {
         return find(
             pack,
             MELEE,
-            stack -> accepts(MELEE, stack) && !LatteShield.accepts(stack)
+            stack -> accepts(MELEE, stack) && permitted(training, stack)
+                && !LatteShield.accepts(stack)
                 && (kind(stack) != Kind.TOOL || intact(stack)));
     }
 
@@ -74,14 +76,37 @@ final class LatteLoadout {
     }
 
     static LatteLoadout ranged(LattePack pack) {
+        return ranged(pack, Form.SOLDIER, MISSING, candidate -> true);
+    }
+
+    /** A bound slot never falls through. Borrowed weapons must pass the actual shot's range and readiness checks. */
+    static LatteLoadout ranged(LattePack pack, Form training, int preferred, Predicate<LatteLoadout> ready) {
         if (!pack.canTake(RANGED)) return null;
-        if (pack.getStackInSlot(RANGED) != null) return pair(pack, RANGED);
+        if (pack.getStackInSlot(RANGED) != null) return candidate(pack, training, RANGED, ready);
+        if (preferred >= CARGO && accessible(pack, preferred)) {
+            LatteLoadout current = candidate(pack, training, preferred, ready);
+            if (current != null) return current;
+        }
         for (int i = CARGO, end = end(pack); i < end; i++) {
-            if (pack.getStackInSlot(i) == null || !pack.canTake(i)) continue;
-            LatteLoadout pair = pair(pack, i);
+            if (i == preferred || pack.getStackInSlot(i) == null || !pack.canTake(i)) continue;
+            LatteLoadout pair = candidate(pack, training, i, ready);
             if (pair != null) return pair;
         }
         return null;
+    }
+
+    private static LatteLoadout candidate(LattePack pack, Form training, int slot, Predicate<LatteLoadout> ready) {
+        if (!permitted(training, pack.getStackInSlot(slot))) return null;
+        LatteLoadout pair = pair(pack, slot);
+        return pair != null && ready.test(pair) ? pair : null;
+    }
+
+    /** Recheck the selected slot, including a new binding or a changed ammo preference, after spawn callbacks. */
+    static LatteLoadout current(LattePack pack, Form training, int slot) {
+        if (!pack.canTake(RANGED) || !accessible(pack, slot)
+            || slot != RANGED && pack.getStackInSlot(RANGED) != null
+            || !permitted(training, pack.getStackInSlot(slot))) return null;
+        return pair(pack, slot);
     }
 
     private static LatteLoadout pair(LattePack pack, int index) {

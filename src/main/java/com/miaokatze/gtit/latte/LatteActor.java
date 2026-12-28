@@ -37,13 +37,21 @@ public final class LatteActor extends EntityCreature {
     private static final int OWNER = 23;
     private static final int SERVING = 24;
     private static final int BOX_TURN = 25;
+    private static final int COMBAT = 26;
+    private static final int HELD = 27;
     private static final LattePose[] POSES = LattePose.values();
+    private static final Beat[] BEATS = Beat.values();
+    private static final Grip[] GRIPS = Grip.values();
 
     transient LatteSession session;
     private boolean retired;
     private int fitted = -1;
     private int lastVisual;
     private ItemStack foodVisual;
+    private Beat beat = Beat.NONE;
+    private int combatStart, combatEnd, sequence;
+    private boolean easeAfter;
+    private ItemStack showing;
 
     public LatteActor(World world) {
         super(world);
@@ -67,6 +75,8 @@ public final class LatteActor extends EntityCreature {
         dataWatcher.addObject(OWNER, "");
         dataWatcher.addObject(SERVING, 0);
         dataWatcher.addObject(BOX_TURN, (byte) 0);
+        dataWatcher.addObject(COMBAT, 0);
+        dataWatcher.addObjectByDataType(HELD, 5);
     }
 
     void bind(LatteSession owner, boolean tabby) {
@@ -91,6 +101,16 @@ public final class LatteActor extends EntityCreature {
         if (old.pose() == LattePose.EMERGE)
             dataWatcher.updateObject(BOX_TURN, old.dataWatcher.getWatchableObjectByte(BOX_TURN));
         serving(old.serving());
+        if (old.beat != Beat.NONE) {
+            beat = old.beat;
+            combatStart = old.combatStart;
+            combatEnd = old.combatEnd;
+            sequence = old.sequence;
+            showing = old.showing;
+            easeAfter = old.easeAfter;
+            dataWatcher.updateObject(COMBAT, old.combatSignal());
+            dataWatcher.updateObject(HELD, old.combatItem());
+        }
     }
 
     /** Lock the hinges to the placed block. They must not swivel if the player walks around it. */
@@ -135,6 +155,118 @@ public final class LatteActor extends EntityCreature {
         return LatteGrowth.read(POSES, dataWatcher.getWatchableObjectInt(POSE));
     }
 
+    /** A world-only layer. An unchanged stance renews its lease without sending another packet. */
+    public enum Beat {
+
+        NONE(0),
+        READY(16),
+        WARN(10),
+        RETREAT(12),
+        EASE(22),
+        STARTLE(15),
+        GUARD(11),
+        AIM(12),
+        LOAD(12),
+        RELEASE(12),
+        SWING(12);
+
+        final int duration;
+
+        Beat(int duration) {
+            this.duration = duration;
+        }
+
+        boolean impulse() {
+            return this == RELEASE || this == SWING || this == GUARD;
+        }
+    }
+
+    public enum Grip {
+        EMPTY,
+        BLADE,
+        BOW,
+        CROSSBOW,
+        THROW,
+        GUN,
+        SHIELD
+    }
+
+    public int combatSignal() {
+        return dataWatcher.getWatchableObjectInt(COMBAT);
+    }
+
+    public Beat combatBeat() {
+        return LatteGrowth.read(BEATS, combatSignal() & 15);
+    }
+
+    public Grip combatGrip() {
+        return LatteGrowth.read(GRIPS, combatSignal() >>> 4 & 15);
+    }
+
+    public int windupTicks() {
+        return combatSignal() >>> 8 & 255;
+    }
+
+    public ItemStack combatItem() {
+        return dataWatcher.getWatchableObjectItemStack(HELD);
+    }
+
+    public int trainingStyle() {
+        return dataWatcher.getWatchableObjectInt(BODY);
+    }
+
+    void combat(Beat next, ItemStack item) {
+        combat(next, item, 0);
+    }
+
+    /** Keep an attack's follow-through on a kill. New hits can interrupt it and always get a fresh serial. */
+    void combat(Beat next, ItemStack item, int windup) {
+        if (beat.impulse() && (next == Beat.READY || next == Beat.EASE || next == Beat.AIM)) {
+            int hold = beat == Beat.SWING ? 10 : beat == Beat.GUARD ? 7 : 4;
+            if (ticksExisted - combatStart < hold) {
+                easeAfter = next == Beat.EASE;
+                return;
+            }
+        }
+        easeAfter = false;
+        combatEnd = ticksExisted + next.duration;
+        if (item == null
+            && (next == Beat.WARN || next == Beat.EASE || next == Beat.READY && combatGrip() == Grip.BLADE))
+            item = showing;
+        if (beat == next && showing == item && !next.impulse()) return;
+        beat = next;
+        combatStart = ticksExisted;
+        if (showing != item) {
+            showing = item;
+            ItemStack icon = displayItem(item);
+            if (!ItemStack.areItemStacksEqual(icon, combatItem())) dataWatcher.updateObject(HELD, icon);
+        }
+        Grip grip = item == null ? Grip.EMPTY : next == Beat.GUARD ? Grip.SHIELD : switch (LatteWeapons.kind(item)) {
+            case BOW, SHORT, LONG -> Grip.BOW;
+            case CROSS -> Grip.CROSSBOW;
+            case KNIFE, STAR, SPEAR -> Grip.THROW;
+            case CORE, LM12, T20, QLZ, NODE -> Grip.GUN;
+            default -> Grip.BLADE;
+        };
+        int state = Math.max(0, Math.min(255, windup)) << 8 | grip.ordinal() << 4 | next.ordinal();
+        dataWatcher.updateObject(COMBAT, next == Beat.NONE ? 0 : ++sequence << 16 | state);
+    }
+
+    /** An icon and four public material swatches. Never forward a tool's private tags or a container. */
+    static ItemStack displayItem(ItemStack item) {
+        if (item == null || item.getItem() == null) return null;
+        ItemStack icon = new ItemStack(item.getItem(), 1, item.getHasSubtypes() ? item.getItemDamage() : 0);
+        if (item.hasTagCompound() && item.getTagCompound()
+            .hasKey("InfiTool", 10)) {
+            NBTTagCompound tool = item.getTagCompound()
+                .getCompoundTag("InfiTool"), render = new NBTTagCompound();
+            for (String key : new String[] { "RenderHandle", "RenderHead", "RenderAccessory", "RenderExtra" })
+                if (tool.hasKey(key, 99)) render.setInteger(key, tool.getInteger(key));
+            icon.setTagInfo("InfiTool", render);
+        }
+        return icon;
+    }
+
     /** Only the icon travels with the transient pose. Private names, containers and other tags stay server-side. */
     static int visualId(ItemStack food) {
         return food == null ? 0 : Item.getIdFromItem(food.getItem()) | (food.getItemDamage() << 16);
@@ -175,6 +307,7 @@ public final class LatteActor extends EntityCreature {
                 retire();
                 return;
             }
+            if (beat != Beat.NONE && ticksExisted - combatEnd >= 0) combat(easeAfter ? Beat.EASE : Beat.NONE, null);
             if (posY < 1 || !Double.isFinite(posY) || !Double.isFinite(posX) || !Double.isFinite(posZ)) {
                 session.recover(this);
             }
@@ -214,7 +347,9 @@ public final class LatteActor extends EntityCreature {
             if ((source.isFireDamage() || source == DamageSource.fall) && session.bond.charm(LatteCharm.Kind.SCARF))
                 amount *= .5F;
             if (LatteShield.block(this, source)) amount *= .5F;
-            setHealth(getHealth() - applyArmorCalculations(source, amount));
+            float taken = applyArmorCalculations(source, amount);
+            if (LatteService.assailant(source) != null) session.combat.injured(taken, session.now());
+            setHealth(getHealth() - taken);
         }
         worldObj.setEntityState(this, (byte) 2);
         return true;

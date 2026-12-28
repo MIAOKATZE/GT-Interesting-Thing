@@ -13,7 +13,7 @@ TEXTURES = ROOT / "plan/latte/runtime/assets/gtit/textures"
 SUPPLIES = ("cookie", "treat", "pack", "frame", "sentinel")
 CHARMS = ("bell", "ribbon", "star", "magnet", "plume", "knot", "basket",
           "dew", "pearl", "lens", "clover", "scarf", "maple", "pouch", "honey",
-          "brewer", "grinder", "frother", "flask")
+          "brewer", "grinder", "frother", "flask", "preserve", "reserve")
 NUTRITION = {"dried": 4, "fillet": 5, "custard": 6, "roll": 7, "onigiri": 8, "wafer": 3}
 CAFE = ("roast", "cream", *NUTRITION)
 ITEMS = (*CHARMS, *SUPPLIES, "shield", *CAFE)
@@ -60,6 +60,8 @@ class LatteSupplyTests(unittest.TestCase):
             ("MIAO113", 28, "grinder", "neko", 16, 1),
             ("MIAO114", 29, "frother", "neko", 32, 1),
             ("MIAO115", 30, "flask", "shimmeringNeko", 3, 1),
+            ("MIAO116", 31, "preserve", "shimmeringNeko", 6, 1),
+            ("MIAO117", 32, "reserve", "shimmeringNeko", 10, 1),
         ])
 
     def test_shop_exchange_direction_and_grinder_break_even(self):
@@ -157,7 +159,7 @@ class LatteSupplyTests(unittest.TestCase):
         paths.extend(("blocks/latte/box.png", "blocks/latte/lid.png", "latte/ward.png"))
         parcels = ("items/latte/latte_box.png", "items/latte/cat_snack_gift.png")
         paths.extend(parcels)
-        self.assertEqual(38, len(paths))
+        self.assertEqual(40, len(paths))
         seen = {}
         for path in paths:
             with self.subTest(path=path):

@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtit.latte;
+
+import com.miaokatze.gtit.latte.LatteGrowth.Form;
+import com.miaokatze.gtit.latte.LatteWeapons.Kind;
+
+/** A companion's trigger discipline. This can only lengthen a weapon's own action time. */
+final class LatteCadence {
+
+    private long last;
+    private int fired;
+    private boolean longBurst;
+    private Kind previous;
+
+    static int draw(Form training, Kind weapon, int ticks) {
+        if (training == Form.SOLDIER || ticks <= 0) return ticks;
+        return switch (weapon) {
+            case BOW, SHORT, LONG, CROSS -> ticks + (ticks + 1) / 2;
+            default -> ticks;
+        };
+    }
+
+    /** Count only successful discharges. Repeatedly changing targets cannot turn a burst into sustained fire. */
+    int afterShot(Form training, Kind weapon, boolean automatic, long now, int wait) {
+        if (training == Form.SOLDIER || weapon == Kind.NODE || !(weapon.gun() || weapon == Kind.CORE)) {
+            reset();
+            return wait;
+        }
+        if (previous != weapon || now < last || now - last > 40) reset();
+        previous = weapon;
+        last = now;
+        int gap = automatic ? wait : Math.max(12, wait + 4);
+        if (++fired < (automatic && longBurst ? 5 : 3)) return gap;
+        fired = 0;
+        longBurst = !longBurst;
+        return gap + 16;
+    }
+
+    void reset() {
+        previous = null;
+        fired = 0;
+        longBurst = false;
+    }
+}

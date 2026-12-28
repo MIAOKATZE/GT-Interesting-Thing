@@ -67,6 +67,8 @@ assets/gtit/textures/items/latte/latte_pack.png
 assets/gtit/textures/items/latte/latte_pearl.png
 assets/gtit/textures/items/latte/latte_plume.png
 assets/gtit/textures/items/latte/latte_pouch.png
+assets/gtit/textures/items/latte/latte_preserve.png
+assets/gtit/textures/items/latte/latte_reserve.png
 assets/gtit/textures/items/latte/latte_ribbon.png
 assets/gtit/textures/items/latte/latte_roast.png
 assets/gtit/textures/items/latte/latte_roll.png

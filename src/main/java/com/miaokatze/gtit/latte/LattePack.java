@@ -52,6 +52,7 @@ public final class LattePack {
     private NBTBase[] unresolved;
     private boolean ammoDirty = true;
     private boolean ammoMissing;
+    private LatteGrowth.Form ammoForm;
     private int revision;
     long nextPickup;
     int scanStart;
@@ -119,9 +120,10 @@ public final class LattePack {
     }
 
     /** The handbook asks from several widgets. Re-evaluate only after slot contents change. */
-    boolean needsAmmo() {
-        if (ammoDirty) {
-            ammoMissing = LatteWeapons.hasRanged(this) && !LatteWeapons.hasAmmo(this);
+    boolean needsAmmo(LatteGrowth.Form form) {
+        if (ammoDirty || form != ammoForm) {
+            ammoForm = form;
+            ammoMissing = LatteWeapons.hasRanged(this, form) && !LatteWeapons.hasAmmo(this, form);
             ammoDirty = false;
         }
         return ammoMissing;
