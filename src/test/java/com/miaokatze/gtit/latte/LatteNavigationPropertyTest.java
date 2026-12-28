@@ -7,6 +7,7 @@ import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
 import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.UUID;
 
@@ -18,10 +19,41 @@ import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathPoint;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.IChunkProvider;
 
 import org.junit.jupiter.api.Test;
 
 class LatteNavigationPropertyTest {
+
+    @Property(tries = 30)
+    void theFirstNeighbourProbeCannotLeaveAnIsolatedChunk(@ForAll @IntRange(min = -48, max = 48) int chunk) {
+        var body = allocate(LatteActor.class);
+        body.worldObj = allocate(WorldServer.class);
+        body.width = LatteActor.WIDTH;
+        set(
+            body.worldObj,
+            "chunkProvider",
+            Proxy.newProxyInstance(
+                IChunkProvider.class.getClassLoader(),
+                new Class<?>[] { IChunkProvider.class },
+                (proxy, method, args) -> {
+                    assertEquals("chunkExists", method.getName());
+                    return (int) args[0] == chunk && (int) args[1] == chunk;
+                }));
+        int base = chunk * 16;
+        for (int offset : new int[] { 0, 1, 7, 14, 15 }) {
+            double min = base + offset + .9;
+            body.posX = body.posZ = min + .3;
+            set(body, "boundingBox", AxisAlignedBB.getBoundingBox(min, 64, min, min + .6, 66, min + .6));
+            // Even when the centre rounds into the next cell, the finder starts in floor(min).
+            int goal = base + (offset < 8 ? 4 : 11);
+            assertEquals(offset > 0 && offset < 15, LatteLanding.searchLoaded(body, goal, goal, 4));
+            assertFalse(LatteLanding.searchLoaded(body, base + 3, goal, 4));
+            assertFalse(LatteLanding.searchLoaded(body, goal, base + 12, 4));
+        }
+    }
 
     @Property(tries = 100)
     void failedPathsBackOffWithoutDelayingRescueOrTeleportingAcrossANearCeiling(@ForAll int ownerHash) {

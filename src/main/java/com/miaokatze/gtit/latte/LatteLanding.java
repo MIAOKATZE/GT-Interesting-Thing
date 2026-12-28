@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.latte;
 
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.pathfinding.PathEntity;
@@ -149,13 +150,14 @@ final class LatteLanding {
             nav.setSpeed(pace);
             return true;
         }
-        PathEntity path = pathTo(body, x, y, z);
+        PathEntity path = pathTo(body, x, y, z, null);
         return reaches(path, x, y, z) && start(nav, path, pace);
     }
 
-    /** A partial route toward a distant owner remains useful until her navigator stops making progress. */
-    static boolean approach(LatteActor body, EntityPlayerMP owner, double pace) {
-        PathEntity path = pathTo(body, floor(owner.posX), floor(owner.boundingBox.minY + .5), floor(owner.posZ));
+    /** Follow the owner's standing cell, but keep vanilla's exact entity target when pursuing an attacker. */
+    static boolean approach(LatteActor body, EntityLivingBase target, double pace) {
+        int x = floor(target.posX), y = floor(target.boundingBox.minY + .5), z = floor(target.posZ);
+        PathEntity path = pathTo(body, x, y, z, target == body.session.owner ? null : target);
         return path != null && start(body.getNavigator(), path, pace);
     }
 
@@ -169,21 +171,42 @@ final class LatteLanding {
         return nav.setPath(path, pace);
     }
 
-    private static PathEntity pathTo(LatteActor body, int x, int y, int z) {
+    private static PathEntity pathTo(LatteActor body, int x, int y, int z, EntityLivingBase enemy) {
         PathNavigate nav = body.getNavigator();
-        // World.getEntityPathToXYZ builds a ChunkCache extending eight blocks beyond the search range.
-        int radius = (int) (nav.getPathSearchRange() + 8);
+        // World builds a larger ChunkCache for entity targets. PathFinder also reads blocks directly
+        // from the world around the goal, including when the goal is near the edge of that cache.
+        float range = nav.getPathSearchRange();
+        int radius = (int) (range + (enemy == null ? 8 : 16));
         int bx = floor(body.posX), bz = floor(body.posZ);
+        int gx = floor((enemy == null ? x + .5F : enemy.posX) - body.width * .5);
+        int gz = floor((enemy == null ? z + .5F : enemy.posZ) - body.width * .5);
         World world = body.worldObj;
-        if (world.checkChunksExist(bx - radius, 0, bz - radius, bx + radius, 255, bz + radius))
-            return nav.getPathToXYZ(x, y, z);
+        if (world.checkChunksExist(bx - radius, 0, bz - radius, bx + radius, 255, bz + radius)
+            && searchLoaded(body, gx, gz, (int) Math.ceil(range)))
+            return enemy == null ? nav.getPathToXYZ(x, y, z) : nav.getPathToEntityLiving(enemy);
         // A single loaded chunk can still contain an entire corridor. Limit the native pathfinder's
         // goal radius (including its four neighbour probes) instead of requesting the large cache.
         int reach = Math.max(2, Math.max(Math.abs(bx - x), Math.abs(bz - z)));
-        if (!body.onGround || reach > 6 || !world.checkChunksExist(x - reach, 0, z - reach, x + reach, 255, z + reach))
-            return null;
-        return new PathFinder(world, true, nav.getCanBreakDoors(), nav.getAvoidsWater(), true)
-            .createEntityPathTo(body, x, y, z, reach);
+        if (!body.onGround || reach > 6 || !searchLoaded(body, gx, gz, reach)) return null;
+        PathFinder finder = new PathFinder(world, true, nav.getCanBreakDoors(), nav.getAvoidsWater(), true);
+        return enemy == null ? finder.createEntityPathTo(body, x, y, z, reach)
+            : finder.createEntityPathTo(body, enemy, reach);
+    }
+
+    /**
+     * PathFinder probes all four neighbours before filtering by distance. Its first node is the
+     * lower corner of the actor's box and can already be outside the goal's search radius.
+     */
+    static boolean searchLoaded(LatteActor body, int x, int z, int reach) {
+        int sx = floor(body.boundingBox.minX), sz = floor(body.boundingBox.minZ);
+        int extra = floor(body.width + 1F) - 1;
+        return body.worldObj.checkChunksExist(
+            Math.min(sx - 1, x - reach),
+            0,
+            Math.min(sz - 1, z - reach),
+            Math.max(sx + 1, x + reach) + extra,
+            255,
+            Math.max(sz + 1, z + reach) + extra);
     }
 
     private static boolean loaded(World world, double x, double z, double px, double pz) {

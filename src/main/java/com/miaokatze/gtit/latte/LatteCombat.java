@@ -282,8 +282,7 @@ final class LatteCombat {
         if (form == Form.SOLDIER && b.canEntityBeSeen(enemy) && space(time, enemy, b.getDistanceToEntity(enemy), 2.68))
             return;
         nextMove = time + 12;
-        b.getNavigator()
-            .tryMoveToEntityLiving(enemy, pace);
+        LatteLanding.approach(b, enemy, pace);
     }
 
     private boolean space(long time, EntityLivingBase e, double gap, double reach) {
