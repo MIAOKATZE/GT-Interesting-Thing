@@ -191,7 +191,7 @@ final class LatteGunCycle {
         // Only a real, validated round can back the virtual feed. No cartridge is minted on the live gun.
         paidInternal = shot.reserve && shot.ammo == null
             && (gun.resource == api.loom ? (int) api.loaded.invoke(shot.weapon) > 0
-                : (int) api.total.invoke(rounds) > 0);
+                : (int) api.total.invoke(rounds) > 0 || (int) api.saved.invoke(rounds) > 0);
         state = api.create.invoke(gun.spec, rounds, gun.selector, (double) time);
         api.restoreCase.invoke(state, data.getBoolean("pumpSpentCase"));
         heat = api.heatState.invoke(state);

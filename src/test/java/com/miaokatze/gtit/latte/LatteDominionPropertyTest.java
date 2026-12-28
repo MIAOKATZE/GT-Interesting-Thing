@@ -98,6 +98,8 @@ class LatteDominionPropertyTest {
         @ForAll boolean chamber, @ForAll boolean preserve) {
         ItemStack live = gun(paid, chamber);
         state(live).setString("mode", "BURST");
+        state(live).setInteger("magazineCarryover", 1);
+        state(live).setBoolean("retainedChamber", chamber);
         live.getTagCompound()
             .setString("gtmdRound", "paid");
         Shot shot = new Shot(live, null);
@@ -111,6 +113,8 @@ class LatteDominionPropertyTest {
             .setString("gtmdRound", "virtual");
         state(shot.weapon).setInteger("magazine", 30);
         state(shot.weapon).setBoolean("chamber", !chamber);
+        state(shot.weapon).removeTag("magazineCarryover");
+        state(shot.weapon).setBoolean("retainedChamber", !chamber);
         state(shot.weapon).setDouble("heat", 9);
         state(shot.weapon).setInteger("manualCycleTicks", 11);
         LatteGunCycle.restorePaid(shot.weapon.getTagCompound(), live.getTagCompound());
@@ -123,6 +127,8 @@ class LatteDominionPropertyTest {
                 .hasKey("gttaczLoomBolts"));
         assertEquals(paid, state(shot.weapon).getInteger("magazine"));
         assertEquals(chamber, state(shot.weapon).getBoolean("chamber"));
+        assertEquals(1, state(shot.weapon).getInteger("magazineCarryover"));
+        assertEquals(chamber, state(shot.weapon).getBoolean("retainedChamber"));
         assertEquals("BURST", state(shot.weapon).getString("mode"));
         assertEquals(9, state(shot.weapon).getDouble("heat"));
         assertEquals(11, state(shot.weapon).getInteger("manualCycleTicks"));
