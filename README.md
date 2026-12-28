@@ -209,6 +209,10 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 
 ---
 
+## Developer testing
+
+Maintainers use regular JARs with the private suite in `MiaoTestLab/README.md`. Linux sessions support script hot reload. Resubmit edits without restarting the client or server. Capture frames on demand and verify changes independently from a clean starting state.
+
 ## License &amp; Credits
 
 Starting with v2.2.0, the [compiled Latte resource bundle](LICENSES/Latte-ARR.md) inside the runtime JAR reserves all rights in its original artwork, audio and arrangement. The code keeps its existing license. The public tree builds without models or private media. See the credits for CC0 exceptions.
