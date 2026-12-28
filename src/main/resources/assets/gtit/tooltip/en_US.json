@@ -2346,6 +2346,10 @@
           },
           {
             "type": "line",
+            "text": "Guns must accept the §bAmmunition Conservation§r book. The enchantment itself is optional."
+          },
+          {
+            "type": "line",
             "text": "Keep matching ammo ready. Free arrows cannot be recovered."
           },
           {

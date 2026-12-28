@@ -48,6 +48,10 @@ public class LatteGunBooksTest {
         BulletBooks books = new BulletBooks(Object.class, SharedBooks.class.getName());
         ItemStack gun = new ItemStack(new Item());
         assertEquals(4, books.economy(gun));
+        assertFalse(books.acceptsEconomy(gun));
+        ItemStack eligible = new ItemStack(new net.minecraft.item.ItemBow());
+        assertFalse(eligible.isItemEnchanted());
+        assertTrue(books.acceptsEconomy(eligible));
         assertEquals(3, books.fireLevel(gun));
         assertEquals(0, books.fireLevel(null));
     }

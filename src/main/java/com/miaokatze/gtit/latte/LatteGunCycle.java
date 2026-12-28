@@ -125,6 +125,21 @@ final class LatteGunCycle {
     }
 
     private boolean paidInternal;
+    private java.util.Random rng;
+    private final java.util.function.BooleanSupplier economy = this::saveRound;
+
+    // The pendant already runs a virtual magazine. Only roll the real book on paid shots.
+    private boolean saveRound() {
+        if (active.reserve || api.books == null
+            || !active.weapon.isItemEnchanted()
+            || gun.drawTicks > 0 && active.ammo == null) return false;
+        try {
+            return (boolean) api.books.saveRound.invoke(active.weapon, rng);
+        } catch (Throwable error) {
+            if (error instanceof Error fatal) throw fatal;
+            throw new IllegalStateException("GTMD ammunition enchantment", error);
+        }
+    }
 
     private int take(int maximum) {
         if (paidInternal) return Math.max(0, maximum);
@@ -158,6 +173,7 @@ final class LatteGunCycle {
             }
             yield take(requested);
             }
+            case "saveRound" -> saveRound();
             case "hasNext" -> paidInternal || active.ammo != null && active.ammo.stackSize > 0;
             case "hasDrawArrow" -> active.ammo != null
                 || ((String) read(api.arrow.invoke(active.weapon), "ammoId")).isEmpty();
@@ -240,6 +256,7 @@ final class LatteGunCycle {
             gun = profile;
             source = live;
             owner = body.getEntityId();
+            rng = body.getRNG();
             external = supply;
             active = shot;
             snapshot = null;
@@ -262,7 +279,11 @@ final class LatteGunCycle {
             if (gun.drawTicks > 0 && (int) api.draw.invoke(state) >= gun.drawTicks) api.releaseDraw.invoke(state, time);
             else api.press.invoke(state, time);
         }
-        Object payment = gun.resource == api.loom ? api.pay.invoke(shot.weapon, drive, shot.reserve) : port;
+        Object payment = port;
+        if (gun.resource == api.loom) {
+            payment = api.books == null ? api.pay.invoke(shot.weapon, drive, shot.reserve)
+                : api.books.boltPayment.invoke(shot.weapon, drive, shot.reserve, economy);
+        }
         last = time;
         boolean fired = (boolean) api.advance.invoke(state, time, true, payment);
         if (gun.resource == api.loom) api.settle.invoke(payment, fired);
@@ -271,8 +292,9 @@ final class LatteGunCycle {
             throw new IllegalStateException("GTMD fired before the lane was confirmed");
         }
         if (fired) {
-            if (gun.drawTicks > 0 && shot.ammo != null && take(1) != 1)
-                throw new IllegalStateException("Missing draw arrow");
+            if (gun.drawTicks > 0 && shot.ammo != null
+                && (api.books == null || !(boolean) api.books.saved.invoke(state))
+                && take(1) != 1) throw new IllegalStateException("Missing draw arrow");
             if ((boolean) api.cycle.invoke(state, time)) boltAt = time;
             if (gun.selector != FireMode.BURST || ++burst >= (int) read(gun.spec, "burstCount")) {
                 api.release.invoke(state);
@@ -308,7 +330,8 @@ final class LatteGunCycle {
     }
 
     private static final String[] CARTRIDGE = { "gtmdRound", "gtmdReserve", "gttaczLoomBolts" };
-    private static final String[] ROUNDS = { "magazine", "chamber", "magazineCarryover", "splitChamber" };
+    private static final String[] ROUNDS = { "magazine", "chamber", "magazineCarryover", "splitChamber",
+        "retainedChamber" };
 
     private static void restore(NBTTagCompound result, NBTTagCompound original, String key) {
         if (original.hasKey(key)) result.setTag(
@@ -337,6 +360,8 @@ final class LatteGunCycle {
             gun.resource == api.loom ? (int) api.loaded.invoke(shot.weapon) : (int) api.count.invoke(rounds));
         data.setBoolean("chamber", (boolean) api.chamber.invoke(rounds));
         data.setBoolean("splitChamber", true);
+        if (api.books != null && (boolean) api.books.retainedChamber.invoke(state))
+            data.setBoolean("retainedChamber", true);
         int retained = (int) api.saved.invoke(rounds);
         if (retained > 0) data.setInteger("magazineCarryover", retained);
         if (gun.inventory) data.setBoolean("inventoryFeed", true);

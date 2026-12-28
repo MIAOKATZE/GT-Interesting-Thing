@@ -33,6 +33,7 @@ final class LatteDominion {
     static final class Api extends LatteGunCycle.Native {
 
         final Object gun, ammo, packs;
+        final Books books;
         final MethodHandle id, definition, parse, cartridge, inventory, choices, current, select;
         final MethodHandle resolve, initial, profile, sealed, range, remaining, bloom, spread, damage, apply, direction,
             blast;
@@ -42,6 +43,7 @@ final class LatteDominion {
         }
 
         Api() throws ReflectiveOperationException {
+            books = Books.load(this);
             Class<?> mod = type("GtTaczMod"), service = type("combat.ServerCombatService");
             Class<?> gunType = type("pack.GunDefinition"), round = type("pack.AmmoDefinition"),
                 key = type("pack.PackId");
@@ -118,6 +120,52 @@ final class LatteDominion {
                 unavailable("GTMD", failure);
                 return null;
             }
+        }
+    }
+
+    /** Optional launch snapshot. Older GTMD releases still use their native unenchanted ballistics. */
+    static final class Books {
+
+        final MethodHandle capture, damage, penetration, source, saveRound, saved, retainedChamber, boltPayment;
+        final Field fire;
+
+        static Books load(Api api) throws ReflectiveOperationException {
+            Class<?> shot;
+            try {
+                shot = Api.type("combat.ShotEnchantments");
+            } catch (ClassNotFoundException legacy) {
+                return null;
+            }
+            return new Books(api, shot);
+        }
+
+        private Books(Api api, Class<?> shot) throws ReflectiveOperationException {
+            capture = staticMethod(shot, "capture", shot, ItemStack.class);
+            damage = virtualMethod(shot, "damage", double.class, double.class);
+            penetration = virtualMethod(shot, "penetration", double.class, double.class);
+            source = virtualMethod(
+                shot,
+                "source",
+                DamageSource.class,
+                Entity.class,
+                Entity.class,
+                Entity.class,
+                boolean.class);
+            fire = shot.getField("fireSeconds");
+            saveRound = staticMethod(
+                Class.forName(LatteGuns.SHARED_BOOKS),
+                "saveRound",
+                boolean.class,
+                ItemStack.class,
+                java.util.Random.class);
+            saved = virtualMethod(api.machine, "savedRound", boolean.class);
+            retainedChamber = virtualMethod(api.machine, "retainedChamber", boolean.class);
+            boltPayment = constructor(
+                api.payment,
+                ItemStack.class,
+                api.drive,
+                boolean.class,
+                java.util.function.BooleanSupplier.class);
         }
     }
 
@@ -318,7 +366,7 @@ final class LatteDominion {
     }
 
     /** Use GTMD's per-pellet spread, damage curves and exposure. Only already engaged mobs are eligible. */
-    void impact(LatteSession s, EntityLivingBase target, LatteGunCycle trigger) throws Throwable {
+    void impact(LatteSession s, EntityLivingBase target, LatteGunCycle trigger, ItemStack weapon) throws Throwable {
         Api api = Binding.INSTANCE;
         LatteActor from = s.body;
         if (!hostile(s, target) || !target.canBeCollidedWith() || target.boundingBox == null) return;
@@ -332,13 +380,15 @@ final class LatteDominion {
         double dx = from.posX - from.prevPosX, dz = from.posZ - from.prevPosZ;
         double angle = (double) api.spread
             .invoke(mode, scored, true, false, dx * dx + dz * dz, trigger.spread, from.onGround) * trigger.scale;
+        Object shot = api.books == null ? null : api.books.capture.invoke(weapon);
         for (int i = 0; i < pellets && hostile(s, target); i++) {
             Vec3 direction = (Vec3) api.direction.invoke(look, from.getRNG(), angle, scored);
-            trace(s, target, start, direction);
+            trace(s, target, start, direction, shot);
         }
     }
 
-    private void trace(LatteSession s, EntityLivingBase target, Vec3 start, Vec3 direction) throws Throwable {
+    private void trace(LatteSession s, EntityLivingBase target, Vec3 start, Vec3 direction, Object shot)
+        throws Throwable {
         LatteActor from = s.body;
         Api api = Binding.INSTANCE;
         Vec3 end = start.addVector(direction.xCoord * range, direction.yCoord * range, direction.zCoord * range);
@@ -359,7 +409,8 @@ final class LatteDominion {
             .func_147447_a(Vec3.createVectorHelper(start.xCoord, start.yCoord, start.zCoord), end, false, true, false)
             != null) return;
         double amount = (double) api.damage.invoke(spec, mode, distance) * multiplier(s.growth.training, true);
-        if (amount > 0 && Double.isFinite(amount) && hostile(s, target)) hit(s, target, direction, amount);
+        if (shot != null) amount = (double) api.books.damage.invoke(shot, amount);
+        if (amount > 0 && Double.isFinite(amount) && hostile(s, target)) hit(s, target, direction, amount, shot);
         if (splash > 0) {
             // GTMD's player explosion includes bystanders. Reuse its falloff on eligible targets only.
             AxisAlignedBB area = AxisAlignedBB.getBoundingBox(
@@ -377,19 +428,27 @@ final class LatteDominion {
                     .invoke(effects, d, (double) from.worldObj.getBlockDensity(end, mob.boundingBox));
                 double blast = (double) read(effects, "explosionDamage") * fraction
                     * multiplier(s.growth.training, true);
-                if (blast > 0) api.apply.invoke(
-                    (Entity) mob,
-                    DamageSource.causeMobDamage(from)
-                        .setExplosion()
-                        .setProjectile(),
-                    (float) blast);
+                if (shot != null) blast = (double) api.books.damage.invoke(shot, blast);
+                if (blast > 0 && (boolean) api.apply.invoke((Entity) mob, source(shot, mob, from, true), (float) blast)
+                    && shot != null
+                    && api.books.fire.getInt(shot) > 0) mob.setFire(api.books.fire.getInt(shot));
             }
         }
     }
 
-    private void hit(LatteSession s, EntityLivingBase target, Vec3 direction, double amount) throws Throwable {
+    private static DamageSource source(Object shot, EntityLivingBase target, LatteActor from, boolean blast)
+        throws Throwable {
+        if (shot != null) return (DamageSource) Binding.INSTANCE.books.source.invoke(shot, target, from, from, blast);
+        DamageSource hit = DamageSource.causeMobDamage(from)
+            .setProjectile();
+        return blast ? hit.setExplosion() : hit;
+    }
+
+    private void hit(LatteSession s, EntityLivingBase target, Vec3 direction, double amount, Object shot)
+        throws Throwable {
         LatteActor from = s.body;
         Api api = Binding.INSTANCE;
+        double pierce = shot == null ? this.pierce : (double) api.books.penetration.invoke(shot, this.pierce);
         // One bullet can have two damage components. Suppress vanilla launches for both, even on cancellation.
         IAttributeInstance resistance = target.getEntityAttribute(SharedMonsterAttributes.knockbackResistance);
         boolean suppress = resistance != null && resistance.getAttributeValue() < 1
@@ -397,24 +456,21 @@ final class LatteDominion {
         boolean pendingVelocity = target.velocityChanged, accepted = false;
         if (suppress) resistance.applyModifier(Binding.DIRECT);
         try {
-            if (pierce < 1) accepted = (boolean) api.apply.invoke(
-                target,
-                DamageSource.causeMobDamage(from)
-                    .setProjectile(),
-                (float) (amount * (1 - pierce)));
-            if (pierce > 0 && hostile(s, target)) accepted |= (boolean) api.apply.invoke(
-                target,
-                DamageSource.causeMobDamage(from)
-                    .setProjectile()
-                    .setDamageBypassesArmor(),
-                (float) (amount * pierce));
+            if (pierce < 1) accepted = (boolean) api.apply
+                .invoke(target, source(shot, target, from, false), (float) (amount * (1 - pierce)));
+            if (pierce > 0 && hostile(s, target)) accepted |= (boolean) api.apply
+                .invoke(target, source(shot, target, from, false).setDamageBypassesArmor(), (float) (amount * pierce));
         } finally {
             if (suppress) {
                 resistance.removeModifier(Binding.DIRECT);
                 target.velocityChanged |= pendingVelocity;
             }
         }
-        if (accepted && (boolean) read(effects, "igniteEntity")) target.setFire((int) read(effects, "igniteSeconds"));
+        if (accepted) {
+            int seconds = (boolean) read(effects, "igniteEntity") ? (int) read(effects, "igniteSeconds") : 0;
+            if (shot != null) seconds = Math.max(seconds, api.books.fire.getInt(shot));
+            if (seconds > 0) target.setFire(seconds);
+        }
         double horizontal = Math.hypot(direction.xCoord, direction.zCoord);
         double impulse = knockback * (resistance == null ? 1 : 1 - resistance.getAttributeValue());
         if (!accepted || impulse <= 0 || horizontal < .0001 || !hostile(s, target)) return;

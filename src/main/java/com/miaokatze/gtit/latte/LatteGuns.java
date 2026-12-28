@@ -61,6 +61,10 @@ final class LatteGuns {
                     .get(null);
         }
 
+        boolean acceptsEconomy(ItemStack gun) {
+            return saving instanceof Enchantment book && book.canApply(gun);
+        }
+
         int economy(ItemStack gun) throws Throwable {
             return (int) level.invoke(gun, saving);
         }
@@ -70,6 +74,28 @@ final class LatteGuns {
             if (seconds != null) return (int) seconds.invoke(gun) / 5;
             return (int) level.invoke(gun, piercing) > 0 ? 0 : (int) level.invoke(gun, fire);
         }
+    }
+
+    // Pre-book versions of Core still load GTIT. GTSR may own the same book on older installations.
+    static final String SHARED_BOOKS = "com.miaokatze.miaokatzecore.api.firearm.FirearmEnchantments";
+
+    private static final class Shared {
+
+        static final BulletBooks BOOKS = books();
+
+        private static BulletBooks books() {
+            try {
+                return new BulletBooks(Object.class, SHARED_BOOKS);
+            } catch (ReflectiveOperationException | LinkageError | SecurityException unavailable) {
+                return null;
+            }
+        }
+    }
+
+    static boolean acceptsReserve(Kind kind, ItemStack gun) {
+        if (kind.gun()) return ready() && api.books.acceptsEconomy(gun);
+        if (kind != Kind.GTMD && kind != Kind.CORE) return true;
+        return Shared.BOOKS != null && Shared.BOOKS.acceptsEconomy(gun);
     }
 
     private static final class Api {
@@ -108,9 +134,7 @@ final class LatteGuns {
         final Inventory inventory = inventory();
         final Feed feed = feed();
         final int legacyFeed = legacyFeed();
-        final BulletBooks books = new BulletBooks(
-            enchant,
-            "com.miaokatze.miaokatzecore.api.firearm.FirearmEnchantments");
+        final BulletBooks books = new BulletBooks(enchant, SHARED_BOOKS);
         final MethodHandle damage = damageMethod();
         final MethodHandle shotProfile = profileMethod();
         final MethodHandle shotKind = virtualMethod(shots, "kind", kinds);
@@ -967,7 +991,7 @@ final class LatteGuns {
         n.removeTag("feedReady");
         int interval = k == Kind.LM12 ? (int) api.spinInterval.invoke(s.weapons.observer.spin(mode, now), mode)
             : (int) api.interval.invoke(nativeKind, mode);
-        boolean reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
+        boolean reserve = pending.reserve;
         boolean magazine = k == Kind.QLZ || k == Kind.NODE;
         int count = magazine ? magazine(n) : 0;
         int capacity = (int) api.capacity.invoke(nativeKind, mode);

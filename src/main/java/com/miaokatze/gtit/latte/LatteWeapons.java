@@ -753,7 +753,7 @@ public final class LatteWeapons {
                 shot.use.apply(s.body, duet ? null : target, multiplier(s.growth.training, true));
                 if (committed == Fire.DRAW) return committed;
             } else if (shot.dominion != null) {
-                if (!duet) shot.dominion.impact(s, target, trigger);
+                if (!duet) shot.dominion.impact(s, target, trigger, shot.original);
             } else if (k.gun()) {
                 if (!duet && shot.field != null) shot.field.release(s);
                 LatteGuns.sound(s.body, k);
@@ -850,6 +850,7 @@ public final class LatteWeapons {
         private final boolean tracked;
         private Form training;
         boolean preserve, reserve;
+        private boolean pendant;
         private ItemStack borrowed;
         boolean finished;
         int feedCapacity, feedReload;
@@ -870,12 +871,13 @@ public final class LatteWeapons {
             this(selected);
             training = s.growth.training;
             preserve = s.bond.charm(LatteCharm.Kind.PRESERVE);
-            reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
+            pendant = s.bond.charm(LatteCharm.Kind.RESERVE);
+            reserve = pendant && LatteGuns.acceptsReserve(selected.type, weapon);
         }
 
         private boolean authorized(LatteSession s) {
             return training == s.growth.training && preserve == s.bond.charm(LatteCharm.Kind.PRESERVE)
-                && reserve == s.bond.charm(LatteCharm.Kind.RESERVE);
+                && pendant == s.bond.charm(LatteCharm.Kind.RESERVE);
         }
 
         private boolean loading(ReserveFeed feed) {
