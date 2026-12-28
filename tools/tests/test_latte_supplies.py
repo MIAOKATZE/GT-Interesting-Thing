@@ -47,7 +47,7 @@ class LatteSupplyTests(unittest.TestCase):
             ("MIAO99", 14, "bell", "shimmeringNeko", 1, 1),
             ("MIAO100", 15, "ribbon", "shimmeringNeko", 8, 1),
             ("MIAO101", 16, "star", "shimmeringNeko", 12, 1),
-            ("MIAO102", 17, "cookie", "neko", 8, 4),
+            ("MIAO102", 17, "cookie", "neko", 2, 1),
             ("MIAO103", 18, "treat", "shimmeringNeko", 1, 2),
             ("MIAO104", 19, "pack", "shimmeringNeko", 1, 1),
             ("MIAO105", 20, "honey", "shimmeringNeko", 2, 1),

@@ -13,6 +13,8 @@ import static com.miaokatze.miaoui.template.MiaoPageStyle.Tone.*;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.widget.ParentWidget;
+import com.cleanroommc.modularui.widgets.ButtonWidget;
+import com.miaokatze.gtit.client.latte.LatteClient;
 import com.miaokatze.gtit.client.latte.LatteCompanion;
 import com.miaokatze.gtit.client.latte.LatteCursorSettings;
 import com.miaokatze.gtit.client.latte.LattePortrait;
@@ -54,11 +56,13 @@ final class LatteMountPage {
         toggle(c, 62, HOUSE, "portraitHud");
         toggle(c, 85, PACK, "portraitGui");
         toggle(c, 108, FEATHER, "portraitMotion");
+        toggle(c, 131, CHAT, "invitations")
+            .addTooltipLine(IKey.dynamic(() -> tr("mount.respond", LatteClient.responseBinding())));
         panel.controls.button(
             c,
             "portraitSize",
             13,
-            137,
+            157,
             96,
             null,
             () -> tr("mount.size", current().portraitSize),
@@ -74,7 +78,7 @@ final class LatteMountPage {
             c,
             "portraitHideSeconds",
             115,
-            137,
+            157,
             96,
             CLOCK,
             () -> tr("mount.hide", current().portraitHideSeconds),
@@ -91,7 +95,7 @@ final class LatteMountPage {
                 c,
                 "mount-restore",
                 13,
-                174,
+                181,
                 198,
                 PAW,
                 () -> tr("mount.restore"),
@@ -99,7 +103,7 @@ final class LatteMountPage {
                 LatteCompanion::hidden,
                 LatteCompanion::restore)
             .setEnabledIf(w -> LatteCompanion.hidden());
-        surface(c, 13, 174, 198, 21, (ctx, x, y, w, h, t) -> {
+        surface(c, 13, 181, 198, 21, (ctx, x, y, w, h, t) -> {
             String hint = !v().mounted ? LatteCursorPage.label("previewOnly")
                 : current().portraitGui ? tr("mount.pause")
                     : current().portraitHud ? tr("mount.hudOnly") : LatteCursorPage.label("nowhere");
@@ -108,8 +112,8 @@ final class LatteMountPage {
         return p;
     }
 
-    private void toggle(ParentWidget<?> c, int y, Glyph icon, String key) {
-        panel.controls.toggle(
+    private ButtonWidget<?> toggle(ParentWidget<?> c, int y, Glyph icon, String key) {
+        return panel.controls.toggle(
             c,
             key,
             12,
@@ -135,7 +139,10 @@ final class LatteMountPage {
             boolean saved = LatteCursorSettings.saved();
             String line = saved ? tr("mount.inventory") : LatteCursorPage.label("unsaved");
             text(line, x + 8, y + 6, w - 16, 17, saved ? panel.style.ink : panel.style.negative, Alignment.Center);
-            text(tr("hint.offer"), x + 8, y + 23, w - 16, 16, panel.style.muted, Alignment.Center);
-        });
+            String sneak = LatteClient.sneakBinding();
+            String open = sneak == null ? tr("shortcut", LatteClient.binding()) : tr("hint.offer", sneak);
+            text(open, x + 8, y + 23, w - 16, 16, panel.style.muted, Alignment.Center);
+        }).addTooltipLine(IKey.lang(KEY + "mount.drag"))
+            .addTooltipLine(IKey.dynamic(() -> tr("mount.respond", LatteClient.responseBinding())));
     }
 }

@@ -21,12 +21,40 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagString;
 
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtit.latte.LatteContainer.Lifted;
 
 class LatteContainerPropertyTest {
+
+    @Test
+    void promotionAndWardrobeSkipKeepsakesAndDistinguishThemFromMissingMaterials() {
+        EntityPlayerMP owner = allocate(EntityPlayerMP.class);
+        owner.inventory = new InventoryPlayer(owner);
+        for (LatteSupply.Kind kind : new LatteSupply.Kind[] { LatteSupply.Kind.COOKIE, LatteSupply.Kind.SENTINEL,
+            LatteSupply.Kind.TREAT }) {
+            ItemStack[] slots = owner.inventory.mainInventory = new ItemStack[36];
+            ItemStack ordinary = new ItemStack(new LatteSupply(kind));
+            assertEquals(-1, LatteSupply.find(owner, kind));
+            slots[0] = ordinary.copy()
+                .setStackDisplayName("Our first trip");
+            slots[1] = ordinary.copy();
+            NBTTagList lines = new NBTTagList();
+            lines.appendTag(new NBTTagString("Souvenir"));
+            NBTTagCompound display = new NBTTagCompound();
+            display.setTag("Lore", lines);
+            slots[1].setTagInfo("display", display);
+            slots[2] = ordinary.copy();
+            slots[2].setTagInfo("ench", new NBTTagList());
+            slots[35] = ordinary;
+            assertEquals(35, LatteSupply.find(owner, kind));
+            slots[35] = null;
+            assertEquals(LatteSupply.PROTECTED, LatteSupply.find(owner, kind));
+        }
+    }
 
     @Property(tries = 100)
     void partialPlacementAndDragKeepOnlyTheUnspentPartOfTheOriginalStack(@ForAll @IntRange(min = 3, max = 64) int count,

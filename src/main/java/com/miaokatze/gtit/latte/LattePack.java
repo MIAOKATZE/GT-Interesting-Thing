@@ -131,7 +131,7 @@ public final class LattePack {
         return capacity(LatteSupply.kind(getStackInSlot(BAG)));
     }
 
-    private static int capacity(Kind kind) {
+    static int capacity(Kind kind) {
         return kind == Kind.FRAME ? 27 : kind == Kind.PACK ? 18 : 9;
     }
 
@@ -153,7 +153,7 @@ public final class LattePack {
     boolean accepts(int index, ItemStack stack) {
         if (!accessible(index) || stack == null || stack.stackSize <= 0 || stack.getItem() == null) return false;
         if (isCharmSlot(index)) return stack.getItem() instanceof LatteCharm c && !hasCharm(c.kind, index);
-        if (index == OFFHAND) return LatteShield.accepts(stack) || LatteHunger.edible(stack);
+        if (index == OFFHAND) return LatteShield.accepts(stack) || LatteHandOffer.isFood(stack);
         if (index <= HEAD) return stack.getItem() instanceof ItemArmor armor && armor.armorType == HEAD - index;
         if (index < BAG) return !LatteShield.accepts(stack) && LatteWeapons.accepts(index, stack)
             && (index != RANGED || LatteWeapons.kind(stack) != LatteWeapons.Kind.CROSS || cargo(stack));
@@ -246,7 +246,10 @@ public final class LattePack {
 
     /** Prefer the source, then any usable cargo slot. Never use the owner's inventory or a hidden row. */
     ItemStack putBack(int slot, ItemStack stack) {
-        ItemStack rest = insert(slot, stack, false);
+        // A verified lift may have started in a legacy offhand. Even a full pack must be able to undo it.
+        ItemStack rest = slot == OFFHAND && accessible(slot) && LatteHunger.edible(stack)
+            ? items.insertItem(slot, stack, false)
+            : insert(slot, stack, false);
         if (rest == null) return null;
         int stored = deposit(rest, false);
         if (stored >= rest.stackSize) return null;

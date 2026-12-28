@@ -513,12 +513,14 @@ public final class LatteCompanion {
         if (carried == null && (!showTouch || hoverTime < 12 || hoverTime > 60)) return null;
         boolean waiting = LatteClient.seconds(view.replyDelay) > 0;
         if (carried == null) {
-            if (LatteBinding.held(MC.gameSettings.keyBindSneak))
-                return view.busy ? "busy" : view.canManage ? "pat" : "far";
-            if (view.canManage && !view.busy && MC.gameSettings.keyBindSneak.getKeyCode() != 0 && hoverTime >= 20)
-                return "pat";
-            if (!canSwitch(MC.currentScreen)) return view.busy || waiting ? "stow" : "chat";
-            return view.busy || waiting ? "open" : "touch";
+            boolean sneak = LatteBinding.held(MC.gameSettings.keyBindSneak);
+            if (sneak || hoverTime >= 32 && MC.gameSettings.keyBindSneak.getKeyCode() != 0) {
+                if (canSwitch(MC.currentScreen)) return "open";
+                if (sneak) return "stow";
+            }
+            if (view.busy) return "busy";
+            if (waiting) return view.canManage ? "pat" : null;
+            return view.canManage ? "touch" : "chat";
         }
         if (view.busy) return "busy";
         if (!LatteHandOffer.accepts(carried)) return "unsafe";
@@ -594,9 +596,14 @@ public final class LatteCompanion {
     }
 
     static boolean shortcut(GuiScreen screen, int code) {
-        if (!LatteClient.matchesShortcut(code) || LatteBinding.matches(MC.gameSettings.keyBindInventory, code))
-            return false;
-        return open(screen);
+        if (LatteBinding.matches(MC.gameSettings.keyBindInventory, code)) return false;
+        if (LatteClient.matchesShortcut(code)) return open(screen);
+        return LatteClient.matchesResponse(code) && gesture == screen
+            && painted != null
+            && !painted.floating()
+            && canSwitch(screen)
+            && painted.equals(bounds(screen))
+            && LatteClient.respond();
     }
 
     private static boolean canSwitch(GuiScreen screen) {
@@ -896,6 +903,12 @@ public final class LatteCompanion {
         return true;
     }
 
+    static Action tapAction(int button, boolean sneak, boolean stillSneaking) {
+        if (button == 0) return Action.TALK;
+        if (button != 1 || sneak != stillSneaking) return null;
+        return sneak ? Action.OPEN : Action.INTERACT;
+    }
+
     /** Opening on release keeps the same mouse gesture from reaching the new handbook. */
     @Desugar
     private record Tap(Frame frame, Container window, int id, int actor, int button, boolean sneak) {
@@ -911,15 +924,13 @@ public final class LatteCompanion {
                 || !frame.equals(painted)
                 || !frame.hit(x, y)
                 || !paintedAt(screen, x, y)
-                || !interactive(screen)
-                || button == 1 && sneak != stillSneaking) return;
-            if (button == 1 && !sneak) {
+                || !interactive(screen)) return;
+            Action action = tapAction(button, sneak, stillSneaking);
+            if (action == null) return;
+            if (action == Action.OPEN) {
                 if (!open(screen)) note("stow");
             } else if (view.busy) note("busy");
-            else if (button == 0) {
-                if (LatteClient.seconds(view.replyDelay) == 0) LatteChannel.ask(Action.TALK);
-            } else if (view.canManage) LatteChannel.ask(Action.PET);
-            else note("far");
+            else if (action == Action.INTERACT || LatteClient.seconds(view.replyDelay) == 0) LatteChannel.ask(action);
         }
     }
 }

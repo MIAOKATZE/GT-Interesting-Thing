@@ -11,6 +11,21 @@ import org.lwjgl.input.Keyboard;
 class LatteBindingTest {
 
     @Test
+    void answerNeverDefaultsToAnUnmodifiedSemicolonOrAltGr() {
+        assertEquals(Keyboard.KEY_NONE, LatteBinding.responseCode(false));
+        int key = LatteBinding.responseCode(true);
+        assertEquals(Keyboard.KEY_SEMICOLON, key);
+        assertFalse(LatteBinding.chord(key, LatteBinding.ALT, k -> false));
+        for (int alt : new int[] { Keyboard.KEY_LMENU, Keyboard.KEY_RMENU }) {
+            assertTrue(LatteBinding.chord(key, LatteBinding.ALT, k -> k == alt));
+            for (int extra : new int[] { Keyboard.KEY_LCONTROL, Keyboard.KEY_RCONTROL, Keyboard.KEY_LSHIFT,
+                Keyboard.KEY_RSHIFT }) {
+                assertFalse(LatteBinding.chord(key, LatteBinding.ALT, k -> k == alt || k == extra));
+            }
+        }
+    }
+
+    @Test
     void matchOneConfiguredModifierExactlyOnLettersAndMouseButtons() {
         for (int key : new int[] { Keyboard.KEY_L, Keyboard.KEY_K, -97 }) {
             assertTrue(LatteBinding.chord(key, 0, k -> false));

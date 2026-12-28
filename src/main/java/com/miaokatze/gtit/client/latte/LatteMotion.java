@@ -24,6 +24,7 @@ final class LatteMotion {
     private long last;
     private long fade;
     private final Gaze gaze = new Gaze();
+    final LatteFeeling.Face face = new LatteFeeling.Face();
     private Mounted mounted;
 
     // Portrait motion uses game time. Opening a page, pausing and scrubbing a clip must not
@@ -290,8 +291,14 @@ final class LatteMotion {
     private void compose(LatteRig.Bone bone, int q, int offset, Mounted details, float weight) {
         float[] rest = bone.rest;
         boolean head = bone.modifier == 1;
-        double pitch = rest[3] + pose[q] + (head ? gaze.headY : 0);
-        double roll = rest[5] + pose[q + 2] + (head ? gaze.tilt : 0);
+        double pitch = rest[3] + pose[q] + (head ? gaze.headY + face.nod : 0);
+        double roll = rest[5] + pose[q + 2] + (head ? gaze.tilt + face.tilt : 0);
+        if (bone.modifier == LatteRig.Bone.LEFT_EAR || bone.modifier == LatteRig.Bone.RIGHT_EAR) {
+            boolean left = bone.modifier == LatteRig.Bone.LEFT_EAR;
+            double flick = left ? face.left : face.right;
+            pitch -= 8 * flick;
+            roll += (left ? 11 : -11) * flick;
+        }
         // Secondary movement never enters the clip buffer or the next crossfade. Older rigs omit these tags.
         if (details != null && weight > 0) {
             if (head) pitch -= details.lift * weight;
@@ -308,7 +315,7 @@ final class LatteMotion {
             }
         }
         double rx = Math.toRadians(pitch);
-        double ry = Math.toRadians(rest[4] + pose[q + 1] + (head ? gaze.headX : 0));
+        double ry = Math.toRadians(rest[4] + pose[q + 1] + (head ? gaze.headX + face.turn : 0));
         double rz = Math.toRadians(roll);
         float x = (float) Math.cos(rx), y = (float) Math.cos(ry), z = (float) Math.cos(rz);
         float a = (float) Math.sin(rx), b = (float) Math.sin(ry), c = (float) Math.sin(rz);
@@ -331,7 +338,7 @@ final class LatteMotion {
                 - local[k + 2] * rest[2];
         }
         if (bone.modifier == 2) {
-            local[3] += gaze.eyeX * 0.006F;
+            local[3] += (gaze.eyeX + face.eye) * 0.006F;
             local[7] -= gaze.eyeY * 0.006F;
         }
         if (bone.parent < 0) {

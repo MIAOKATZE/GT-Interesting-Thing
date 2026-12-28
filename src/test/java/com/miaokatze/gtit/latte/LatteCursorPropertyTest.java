@@ -19,6 +19,7 @@ import net.minecraft.nbt.NBTTagList;
 
 import org.junit.jupiter.api.Test;
 
+import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.Offer;
 import com.miaokatze.gtit.latte.LatteChannel.Receipt;
 import com.miaokatze.gtit.latte.LatteHandOffer.Result;
@@ -27,6 +28,26 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
 class LatteCursorPropertyTest {
+
+    @Test
+    void onlyAnEmptyHandAnswersAndSneakingAlwaysComesFirst() {
+        assertEquals(Action.INTERACT, LatteActivities.heldAction(false, null));
+        assertEquals(Action.OPEN, LatteActivities.heldAction(true, null));
+        assertHeldAction(new ItemFood(4, false), Action.FEED);
+        assertHeldAction(new LatteCafe(LatteCafe.Kind.WAFER), Action.FEED);
+        assertHeldAction(new LatteCafe(LatteCafe.Kind.ROAST), null);
+        assertHeldAction(new Item(), null);
+        for (LatteCharm.Kind kind : LatteCharm.Kind.values()) assertHeldAction(new LatteCharm(kind), Action.EQUIP);
+        for (LatteSupply.Kind kind : LatteSupply.Kind.values()) assertHeldAction(new LatteSupply(kind), null);
+    }
+
+    private static void assertHeldAction(Item item, Action expected) {
+        ItemStack held = new ItemStack(item).setStackDisplayName("mine");
+        ItemStack before = held.copy();
+        assertEquals(Action.OPEN, LatteActivities.heldAction(true, held));
+        assertEquals(expected, LatteActivities.heldAction(false, held));
+        assertTrue(ItemStack.areItemStacksEqual(before, held));
+    }
 
     @Property(tries = 80)
     void theOwnerOnlySendsSixIntegers(@ForAll int serial, @ForAll @IntRange(min = 0, max = 255) int window,

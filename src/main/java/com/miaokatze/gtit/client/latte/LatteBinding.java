@@ -11,6 +11,8 @@ import net.minecraft.client.settings.KeyBinding;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import com.blamejared.controlling.api.ComboModifier;
+import com.blamejared.controlling.api.ControllingApi;
 import com.blamejared.controlling.keybinding.ComboKeyBinding;
 import com.blamejared.controlling.keybinding.KeyModifier;
 
@@ -22,6 +24,32 @@ final class LatteBinding {
     static final int CTRL = 1, SHIFT = 2, ALT = 4;
 
     private LatteBinding() {}
+
+    static KeyBinding response(KeyBinding book) {
+        boolean combo = Loader.isModLoaded("controlling") && Chords.supported(book);
+        KeyBinding key = new KeyBinding("gtit.latte.respond", responseCode(combo), book.getKeyCategory());
+        if (combo) Chords.defaultResponse(key);
+        return key;
+    }
+
+    static int responseCode(boolean combo) {
+        return combo ? Keyboard.KEY_SEMICOLON : Keyboard.KEY_NONE;
+    }
+
+    /** A mouse attack or use already has an owner. Conflicting chords belong to the existing action. */
+    static boolean available(KeyBinding response, int code, KeyBinding[] bindings) {
+        if (code == -100 || code == -99 || code == Keyboard.KEY_ESCAPE || !matches(response, code)) return false;
+        for (KeyBinding key : bindings) {
+            if (key != null && key != response && matches(key, code)) return false;
+        }
+        return true;
+    }
+
+    static boolean pressed(KeyBinding binding, int code) {
+        if (code == 0 || code != binding.getKeyCode() || !binding.isPressed()) return false;
+        while (binding.isPressed()) {} // A repeat or an old press must not leak into the next event.
+        return true;
+    }
 
     private static boolean down(int key) {
         if (key > 0) return key < Keyboard.KEYBOARD_SIZE && Keyboard.isKeyDown(key);
@@ -70,6 +98,14 @@ final class LatteBinding {
 
     /** Keep the optional mixin interface out of the ordinary binding's class descriptors. */
     private static final class Chords {
+
+        static boolean supported(KeyBinding key) {
+            return ControllingApi.supportsComboKeyBinding(key);
+        }
+
+        static void defaultResponse(KeyBinding key) {
+            ControllingApi.setDefaultComboKeyBinding(key, ComboModifier.ALT);
+        }
 
         static int modifier(KeyBinding binding) {
             if (!(binding instanceof ComboKeyBinding chord)) return 0;

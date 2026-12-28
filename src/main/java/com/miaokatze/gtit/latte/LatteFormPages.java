@@ -173,10 +173,12 @@ final class LatteFormPages {
             text(trait(), x + 23, y + 1, w - 23, 14, panel.style.accent);
             text(need(), x + 23, y + 15, w - 23, 13, panel.style.muted);
         }).tooltipAutoUpdate(true)
-            .addTooltipLine(IKey.dynamic(this::growthHint));
+            .addTooltipLine(IKey.dynamic(this::growthHint))
+            .addTooltipLine(IKey.dynamic(this::supplies));
         panel.controls
             .button(c, "change", 143, 137, 105, null, this::advanceLabel, PRIMARY, () -> canChange(path), this::change)
             .addTooltipLine(IKey.dynamic(() -> !close() ? tr("remote") : growthHint()))
+            .addTooltipLine(IKey.dynamic(this::supplies))
             .addTooltipLine(IKey.dynamic(() -> mastered() ? tr("hint.done") : tr("newStage")));
         surface(c, 12, 166, 236, 19, (ctx, x, y, w, h, t) -> {
             panel.style.rule(x, y, w);
@@ -252,6 +254,14 @@ final class LatteFormPages {
         if (path == Form.KITTEN) return tr("memoryRule");
         if (path == Form.SOLDIER) return tr("hint.ranged");
         return tr(v().unlocked(path) ? "hint.base" : "hint.origin");
+    }
+
+    private String supplies() {
+        if (path == Form.KITTEN || v().unlocked(path)) return "";
+        if (LatteSupply.find(menu.player, Kind.COOKIE) == LatteSupply.PROTECTED) return tr("keepCookie");
+        if (path == Form.SOLDIER && LatteSupply.find(menu.player, Kind.SENTINEL) == LatteSupply.PROTECTED)
+            return tr("keepSentinel");
+        return tr(path == Form.SOLDIER ? "sourceSentinel" : "sourceCookie");
     }
 
     private boolean canChange(Form candidate) {
@@ -339,6 +349,7 @@ final class LatteFormPages {
     private String pinHelp() {
         if (!v().unlocked(look)) return tr("locked", name(look));
         if (!close()) return tr("remote");
+        if (LatteSupply.find(menu.player, Kind.TREAT) == LatteSupply.PROTECTED) return tr("keepTreat");
         return tr(menu.has(Kind.TREAT) ? "hint.pin" : "needTreat");
     }
 

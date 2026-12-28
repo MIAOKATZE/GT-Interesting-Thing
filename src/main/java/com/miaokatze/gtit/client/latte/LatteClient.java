@@ -15,6 +15,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 import com.cleanroommc.modularui.screen.ModularScreen;
 import com.miaokatze.gtit.latte.LatteActor;
@@ -40,12 +41,14 @@ public final class LatteClient {
 
     private static final Minecraft MC = Minecraft.getMinecraft();
     private static final KeyBinding BOOK = new KeyBinding("gtit.latte.key", Keyboard.KEY_L, "key.categories.gtit");
+    private static final KeyBinding RESPOND = LatteBinding.response(BOOK);
     private static final LatteCamera CAMERA = new LatteCamera();
     private static View view;
     private static int clock;
     private static int received;
     private static int freshEntry;
     private static final LatteBubble BUBBLE = new LatteBubble();
+    private static final LatteFeeling FEELING = new LatteFeeling();
     private static float previousYaw;
     private static float glance;
     private static volatile boolean disconnected;
@@ -55,6 +58,7 @@ public final class LatteClient {
     public static void install() {
         LatteClient events = new LatteClient();
         ClientRegistry.registerKeyBinding(BOOK);
+        ClientRegistry.registerKeyBinding(RESPOND);
         LatteModels.install();
         LatteCompanion.install();
         LatteCursorInput.install();
@@ -92,26 +96,54 @@ public final class LatteClient {
         return LatteBinding.label(BOOK);
     }
 
+    public static String responseBinding() {
+        return LatteBinding.label(RESPOND);
+    }
+
+    public static String sneakBinding() {
+        KeyBinding sneak = MC.gameSettings.keyBindSneak;
+        return sneak.getKeyCode() == Keyboard.KEY_NONE ? null : LatteBinding.label(sneak);
+    }
+
+    static boolean matchesResponse(int code) {
+        return LatteBinding.available(RESPOND, code, MC.gameSettings.keyBindings);
+    }
+
+    static boolean respond() {
+        if (view == null || view.busy
+            || view.pose == LattePose.EMERGE
+            || !view.mounted && !view.canManage
+            || MC.thePlayer == null
+            || !MC.thePlayer.isEntityAlive()
+            || MC.thePlayer.inventory.getItemStack() != null
+            || LatteTotem.active()
+            || WorldCameras.currentOwnerId() != null) return false;
+        LatteChannel.ask(Action.RESPOND);
+        return true;
+    }
+
     @SubscribeEvent
     public void input(InputEvent.KeyInputEvent e) {
-        if (BOOK.getKeyCode() > 0) shortcut(Keyboard.isRepeatEvent());
+        shortcut(Keyboard.getEventKey(), Keyboard.getEventKeyState() && !Keyboard.isRepeatEvent());
     }
 
     @SubscribeEvent
     public void mouseBinding(InputEvent.MouseInputEvent e) {
-        if (BOOK.getKeyCode() < 0) shortcut(false);
+        int button = Mouse.getEventButton();
+        if (button >= 0) shortcut(button - 100, Mouse.getEventButtonState());
     }
 
-    private static void shortcut(boolean repeat) {
-        if (!BOOK.isPressed()) return;
-        while (BOOK.isPressed()) {} // Coalesce repeats delivered during the same frame.
-        if (!repeat && matchesShortcut(BOOK.getKeyCode())
+    private static void shortcut(int code, boolean down) {
+        boolean book = LatteBinding.pressed(BOOK, code);
+        boolean answer = LatteBinding.pressed(RESPOND, code);
+        if (!down || MC.currentScreen != null) return;
+        if (book && matchesShortcut(code)
             && view != null
             && view.pose != LattePose.EMERGE
             && MC.thePlayer != null
             && MC.thePlayer.isEntityAlive()
-            && MC.currentScreen == null
             && MC.thePlayer.inventory.getItemStack() == null) LatteChannel.ask(Action.OPEN);
+        else if (answer && matchesResponse(code)) respond();
     }
 
     @SubscribeEvent
@@ -127,6 +159,7 @@ public final class LatteClient {
         LatteTotem.reset();
         LatteCursor.clear();
         BUBBLE.clear();
+        FEELING.clear();
         LatteCompanion.clear();
         LatteChatClearance.clear();
         LatteModels.clear();
@@ -149,6 +182,7 @@ public final class LatteClient {
             LatteTotem.reset();
             LatteCursor.clear();
             BUBBLE.clear();
+            FEELING.clear();
             LatteCompanion.clear();
         }
         if (BUBBLE.bookReply() && !LatteHandbook.showingCompanion()) clearBookReply();
@@ -165,12 +199,47 @@ public final class LatteClient {
         glance = glance * .77F + clamp(delta * 1.4F, 6);
         CAMERA.tick();
         if (BUBBLE.active()) BUBBLE.tick(clock, visibleReply());
+        FEELING.tick(clock, view.busy || FEELING.asking() && !canInvite());
+    }
+
+    private static boolean canInvite() {
+        if (!LatteCursorSettings.current().invitations || LatteCompanion.hidden()
+            || BUBBLE.active()
+            || LatteTotem.active()
+            || view.busy
+            || view.pose.eating()
+            || view.pose.serving()
+            || MC.thePlayer == null
+            || MC.thePlayer.inventory.getItemStack() != null
+            || MC.thePlayer.isUsingItem()) return false;
+        if (MC.currentScreen == null) return freeView() && (view.mounted || view.canManage);
+        return MC.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory && view.mounted
+            && !LatteCursorInput.typing(MC)
+            && LatteCompanion.bounds(MC.currentScreen) != null;
+    }
+
+    static void emote(LatteFeeling.Face face, int style, LattePose pose, float partial) {
+        LatteCursorSettings settings = LatteCursorSettings.current();
+        if (view == null || view.appearance.ordinal() != style || !settings.portraitMotion || settings.reducedMotion)
+            face.rest();
+        else FEELING.sample(face, style, pose, view.mood, partial, clock);
     }
 
     static void apply(View state) {
         if (!state.mounted) LatteCompanion.restore();
+        if (view == null || view.actor != state.actor || view.dimension != state.dimension) FEELING.clear();
+        else if (state.mood > view.mood) FEELING.brighten(clock);
         view = state;
         received = clock;
+        if (state.cue == Cue.INVITE) {
+            if (canInvite()) FEELING.invite(state.topic, clock);
+            return;
+        }
+        if (state.cue != Cue.SYNC && state.cue != Cue.MEMORY && FEELING.asking()) FEELING.clear();
+        if (state.cue == Cue.PET || state.cue == Cue.FEED
+            || state.cue == Cue.COFFEE
+            || state.cue == Cue.TALK && state.pose != LattePose.TALK && state.pose != LattePose.TALK_SEATED)
+            FEELING.brighten(clock);
         if (state.cue == Cue.MEMORY) freshEntry = state.memories;
         if (state.cue == Cue.RESCUE) {
             LatteTotem.start(state.actor);
@@ -246,7 +315,8 @@ public final class LatteClient {
     }
 
     static void worldReply(LatteActor actor, double x, double y, double z, float height, float yaw, float pitch) {
-        if (!BUBBLE.worldReply() || !freeView()
+        boolean dots = FEELING.dots(clock) && view != null && view.canManage && (!view.mounted || !hudRoom());
+        if ((!BUBBLE.worldReply() && !dots) || !freeView()
             || !view.together
             || actor.isInvisibleToPlayer(MC.thePlayer)
             || !MC.thePlayer.getUniqueID()
@@ -256,7 +326,7 @@ public final class LatteClient {
         float anchor = actor.pose()
             .seated() ? .75F : 1F;
         float size = Math.max(.008F, Math.min(.022F, MC.thePlayer.getDistanceToEntity(actor) * .0058F));
-        BUBBLE.drawWorld(x, y + height * anchor + .10, z, yaw, pitch, size);
+        BUBBLE.drawWorld(x, y + height * anchor + .10, z, yaw, pitch, size, dots);
     }
 
     private static boolean showPortrait() {
@@ -344,6 +414,7 @@ public final class LatteClient {
         int min = MC.currentScreen == null
             ? LatteChatClearance.leftLimit(height, frame.y() - 38, frame.y() + frame.height())
             : frame.captionLeft();
+        if (FEELING.dots(clock) && (hint == null || "touch".equals(hint) || "pat".equals(hint))) hint = "...";
         BUBBLE.draw(min, frame.captionLeft() + frame.captionWidth() + 3, frame.centerX(), frame.y(), hint);
         return true;
     }

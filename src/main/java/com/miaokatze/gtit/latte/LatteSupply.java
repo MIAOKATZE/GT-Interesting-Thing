@@ -19,6 +19,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 public final class LatteSupply extends Item {
 
+    static final int PROTECTED = -2;
+
     public enum Kind {
 
         COOKIE(GTITItemList.LatteCookie),
@@ -49,11 +51,16 @@ public final class LatteSupply extends Item {
     }
 
     static int find(EntityPlayer player, Kind ingredient) {
+        int missing = -1;
         for (int i = 0, end = LattePack.playerSlots(player.inventory); i < end; i++) {
             ItemStack stack = player.inventory.mainInventory[i];
-            if (stack != null && stack.stackSize > 0 && kind(stack) == ingredient) return i;
+            if (stack == null || stack.stackSize <= 0 || kind(stack) != ingredient) continue;
+            if (LatteHandOffer.ordinary(stack) && !stack.hasDisplayName()
+                && !stack.isItemEnchanted()
+                && LattePack.cargo(stack)) return i;
+            missing = PROTECTED;
         }
-        return -1;
+        return missing;
     }
 
     public static Item item(Kind kind) {

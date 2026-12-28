@@ -157,8 +157,8 @@ final class LatteBubble {
     }
 
     /** Same delivery and timing as the HUD, with vanilla nameplate orientation and normal terrain occlusion. */
-    void drawWorld(double x, double y, double z, float yaw, float pitch, float scale) {
-        if (!inWorld || lines == null || age < 0) return;
+    void drawWorld(double x, double y, double z, float yaw, float pitch, float scale, boolean dots) {
+        if (!dots && (!inWorld || lines == null || age < 0)) return;
         GL11.glPushMatrix();
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
@@ -173,7 +173,7 @@ final class LatteBubble {
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDepthMask(false);
-            paint(-95, 95, 0, 0, null);
+            paint(-95, 95, 0, 0, dots ? "..." : null);
             x0 = x1 = 0;
         } finally {
             GL11.glPopAttrib();
@@ -186,8 +186,9 @@ final class LatteBubble {
         if (!talking && hint == null) return;
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
         String help = talking ? null : switch (hint) {
-            case "pat" -> LatteClient
-                .tr("cursor.pat", LatteBinding.label(Minecraft.getMinecraft().gameSettings.keyBindSneak));
+            case "..." -> "...";
+            case "open" -> LatteClient
+                .tr("cursor.open", LatteBinding.label(Minecraft.getMinecraft().gameSettings.keyBindSneak));
             case "hide" -> LatteClient.tr("cursor.hide", LatteCursorSettings.current().portraitHideSeconds);
             default -> LatteClient.tr("cursor." + hint);
         };
@@ -202,6 +203,7 @@ final class LatteBubble {
         int content = frame(talking ? current : null, center, left, size, top, bottom, wanted);
         int textWidth = x1 - PADDING - content;
         if (!talking) {
+            if ("...".equals(hint)) x0 = x1 = 0;
             UiBehaviors
                 .drawFittedSingleLine(help, content, top + 4, textWidth, 11, INK, false, Alignment.Center, false);
             return;

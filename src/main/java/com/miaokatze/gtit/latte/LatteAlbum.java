@@ -19,6 +19,7 @@ final class LatteAlbum {
     private static final int ORIGINAL = 0xF;
     private static final int EXTRA = LatteGrowth.EVENTS & ~ORIGINAL;
     private static final int SHIFT = 6;
+    private static final int FIELDS = ((DOUBLE << 1) - 1) | (EXTRA << SHIFT);
     private final int[] pages;
 
     private LatteAlbum(int[] data) {
@@ -58,7 +59,11 @@ final class LatteAlbum {
         // Never refer to a pat if playing was the only way she got attention.
         int scene;
         boolean meal = (mask & LatteGrowth.MEAL) != 0;
-        if ((mask & LatteGrowth.CATCH) != 0) scene = meal ? 7 : 6;
+        if ((mask & LatteGrowth.HOME) != 0) scene = 10;
+        else if ((mask & LatteGrowth.CRAFT) != 0) scene = 11;
+        else if ((mask & LatteGrowth.COFFEE) != 0) scene = 12;
+        else if ((mask & LatteGrowth.REPLY) != 0) scene = 13;
+        else if ((mask & LatteGrowth.CATCH) != 0) scene = meal ? 7 : 6;
         else if ((mask & LatteGrowth.PLAY) != 0 && (mask & LatteGrowth.PET) == 0) scene = meal ? 8 : 9;
         else if ((mask & LatteGrowth.HELP) != 0) scene = meal ? 5 : 4;
         else if ((mask & LatteGrowth.JOURNEY) != 0) scene = meal ? 3 : 2;
@@ -77,6 +82,19 @@ final class LatteAlbum {
         return new LatteAlbum(next);
     }
 
+    boolean canComplete(int memories, int events) {
+        int i = size() - 1;
+        return i >= 0 && number(i) == memories && count(i) == 1 && events(i) == events;
+    }
+
+    /** Extend even the first page in place in the new snapshot. Its original scene and wording stay the same. */
+    LatteAlbum complete() {
+        int[] next = pages.clone();
+        next[next.length - 2]++;
+        next[next.length - 1] |= DOUBLE;
+        return new LatteAlbum(next);
+    }
+
     int[] encoded() {
         return pages.clone();
     }
@@ -87,7 +105,7 @@ final class LatteAlbum {
         int previous = 0;
         for (int i = 0; i < album.size(); i++) {
             int bits = album.code(i);
-            if (bits >>> 12 != 0 || (bits >>> 4 & 7) >= FORMS.length
+            if ((bits & ~FIELDS) != 0 || (bits >>> 4 & 7) >= FORMS.length
                 || album.number(i) > memories
                 || (long) album.number(i) - album.count(i) < previous
                 || !LatteGrowth.enoughActivities(album.events(i))) return EMPTY;

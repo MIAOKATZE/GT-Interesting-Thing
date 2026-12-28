@@ -255,7 +255,7 @@ public final class LatteActor extends EntityCreature {
             && player.getHeldItem()
                 .getItem() instanceof net.minecraft.item.ItemFishingRod)
             return false;
-        if (player instanceof EntityPlayerMP human && session != null && style() != TABBY) {
+        if (player instanceof EntityPlayerMP human && session != null && session.body == this && style() != TABBY) {
             session.interact(human);
         }
         return true;

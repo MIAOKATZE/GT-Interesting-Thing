@@ -222,11 +222,13 @@ public final class LatteLedger extends WorldSavedData {
             tag.setLong("Most", owner.getMostSignificantBits());
             tag.setLong("Least", owner.getLeastSignificantBits());
             tag.setInteger("Bond", growth.bond);
+            tag.setInteger("Mood", growth.mood);
             hunger.write(tag);
             tag.setInteger("Experience", growth.experience);
             tag.setInteger("Journey", growth.journey);
             tag.setInteger("Care", growth.care);
             tag.setInteger("LastMemory", growth.lastMemory);
+            tag.setBoolean("PendingMemory", growth.pending);
             tag.setInteger("Memories", growth.memories);
             if (growth.album.size() > 0) tag.setIntArray("Album", growth.album.encoded());
             tag.setLong("Neglect", nextNeglect);
@@ -268,6 +270,7 @@ public final class LatteLedger extends WorldSavedData {
         void read(NBTTagCompound tag) {
             hunger.read(tag);
             growth.bond = tag.hasKey("Bond") ? bounded(tag, "Bond", LatteGrowth.MAX_BOND) : 50;
+            growth.mood = tag.hasKey("Mood", 3) ? bounded(tag, "Mood", LatteGrowth.MAX) : 50;
             growth.experience = bounded(tag, "Experience", LatteGrowth.MAX);
             growth.journey = bounded(tag, "Journey", 255);
             growth.care = LatteGrowth.readEvents(tag.getInteger("Care"));
@@ -296,6 +299,10 @@ public final class LatteLedger extends WorldSavedData {
             growth.pinned = style >= 0 && style < Form.values().length && (available & 1 << style) != 0 ? style : -1;
             growth.focus = bounded(tag, "Focus", 3);
             growth.progress = bounded(tag, "Company", 2 * LatteGrowth.HEART_UNITS);
+            // Legacy saves never reserved a second hour. A surviving single page alone is not a claim.
+            growth.pending = tag.getBoolean("PendingMemory") && growth.recording()
+                && growth.progress < LatteGrowth.HEART_UNITS
+                && growth.album.canComplete(growth.memories, growth.lastMemory);
             counterTicks = bounded(tag, "CounterTicks", 19);
             pickup = tag.getBoolean("Pickup");
             growth.health = growth.trial.duelling() ? Math.max(1, bounded(tag, "Health", LatteGrowth.TABBY_HP)) : 0;

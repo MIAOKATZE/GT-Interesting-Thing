@@ -23,9 +23,11 @@ import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerUseItemEvent;
 
 import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
+import com.miaokatze.gtit.latte.LatteChannel.Topic;
 import com.miaokatze.gtit.latte.LatteLedger.Bond;
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.gtit.register.BlockRegistrar;
@@ -215,6 +217,28 @@ public final class LatteService {
             s.close();
             ONLINE.remove(p.getUniqueID(), s);
         }
+    }
+
+    @SubscribeEvent
+    public void crafted(PlayerEvent.ItemCraftedEvent e) {
+        if (e.crafting != null && e.crafting.stackSize > 0) observe(e.player, Topic.CRAFT);
+    }
+
+    @SubscribeEvent
+    public void smelted(PlayerEvent.ItemSmeltedEvent e) {
+        if (e.smelting != null && e.smelting.stackSize > 0) observe(e.player, Topic.SMELT);
+    }
+
+    @SubscribeEvent
+    public void ate(PlayerUseItemEvent.Finish e) {
+        if (e.item != null && e.item.getItem() instanceof net.minecraft.item.ItemFood)
+            observe(e.entityPlayer, Topic.SNACK);
+    }
+
+    private static void observe(EntityPlayer player, Topic topic) {
+        if (!(player instanceof EntityPlayerMP p) || p instanceof FakePlayer) return;
+        LatteSession session = active(p);
+        if (session != null) session.observe(topic);
     }
 
     @SubscribeEvent

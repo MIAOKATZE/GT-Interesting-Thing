@@ -81,6 +81,19 @@ enum LatteCoffee {
         return prepare(ingredients(owner), pack);
     }
 
+    private static int dust(ItemStack[] slots) {
+        return find(slots, GTOreDictUnificator.get(OrePrefixes.dust, Materials.Coffee, 1));
+    }
+
+    private static int beans(ItemStack[] slots) {
+        return find(slots, new ItemStack(LatteCafe.item(LatteCafe.Kind.ROAST)));
+    }
+
+    static boolean usesBeans(EntityPlayer owner) {
+        ItemStack[] slots = ingredients(owner);
+        return dust(slots) < 0 && beans(slots) >= 0;
+    }
+
     boolean brew(LatteSession s) {
         if (!s.canManage() || s.owner.inventory.getItemStack() != null) return false;
         ItemStack[] source = s.owner.inventory.mainInventory;
@@ -90,6 +103,7 @@ enum LatteCoffee {
         s.owner.inventory.markDirty();
         s.owner.openContainer.detectAndSendChanges();
         s.act(LattePose.SERVE, 40, Cue.COFFEE);
+        s.remember(LatteGrowth.COFFEE);
         return true;
     }
 
@@ -101,9 +115,9 @@ enum LatteCoffee {
         if (can < 0) return Result.CAN;
         int water = find(slots, new ItemStack(Items.potionitem, 1, 0));
         if (water < 0) return Result.WATER;
-        int coffee = find(slots, GTOreDictUnificator.get(OrePrefixes.dust, Materials.Coffee, 1));
+        int coffee = dust(slots);
         if (coffee < 0) {
-            coffee = find(slots, new ItemStack(LatteCafe.item(LatteCafe.Kind.ROAST)));
+            coffee = beans(slots);
             if (coffee < 0) return Result.COFFEE;
             if (!pack.hasCharm(Kind.GRINDER, -1)) return Result.GRINDER;
         }

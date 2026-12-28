@@ -28,7 +28,7 @@ public final class LatteCursorSettings {
     public final boolean leap, dizzy, laser, nuzzle, scroll, chest, ribbon, motionSounds;
     public final int shape, size, intensity, toy, volume, position, distance;
     // The portrait and Cursor Cat share the local file, never each other's visibility or scale.
-    public final boolean portraitHud, portraitGui, portraitMotion;
+    public final boolean portraitHud, portraitGui, portraitMotion, invitations;
     public final int portraitSize, portraitHideSeconds;
 
     private final Properties options = new Properties();
@@ -66,6 +66,7 @@ public final class LatteCursorSettings {
         portraitHud = flag(source, "portraitHud", true);
         portraitGui = flag(source, "portraitGui", true);
         portraitMotion = flag(source, "portraitMotion", true);
+        invitations = flag(source, "invitations", true);
         portraitSize = number(source, "portraitSize", 75, 125, 25, 100);
         portraitHideSeconds = switch (source.getProperty("portraitHideSeconds", "")) {
             case "15" -> 15;

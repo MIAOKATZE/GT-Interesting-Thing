@@ -31,7 +31,7 @@ import gregtech.mixin.interfaces.accessors.PotionAccessor;
 final class LatteHunger {
 
     static final int FULL = 20;
-    private static final int MAX_RESERVE = 4;
+    static final int MAX_RESERVE = 4;
     static final int POINT = 6 * 60 * 20 * 16;
     static final int AUTO = 14;
     private int level = FULL;
@@ -46,9 +46,17 @@ final class LatteHunger {
         return level;
     }
 
+    int reserve() {
+        return reserve;
+    }
+
+    static int room(int level, int reserve) {
+        return FULL + MAX_RESERVE - level - reserve;
+    }
+
     /** A full meter still has room for four points. Check before taking anything from the owner. */
     boolean sated() {
-        return level == FULL && reserve == MAX_RESERVE;
+        return room(level, reserve) == 0;
     }
 
     void write(NBTTagCompound tag) {
@@ -76,12 +84,8 @@ final class LatteHunger {
         progress += flask ? rate * 3 / 4 : rate;
         if (progress < POINT) return false;
         progress -= POINT;
-        // Only a change to the visible meter needs a packet.
-        if (reserve > 0) {
-            reserve--;
-            return false;
-        }
-        if (--level == 0) progress = 0;
+        if (reserve > 0) reserve--;
+        else if (--level == 0) progress = 0;
         return true;
     }
 

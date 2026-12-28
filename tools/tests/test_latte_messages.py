@@ -28,9 +28,9 @@ def required_messages():
     ):
         for index in range(3):
             yield f"line.{item}.{index}"
-    for moment in (1, 2, 4, 8, 16, 32):
+    for moment in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512):
         yield f"book.moment.{moment}"
-    for page in range(20):
+    for page in range(28):
         for row in range(2):
             yield f"book.album.{page}.{row}"
     for stage in range(3):
@@ -49,12 +49,14 @@ def required_messages():
     for state in ("touch", "chat", "share", "unsafe", "play", "far", "busy", "full", "space", "pat", "stow", "open", "hide"):
         yield f"cursor.{state}"
     yield "offline"
+    yield "respond"
     yield "book.tab.8"
     yield "book.hint.mount"
+    yield "book.mount.drag"
     for key in ("gui", "mui", "hud", "mountedOnly", "keyboard"):
         yield "cursor." + key
         yield "cursor.hint." + key
-    for scope in ("portraitHud", "portraitGui", "portraitMotion"):
+    for scope in ("portraitHud", "portraitGui", "portraitMotion", "invitations"):
         yield "book." + scope
         yield "book.hint." + scope
     for option in ("portraitSize", "portraitHideSeconds"):
@@ -81,6 +83,8 @@ class LatteMessageTests(unittest.TestCase):
             self.assertEqual([], duplicates, lang)
             self.assertEqual(set(), required - dict(pairs).keys(), lang)
             localized = dict(pairs)
+            for key in ("book.mount.respond", "book.hint.offer", "cursor.open"):
+                self.assertIn("CUSTOM_KEY", localized[key] % "CUSTOM_KEY", (lang, key))
             for key in ("book.mount.size", "book.mount.hide", "cursor.hide"):
                 formatted = localized[key] % (125 if key.endswith(".size") else 60)
                 self.assertLessEqual(len(formatted), limit, (lang, key))

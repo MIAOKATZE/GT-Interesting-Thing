@@ -61,7 +61,9 @@ public final class LatteChannel {
         PIN_KITTEN,
         PIN_COMPANION,
         PIN_SOLDIER,
-        TALK
+        TALK,
+        INTERACT,
+        RESPOND
     }
 
     /** Owner-initiated chat may refer to one recent interaction without storing text or chat history. */
@@ -80,7 +82,12 @@ public final class LatteChannel {
         FIGHT,
         WORRY,
         RESCUE,
-        GROW
+        GROW,
+        CRAFT,
+        SMELT,
+        WALK,
+        WAKE,
+        SNACK
     }
 
     public enum Cue {
@@ -114,7 +121,8 @@ public final class LatteChannel {
         ROD,
         BALL,
         CIRCUIT,
-        SATED
+        SATED,
+        INVITE
     }
 
     private static SimpleNetworkWrapper wire;
@@ -201,6 +209,8 @@ public final class LatteChannel {
         v.experience = g.experience;
         v.minutes = g.minutes();
         v.care = g.care;
+        v.pending = g.pending;
+        v.mood = g.mood;
         v.lastMemory = g.lastMemory;
         v.memories = g.memories;
         if (v.bookUpdate()) {
@@ -227,10 +237,12 @@ public final class LatteChannel {
         v.rescue = remaining(b.rescue, session.now());
         v.meal = remaining(b.meal, session.now());
         v.hunger = b.hunger.level();
+        v.reserve = b.hunger.reserve();
         if (v.pose.eating()) v.serving = session.body.serving();
         v.journey = g.journey;
         v.replyDelay = session.conversation.delay(session.now());
         if (cue == Cue.TALK) v.topic = session.actions.topic;
+        if (cue == Cue.INVITE) v.topic = session.conversation.invitation(session.now());
         v.pet = remaining(b.affection, session.now());
         wire.sendTo(v, session.owner);
     }
@@ -379,6 +391,8 @@ public final class LatteChannel {
         public int experience;
         public int minutes;
         public int care;
+        public int mood = 50;
+        public boolean pending;
         public int lastMemory;
         public int memories;
         LatteAlbum album = LatteAlbum.EMPTY;
@@ -422,6 +436,7 @@ public final class LatteChannel {
         public int rescue;
         public int meal;
         public int hunger = 20;
+        public int reserve;
         public ItemStack serving;
         public int journey;
         public int replyDelay;
@@ -442,8 +457,9 @@ public final class LatteChannel {
             b.writeByte(bond);
             b.writeByte(experience);
             b.writeByte(minutes);
-            b.writeByte(care);
-            b.writeByte(lastMemory);
+            b.writeShort(care);
+            b.writeShort(lastMemory);
+            b.writeByte(mood);
             b.writeInt(memories);
             b.writeByte(power);
             b.writeByte(guard);
@@ -470,16 +486,18 @@ public final class LatteChannel {
             b.writeShort(rescue);
             b.writeShort(meal);
             b.writeByte(hunger);
+            b.writeByte(reserve);
             if (pose.eating()) b.writeInt(LatteActor.visualId(serving));
             b.writeByte(journey);
             b.writeByte(replyDelay);
-            if (cue == Cue.TALK) b.writeByte(topic.ordinal());
+            if (cue == Cue.TALK || cue == Cue.INVITE) b.writeByte(topic.ordinal());
             b.writeShort(pet);
-            b.writeBoolean(mounted);
-            b.writeBoolean(stay);
-            b.writeBoolean(near);
-            b.writeBoolean(camera);
-            b.writeBoolean(loading);
+            b.writeByte(
+                (mounted ? 1 : 0) | (stay ? 2 : 0)
+                    | (near ? 4 : 0)
+                    | (camera ? 8 : 0)
+                    | (loading ? 16 : 0)
+                    | (pending ? 32 : 0));
             if (bookUpdate()) {
                 b.writeLong(lockedSlots);
                 b.writeByte(album.size());
@@ -496,8 +514,9 @@ public final class LatteChannel {
             bond = b.readUnsignedByte();
             experience = b.readUnsignedByte();
             minutes = b.readUnsignedByte();
-            care = b.readUnsignedByte();
-            lastMemory = b.readUnsignedByte();
+            care = LatteGrowth.readEvents(b.readUnsignedShort());
+            lastMemory = LatteGrowth.readEvents(b.readUnsignedShort());
+            mood = LatteGrowth.clip(b.readUnsignedByte());
             memories = b.readInt();
             power = b.readUnsignedByte();
             guard = b.readUnsignedByte();
@@ -527,16 +546,20 @@ public final class LatteChannel {
             rescue = b.readUnsignedShort();
             meal = b.readUnsignedShort();
             hunger = Math.min(20, b.readUnsignedByte());
+            reserve = Math.min(LatteHunger.MAX_RESERVE, b.readUnsignedByte());
             serving = pose.eating() ? LatteActor.visualFood(b.readInt()) : null;
             journey = b.readUnsignedByte();
             replyDelay = b.readUnsignedByte();
-            topic = cue == Cue.TALK ? LatteGrowth.read(Topic.values(), b.readUnsignedByte()) : Topic.NONE;
+            topic = cue == Cue.TALK || cue == Cue.INVITE ? LatteGrowth.read(Topic.values(), b.readUnsignedByte())
+                : Topic.NONE;
             pet = b.readUnsignedShort();
-            mounted = b.readBoolean();
-            stay = b.readBoolean();
-            near = b.readBoolean();
-            camera = b.readBoolean();
-            loading = b.readBoolean();
+            int options = b.readUnsignedByte();
+            mounted = (options & 1) != 0;
+            stay = (options & 2) != 0;
+            near = (options & 4) != 0;
+            camera = (options & 8) != 0;
+            loading = (options & 16) != 0;
+            pending = (options & 32) != 0;
             if (bookUpdate()) {
                 lockedSlots = b.readLong();
                 int size = b.readUnsignedByte();

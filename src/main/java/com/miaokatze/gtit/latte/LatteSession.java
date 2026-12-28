@@ -21,6 +21,7 @@ import net.minecraftforge.common.ForgeChunkManager;
 
 import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
+import com.miaokatze.gtit.latte.LatteChannel.Topic;
 import com.miaokatze.gtit.latte.LatteCharm.Kind;
 import com.miaokatze.gtit.latte.LatteLedger.Bond;
 import com.miaokatze.gtit.main.GTInterestingThing;
@@ -66,6 +67,7 @@ final class LatteSession {
     private boolean lastTogether;
     private boolean lastReturn;
     private boolean sitting;
+    private boolean homecoming;
 
     LatteSession(EntityPlayerMP owner, Bond bond) {
         this.owner = owner;
@@ -367,7 +369,9 @@ final class LatteSession {
         lastManage = canManage();
         lastBusy = busy();
         lastTogether = together();
-        if (conversation.distance(lastTogether, bond.stay, now()) && body != null && cue == Cue.SYNC && !lastBusy) {
+        // Record the return on the next simulation boundary, never recursively send from a view callback.
+        if (conversation.distance(lastTogether, bond.stay, now()) && body != null) homecoming = true;
+        if (homecoming && cue == Cue.SYNC && !lastBusy && body != null) {
             face(body, owner);
             // A proper homecoming wakes her on the same snapshot. Leave active gestures and chat alone.
             if (body.pose() == LattePose.NAP) {
@@ -435,22 +439,45 @@ final class LatteSession {
         }
         // Held use repeats every four ticks. Do not turn the same press into a gift, a pat or a new screen.
         long time = now();
-        if ((body != null && body.pose() == LattePose.EMERGE) || time <= repeatUseUntil) {
-            repeatUseUntil = time + 5;
-            return;
-        }
-        if (actions.playHeld()) return;
-        Action action = actions.heldAction();
+        boolean repeating = time <= repeatUseUntil;
+        repeatUseUntil = time + 5;
+        if (repeating || body == null || body.pose() == LattePose.EMERGE) return;
+        boolean sneak = player.isSneaking();
+        if (!sneak && (!canManage() || busy())) return;
         ItemStack hand = player.getHeldItem();
-        long meal = bond.meal;
-        request(action);
-        // The last bite leaves an empty hand. A swap leaves the old armor ready to swap straight back.
-        if (action == Action.FEED && bond.meal != meal || action == Action.EQUIP && player.getHeldItem() != hand)
-            repeatUseUntil = time + 5;
+        Action action = LatteActivities.heldAction(sneak, hand);
+        if (action != null) request(action);
+        else actions.showHeld(hand);
     }
 
     void request(Action action) {
         request(action, null);
+    }
+
+    void interactDaily(boolean talk) {
+        if (body == null || busy() || atTable(now()) || body.pose() == LattePose.EMERGE) return;
+        boolean close = canManage();
+        if (!close && !bond.mounted && !(owner.openContainer instanceof LatteContainer)) return;
+        Topic invitation = conversation.invitation(now());
+        if (invitation == Topic.NONE || invitation == Topic.HOME && !together()) {
+            if (talk || !close) actions.talk();
+            else actions.run(Action.PET);
+            return;
+        }
+        if (!actions.beginReply()) return;
+        actions.topic = conversation.take(now(), body.pose(), together(), fishing.watching());
+        act(LattePose.reply(actions.topic), LattePose.REPLY_TICKS, Cue.TALK);
+        remember(LatteGrowth.REPLY);
+    }
+
+    void observe(Topic topic) {
+        if (body == null || body.isDead
+            || busy()
+            || !owner.isEntityAlive()
+            || !(bond.mounted || together())
+            || body.pose() == LattePose.EMERGE) return;
+        conversation.remember(topic, now());
+        if (topic == Topic.CRAFT || topic == Topic.SMELT) remember(LatteGrowth.CRAFT);
     }
 
     private boolean atTable(long time) {
@@ -506,7 +533,7 @@ final class LatteSession {
         LatteActionGate.Decision decision = actionGate.check(action, time);
         if (decision == LatteActionGate.Decision.WARN) {
             switch (action) {
-                case TALK, PET, FEED, WAVE, BOW, STRETCH, POSE -> {}
+                case TALK, INTERACT, RESPOND, PET, FEED, WAVE, BOW, STRETCH, POSE -> {}
                 default -> say(owner, "too_fast");
             }
         }
@@ -515,7 +542,7 @@ final class LatteSession {
         if (rescuing(time)) {
             if (handingTotem(time) && !duringHandoff(action)) return false;
             switch (action) {
-                case FEED, PET, TALK, WAVE, BOW, STRETCH, POSE -> {
+                case FEED, PET, TALK, INTERACT, RESPOND, WAVE, BOW, STRETCH, POSE -> {
                     return false;
                 }
                 default -> {}
@@ -734,6 +761,19 @@ final class LatteSession {
             } else lastWalked = -1;
         }
         if (time >= poseEnd && body != null) pose(time);
+        if (homecoming) {
+            homecoming = false;
+            if (bond.stay && together()) remember(LatteGrowth.HOME);
+        }
+        if (conversation.waiting(time) && body != null
+            && time >= poseEnd
+            && !busy()
+            && owner.openContainer == owner.inventoryContainer
+            && owner.inventory.getItemStack() == null
+            && !owner.isUsingItem()
+            && (bond.mounted || canManage())
+            && LatteConversation.free(body.pose())
+            && conversation.offer(time)) send(Cue.INVITE);
     }
 
     private void greet(long time) {
@@ -761,6 +801,7 @@ final class LatteSession {
     void remember(int event) {
         if (event == LatteGrowth.HELP && !growth.trial.busy()) conversation.remember(LatteChannel.Topic.FIGHT, now());
         if ((growth.care & event) != 0 || growth.trial.busy() || !growth.recording()) return;
+        if (event == LatteGrowth.JOURNEY) conversation.remember(Topic.WALK, now());
         recordCare(event);
     }
 
@@ -823,6 +864,10 @@ final class LatteSession {
                     : !body.onGround && body.motionY > 0.14 ? LattePose.JUMP
                         : moving ? body.limbSwingAmount > 0.72F ? LattePose.RUN : LattePose.WALK : LattePose.IDLE;
         if (next != previous) {
+            if ((previous == LattePose.DOZE || previous == LattePose.NAP)
+                && (next == LattePose.IDLE || next == LattePose.SEATED || next == LattePose.WALK)
+                && together()
+                && !homecoming) observe(Topic.WAKE);
             body.pose(next);
             send(Cue.SYNC);
         }

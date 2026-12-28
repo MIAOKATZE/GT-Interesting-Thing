@@ -46,17 +46,24 @@ public final class LatteGrowth {
     public static final int HELP = 8;
     static final int PLAY = 16;
     static final int CATCH = 32;
-    static final int ATTENTION = PET | PLAY;
-    static final int OUTING = JOURNEY | HELP | CATCH;
-    static final int EVENTS = ATTENTION | MEAL | OUTING;
+    static final int REPLY = 64;
+    static final int CRAFT = 128;
+    static final int HOME = 256;
+    static final int COFFEE = 512;
+    static final int ATTENTION = PET | PLAY | REPLY;
+    static final int SHARING = MEAL | COFFEE;
+    static final int OUTING = JOURNEY | HELP | CATCH | CRAFT | HOME;
+    static final int EVENTS = ATTENTION | SHARING | OUTING;
     private static final Form[] FORMS = Form.values();
     static final int ALL = (1 << FORMS.length) - 1;
 
     int bond = 50;
+    int mood = 50;
     int experience;
     int journey;
     int care;
     int lastMemory;
+    boolean pending;
     int memories;
     LatteAlbum album = LatteAlbum.EMPTY;
     int power;
@@ -117,7 +124,12 @@ public final class LatteGrowth {
     /** Called only after the owner and all required ingredients have been checked in one server action. */
     boolean change(Form path) {
         if (!canChange(path)) return false;
-        if (!unlocked(path)) experience = 0;
+        if (!unlocked(path)) {
+            experience = 0;
+            progress %= HEART_UNITS;
+            care = 0;
+            pending = false;
+        }
         unlocked |= bit(path);
         training = path;
         return true;
@@ -171,7 +183,8 @@ public final class LatteGrowth {
             || Integer.bitCount(event & EVENTS) != 1
             || (event & ~EVENTS) != 0) return false;
         care |= event;
-        return settle();
+        if ((event & (ATTENTION | SHARING)) != 0) mood = clip(mood + (event == REPLY ? 4 : 2));
+        return enoughActivities(care) && settle();
     }
 
     /** Keep the detail in the diary, but count a whole family of activities just once. */
@@ -180,7 +193,8 @@ public final class LatteGrowth {
     }
 
     static int activityCount(int events) {
-        return ((events & ATTENTION) == 0 ? 0 : 1) + ((events & MEAL) == 0 ? 0 : 1) + ((events & OUTING) == 0 ? 0 : 1);
+        return ((events & ATTENTION) == 0 ? 0 : 1) + ((events & SHARING) == 0 ? 0 : 1)
+            + ((events & OUTING) == 0 ? 0 : 1);
     }
 
     static int readEvents(int mask) {
@@ -188,14 +202,23 @@ public final class LatteGrowth {
     }
 
     private boolean settle() {
-        if (progress < HEART_UNITS || !enoughActivities(care)) return false;
+        if (progress < HEART_UNITS) return false;
+        boolean fresh = enoughActivities(care);
+        if (!fresh && !pending) return false;
         int hours = progress / HEART_UNITS;
         progress %= HEART_UNITS;
-        lastMemory = care;
-        care = 0;
         int added = Math.min(Integer.MAX_VALUE - memories, hours);
         memories += added;
-        album = album.append(memories, added, lastMemory, form(), focus);
+        // A new pair supersedes any unused second hour. A partial pair survives a continuation.
+        // There is only one open story, and the clock always pays before any points are granted.
+        pending = fresh && hours == 1 && recording();
+        if (fresh) {
+            lastMemory = care;
+            care = 0;
+            album = album.append(memories, added, lastMemory, form(), focus);
+        } else {
+            album = album.complete();
+        }
         if (!trained()) experience = clip(experience + 5 * hours);
         affection(hours * ((lastMemory & HELP) != 0 ? 2 : 1));
         for (int i = 0; i < hours; i++) trainOnce();

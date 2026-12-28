@@ -178,7 +178,17 @@ final class LatteModels {
         if (x < 0 || y < 0
             || width < 2
             || height < 2
-            || !slot.prepare(style, pose, 0, yaw, pitch, partial, LatteClient.elapsed(pose), interested)) return false;
+            || !slot.prepare(
+                style,
+                pose,
+                0,
+                yaw,
+                pitch,
+                partial,
+                LatteClient.elapsed(pose),
+                interested,
+                slot.batches == null))
+            return false;
         if (renderer == null) renderer = new MiaoVisionRenderer();
         boolean book = slot != PORTRAIT && slot.batches == null;
         SceneBounds bounds = book ? Slot.STANDING : slot.bust(pose);
@@ -334,7 +344,7 @@ final class LatteModels {
         }
 
         boolean prepare(int form, LattePose pose, int outfit, float yaw, float pitch, float partial, int leadTicks,
-            boolean interested) {
+            boolean interested, boolean live) {
             if (batches != null && !entering && style == form && instance != null && instance.valid()) return true;
             if (!bind(form)) return false;
             LatteMotion motion = instance.pose();
@@ -358,6 +368,8 @@ final class LatteModels {
                     interested = false;
                 }
             }
+            if (live) LatteClient.emote(motion.face, form, pose, partial);
+            else motion.face.rest();
             motion.update(rig, pose, outfit, now, yaw, pitch, leadTicks, interested);
             return true;
         }
@@ -567,7 +579,8 @@ final class LatteModels {
                 actor.rotationPitch * .4F,
                 partial,
                 owned ? LatteClient.elapsed(actor.pose()) : 0,
-                false)) {
+                false,
+                owned)) {
                 func_147906_a(actor, actor.getCommandSenderName(), x, y + actor.height, z, 48);
                 return;
             }

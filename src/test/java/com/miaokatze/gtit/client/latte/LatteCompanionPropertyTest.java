@@ -22,10 +22,23 @@ import net.minecraft.inventory.ContainerWorkbench;
 
 import org.junit.jupiter.api.Test;
 
+import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.Cue;
 import com.miaokatze.gtit.latte.LattePose;
 
 class LatteCompanionPropertyTest {
+
+    @Test
+    void onlyAStableSneakRightClickOpensTheBook() {
+        for (boolean press : new boolean[] { false, true }) {
+            for (boolean release : new boolean[] { false, true }) {
+                assertEquals(Action.TALK, LatteCompanion.tapAction(0, press, release));
+                assertNull(LatteCompanion.tapAction(2, press, release));
+                if (press != release) assertNull(LatteCompanion.tapAction(1, press, release));
+                else assertEquals(press ? Action.OPEN : Action.INTERACT, LatteCompanion.tapAction(1, press, release));
+            }
+        }
+    }
 
     @Test
     void onlyMatchingStorageWindowsCanBeClosedForTheBook() {

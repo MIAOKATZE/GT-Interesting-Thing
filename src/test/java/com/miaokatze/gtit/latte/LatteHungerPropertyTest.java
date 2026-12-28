@@ -78,12 +78,12 @@ class LatteHungerPropertyTest {
             b.write()
                 .getInteger("HungerReserve"));
         b.read(b.write());
-        assertFalse(b.hunger.advance(false, false, false));
+        assertTrue(b.hunger.advance(false, false, false));
         assertEquals(
             1,
             b.write()
                 .getInteger("HungerReserve"));
-        for (int tick = 1; tick < 14400; tick++) assertFalse(b.hunger.advance(false, false, false));
+        for (int tick = 1; tick < 14400; tick++) assertEquals(tick == 7200, b.hunger.advance(false, false, false));
         assertEquals(20, b.hunger.level());
         assertEquals(
             0,
@@ -162,10 +162,11 @@ class LatteHungerPropertyTest {
         h.read(saved);
         ItemStack wafer = new ItemStack(new LatteCafe(LatteCafe.Kind.WAFER));
         assertEquals(reserve == 4, h.sated());
+        assertEquals(4 - reserve, LatteHunger.room(h.level(), h.reserve()));
         assertEquals(reserve < 4, h.refill(wafer, 10));
         h.write(saved);
         assertEquals(Math.min(4, reserve + 3), saved.getInteger("HungerReserve"));
-        assertFalse(h.advance(false, false, false));
+        assertTrue(h.advance(false, false, false));
         assertEquals(20, h.level());
         assertFalse(h.sated());
         assertTrue(h.refill(wafer, 1210));
@@ -219,7 +220,7 @@ class LatteHungerPropertyTest {
     }
 
     @Test
-    void automaticMealsSkipProtectedCursorItemsInBothOffhandAndCargo() {
+    void protectedMealsStayInCargoAndCannotOccupyTheOffhand() {
         for (String key : new String[] { "Lore", "StoredEnchantments", "AttributeModifiers", "BlockEntityTag" }) {
             LattePack pack = new LatteLedger("test").adopt(UUID.randomUUID()).pack;
             NBTTagCompound tag = new NBTTagCompound();
@@ -239,17 +240,54 @@ class LatteHungerPropertyTest {
             assertTrue(LatteHunger.edible(food));
             assertFalse(LatteHandOffer.isFood(snack));
             assertFalse(LatteHandOffer.isFood(food));
-            assertNull(pack.insert(OFFHAND, snack, false));
+            assertSame(snack, pack.insert(OFFHAND, snack, false));
+            assertSame(food, pack.insert(OFFHAND, food, true));
+            pack.set(OFFHAND, snack);
+            assertNull(pack.getStackInSlot(OFFHAND));
+            assertNull(pack.insert(CARGO + 2, snack, false));
             assertNull(pack.insert(CARGO, food, false));
             ItemStack plain = new ItemStack(food.getItem());
             assertNull(pack.insert(CARGO + 1, plain, false));
             assertSame(plain, hunger(14).automaticMeal(pack, 1, true));
             assertNull(pack.takeFood());
-            assertSame(snack, pack.getStackInSlot(OFFHAND));
+            assertSame(snack, pack.getStackInSlot(CARGO + 2));
             assertSame(food, pack.getStackInSlot(CARGO));
             assertEquals(2, snack.stackSize);
             assertEquals(3, food.stackSize);
         }
+    }
+
+    @Test
+    void legacyOffhandMayBeRemovedOrReturnedAtFullCapacityWithoutBecomingAFreshOffering() {
+        LattePack pack = new LattePack(null);
+        for (int i = CARGO; i < CARGO + 9; i++) pack.set(i, new ItemStack(new Item(), 64));
+        ItemStack keepsake = new ItemStack(new LatteCafe(LatteCafe.Kind.WAFER), 2).setStackDisplayName("For later");
+        pack.set(OFFHAND, keepsake);
+        assertNull(pack.takeFood());
+        ItemStack held = pack.extract(OFFHAND, 2, false);
+        assertSame(keepsake, held);
+        assertSame(held, pack.insert(OFFHAND, held, false));
+        assertTrue(
+            ItemStack.areItemStacksEqual(
+                held,
+                pack.includingCursor(OFFHAND, held)
+                    .getStackInSlot(OFFHAND)));
+        assertNull(pack.getStackInSlot(OFFHAND));
+        assertNull(pack.putBack(OFFHAND, held));
+        assertTrue(ItemStack.areItemStacksEqual(keepsake, pack.extract(OFFHAND, 2, false)));
+    }
+
+    @Property(tries = 100)
+    void previewReportsOnlyWhatThisServingAdds(@ForAll @IntRange(min = 0, max = 24) int total,
+        @ForAll @IntRange(min = 1, max = 20) int points) {
+        LatteHunger h = new LatteHunger();
+        NBTTagCompound state = new NBTTagCompound();
+        state.setInteger("Hunger", Math.min(20, total));
+        state.setInteger("HungerReserve", Math.max(0, total - 20));
+        h.read(state);
+        int actual = Math.min(LatteHunger.room(h.level(), h.reserve()), points);
+        assertEquals(actual > 0, h.refill(new ItemStack(new ItemFood(points, false)), 0));
+        assertEquals(total + actual, h.level() + h.reserve());
     }
 
     @Test

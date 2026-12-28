@@ -320,6 +320,7 @@ final class LatteHandbookPanel {
         }).name("latte-hunger")
             .tooltipAutoUpdate(true)
             .addTooltipLine(IKey.dynamic(() -> tr("hunger", v().hunger, LatteHunger.FULL)))
+            .addTooltipLine(IKey.dynamic(() -> tr("reserve", v().reserve, LatteHunger.MAX_RESERVE)))
             .addTooltipLine(IKey.dynamic(() -> tr("autoMeal", LatteHunger.AUTO)))
             .addTooltipLine(IKey.lang(KEY + "ownMeal"))
             .addTooltipLine(IKey.lang(KEY + "sharing"));
@@ -338,6 +339,8 @@ final class LatteHandbookPanel {
         }).tooltipAutoUpdate(true)
             .addTooltipLine(IKey.dynamic(() -> tr(v().loading ? "loaded" : "unloaded")));
         ParentWidget<?> love = gauge(c, 36, false);
+        love.addTooltipLine(IKey.dynamic(() -> tr("mood", v().mood)));
+        tip(love, "moodRule");
         tip(love, "bondLimit");
         tip(love, "hint.bond");
         tip(love, "neglect");
@@ -358,9 +361,13 @@ final class LatteHandbookPanel {
             int points = xp ? (highest ? MAX : v().experience) : v().bond;
             int color = xp ? panel.style.positive : panel.style.negative;
             (xp ? LEAF : HEART).at(x, y + 2, 16);
-            text(tr(xp ? "growth" : "affection"), x + 21, y, 84, 13, panel.style.ink);
+            text(tr(xp ? "growth" : "affection"), x + 21, y, xp ? 84 : 46, 13, panel.style.ink);
+            if (!xp) {
+                String mood = v().mood >= 84 ? "mood.glow" : v().mood >= 52 ? "mood.bright" : "mood.calm";
+                text(tr(mood), x + 72, y, 56, 13, panel.style.positive, Alignment.Center);
+            }
             String value = highest ? tr("done") : points + " / " + (points > MAX ? LatteGrowth.MAX_BOND : MAX);
-            text(value, x + 105, y, w - 105, 13, color, Alignment.CenterRight);
+            text(value, x + 130, y, w - 130, 13, color, Alignment.CenterRight);
             panel.style.meter(x + 21, y + 15, w - 21, Math.min(points, MAX), MAX, color);
             if (points > MAX) {
                 int width = (w - 23) * (points - MAX) / (LatteGrowth.MAX_BOND - MAX);

@@ -16,6 +16,37 @@ final class LatteConversation {
     private long next;
     private boolean greeted;
     private long lastGreeting;
+    // Only an actual observation can be answered. A sync, idle pose or repeated chat cannot create one.
+    private final long[] again = new long[Topic.values().length];
+    private long nextHint;
+    private boolean waiting, offered;
+
+    static boolean occasion(Topic topic) {
+        return switch (topic) {
+            case HOME, CATCH, FIND, FIGHT, CRAFT, SMELT, WALK, WAKE, SNACK -> true;
+            default -> false;
+        };
+    }
+
+    boolean waiting(long now) {
+        if (waiting && !live(now)) waiting = false;
+        return waiting;
+    }
+
+    /** A single edge, once the owner has put away the workbench or the last enemy is gone. */
+    boolean offer(long now) {
+        if (!waiting(now) || now < next || now - remembered < 10) return false;
+        waiting = false;
+        if (now < nextHint || now < again[thought.ordinal()]) return false;
+        nextHint = now + 10 * 60 * 20;
+        again[thought.ordinal()] = now + 30 * 60 * 20;
+        offered = true;
+        return true;
+    }
+
+    Topic invitation(long now) {
+        return offered && live(now) ? thought : Topic.NONE;
+    }
 
     static boolean free(LattePose pose) {
         return switch (pose) {
@@ -46,7 +77,8 @@ final class LatteConversation {
         if (!back || greeted && now >= lastGreeting && now - lastGreeting < 5 * 60 * 20) return false;
         greeted = true;
         lastGreeting = now;
-        return remember(Topic.HOME, now);
+        remember(Topic.HOME, now);
+        return true;
     }
 
     void notice(Cue cue, long now) {
@@ -69,12 +101,15 @@ final class LatteConversation {
             || live(now) && (thought == Topic.RESCUE || thought == Topic.WORRY && topic != Topic.RESCUE
                 || thought == Topic.GROW && topic != Topic.RESCUE && topic != Topic.WORRY))
             return false;
+        if (live(now) && (offered || waiting && thought == topic) && occasion(topic)) return false;
+        offered = false;
+        waiting = occasion(topic);
         thought = topic;
         remembered = now;
         expires = now + 20 * switch (topic) {
             case RESCUE, GROW -> 120;
-            case HOME, WORRY, CATCH, FIND, FIGHT -> 60;
-            default -> 25;
+            case WORRY -> 60;
+            default -> waiting ? 60 : 25;
         };
         return true;
     }
@@ -86,11 +121,14 @@ final class LatteConversation {
     /** Only a deliberate chat consumes the observation. Merely opening the book changes nothing. */
     Topic take(long now, LattePose pose, boolean together, boolean watching) {
         Topic topic = live(now) ? thought : Topic.NONE;
+        boolean answering = offered;
+        waiting = offered = false;
         thought = Topic.NONE;
+        if (topic == Topic.HOME && !together) return Topic.NONE;
+        if (answering) return topic;
         if (topic == Topic.RESCUE || topic == Topic.WORRY || topic == Topic.GROW) return topic;
         if (pose == LattePose.NAP || pose == LattePose.DOZE) return Topic.SLEEP;
         if (watching && together) return Topic.FLOAT;
-        if (topic == Topic.HOME && !together) return Topic.NONE;
         return topic;
     }
 }

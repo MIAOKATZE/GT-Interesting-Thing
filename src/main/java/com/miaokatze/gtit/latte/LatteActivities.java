@@ -34,13 +34,12 @@ final class LatteActivities {
         g = s.growth;
     }
 
-    Action heldAction() {
-        if (g.trial.busy()) return Action.OPEN;
-        ItemStack hand = player.getHeldItem();
-        if (LatteSupply.kind(hand) != null) return Action.OPEN;
-        if (hand != null && slot(hand) >= 0) return Action.EQUIP;
-        if (edible(hand)) return Action.FEED;
-        return player.isSneaking() ? Action.PET : Action.OPEN;
+    /** Only an empty hand answers an invitation. Other objects can be shown without transferring them. */
+    static Action heldAction(boolean sneak, ItemStack hand) {
+        if (sneak) return Action.OPEN;
+        if (hand == null) return Action.INTERACT;
+        if (slot(hand) >= 0) return Action.EQUIP;
+        return edible(hand) ? Action.FEED : null;
     }
 
     static boolean edible(ItemStack hand) {
@@ -68,8 +67,8 @@ final class LatteActivities {
             open();
             return;
         }
-        if (action == Action.TALK) {
-            talk();
+        if (action == Action.INTERACT || action == Action.RESPOND || action == Action.TALK) {
+            s.interactDaily(action != Action.INTERACT);
             return;
         }
         if (action == Action.MOUNT || action == Action.VOICE || action == Action.CAMERA || action == Action.PICKUP) {
@@ -164,26 +163,24 @@ final class LatteActivities {
         }
     }
 
-    /** Replies and toys share a short cooldown. Talking is always optional and never earns care. */
-    private boolean beginReply() {
+    /** Replies and toys share a short cooldown. Only a real invitation is credited as an answer. */
+    boolean beginReply() {
         if (s.body == null || s.body.isDead || g.trial.busy() || s.threat != null && s.threat.isEntityAlive())
             return false;
         return s.conversation.begin(s.body.pose(), s.now());
     }
 
-    private void talk() {
-        if (!(bond.mounted || player.openContainer instanceof LatteContainer) || !beginReply()) return;
+    void talk() {
+        if (!(bond.mounted || close() || player.openContainer instanceof LatteContainer) || !beginReply()) return;
         topic = s.conversation.take(s.now(), s.body.pose(), s.together(), s.fishing.watching());
         s.act(LattePose.TALK, 36, Cue.TALK);
     }
 
-    boolean playHeld() {
-        if (player.isSneaking() || g.trial.busy()) return false;
-        ItemStack hand = player.getHeldItem();
-        // Direct right-click keeps the existing equip gesture. A charm can still be shown on the UI cursor.
-        if (hand == null || slot(hand) >= 0 || !LatteHandOffer.toy(hand)) return false;
-        play(hand);
-        return true;
+    void showHeld(ItemStack hand) {
+        if (LatteSupply.kind(hand) != null) {
+            // Save growth and wardrobe decisions for the handbook. A glance earns no care or chat cooldown.
+            if (LatteConversation.free(s.body.pose())) s.act(LattePose.SMELL, 32, Cue.SYNC);
+        } else if (LatteHandOffer.toy(hand)) play(hand);
     }
 
     boolean play(ItemStack stack) {
@@ -300,7 +297,7 @@ final class LatteActivities {
             Kind missing = a < 0 ? first : second;
             say(
                 player,
-                "ingredient",
+                (a < 0 ? a : b) == LatteSupply.PROTECTED ? "protected_ingredient" : "ingredient",
                 new net.minecraft.util.ChatComponentTranslation("item." + missing.id() + ".name"));
             return false;
         }

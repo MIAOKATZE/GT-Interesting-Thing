@@ -52,6 +52,7 @@ final class LatteMealTray {
     private final ItemStack[] icons = new ItemStack[SNACKS.length];
     private final ButtonWidget<?>[] brews = new ButtonWidget<?>[CUPS.length];
     private final Result[] quotes = new Result[CUPS.length];
+    private boolean beans;
     private int shelf;
     private boolean open;
     private int page;
@@ -79,6 +80,7 @@ final class LatteMealTray {
     private void select(int index) {
         shelf = index;
         if (shelf == 2) {
+            beans = LatteCoffee.usesBeans(player);
             for (LatteCoffee cup : CUPS) quotes[cup.ordinal()] = cup.preview(player, pack);
             return;
         }
@@ -119,6 +121,15 @@ final class LatteMealTray {
         return LattePortrait.seconds(LatteChannel.current().meal);
     }
 
+    private static int room() {
+        LatteChannel.View view = LatteChannel.current();
+        return LatteHunger.room(view.hunger, view.reserve);
+    }
+
+    private static String reserve() {
+        return label("reserve", LatteChannel.current().reserve, LatteHunger.MAX_RESERVE);
+    }
+
     private String detail() {
         if (!nearby()) return label("remote");
         if (shelf == 2) {
@@ -128,22 +139,25 @@ final class LatteMealTray {
             }
             return quotes[0] == Result.READY ? label("brewHint") : reason(0);
         }
-        if (waitSeconds() != 0) return label("nextBite", waitSeconds());
+        if (room() == 0) return label("sated", reserve());
         if (shelf == 0) {
             for (int i = 0; i < PAGE_SIZE; i++) {
-                if (food[i].isHovering() && dish(i) != null) return nutrition(dish(i));
+                if (food[i].isHovering() && dish(i) != null) return nutrition(dish(i).points);
             }
-            if (pages() > 1) return label("mealPage", page + 1, pages());
-            return label(dishes.isEmpty() ? "noMeal" : "chooseMeal");
+            if (waitSeconds() != 0) return label("nextBite", waitSeconds());
+            if (pages() > 1) return reserve() + "  ·  " + label("mealPage", page + 1, pages());
+            return dishes.isEmpty() ? label("noMeal") : label("chooseMeal", reserve());
         }
         for (int i = 0; i < sweets.length; i++) {
-            if (sweets[i].isHovering()) return label(snacks[i] != null ? "share" : "outOf", icons[i].getDisplayName());
+            if (sweets[i].isHovering())
+                return snacks[i] != null ? nutrition(snacks[i].points) : label("outOf", icons[i].getDisplayName());
         }
-        return label(dishes.isEmpty() ? "noSnacks" : "chooseMeal");
+        if (waitSeconds() != 0) return label("nextBite", waitSeconds());
+        return dishes.isEmpty() ? label("noSnacks") : label("chooseMeal", reserve());
     }
 
-    private static String nutrition(Dish dish) {
-        return dish == null ? "" : label("nutrition", dish.icon.getDisplayName(), dish.points);
+    private static String nutrition(int points) {
+        return label("nutrition", reserve(), Math.min(points, room()));
     }
 
     private String reason(int i) {
@@ -250,12 +264,15 @@ final class LatteMealTray {
                         active ? panel.style.positive : panel.style.muted,
                         Alignment.CenterRight);
                 })
-                .addTooltipLine(IKey.dynamic(() -> nutrition(dish(index))));
+                .addTooltipLine(IKey.dynamic(() -> {
+                    Dish d = dish(index);
+                    return d == null ? "" : label("portion", d.icon.getDisplayName(), d.points);
+                }));
         }
     }
 
     private boolean canServe(int index, Dish dish) {
-        return nearby() && shelf == index && dish != null && waitSeconds() == 0;
+        return nearby() && shelf == index && dish != null && room() > 0 && waitSeconds() == 0;
     }
 
     private void serve(Dish dish) {
@@ -304,7 +321,7 @@ final class LatteMealTray {
             int count = snacks[i] == null ? 0 : snacks[i].count;
             tile(x, y, w, h, b.isHovering(), canServe(1, snacks[i]), icon, count == 0 ? "–" : Integer.toString(count));
         })
-            .addTooltipLine(IKey.dynamic(() -> label("nutrition", icon.getDisplayName(), SNACKS[i].nutrition())));
+            .addTooltipLine(IKey.dynamic(() -> label("portion", icon.getDisplayName(), SNACKS[i].nutrition())));
     }
 
     private void drink(ParentWidget<?> list, LatteCoffee cup) {
@@ -328,8 +345,7 @@ final class LatteMealTray {
             (ctx, x, y, w, h,
                 t) -> tile(x, y, w, h, b.isHovering(), quotes[i] == Result.READY, icon, label("cup." + i)))
             .addTooltipLine(IKey.dynamic(() -> icon.getDisplayName()))
-            .addTooltipLine(IKey.lang(KEY + "brew.base"))
-            .addTooltipLine(IKey.lang(KEY + "brew.beans"));
+            .addTooltipLine(IKey.dynamic(() -> label(beans ? "brew.beans" : "brew.base")));
         if (cup.milk) b.addTooltipLine(IKey.lang(KEY + "brew.milk"));
         if (cup.sweet) b.addTooltipLine(IKey.lang(KEY + "brew.sugar"));
         b.addTooltipLine(IKey.dynamic(() -> reason(i)));

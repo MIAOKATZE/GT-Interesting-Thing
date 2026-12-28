@@ -117,9 +117,32 @@ final class LatteGearPage {
                 cut(b, x + 21, y + 186, 164, 20, panel.style.track);
             });
         });
+        ItemSlot bag = bagSlot(LattePack.BAG);
         c.child(
-            bagSlot(LattePack.BAG).name("latte-gear-" + LattePack.BAG)
+            bag.name("latte-gear-" + LattePack.BAG)
                 .pos(22, 10));
+        c.overlay((ctx, x, y, w, h, t) -> {
+            if (!close()) return;
+            LatteSupply.Kind held = LatteSupply.kind(menu.player.inventory.getItemStack());
+            if (held != LatteSupply.Kind.PACK && !(menu.freeHand() && bag.isHovering())) return;
+            int keep = capacity(held);
+            if (keep >= menu.pack.capacity()) return;
+            int blocked = 0;
+            for (int i = keep; i < CARGO_END - CARGO; i++) {
+                if (!v().locked(CARGO + i) && menu.pack.getStackInSlot(CARGO + i) == null) continue;
+                blocked++;
+                int l = x + 22 + i % 9 * 18;
+                int top = y + 36 + i / 9 * 18;
+                pixels(b -> {
+                    box(b, l, top, 18, 1, panel.style.negative);
+                    box(b, l, top + 17, 18, 1, panel.style.negative);
+                    box(b, l, top, 1, 18, panel.style.negative);
+                    box(b, l + 17, top, 1, 18, panel.style.negative);
+                });
+            }
+            if (blocked > 0)
+                text(tr("clearSlots", blocked), x + 13, y + 90, 180, 12, panel.style.negative, Alignment.Center);
+        });
         surface(
             c,
             45,

@@ -111,21 +111,24 @@ class LatteCursorSettingsPropertyTest {
         old.setProperty("reducedMotion", "true");
         LatteCursorSettings loaded = new LatteCursorSettings(old);
         assertTrue(loaded.portraitHud && loaded.portraitGui && loaded.portraitMotion);
+        assertTrue(loaded.invitations);
         assertEquals(100, loaded.portraitSize);
         assertEquals(30, loaded.portraitHideSeconds);
-        for (int mask = 0; mask < 8; mask++) {
+        for (int mask = 0; mask < 16; mask++) {
             for (int size : new int[] { 75, 100, 125 }) {
                 for (int seconds : new int[] { 15, 30, 60 }) {
                     LatteCursorSettings saved = roundTrip(
                         loaded.with("portraitHud", (mask & 1) != 0)
                             .with("portraitGui", (mask & 2) != 0)
                             .with("portraitMotion", (mask & 4) != 0)
+                            .with("invitations", (mask & 8) != 0)
                             .with("portraitSize", size)
                             .with("portraitHideSeconds", seconds)
                             .resetKeys());
                     assertEquals((mask & 1) != 0, saved.portraitHud);
                     assertEquals((mask & 2) != 0, saved.portraitGui);
                     assertEquals((mask & 4) != 0, saved.portraitMotion);
+                    assertEquals((mask & 8) != 0, saved.invitations);
                     assertEquals(size, saved.portraitSize);
                     assertEquals(seconds, saved.portraitHideSeconds);
                     assertTrue(saved.hud && saved.reducedMotion);

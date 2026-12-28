@@ -1490,7 +1490,7 @@
           },
           {
             "type": "line",
-            "text": "Right-click Latte empty-handed to open her handbook. Sneak to pet her."
+            "text": "Right-click empty-handed to answer or pet Latte. Sneak and right-click for her handbook."
           },
           {
             "type": "dynamic",
@@ -1537,7 +1537,7 @@
           },
           {
             "type": "line",
-            "text": "An hour together and two of play, meals or outings make a memory."
+            "text": "An hour and any two of play, sharing and tasks make a memory."
           },
           {
             "type": "line",
@@ -1568,7 +1568,7 @@
           },
           {
             "type": "line",
-            "text": "An hour together and two of play, meals or outings make a memory."
+            "text": "An hour and any two of play, sharing and tasks make a memory."
           },
           {
             "type": "line",
@@ -2748,7 +2748,7 @@
           },
           {
             "type": "line",
-            "text": "Keep it in your inventory and right-click Latte to open her handbook."
+            "text": "Keep it in your inventory. Sneak and right-click Latte to open her handbook."
           },
           {
             "type": "line",

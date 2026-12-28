@@ -86,7 +86,7 @@ class LatteAlbumPropertyTest {
             assertEquals(focus, book.focus(last));
             assertEquals(form, book.form(last));
             assertEquals(count, book.count(last));
-            assertTrue(book.line(last) >= 0 && book.line(last) < 20);
+            assertTrue(book.line(last) >= 0 && book.line(last) < 28);
             assertArrayEquals(
                 book.encoded(),
                 LatteAlbum.read(book.encoded(), number)
@@ -152,8 +152,8 @@ class LatteAlbumPropertyTest {
                 for (int events = 0; events <= EVENTS; events++) {
                     if (!enoughActivities(events)) continue;
                     LatteAlbum page = LatteAlbum.EMPTY.append(42, 2, events, form, focus);
-                    if (events < 16) assertArrayEquals(
-                        new int[] { 42, events | form.ordinal() << 4 | focus << 7 | 512 },
+                    if (events < REPLY) assertArrayEquals(
+                        new int[] { 42, (events & 15) | form.ordinal() << 4 | focus << 7 | 512 | (events & 48) << 6 },
                         page.encoded());
                     LatteAlbum stored = LatteAlbum.read(page.encoded(), 42);
                     assertEquals(form, stored.form(0));
@@ -166,9 +166,77 @@ class LatteAlbumPropertyTest {
     }
 
     @Test
+    void newScenesNeverAssumeAPlayerPattedOrFedHer() {
+        int[] masks = { HOME | PET, CRAFT | PLAY, COFFEE | CATCH, REPLY | MEAL };
+        for (int i = 0; i < masks.length; i++) {
+            LatteAlbum a = LatteAlbum.EMPTY.append(1, 1, masks[i], Form.KITTEN, 0);
+            assertEquals(20 + i * 2, a.line(0));
+            LatteAlbum b = a.complete();
+            assertEquals(a.line(0), b.line(0));
+            assertEquals(1, a.count(0));
+            assertEquals(2, b.count(0));
+            assertEquals(2, b.number(0));
+        }
+    }
+
+    @Test
+    void aPendingPageSurvivesReloadAndFinishesOnlyOnceEvenAfterChangingFocus() {
+        LatteLedger.Bond owner = new LatteLedger("story").adopt(new UUID(13, 17));
+        LatteGrowth g = owner.growth;
+        g.progress = HEART_UNITS + 1;
+        g.focus = 1;
+        assertFalse(g.remember(COFFEE));
+        assertTrue(g.remember(CRAFT));
+        LatteAlbum first = g.album;
+        g.focus = 3;
+        owner.read(owner.write());
+        assertTrue(g.pending);
+        assertEquals(52, g.mood);
+        for (int i = 0; i < 3600; i++) g.accompany(false);
+        assertEquals(1, g.album.size());
+        assertEquals(1, first.number(0));
+        assertEquals(2, g.album.number(0));
+        assertEquals(2, g.album.count(0));
+        assertEquals(1, g.album.focus(0));
+        assertEquals(COFFEE | CRAFT, g.album.events(0));
+        assertEquals(1, g.progress);
+        var duplicate = owner.write();
+        duplicate.setBoolean("PendingMemory", true);
+        owner.read(duplicate);
+        assertFalse(g.pending);
+        for (int i = 0; i < 7200; i++) g.accompany(false);
+        assertEquals(10, g.experience);
+        assertEquals(52, g.bond);
+        assertEquals(52, g.mood);
+        assertEquals(2, g.memories);
+    }
+
+    @Test
+    void neitherALegacySingleNorAMissingOrMismatchedPageCanAwardAnotherHour() {
+        LatteLedger.Bond owner = new LatteLedger("story").adopt(new UUID(13, 17));
+        LatteGrowth g = owner.growth;
+        g.progress = HEART_UNITS;
+        g.remember(PET);
+        g.remember(MEAL);
+        for (String missing : new String[] { "PendingMemory", "LastMemory", "Album", "Memories" }) {
+            var broken = owner.write();
+            broken.removeTag("Mood");
+            broken.setBoolean("PendingMemory", true);
+            broken.removeTag(missing);
+            LatteLedger.Bond restored = new LatteLedger("story").adopt(owner.owner);
+            restored.read(broken);
+            assertEquals(50, restored.growth.mood);
+            assertFalse(restored.growth.pending);
+            for (int i = 0; i < 3600; i++) restored.growth.accompany(false);
+            assertEquals(5, restored.growth.experience);
+            assertEquals(60, restored.growth.minutes());
+        }
+    }
+
+    @Test
     void invalidPagesNeverInventPastExperiencesOrAccessInvalidForms() {
         for (int[] raw : new int[][] { { 0, 3 }, { 1 }, { 1, 0 }, { 3, JOURNEY | HELP }, { 4, -1 }, { 1, 3 | (7 << 4) },
-            { 2, 3, 2, 3 }, { 1, 3, 2, 515 }, { 6, 3 }, { 3, 4099 }, new int[12] })
+            { 2, 3, 2, 3 }, { 1, 3, 2, 515 }, { 6, 3 }, { 3, 65539 }, new int[12] })
             assertSame(LatteAlbum.EMPTY, LatteAlbum.read(raw, 5));
     }
 }

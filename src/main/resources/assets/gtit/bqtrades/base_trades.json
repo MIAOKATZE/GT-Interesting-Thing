@@ -1266,14 +1266,14 @@
       "orderId": 17,
       "currency": {
         "type": "neko",
-        "amount": 8
+        "amount": 2
       },
       "fromItems": [],
       "toItems": [
         {
           "item": "gtit:latte_cookie",
           "meta": 0,
-          "amount": 4,
+          "amount": 1,
           "nbtBase64": null
         }
       ],

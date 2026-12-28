@@ -47,7 +47,33 @@ public enum LattePose {
     SMELL_SEATED("smell_seated"),
     TEASE_SEATED("tease_seated"),
     WATCH_FLOAT("idle"),
-    EMERGE("emerge");
+    EMERGE("emerge"),
+    TAP("tap"),
+    TAP_SEATED("tap_seated"),
+    NUZZLE("nuzzle"),
+    NUZZLE_SEATED("nuzzle_seated"),
+    INSPECT("inspect"),
+    INSPECT_SEATED("inspect_seated"),
+    REASSURE("reassure"),
+    REASSURE_SEATED("reassure_seated"),
+    YAWN("yawn"),
+    YAWN_SEATED("yawn_seated"),
+    BLOW("blow"),
+    BLOW_SEATED("blow_seated");
+
+    public static final int REPLY_TICKS = 40;
+
+    static LattePose reply(LatteChannel.Topic topic) {
+        return switch (topic) {
+            case CRAFT -> TAP;
+            case HOME, WALK -> NUZZLE;
+            case FIGHT -> REASSURE;
+            case CATCH, FIND -> INSPECT;
+            case WAKE -> YAWN;
+            case SMELT, SNACK -> BLOW;
+            default -> TALK;
+        };
+    }
 
     /** One short, non-looping unboxing, then the usual wave. Keep the wire ids of all other poses. */
     public static final int EMERGE_RELEASE = 32;
@@ -67,7 +93,7 @@ public enum LattePose {
     /** Let a nearby hand gesture finish before stepping out of the owner's line of sight. */
     boolean facingOwner() {
         return switch (this) {
-            case PET, TALK, TEASE, SMELL, EAT, SERVE, EMERGE, HELLO, RISE, WIN, BOW, SPECIAL, RESCUE -> true;
+            case PET, TALK, TEASE, SMELL, EAT, SERVE, EMERGE, HELLO, RISE, WIN, BOW, SPECIAL, RESCUE, TAP, NUZZLE, INSPECT, REASSURE, YAWN, BLOW -> true;
             default -> false;
         };
     }
@@ -75,7 +101,7 @@ public enum LattePose {
     /** Seated clips keep the hips and feet anchored through each gesture. */
     public boolean seated() {
         return switch (this) {
-            case SEATED, NAP, PET_SEATED, TALK_SEATED, WORRY_SEATED, EAT_SEATED, SERVE_SEATED, SMELL_SEATED, TEASE_SEATED -> true;
+            case SEATED, NAP, PET_SEATED, TALK_SEATED, WORRY_SEATED, EAT_SEATED, SERVE_SEATED, SMELL_SEATED, TEASE_SEATED, TAP_SEATED, NUZZLE_SEATED, INSPECT_SEATED, REASSURE_SEATED, YAWN_SEATED, BLOW_SEATED -> true;
             default -> false;
         };
     }
@@ -89,6 +115,12 @@ public enum LattePose {
             case SERVE -> SERVE_SEATED;
             case SMELL -> SMELL_SEATED;
             case TEASE -> TEASE_SEATED;
+            case TAP -> TAP_SEATED;
+            case NUZZLE -> NUZZLE_SEATED;
+            case INSPECT -> INSPECT_SEATED;
+            case REASSURE -> REASSURE_SEATED;
+            case YAWN -> YAWN_SEATED;
+            case BLOW -> BLOW_SEATED;
             default -> this;
         };
     }

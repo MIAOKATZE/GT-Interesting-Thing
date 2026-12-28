@@ -272,6 +272,9 @@ class LatteStoragePropertyTest {
         a.bond = 200;
         a.experience = 100;
         a.care = x & LatteGrowth.EVENTS;
+        a.mood = Math.floorMod(z, 101);
+        a.pending = x < 0;
+        a.reserve = Math.floorMod(z, 5);
         a.lastMemory = z & LatteGrowth.EVENTS;
         a.minutes = Math.floorMod(x, 121);
         a.memories = dimension & Integer.MAX_VALUE;
@@ -308,7 +311,7 @@ class LatteStoragePropertyTest {
         ByteBuf buf = Unpooled.buffer();
         try {
             a.toBytes(buf);
-            int header = cue == Cue.SHOW || cue == Cue.MEMORY ? 65 : cue == Cue.TALK ? 57 : 56;
+            int header = cue == Cue.SHOW || cue == Cue.MEMORY ? 65 : cue == Cue.TALK || cue == Cue.INVITE ? 57 : 56;
             assertEquals(header + (pose.eating() ? 4 : 0) + (trial.duelling() ? 2 : 0), buf.readableBytes());
             View b = new View();
             b.fromBytes(buf);
@@ -332,6 +335,9 @@ class LatteStoragePropertyTest {
             assertEquals(a.bond, b.bond);
             assertEquals(a.experience, b.experience);
             assertEquals(a.care, b.care);
+            assertEquals(a.mood, b.mood);
+            assertEquals(a.pending, b.pending);
+            assertEquals(a.reserve, b.reserve);
             assertEquals(a.lastMemory, b.lastMemory);
             assertEquals(a.minutes, b.minutes);
             assertEquals(a.memories, b.memories);
@@ -345,7 +351,9 @@ class LatteStoragePropertyTest {
             assertEquals(a.hunger, b.hunger);
             assertEquals(255, b.journey);
             assertEquals(100, b.replyDelay);
-            assertEquals(cue == Cue.TALK ? LatteChannel.Topic.CATCH : LatteChannel.Topic.NONE, b.topic);
+            assertEquals(
+                cue == Cue.TALK || cue == Cue.INVITE ? LatteChannel.Topic.CATCH : LatteChannel.Topic.NONE,
+                b.topic);
             assertEquals(0, b.pet);
             assertEquals(LatteGrowth.TABBY_HP, b.health);
             assertEquals(a.camera, b.camera);
@@ -380,8 +388,8 @@ class LatteStoragePropertyTest {
         assertEquals(Math.min(200, positive), b.growth.bond());
         assertEquals(Math.min(100, positive), b.growth.experience);
         assertEquals(Math.min(255, positive), b.growth.journey);
-        assertEquals(value >= 0 && value <= 63 ? value : 0, b.growth.care);
-        assertEquals(value >= 0 && value <= 63 ? value : 0, b.growth.lastMemory);
+        assertEquals(value >= 0 && value <= LatteGrowth.EVENTS ? value : 0, b.growth.care);
+        assertEquals(value >= 0 && value <= LatteGrowth.EVENTS ? value : 0, b.growth.lastMemory);
         assertEquals(positive, b.growth.memories);
         assertEquals(Math.min(28800, positive), b.growth.progress);
         assertEquals(Math.min(120, positive / 240), b.growth.minutes());

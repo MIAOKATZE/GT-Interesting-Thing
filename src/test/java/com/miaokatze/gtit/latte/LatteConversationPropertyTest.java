@@ -16,6 +16,51 @@ import com.miaokatze.gtit.latte.LatteChannel.Topic;
 
 class LatteConversationPropertyTest {
 
+    @Test
+    void oneSoftInvitationPerOccasionWithIndependentGlobalAndPerTopicLimits() {
+        LatteConversation chat = new LatteConversation();
+        assertTrue(chat.remember(Topic.CRAFT, 0));
+        assertFalse(chat.offer(9));
+        assertTrue(chat.offer(10));
+        assertEquals(Topic.CRAFT, chat.invitation(11));
+        assertFalse(chat.remember(Topic.SMELT, 12));
+        assertFalse(chat.offer(14));
+        assertEquals(Topic.CRAFT, chat.take(15, LattePose.NAP, true, false));
+        assertEquals(Topic.NONE, chat.invitation(16));
+        assertTrue(chat.remember(Topic.WAKE, 11999));
+        assertFalse(chat.offer(12009));
+        assertFalse(chat.offer(12010));
+        assertTrue(chat.remember(Topic.CATCH, 12010));
+        assertTrue(chat.offer(12020));
+        assertEquals(Topic.NONE, chat.invitation(13210));
+        chat.remember(Topic.CRAFT, 24020);
+        assertFalse(chat.offer(24030));
+        chat.remember(Topic.CRAFT, 36000);
+        assertTrue(chat.offer(36010));
+        chat.notice(Cue.WORRY, 36011);
+        assertEquals(Topic.NONE, chat.invitation(36011));
+        assertEquals(Topic.WORRY, chat.take(36011, LattePose.IDLE, true, false));
+    }
+
+    @Test
+    void aLateWindowCloseDoesNotResurrectAStaleInvitation() {
+        for (Topic topic : Topic.values()) {
+            LatteConversation chat = new LatteConversation();
+            chat.remember(topic, 0);
+            assertEquals(LatteConversation.occasion(topic), chat.waiting(0));
+            assertFalse(chat.waiting(2400));
+            assertFalse(chat.offer(2400));
+            assertEquals(Topic.NONE, chat.invitation(2400));
+            if (LatteConversation.occasion(topic)) {
+                assertNotEquals(LattePose.TALK, LattePose.reply(topic));
+                assertTrue(
+                    LattePose.reply(topic)
+                        .seatedVariant()
+                        .seated());
+            }
+        }
+    }
+
     @Property(tries = 80)
     void aSingleObservationCannotTurnIntoAnUnsolicitedConversation(@ForAll Topic topic,
         @ForAll @IntRange(min = 0, max = 499) int age) {

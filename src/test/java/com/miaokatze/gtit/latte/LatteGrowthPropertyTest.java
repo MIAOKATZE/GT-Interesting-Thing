@@ -4,12 +4,16 @@
 package com.miaokatze.gtit.latte;
 
 import static com.miaokatze.gtit.latte.LatteGrowth.CATCH;
+import static com.miaokatze.gtit.latte.LatteGrowth.COFFEE;
+import static com.miaokatze.gtit.latte.LatteGrowth.CRAFT;
 import static com.miaokatze.gtit.latte.LatteGrowth.Form.*;
 import static com.miaokatze.gtit.latte.LatteGrowth.HELP;
+import static com.miaokatze.gtit.latte.LatteGrowth.HOME;
 import static com.miaokatze.gtit.latte.LatteGrowth.JOURNEY;
 import static com.miaokatze.gtit.latte.LatteGrowth.MEAL;
 import static com.miaokatze.gtit.latte.LatteGrowth.PET;
 import static com.miaokatze.gtit.latte.LatteGrowth.PLAY;
+import static com.miaokatze.gtit.latte.LatteGrowth.REPLY;
 import static com.miaokatze.gtit.latte.LatteGrowth.Trial.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -203,7 +207,7 @@ class LatteGrowthPropertyTest {
 
     @Test
     void aSingleCategoryNeverPaysEvenWhenBothJourneyAndCombatAreRecorded() {
-        for (int event : new int[] { PET, MEAL, JOURNEY, HELP, PLAY, CATCH }) {
+        for (int event : new int[] { PET, MEAL, JOURNEY, HELP, PLAY, CATCH, HOME, CRAFT, COFFEE, REPLY }) {
             LatteGrowth g = new LatteGrowth();
             for (int i = 0; i < 9000; i++) {
                 g.accompany(false);
@@ -233,7 +237,7 @@ class LatteGrowthPropertyTest {
 
     @Test
     void anyTwoDifferentFamiliesAndOnlyThoseCanFillAnEntry() {
-        int[][] kinds = { { PET, PLAY }, { MEAL }, { CATCH, JOURNEY, HELP } };
+        int[][] kinds = { { PET, PLAY, REPLY }, { MEAL, COFFEE }, { CATCH, JOURNEY, HELP, HOME, CRAFT } };
         for (int a = 0; a < kinds.length; a++) {
             for (int b = 0; b < kinds.length; b++) {
                 for (int first : kinds[a]) {
@@ -291,7 +295,7 @@ class LatteGrowthPropertyTest {
         g.progress = 2 * HOUR;
         g.memories = Integer.MAX_VALUE - 1;
         g.album = g.album.append(g.memories, 1, PET | MEAL, KITTEN, 0);
-        for (int event : new int[] { 0, -1, 64, PET | MEAL, HELP | PLAY, Integer.MIN_VALUE }) {
+        for (int event : new int[] { 0, -1, 1024, PET | MEAL, HELP | PLAY, Integer.MIN_VALUE }) {
             assertFalse(g.remember(event));
             assertEquals(0, g.care);
             assertEquals(120, g.minutes());
@@ -307,7 +311,7 @@ class LatteGrowthPropertyTest {
     }
 
     @Test
-    void whicheverArrivesLastCompletesTheMemoryExactlyOnce() {
+    void whicheverArrivesLastCompletesEachHalfOfTheStoryExactlyOnce() {
         for (int other : new int[] { MEAL, JOURNEY, HELP }) {
             for (boolean timeFirst : new boolean[] { true, false }) {
                 LatteGrowth g = new LatteGrowth();
@@ -326,9 +330,137 @@ class LatteGrowthPropertyTest {
                 assertEquals(5, g.experience);
                 assertEquals(6, g.total());
                 for (int i = 0; i < 3600; i++) g.accompany(false);
-                assertEquals(1, g.memories);
-                assertEquals(HOUR + 2, g.progress);
+                assertEquals(2, g.memories);
+                assertEquals(2, g.progress);
+                assertEquals(10, g.experience);
+                assertEquals(other == HELP ? 54 : 52, g.bond());
+                assertEquals(12, g.total());
+                assertFalse(g.pending);
+                assertEquals(1, g.album.size());
+                assertEquals(2, g.album.count(0));
             }
+        }
+    }
+
+    @Test
+    void earlyAndLateAttentionHaveTheSameTwoHourLimitWithoutPayingAhead() {
+        for (boolean bell : new boolean[] { false, true }) {
+            for (int minutes : new int[] { 59, 60, 119, 120, 121, 180 }) {
+                LatteGrowth early = new LatteGrowth();
+                LatteGrowth late = new LatteGrowth();
+                early.remember(CRAFT);
+                early.remember(REPLY);
+                for (int i = 0; i < minutes * (bell ? 48 : 60); i++) {
+                    early.accompany(bell);
+                    if (late.clockRunning()) late.accompany(bell);
+                }
+                assertEquals(0, late.experience);
+                assertEquals(50, late.bond);
+                assertEquals(0, late.total());
+                assertEquals(Math.min(120, minutes), late.minutes());
+                late.remember(CRAFT);
+                late.remember(REPLY);
+                int count = Math.min(2, minutes / 60);
+                for (LatteGrowth g : new LatteGrowth[] { early, late }) {
+                    assertEquals(count, g.memories);
+                    assertEquals(count == 1, g.pending);
+                    assertEquals(5 * count, g.experience);
+                    assertEquals(50 + count, g.bond);
+                    assertEquals(54, g.mood);
+                    assertEquals(6 * count, g.total());
+                    assertEquals(count == 0 ? 0 : 1, g.album.size());
+                }
+                assertArrayEquals(early.album.encoded(), late.album.encoded());
+                assertEquals(minutes - 60 * count, early.minutes());
+                assertEquals(Math.min(120, minutes) - 60 * count, late.minutes());
+            }
+        }
+    }
+
+    @Test
+    void naturalMomentsCannotTrainOrChangeMoodAndEachDeliberateActionCountsOnce() {
+        LatteGrowth g = new LatteGrowth();
+        for (int i = 0; i < 7200; i++) g.accompany(false);
+        for (int event : new int[] { HOME, CRAFT, JOURNEY, CATCH, HELP }) assertFalse(g.remember(event));
+        assertEquals(50, g.mood);
+        assertEquals(50, g.bond);
+        assertEquals(0, g.experience);
+        assertEquals(0, g.total());
+        assertEquals(0, g.memories);
+        assertFalse(g.clockRunning());
+        assertTrue(g.remember(REPLY));
+        assertEquals(54, g.mood);
+        assertEquals(54, g.bond);
+        assertEquals(10, g.experience);
+        for (int i = 0; i < 30; i++) {
+            for (int event : new int[] { PET, PLAY, REPLY, COFFEE, MEAL }) assertFalse(g.remember(event));
+        }
+        assertEquals(66, g.mood);
+        assertEquals(54, g.bond);
+        assertEquals(10, g.experience);
+        g.mood = 99;
+        for (int i = 0; i < 3600; i++) g.accompany(false);
+        g.remember(COFFEE);
+        assertEquals(100, g.mood);
+    }
+
+    @Test
+    void aPartialNewStorySurvivesTheSecondHourWithoutChangingTheOldBattleBonus() {
+        LatteGrowth g = new LatteGrowth();
+        g.progress = HOUR;
+        g.remember(HOME);
+        assertTrue(g.remember(PET));
+        assertFalse(g.remember(HELP));
+        for (int i = 0; i < 3600; i++) g.accompany(false);
+        assertEquals(2, g.memories);
+        assertEquals(52, g.bond);
+        assertEquals(HELP, g.care);
+        assertEquals(PET | HOME, g.lastMemory);
+        assertFalse(g.pending);
+        assertFalse(g.remember(COFFEE));
+        for (int i = 0; i < 3600; i++) g.accompany(false);
+        assertEquals(54, g.bond);
+        assertTrue(g.pending);
+        assertEquals(HELP | COFFEE, g.lastMemory);
+        assertEquals(2, g.album.size());
+    }
+
+    @Test
+    void aFreshPairReplacesAnUnusedHalfAndCannotQueueAFourthPayment() {
+        LatteGrowth g = new LatteGrowth();
+        g.progress = HOUR;
+        g.remember(HELP);
+        assertTrue(g.remember(PET));
+        g.remember(CRAFT);
+        g.remember(REPLY);
+        for (int i = 0; i < 10800; i++) g.accompany(false);
+        assertEquals(3, g.memories);
+        assertEquals(15, g.experience);
+        assertEquals(54, g.bond);
+        assertFalse(g.pending);
+        assertEquals(60, g.minutes());
+        assertEquals(1, g.album.count(0));
+        assertEquals(2, g.album.count(1));
+        assertEquals(CRAFT | REPLY, g.lastMemory);
+    }
+
+    @Test
+    void firstPromotionLeavesOnlyThePartialHourAndNeverRepaysThePreviousStory() {
+        for (boolean paid : new boolean[] { true, false }) {
+            LatteGrowth g = new LatteGrowth();
+            g.experience = paid ? 95 : 100;
+            g.progress = HOUR + 37;
+            g.remember(CRAFT);
+            if (paid) assertTrue(g.remember(REPLY));
+            assertTrue(g.change(COMPANION));
+            assertEquals(37, g.progress);
+            assertEquals(0, g.care);
+            assertFalse(g.pending);
+            for (int i = 0; i < 7200; i++) g.accompany(false);
+            assertEquals(0, g.experience);
+            assertEquals(paid ? 1 : 0, g.memories);
+            assertEquals(paid ? 51 : 50, g.bond);
+            assertEquals(paid ? 54 : 50, g.mood);
         }
     }
 
