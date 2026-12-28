@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.Item;
@@ -26,6 +27,44 @@ import net.minecraft.world.WorldServer;
 
 /** GTSR portable weapon adapter. No simulated player, input packets, or access to the owner's inventory. */
 final class LatteGuns {
+
+    /** Core now owns the shared bullet books. An older GTSR can still register its own books on a newer Core. */
+    static final class BulletBooks {
+
+        private final MethodHandle level, seconds;
+        private final Object saving, fire, piercing;
+
+        BulletBooks(Class<?> gtsr, String core) throws ReflectiveOperationException {
+            Class<?> owner;
+            try {
+                gtsr.getField("economy");
+                owner = gtsr;
+            } catch (NoSuchFieldException moved) {
+                owner = Class.forName(core);
+            }
+            boolean shared = owner != gtsr;
+            level = staticMethod(owner, "level", int.class, ItemStack.class, shared ? Enchantment.class : owner);
+            saving = owner.getField("economy")
+                .get(null);
+            seconds = shared ? staticMethod(owner, "fireSeconds", int.class, ItemStack.class) : null;
+            fire = shared ? null
+                : owner.getField("incendiary")
+                    .get(null);
+            piercing = shared ? null
+                : owner.getField("piercing")
+                    .get(null);
+        }
+
+        int economy(ItemStack gun) throws Throwable {
+            return (int) level.invoke(gun, saving);
+        }
+
+        int fireLevel(ItemStack gun) throws Throwable {
+            // EntityWeaponProjectile takes ranks of five seconds, including the piercing exclusion.
+            if (seconds != null) return (int) seconds.invoke(gun) / 5;
+            return (int) level.invoke(gun, piercing) > 0 ? 0 : (int) level.invoke(gun, fire);
+        }
+    }
 
     private static final class Api {
 
@@ -49,13 +88,9 @@ final class LatteGuns {
         final MethodHandle interval = staticMethod(modes, "interval", int.class, kinds, int.class);
         final MethodHandle reload = reloadMethod();
         final int legacyFeed = legacyFeed();
-        final MethodHandle level = staticMethod(enchant, "level", int.class, ItemStack.class, enchant);
-        final Object saving = enchant.getField("economy")
-            .get(null);
-        final Object fire = enchant.getField("incendiary")
-            .get(null);
-        final Object piercing = enchant.getField("piercing")
-            .get(null);
+        final BulletBooks books = new BulletBooks(
+            enchant,
+            "com.miaokatze.miaokatzecore.api.firearm.FirearmEnchantments");
         final MethodHandle damage = damageMethod();
         final MethodHandle shotProfile = profileMethod();
 
@@ -404,7 +439,7 @@ final class LatteGuns {
             if (latch(n, now) > 0) return -1;
             n.removeTag("feedReady");
         }
-        int saving = (int) api.level.invoke(gun, api.saving);
+        int saving = k == Kind.NODE ? 0 : api.books.economy(gun);
         boolean magazine = k == Kind.QLZ || k == Kind.NODE;
         boolean reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
         ItemStack rounds = magazine && n.getInteger("magazine") > 0 ? null : pending.ammo;
@@ -460,7 +495,7 @@ final class LatteGuns {
             body.rotationPitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
             float damage = api.damage(nativeKind, mode, gun) * bonus;
             float penetration = (float) api.penetration.invoke(nativeKind, gun);
-            int fire = (int) api.level.invoke(gun, api.piercing) > 0 ? 0 : (int) api.level.invoke(gun, api.fire);
+            int fire = api.books.fireLevel(gun);
             Entity shot = (Entity) api.bullet.invoke(body.worldObj, body, nativeKind, damage, penetration, fire);
             api.freeze.invoke(shot, gun);
             api.setMode.invoke(shot, mode);
