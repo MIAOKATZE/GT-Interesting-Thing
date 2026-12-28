@@ -27,14 +27,17 @@ class LatteGunPosePropertyTest {
     void supportHandAndMovingReloadHandKeepTheirOffsetInTheRenderedWeaponFrame() throws Exception {
         assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory(), "Optional private runtime pack");
         for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
-            LatteGunPose p = new LatteGunPose(LatteProjectionPropertyTest.rig(style));
-            assertTrue(p.reach > 0);
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            LatteGunPose p = new LatteGunPose(rig);
+            double worldScale = LatteRig.visualHeight(style) / rig.height;
             for (int i = 0; i <= 16; i++) {
                 float t = i / 16F;
                 Vec3 grip = Vec3.createVectorHelper(0, .34, .28);
                 Vec3 hand = Vec3.createVectorHelper(-.157 + .3 * t, -.105 + .16 * t, -.271 + .8 * t);
-                LatteGunSteam.fit(p, grip, hand);
-                assertTrue(p.scale > 0);
+                double observer = .5 + t;
+                LatteGunSteam.fit(p, grip, hand, observer, .46, -.68, .38, 1.62);
+                assertEquals(observer, p.scale * worldScale, 1e-6);
+                assertEquals(.38 - observer * grip.zCoord, p.z * worldScale, 1e-6);
                 assertEquals(hand.xCoord, grip.xCoord - p.dx / p.scale, 1e-6);
                 assertEquals(hand.yCoord, grip.yCoord + p.dy / p.scale, 1e-6);
                 assertEquals(hand.zCoord, grip.zCoord - p.dz / p.scale, 1e-6);
@@ -42,7 +45,8 @@ class LatteGunPosePropertyTest {
                 float[] right = { -.412F + t, 1.978F, -9.0796F };
                 float[] left = { 2 - 5 * t, 5 * t, -14 + 8 * t };
                 LatteGunDominion.fit(p, right, left);
-                assertTrue(p.scale > 0);
+                assertEquals(15D / 16, p.scale * worldScale, 1e-6);
+                assertEquals(-right[2] * 15D / 256, p.z * worldScale, 1e-6);
                 assertEquals(left[0], right[0] + 16 * p.dx / p.scale, 1e-6);
                 assertEquals(left[1], right[1] - 16 * p.dy / p.scale, 1e-6);
                 assertEquals(left[2], right[2] - 16 * p.dz / p.scale, 1e-6);

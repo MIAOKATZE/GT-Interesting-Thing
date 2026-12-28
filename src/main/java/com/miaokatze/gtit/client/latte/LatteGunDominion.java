@@ -9,6 +9,7 @@ import static com.miaokatze.gtit.client.latte.LatteGunPose.method;
 import java.lang.invoke.MethodHandle;
 import java.util.Map;
 
+import net.minecraft.client.model.ModelBiped;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
@@ -143,10 +144,15 @@ final class LatteGunDominion implements LatteGunPose.Native {
         return true;
     }
 
+    // RenderPlayer.preRenderCallback scales the standard 16-pixel model by 15/16.
+    // GunHands.draw already applies the gun pack's observerScale and thirdperson_hand anchor.
+    private static final double SHOULDER_Y = new ModelBiped().bipedRightArm.rotationPointY;
+
     static void fit(LatteGunPose p, float[] a, float[] b) {
-        double unit = p.reach / 18;
-        p.x = (a[0] - 2.5) * unit;
-        p.y = (-a[1] - .9) * unit;
+        double unit = LatteGunPose.PLAYER_SCALE * p.unitsPerBlock / 16;
+        p.originY = SHOULDER_Y * unit;
+        p.x = a[0] * unit;
+        p.y = -a[1] * unit;
         p.z = -a[2] * unit;
         p.dx = (b[0] - a[0]) * unit;
         p.dy = (a[1] - b[1]) * unit;

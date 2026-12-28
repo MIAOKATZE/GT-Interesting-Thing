@@ -38,7 +38,7 @@ final class LatteRig {
     final ResourceLocation texture;
     final Bone[] bones;
     final Map<LattePose, Motion> clips = new java.util.EnumMap<>(LattePose.class);
-    final float height;
+    final float height, worldScale;
     final int palm;
     final Motion hug, hugSeated;
     final Motion[] cursor;
@@ -95,6 +95,7 @@ final class LatteRig {
         check(count > 0 && count <= 512);
         height = number(in);
         check(height > 0 && height <= 256);
+        worldScale = visualHeight(style) / height;
         bones = new Bone[count];
         int faces = 0, socket = -1;
         for (int i = 0; i < count; i++) {

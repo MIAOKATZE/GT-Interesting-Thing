@@ -72,6 +72,21 @@ final class LatteArm {
         }
     }
 
+    /** Project both grips by one translation. Clamping the hand alone would detach it from the fore-end. */
+    boolean seat(double[] points, int i) {
+        double x = points[i] - root[0], y = points[i + 1], z = points[i + 2] - root[2];
+        double distance = length(x, y, z);
+        double extent = upper + fore - .01;
+        if (distance <= extent + 1e-5) return false;
+        double step = extent / distance - 1;
+        for (int j = 0; j < 6; j += 3) {
+            points[j] += x * step;
+            points[j + 1] += y * step;
+            points[j + 2] += z * step;
+        }
+        return true;
+    }
+
     /** Target in chest space, y measured from the shoulder. The elbow bends down and out. */
     void reach(float[] pose, double x, double y, double z, double weight) {
         reach(pose, x, y, z, weight, 0);

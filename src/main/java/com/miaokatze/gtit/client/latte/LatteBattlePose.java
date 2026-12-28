@@ -330,13 +330,13 @@ final class LatteBattlePose {
         reach(
             right,
             -5.72 - 1.9 * wind + 6.65 * arm - 1.25 * recover,
-            -1.45 + (1.65 + high) * wind + (1.65 + high) * contact - (2.7 * high + .3) * arm - .44 * recover,
+            -1.45 + (1.65 + 2.35 * high) * wind + (1.65 + high) * contact - (2.7 * high + .3) * arm - .44 * recover,
             3.25 - 1.35 * wind + 1.5 * arm + 3.6 * contact - .38 * recover,
             1);
         reach(left, 2.35 + 4.15 * chest, -2.45 + .9 * wind - .28 * chest, 4.6 + wind - 6.75 * chest, 1);
         elevation = (float) (29 + (24 - 34 * high) * wind
             + (46 + 39 * high) * edge
-            + (34 - 7 * high) * contact
+            + (34 - 20 * high) * contact
             + (11 + 2 * high) * recover);
         angle = (float) (-34 - 39 * wind + (121 + 10 * (1 - high)) * edge + 12 * contact - 9 * recover);
         face.nod += (float) (4 * contact - 2 * wind);
@@ -488,18 +488,34 @@ final class LatteBattlePose {
 
     private void sight(LatteArm arm, double x, double y, double z, double weight, double draw) {
         if (arm == null) return;
+        local(arm, x, y, z, 0);
+        arm.reach(channels, grips[0], grips[1], grips[2], weight, draw);
+    }
+
+    private final double[] grips = new double[6];
+
+    /** Keep the observer's two contact points rigid, even when this rig has shorter arms than ModelBiped. */
+    void twoHands(double x, double y, double z, double dx, double dy, double dz, double weight) {
+        local(right, x, y, z, 0);
+        local(left, x + dx, y + dy, z + dz, 3);
+        // Alternating projections onto the two reach spheres, with the firing hand taking priority.
+        for (int pass = 0; pass < 6; pass++) {
+            boolean moved = left.seat(grips, 3);
+            if (!right.seat(grips, 0) && !moved) break;
+        }
+        right.reach(channels, grips[0], grips[1], grips[2], weight);
+        left.reach(channels, grips[3], grips[4], grips[5], weight);
+    }
+
+    private void local(LatteArm arm, double x, double y, double z, int i) {
         double rz = Math.toRadians(bank), ry = Math.toRadians(twist), rx = Math.toRadians(bend);
         y += arm.shoulderHeight;
         double lateral = x * Math.cos(rz) + y * Math.sin(rz);
         double vertical = y * Math.cos(rz) - x * Math.sin(rz);
         double forward = z * Math.cos(ry) + lateral * Math.sin(ry);
-        arm.reach(
-            channels,
-            lateral * Math.cos(ry) - z * Math.sin(ry),
-            vertical * Math.cos(rx) + forward * Math.sin(rx) - arm.shoulderHeight,
-            forward * Math.cos(rx) - vertical * Math.sin(rx),
-            weight,
-            draw);
+        grips[i] = lateral * Math.cos(ry) - z * Math.sin(ry);
+        grips[i + 1] = vertical * Math.cos(rx) + forward * Math.sin(rx) - arm.shoulderHeight;
+        grips[i + 2] = forward * Math.cos(rx) - vertical * Math.sin(rx);
     }
 
     private void lean(double forward, double yaw, double bank, double strength) {

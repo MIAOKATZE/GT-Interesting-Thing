@@ -81,7 +81,10 @@ final class LatteGunPose {
             .unreflectGetter(f);
     }
 
-    final double reach;
+    // The world renderer scales a bone unit to blocks. Observer layers already speak blocks.
+    static final double PLAYER_SCALE = 15D / 16;
+    final double unitsPerBlock, shoulder;
+    double originY;
     private ItemStack tracked;
     private int signal;
     private boolean ready;
@@ -101,12 +104,8 @@ final class LatteGunPose {
         int hand = rig.palm < 0 ? -1 : rig.bones[rig.palm].parent;
         int elbow = hand < 0 ? -1 : rig.bones[hand].parent;
         int shoulder = elbow < 0 ? -1 : rig.bones[elbow].parent;
-        reach = shoulder < 0 ? 0 : length(rig, shoulder, elbow) + length(rig, elbow, rig.palm);
-    }
-
-    private static double length(LatteRig rig, int a, int b) {
-        float[] p = rig.bones[a].rest, q = rig.bones[b].rest;
-        return Math.hypot(p[0] - q[0], Math.hypot(p[1] - q[1], p[2] - q[2]));
+        this.shoulder = shoulder < 0 ? 0 : rig.bones[shoulder].rest[1];
+        unitsPerBlock = 1D / rig.worldScale;
     }
 
     void track(LatteActor actor, float partial) {
@@ -116,7 +115,7 @@ final class LatteGunPose {
     }
 
     boolean apply(LatteBattlePose pose, double age, double pitch, int duration, double strength) {
-        if (actor == null || pose.left == null || pose.right == null || reach <= 0) return false;
+        if (actor == null || pose.left == null || pose.right == null) return false;
         ItemStack item = actor.combatItem();
         provider = provider(item);
         if (provider == null) return false;
@@ -156,11 +155,10 @@ final class LatteGunPose {
         // the supporting palm in precisely the order that LatteBite applies at the primary socket.
         double elevation = Math.toRadians(pose.elevation), yaw = Math.toRadians(pose.angle);
         double s = Math.sin(elevation), c = Math.cos(elevation), sy = Math.sin(yaw), cy = Math.cos(yaw);
-        double py = y * c - z * s, pz = y * s + z * c - kick * .45;
+        double py = originY + y * c - z * s, pz = y * s + z * c;
         double vy = dy * c - dz * s, vz = dy * s + dz * c;
         double amount = .55 + .45 * strength;
-        pose.sight(pose.right, x, py, pz, amount);
-        pose.sight(pose.left, x + cy * dx + sy * vz, py + vy, pz - sy * dx + cy * vz, amount);
+        pose.twoHands(x * cy + pz * sy, py, pz * cy - x * sy, cy * dx + sy * vz, vy, cy * vz - sy * dx, amount);
         return true;
     }
 

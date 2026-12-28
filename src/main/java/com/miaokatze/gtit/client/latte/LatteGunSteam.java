@@ -30,6 +30,14 @@ final class LatteGunSteam implements LatteGunPose.Native {
 
     private final Class<?> kind = common("WeaponKind"), pose = common("WeaponPose"), feed = client("FeedMotion"),
         renderer = client("PortableWeaponRenderer"), motion = client("WeaponMotion");
+    private final double heldScale = number("SCALE"), right = number("RIGHT"), up = number("UP"),
+        forward = number("FORWARD");
+
+    private double number(String name) throws ReflectiveOperationException {
+        return pose.getField(name)
+            .getDouble(null);
+    }
+
     private final MethodHandle lookup = method(common("PortableWeapons"), "kind", ItemStack.class);
     private final MethodHandle mode = method(common("WeaponController"), "mode", ItemStack.class, kind);
     private final MethodHandle key = field(kind, "modelKey"),
@@ -87,15 +95,17 @@ final class LatteGunSteam implements LatteGunPose.Native {
         } else b = (Vec3) support.invoke(p.gun);
         // In the portable gun frame +Y is up and the muzzle points down -Z. Keep that frame rigid
         // between the carry handle and fore-end, even when the off hand leaves to change the belt.
-        fit(p, a, b);
+        fit(p, a, b, heldScale, right, up, forward, p.actor.getEyeHeight());
         return true;
     }
 
-    static void fit(LatteGunPose p, Vec3 a, Vec3 b) {
-        p.x = -.25 * p.reach;
-        p.y = -.12 * p.reach;
-        p.z = .23 * p.reach;
-        p.scale = .84 * p.reach;
+    /** WeaponPose.carriedPoint in the actor's yaw frame. Eye height and UP do not pitch with the barrel. */
+    static void fit(LatteGunPose p, Vec3 a, Vec3 b, double scale, double right, double up, double forward, double eye) {
+        p.scale = scale * p.unitsPerBlock;
+        p.originY = (eye + up) * p.unitsPerBlock - p.shoulder;
+        p.x = -right * p.unitsPerBlock - a.xCoord * p.scale;
+        p.y = a.yCoord * p.scale;
+        p.z = forward * p.unitsPerBlock - a.zCoord * p.scale;
         p.dx = (a.xCoord - b.xCoord) * p.scale;
         p.dy = (b.yCoord - a.yCoord) * p.scale;
         p.dz = (a.zCoord - b.zCoord) * p.scale;

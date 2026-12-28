@@ -77,7 +77,10 @@ final class LatteBite {
             GL11.glDepthFunc(GL11.GL_LEQUAL);
             GL11.glRotatef(pose.angle, 0, 1, 0);
             GL11.glRotatef(pose.elevation, 1, 0, 0);
-            if (pose.grip == Grip.GUN && (pose.gun.render(item) || gun(item))) return;
+            if (pose.grip == Grip.GUN) {
+                if (!pose.gun.render(item)) gun(item, LatteGunPose.PLAYER_SCALE / rig.worldScale);
+                return;
+            }
             float size = rig.height * .39F;
             GL11.glScalef(size, size, size);
             switch (pose.grip) {
@@ -87,9 +90,12 @@ final class LatteBite {
                     GL11.glTranslatef(-.64F, -.62F, .04F);
                 }
                 case SHIELD -> GL11.glTranslatef(-.5F, -.5F, .15F);
-                case GUN, CROSSBOW -> {
-                    GL11.glRotatef(90, 0, 1, 0);
-                    GL11.glTranslatef(-.76F, -.36F, .04F);
+                case CROSSBOW -> {
+                    // TConstruct's stock runs along the diagonal through pixel (11,11).
+                    // Turn it downrange, with the string spanning the palms' horizontal plane.
+                    GL11.glRotatef(90, 1, 0, 0);
+                    GL11.glRotatef(45, 0, 0, 1);
+                    GL11.glTranslatef(-4.5F / 16, -4.5F / 16, 0);
                 }
                 default -> {
                     GL11.glRotatef(-45, 1, 0, 0);
@@ -104,27 +110,19 @@ final class LatteBite {
         }
     }
 
-    /** GTSR reserves EQUIPPED for its player pose. Its dropped-item pass draws the same model without a player. */
-    private static boolean gun(ItemStack item) {
-        String key = Item.itemRegistry.getNameForObject(item.getItem());
-        boolean portable = key != null && key.startsWith("gtsr:");
-        ItemRenderType type = portable ? ItemRenderType.ENTITY : ItemRenderType.EQUIPPED;
+    /** Only generic Core implementations reach this path. The two observer adapters own their full transforms. */
+    private static void gun(ItemStack item, double scale) {
+        ItemRenderType type = ItemRenderType.EQUIPPED;
         GL11.glPushMatrix();
         try {
             IItemRenderer renderer = MinecraftForgeClient.getItemRenderer(item, type);
-            if (renderer == null) return false;
+            if (renderer == null) return;
             GL11.glRotatef(180, 0, 1, 0);
-            if (portable) {
-                // Undo the drop's .35 scale and .22 rise, then place the factory grip under the right palm.
-                GL11.glScalef(7, 7, 7);
-                GL11.glTranslatef(0, -.56F, -.28F);
-                GL11.glScalef(1 / .35F, 1 / .35F, 1 / .35F);
-            } else GL11.glScalef(11, 11, 11);
+            GL11.glScaled(scale, scale, scale);
             GL11.glColor4f(1, 1, 1, 1);
             renderer.renderItem(type, item);
-            return true;
         } catch (RuntimeException | LinkageError unsupported) {
-            return false;
+            // A custom-only item has no standalone observer renderer.
         } finally {
             GL11.glPopMatrix();
         }
