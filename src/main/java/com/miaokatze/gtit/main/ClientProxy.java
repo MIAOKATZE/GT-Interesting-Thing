@@ -63,7 +63,6 @@ public class ClientProxy extends CommonProxy {
         super.init(event);
         com.miaokatze.gtit.client.latte.LatteClient.install();
         TerminalGuiBridge.registerScreen(NekoRemoteVendingGui::createScreen);
-        TestLabBootstrap.installClient();
         com.miaokatze.gtit.terminal.TerminalClientSession.install();
         // NEI discovers recipe plugins itself; only the earlier HandlerInfo event listener is installed here.
         if (cpw.mods.fml.common.Loader.isModLoaded("NotEnoughItems")) {

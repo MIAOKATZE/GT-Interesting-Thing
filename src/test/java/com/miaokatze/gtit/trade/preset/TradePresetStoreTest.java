@@ -9,7 +9,7 @@ import java.util.Comparator;
 import java.util.Map;
 import java.util.UUID;
 
-/** Standalone regression entry; the same isolated fixture also runs in the native testlab. */
+/** Standalone regression entry using isolated preset directories. */
 public final class TradePresetStoreTest {
 
     public static void main(String[] args) throws Exception {

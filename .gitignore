@@ -62,3 +62,4 @@ layout.json
 /tools/artgen_catalog/reincarnation_crystal/output/
 __pycache__/
 *.py[cod]
+/MiaoTestLab/

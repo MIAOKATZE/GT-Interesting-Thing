@@ -89,7 +89,7 @@ class LatteSupplyTests(unittest.TestCase):
         self.assertEqual(4, savings(20))
 
     def test_charm_registration_and_recipe_inventory(self):
-        # Source inventory only. The actual matching and consumption checks need Testlab.
+        # Source inventory only. The actual matching and consumption checks need a live game.
         registrar = (JAVA / "register/ItemRegistrar.java").read_text("utf-8")
         registered = re.findall(r"Latte(\w+)\.setAndRegister\(\(\) -> new LatteCharm\(LatteCharm.Kind\.(\w+)\)", registrar)
         self.assertCountEqual(registered, [(kind.capitalize(), kind.upper()) for kind in CHARMS])

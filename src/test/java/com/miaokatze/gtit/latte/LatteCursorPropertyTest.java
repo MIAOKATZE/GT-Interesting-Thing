@@ -170,7 +170,7 @@ class LatteCursorPropertyTest {
         }
         for (Item toy : new Item[] { Items.feather, Items.string, Items.diamond, Items.emerald, Items.gold_nugget,
             Item.getItemFromBlock(Blocks.red_flower), Item.getItemFromBlock(Blocks.yellow_flower) }) {
-            // Unregistered vanilla objects are covered by their charm counterparts above and by Testlab.
+            // Unregistered vanilla objects are covered by their charm counterparts above.
             if (toy != null) checkNonFood(new ItemStack(toy, 2), true);
         }
         checkNonFood(new ItemStack(new Item()), false);

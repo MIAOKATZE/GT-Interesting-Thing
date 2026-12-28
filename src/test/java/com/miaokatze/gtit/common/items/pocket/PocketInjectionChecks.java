@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 
-package com.miaokatze.gtit.testlab.scenario;
+package com.miaokatze.gtit.common.items.pocket;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -16,17 +16,12 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidRegistry;
 
 import com.miaokatze.gtit.common.items.infinitycell.InfinityStackTypes;
-import com.miaokatze.gtit.common.items.pocket.PocketAeChannelOps;
-import com.miaokatze.gtit.common.items.pocket.PocketCarrierIdentity;
-import com.miaokatze.gtit.common.items.pocket.PocketChannelOps;
-import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig;
-import com.miaokatze.gtit.common.items.pocket.PocketRuntimeSession;
 
 import appeng.api.config.AccessRestriction;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.data.IAEStack;
 
-/** Fault contracts shared by the real FML lab and the small JVM runner. No production calls enter this class. */
+/** Fault contracts exercised with the real channel implementations in the isolated JVM runner. */
 public final class PocketInjectionChecks {
 
     private PocketInjectionChecks() {}

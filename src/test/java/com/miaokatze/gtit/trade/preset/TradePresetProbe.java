@@ -22,7 +22,7 @@ import com.miaokatze.gtit.trade.NekoTradeEntry;
 import com.miaokatze.gtit.trade.v2.NekoBqBridge;
 import com.miaokatze.gtit.trade.v2.NekoBqCondition;
 
-/** Isolated native-testlab fixture. Never swaps the live manager or reloads production registries. */
+/** Isolated JVM fixture. Never swaps the live manager or reloads production registries. */
 public final class TradePresetProbe {
 
     private TradePresetProbe() {}

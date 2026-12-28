@@ -190,11 +190,10 @@ public final class PocketInjectionFailureTest {
             check(totalItem > 64 && totalFluid > 1000, "baseline unsafe callback must be reproduced");
         } else {
             check(totalItem == 64 && totalFluid == 1000, "callback must not create resources");
-            com.miaokatze.gtit.testlab.scenario.PocketInjectionChecks
-                .run(new Fixture().player, () -> new ItemStack(Items.stick), (name, pass) -> {
-                    check(pass, name);
-                    System.out.println("INJECTION_CONTRACT PASS " + name);
-                });
+            PocketInjectionChecks.run(new Fixture().player, () -> new ItemStack(Items.stick), (name, pass) -> {
+                check(pass, name);
+                System.out.println("INJECTION_CONTRACT PASS " + name);
+            });
         }
     }
 
