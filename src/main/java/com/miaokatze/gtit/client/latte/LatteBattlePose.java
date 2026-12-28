@@ -171,8 +171,7 @@ final class LatteBattlePose {
             face.right -= (float) (.62 * wound);
         }
         if (grip == Grip.GUN) {
-            // The target sets the sight line. A reload, a shot and a new burst all keep the same stock seat.
-            anchor(soldier ? 12 : 9, -24, 3, soldier ? .86 : .66, .5, -9, 1);
+            // Leave the live body clip intact. Only the player observer can supply gun and hand transforms.
             elevation = (float) pitch;
             gun.apply(this, age, draw);
         } else switch (beat) {

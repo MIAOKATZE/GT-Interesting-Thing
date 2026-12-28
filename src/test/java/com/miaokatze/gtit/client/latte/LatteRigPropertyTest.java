@@ -162,7 +162,7 @@ class LatteRigPropertyTest {
     }
 
     @Test
-    void firingAndReloadingNeverLiftTheGunOrDragTheFiringHand() throws IOException {
+    void theCommonOverlayAddsNoGunPitchAndTheMagazineCannotDragTheFiringArm() throws IOException {
         assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory());
         for (int style = 1; style < LatteRig.TABBY_RIG; style++) {
             LatteRig rig = LatteProjectionPropertyTest.rig(style);

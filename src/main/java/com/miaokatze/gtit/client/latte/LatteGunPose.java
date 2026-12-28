@@ -8,15 +8,19 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
+import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.MathHelper;
 
 import com.miaokatze.gtit.latte.LatteActor;
 import com.miaokatze.gtit.latte.LatteActor.Beat;
 import com.miaokatze.gtit.main.GTInterestingThing;
 import com.miaokatze.miaokatzecore.client.render.GlScope;
+import com.mojang.authlib.GameProfile;
 
-/** One world actor's bridge to the installed weapon's observer renderer. Never render through a dummy player. */
+/** One world actor's bridge to the installed weapon's observer renderer. Never change the local player. */
 final class LatteGunPose {
 
     interface Native {
@@ -92,9 +96,11 @@ final class LatteGunPose {
     private Provider provider;
     LatteActor actor;
     Beat beat;
-    float partial, age, shotAge, elapsed;
+    float partial, age, shotAge, elapsed, yaw, pitch, heading;
+    private EntityOtherPlayerMP observer;
+    private ItemStack observedStack;
     int duration;
-    double scale, x, y, z, dx, dy, dz, serviceX, serviceY, serviceZ, kick;
+    double scale, x, y, z, dx, dy, dz, serviceX, serviceY, serviceZ;
     float spin;
     ItemStack display;
     Object gun, feed;
@@ -111,7 +117,36 @@ final class LatteGunPose {
     void track(LatteActor actor, float partial) {
         this.actor = actor;
         this.partial = partial;
+        yaw = actor.prevRotationYaw
+            + MathHelper.wrapAngleTo180_float(actor.rotationYaw - actor.prevRotationYaw) * partial;
+        pitch = actor.prevRotationPitch + (actor.rotationPitch - actor.prevRotationPitch) * partial;
+        heading = actor.prevRotationYawHead
+            + MathHelper.wrapAngleTo180_float(actor.rotationYawHead - actor.prevRotationYawHead) * partial;
         ready = false;
+    }
+
+    // GTSR requires EntityPlayer for WeaponPose and looks up its observer by id. Never join the world.
+    EntityPlayer observer() {
+        if (observer == null || observer.worldObj != actor.worldObj) {
+            observer = new EntityOtherPlayerMP(actor.worldObj, new GameProfile(actor.getUniqueID(), "Latte"));
+            observer.setEntityId(Integer.MIN_VALUE | actor.getEntityId());
+            observedStack = null;
+        }
+        if (tracked != observedStack) {
+            observer.inventory.mainInventory[0] = tracked.copy();
+            observedStack = tracked;
+        }
+        observer.ticksExisted = actor.ticksExisted;
+        observer.setPosition(actor.posX, actor.posY + observer.yOffset, actor.posZ);
+        observer.prevPosX = actor.prevPosX;
+        observer.prevPosY = actor.prevPosY + observer.yOffset;
+        observer.prevPosZ = actor.prevPosZ;
+        observer.rotationYaw = observer.rotationYawHead = actor.rotationYaw;
+        observer.prevRotationYaw = observer.prevRotationYawHead = actor.prevRotationYaw;
+        observer.rotationPitch = actor.rotationPitch;
+        observer.prevRotationPitch = actor.prevRotationPitch;
+        observer.onGround = actor.onGround;
+        return observer;
     }
 
     void apply(LatteBattlePose pose, double age, int duration) {
@@ -138,7 +173,7 @@ final class LatteGunPose {
         this.age = (float) age;
         this.duration = duration;
         shotAge = event && beat == Beat.RELEASE ? this.age : shotAge + elapsed;
-        kick = serviceX = serviceY = serviceZ = 0;
+        serviceX = serviceY = serviceZ = 0;
         try {
             Native api = provider.get();
             ready = api != null && api.sample(this, item, changed, event);
@@ -147,19 +182,13 @@ final class LatteGunPose {
             ready = false;
         }
         if (!ready) return;
-        // Pitch only follows the target. Gun kick belongs to the moving weapon parts.
-        double elevation = Math.toRadians(pose.elevation);
-        double s = Math.sin(elevation), c = Math.cos(elevation);
-        pose.twoHands(
-            x,
-            originY + y * c - z * s,
-            y * s + z * c,
-            dx,
-            dy * c - dz * s,
-            dy * s + dz * c,
-            serviceX,
-            serviceY * c - serviceZ * s,
-            serviceY * s + serviceZ * c);
+        // Both player layers return resolved palm positions. The gun's orientation is applied only once.
+        if (provider == Provider.STEAM) pose.angle = pose.elevation = 0;
+        else {
+            pose.angle = -heading;
+            pose.elevation = pitch;
+        }
+        pose.twoHands(x, originY + y, z, dx, dy, dz, serviceX, serviceY, serviceZ);
     }
 
     /** A known gun with missing native assets is not a flat sprite. Other Core items stay on their own path. */

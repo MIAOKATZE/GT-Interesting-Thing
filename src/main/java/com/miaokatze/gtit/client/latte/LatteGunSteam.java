@@ -7,7 +7,9 @@ import static com.miaokatze.gtit.client.latte.LatteGunPose.field;
 import static com.miaokatze.gtit.client.latte.LatteGunPose.method;
 
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -17,7 +19,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtit.latte.LatteActor.Beat;
 
-/** GTSR's observer pass obtains a Snapshot by player id. Sample its moving parts with the actor's clock instead. */
+/** The observer renderer and both palms sample the same physical gun and native feed clock. */
 final class LatteGunSteam implements LatteGunPose.Native {
 
     private static Class<?> client(String name) throws ClassNotFoundException {
@@ -28,48 +30,62 @@ final class LatteGunSteam implements LatteGunPose.Native {
         return Class.forName("com.miaokatze.gtsr.common.weapons." + name);
     }
 
-    private final Class<?> kind = common("WeaponKind"), pose = common("WeaponPose"), feed = client("FeedMotion"),
-        renderer = client("PortableWeaponRenderer"), motion = client("WeaponMotion");
-    private final double heldScale = number("SCALE"), right = number("RIGHT"), up = number("UP"),
-        forward = number("FORWARD");
-
-    private double number(String name) throws ReflectiveOperationException {
-        return pose.getField(name)
-            .getDouble(null);
+    private static Field writable(Class<?> owner, String name) throws ReflectiveOperationException {
+        Field member = owner.getDeclaredField(name);
+        member.setAccessible(true);
+        return member;
     }
 
-    private final MethodHandle lookup = method(common("PortableWeapons"), "kind", ItemStack.class);
-    private final MethodHandle mode = method(common("WeaponController"), "mode", ItemStack.class, kind);
-    private final MethodHandle key = field(kind, "modelKey"),
-        wheel = method(common("WeaponReload"), "wheel", kind, int.class);
-    private final MethodHandle grip = method(pose, "localGrip"), muzzle = method(pose, "localMuzzle", kind);
-    private final MethodHandle recoil = method(motion, "recoil", kind, float.class),
-        support = method(motion, "support", kind), hinge = method(motion, "hinge", kind),
-        single = method(motion, "singleHand", float.class);
-    private final MethodHandle bind = method(renderer, "bind", String.class);
-    private final MethodHandle part = method(renderer, "part", String.class, String.class);
-    private final MethodHandle renderFeed = method(
-        renderer,
-        "feed",
-        kind,
-        boolean.class,
-        Vec3.class,
-        float.class,
-        float.class,
-        float.class,
-        int.class);
-    private final MethodHandle node = method(client("SingularityModel"), "draw", EntityPlayer.class, float.class);
-    private final MethodHandle hand = method(feed, "hand"), cover = method(feed, "cover"), bolt = method(feed, "bolt"),
-        outgoing = method(feed, "outgoing"), incoming = method(feed, "incoming"), tumble = method(feed, "tumble"),
-        cant = method(feed, "cant"), exchange;
+    private final Class<?> kind = common("WeaponKind"), pose = common("WeaponPose"),
+        physical = common("WeaponPose$Physical"), renderer = client("PortableWeaponRenderer"),
+        observer = client("PortableWeaponClient"), state = client("PortableWeaponClient$State"),
+        snapshot = common("Snapshot");
+    private final double scale = pose.getField("SCALE")
+        .getDouble(null);
     private final float omega = client("outpost.GatlingFxProfile").getField("MOTOR_OMEGA_MAX")
         .getFloat(null);
+    private final MethodHandle lookup = method(common("PortableWeapons"), "kind", ItemStack.class),
+        mode = method(common("WeaponController"), "mode", ItemStack.class, kind), key = field(kind, "modelKey"),
+        id = field(kind, "id"), grip = method(pose, "localGrip"),
+        basis = method(pose, "physical", EntityPlayer.class, kind, float.class),
+        point = method(physical, "modelPoint", double.class, double.class, double.class),
+        right = field(physical, "right"), up = field(physical, "up"), forward = field(physical, "forward"),
+        hand = method(client("PortableWeaponPlayerPose"), "leftHand", EntityPlayer.class, kind, float.class),
+        support = method(client("WeaponMotion"), "support", kind),
+        progress = method(observer, "reloadProgress", EntityPlayer.class, float.class),
+        multiply = method(renderer, "multiply", Vec3.class, Vec3.class, Vec3.class, int.class, Vec3.class),
+        bind = method(renderer, "bind", String.class),
+        draw = method(renderer, "drawWeapon", kind, ItemStack.class, EntityPlayer.class, float.class, float.class);
+    private final Field data = writable(state, "snapshot"), received = writable(state, "received"),
+        previous = writable(state, "previousSpinAngle"), angle = writable(state, "spinAngle"),
+        clock = writable(observer, "clock"), weapon = snapshot.getField("kind"), selected = snapshot.getField("mode"),
+        magazine = snapshot.getField("magazine"), shot = snapshot.getField("shotAge"),
+        duration = snapshot.getField("reloadDuration"), ticks = snapshot.getField("reloadTicks");
+    private final Constructor<?> view = state.getDeclaredConstructor(int.class), blank = snapshot.getConstructor();
+    private final Map<Integer, Object> states;
 
+    @SuppressWarnings("unchecked")
     LatteGunSteam() throws ReflectiveOperationException {
-        var constructor = feed.getDeclaredConstructor(kind, int.class, boolean.class, int.class, float.class);
-        constructor.setAccessible(true);
-        exchange = MethodHandles.lookup()
-            .unreflectConstructor(constructor);
+        view.setAccessible(true);
+        states = (Map<Integer, Object>) writable(observer, "STATES").get(null);
+    }
+
+    private static final class Frame {
+
+        final EntityPlayer player;
+        final Object state, snapshot;
+        Object physical;
+        float sample;
+
+        Frame(EntityPlayer player, Object state, Object snapshot) {
+            this.player = player;
+            this.state = state;
+            this.snapshot = snapshot;
+        }
+    }
+
+    private Vec3 world(Object transform, Vec3 local) throws Throwable {
+        return (Vec3) point.invoke(transform, local.xCoord, local.yCoord, local.zCoord);
     }
 
     @Override
@@ -79,109 +95,102 @@ final class LatteGunSteam implements LatteGunPose.Native {
             p.display = item;
         }
         if (p.gun == null) return false;
-        String model = (String) key.invoke(p.gun);
-        p.kick = (float) recoil.invoke(p.gun, p.shotAge);
-        if ("lm12".equals(model) && p.shotAge < 5)
-            p.spin = (p.spin + omega * Math.min(2, p.elapsed) * Math.min(1, (5 - p.shotAge) / 3)) % 360;
-        Vec3 a = (Vec3) grip.invoke();
-        Vec3 b = (Vec3) support.invoke(p.gun), moving = null;
-        p.feed = null;
-        if ("singularity".equals(model)) {
-            b = (Vec3) single.invoke(0F);
-        } else if (p.beat == Beat.LOAD && p.age < p.duration) {
-            int selected = (int) mode.invoke(item, p.gun);
-            p.feed = exchange.invoke(p.gun, selected, false, p.duration, p.age);
-            moving = (Vec3) hand.invoke(p.feed);
+        EntityPlayer player = p.observer();
+        int entity = player.getEntityId();
+        if (!(p.feed instanceof Frame old) || old.player != player) {
+            Frame frame = new Frame(player, view.newInstance(entity), blank.newInstance());
+            data.set(frame.state, frame.snapshot);
+            p.feed = frame;
         }
-        // In the portable gun frame +Y is up and the muzzle points down -Z. Keep that frame rigid
-        // between the carry handle and fore-end, even when the off hand leaves to change the belt.
-        fit(p, a, b, heldScale, right, up, forward, p.actor.getEyeHeight());
-        if (moving != null) {
-            p.serviceX = (b.xCoord - moving.xCoord) * p.scale;
-            p.serviceY = (moving.yCoord - b.yCoord) * p.scale;
-            p.serviceZ = (b.zCoord - moving.zCoord) * p.scale;
+        Frame frame = (Frame) p.feed;
+        frame.physical = basis.invoke(player, p.gun, p.partial);
+        Object s = frame.snapshot;
+        weapon.setInt(s, (int) id.invoke(p.gun));
+        selected.setInt(s, (int) mode.invoke(item, p.gun));
+        magazine.setInt(
+            s,
+            item.hasTagCompound() ? item.getTagCompound()
+                .getCompoundTag("gtsr.weapon")
+                .getInteger("magazine") : 0);
+        boolean loading = p.beat == Beat.LOAD && p.age < p.duration;
+        duration.setInt(s, loading ? p.duration : 0);
+        ticks.setInt(s, loading ? p.duration - (int) p.age : 0);
+        float age = Math.min(1000, p.shotAge);
+        shot.setInt(s, (int) age);
+        frame.sample = loading ? p.age - (int) p.age : age - (int) age;
+        received.setLong(frame.state, clock.getLong(null));
+        if ("lm12".equals(key.invoke(p.gun))) {
+            if (p.beat == Beat.RELEASE) p.spin = (p.spin + omega * p.elapsed) % 360;
+            previous.setFloat(frame.state, p.spin);
+            angle.setFloat(frame.state, p.spin);
+        }
+
+        // Only borrow the detached observer's unoccupied id during this synchronous call.
+        if (states.putIfAbsent(entity, frame.state) != null) return false;
+        Vec3 left;
+        try {
+            left = (Vec3) hand.invoke(player, p.gun, frame.sample);
+        } finally {
+            states.remove(entity, frame.state);
+        }
+        Vec3 main = world(frame.physical, (Vec3) grip.invoke());
+        Vec3 rest = world(frame.physical, loading ? (Vec3) support.invoke(p.gun) : left);
+        fit(
+            p,
+            main,
+            rest,
+            scale,
+            player.prevPosX + (player.posX - player.prevPosX) * p.partial,
+            player.prevPosY + (player.posY - player.prevPosY) * p.partial - player.yOffset,
+            player.prevPosZ + (player.posZ - player.prevPosZ) * p.partial,
+            p.yaw);
+        if (loading) {
+            Vec3 live = world(frame.physical, left);
+            double yaw = Math.toRadians(p.yaw);
+            double x = live.xCoord - rest.xCoord, z = live.zCoord - rest.zCoord;
+            p.serviceX = (x * Math.cos(yaw) + z * Math.sin(yaw)) * p.unitsPerBlock;
+            p.serviceY = (live.yCoord - rest.yCoord) * p.unitsPerBlock;
+            p.serviceZ = (z * Math.cos(yaw) - x * Math.sin(yaw)) * p.unitsPerBlock;
         }
         return true;
     }
 
-    /** WeaponPose.carriedPoint in the actor's yaw frame. Eye height and UP do not pitch with the barrel. */
-    static void fit(LatteGunPose p, Vec3 a, Vec3 b, double scale, double right, double up, double forward, double eye) {
-        p.scale = scale * p.unitsPerBlock;
-        p.originY = (eye + up) * p.unitsPerBlock - p.shoulder;
-        p.x = -right * p.unitsPerBlock - a.xCoord * p.scale;
-        p.y = a.yCoord * p.scale;
-        p.z = forward * p.unitsPerBlock - a.zCoord * p.scale;
-        p.dx = (a.xCoord - b.xCoord) * p.scale;
-        p.dy = (b.yCoord - a.yCoord) * p.scale;
-        p.dz = (a.zCoord - b.zCoord) * p.scale;
+    /** Undo only the actor's world transform. WeaponPose has already applied sight correction and pitch. */
+    static void fit(LatteGunPose p, Vec3 a, Vec3 b, double scale, double x, double y, double z, double yaw) {
+        double c = Math.cos(Math.toRadians(yaw)), s = Math.sin(Math.toRadians(yaw)), unit = p.unitsPerBlock;
+        p.scale = scale * unit;
+        p.originY = -p.shoulder;
+        p.x = ((a.xCoord - x) * c + (a.zCoord - z) * s) * unit;
+        p.y = (a.yCoord - y) * unit;
+        p.z = ((a.zCoord - z) * c - (a.xCoord - x) * s) * unit;
+        p.dx = ((b.xCoord - a.xCoord) * c + (b.zCoord - a.zCoord) * s) * unit;
+        p.dy = (b.yCoord - a.yCoord) * unit;
+        p.dz = ((b.zCoord - a.zCoord) * c - (b.xCoord - a.xCoord) * s) * unit;
     }
 
     @Override
     public void draw(LatteGunPose p) throws Throwable {
-        Object k = p.gun;
-        String model = (String) key.invoke(k);
-        Vec3 a = (Vec3) grip.invoke();
-        GL11.glScaled(-p.scale, p.scale, -p.scale);
-        GL11.glTranslated(-a.xCoord, -a.yCoord, -a.zCoord);
+        Frame frame = (Frame) p.feed;
+        EntityPlayer player = frame.player;
+        Object transform = frame.physical;
+        Vec3 local = (Vec3) grip.invoke();
+        GL11.glRotatef(p.yaw, 0, 1, 0);
+        multiply.invoke(right.invoke(transform), up.invoke(transform), forward.invoke(transform), -1, (Vec3) null);
+        GL11.glScaled(p.scale, p.scale, p.scale);
+        GL11.glTranslated(-local.xCoord, -local.yCoord, -local.zCoord);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_NORMALIZE);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glColor4f(1, 1, 1, 1);
-        bind.invoke(model);
-        if ("singularity".equals(model)) {
-            node.invoke((EntityPlayer) null, p.partial);
-            return;
-        }
-        boolean rotary = "lm12".equals(model), launcher = "qlz04".equals(model);
-        float fire = (float) p.kick;
-        part.invoke(model, "body");
-        GL11.glPushMatrix();
+        bind.invoke(key.invoke(p.gun));
+        int entity = player.getEntityId();
+        if (states.putIfAbsent(entity, frame.state) != null) return;
         try {
-            if (rotary) {
-                double y = ((Vec3) muzzle.invoke(k)).yCoord;
-                GL11.glTranslated(0, y, 0);
-                GL11.glRotatef(p.spin, 0, 0, 1);
-                GL11.glTranslated(0, -y, 0);
-            }
-            part.invoke(model, "barrel");
+            float reload = (float) progress.invoke(player, frame.sample);
+            draw.invoke(p.gun, player.getHeldItem(), player, frame.sample, reload);
         } finally {
-            GL11.glPopMatrix();
-        }
-        slide(model, "charging_handle", p.feed == null ? fire * .075F : (float) bolt.invoke(p.feed));
-        if (!rotary) slide(model, "sled", fire * (launcher ? .034F : .065F));
-        if (!launcher) {
-            GL11.glPushMatrix();
-            try {
-                float y = (float) hinge.invoke(k);
-                GL11.glTranslatef(-.14F, y, 0);
-                if (p.feed != null) GL11.glRotatef((float) cover.invoke(p.feed), 0, 0, 1);
-                GL11.glTranslatef(.14F, -y, 0);
-                part.invoke(model, "cover");
-            } finally {
-                GL11.glPopMatrix();
-            }
-        }
-        int selected = (int) mode.invoke(p.display, k);
-        boolean drum = (boolean) wheel.invoke(k, selected);
-        int count = p.display.hasTagCompound() ? p.display.getTagCompound()
-            .getCompoundTag("gtsr.weapon")
-            .getInteger("magazine") : 0;
-        if (p.feed == null) {
-            renderFeed.invoke(k, drum, (Vec3) null, 0F, p.shotAge, fire, count);
-        } else {
-            Vec3 old = (Vec3) outgoing.invoke(p.feed), fresh = (Vec3) incoming.invoke(p.feed);
-            if (old != null) renderFeed.invoke(k, drum, old, (float) tumble.invoke(p.feed), p.shotAge, 0F, count);
-            if (fresh != null) renderFeed.invoke(k, drum, fresh, (float) cant.invoke(p.feed), 3F, 0F, count);
-        }
-    }
-
-    private void slide(String model, String partName, float z) throws Throwable {
-        GL11.glPushMatrix();
-        try {
-            GL11.glTranslatef(0, 0, z);
-            part.invoke(model, partName);
-        } finally {
-            GL11.glPopMatrix();
+            states.remove(entity, frame.state);
         }
     }
 }

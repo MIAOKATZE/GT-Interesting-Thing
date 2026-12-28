@@ -35,12 +35,15 @@ class LatteGunPosePropertyTest {
                 Vec3 grip = Vec3.createVectorHelper(0, .34, .28);
                 Vec3 hand = Vec3.createVectorHelper(-.157 + .3 * t, -.105 + .16 * t, -.271 + .8 * t);
                 double observer = .5 + t;
-                LatteGunSteam.fit(p, grip, hand, observer, .46, -.68, .38, 1.62);
+                double yaw = 360 * t - 180, s = Math.sin(Math.toRadians(yaw)), c = Math.cos(Math.toRadians(yaw));
+                LatteGunSteam.fit(p, grip, hand, observer, .46, -.68, .38, yaw);
                 assertEquals(observer, p.scale * worldScale, 1e-6);
-                assertEquals(.38 - observer * grip.zCoord, p.z * worldScale, 1e-6);
-                assertEquals(hand.xCoord, grip.xCoord - p.dx / p.scale, 1e-6);
-                assertEquals(hand.yCoord, grip.yCoord + p.dy / p.scale, 1e-6);
-                assertEquals(hand.zCoord, grip.zCoord - p.dz / p.scale, 1e-6);
+                assertEquals(grip.xCoord, .46 + (p.x * c - p.z * s) * worldScale, 1e-6);
+                assertEquals(grip.yCoord, -.68 + (p.originY + p.y + p.shoulder) * worldScale, 1e-6);
+                assertEquals(grip.zCoord, .38 + (p.z * c + p.x * s) * worldScale, 1e-6);
+                assertEquals(hand.xCoord, grip.xCoord + (p.dx * c - p.dz * s) * worldScale, 1e-6);
+                assertEquals(hand.yCoord, grip.yCoord + p.dy * worldScale, 1e-6);
+                assertEquals(hand.zCoord, grip.zCoord + (p.dz * c + p.dx * s) * worldScale, 1e-6);
 
                 float[] right = { -.412F + t, 1.978F, -9.0796F };
                 float[] left = { 2 - 5 * t, 5 * t, -14 + 8 * t };
