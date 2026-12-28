@@ -47,6 +47,8 @@ final class LatteGuns {
         final MethodHandle cool = staticMethod(control, "coolingRate", float.class, kinds);
         final MethodHandle capacity = staticMethod(modes, "capacity", int.class, kinds, int.class);
         final MethodHandle interval = staticMethod(modes, "interval", int.class, kinds, int.class);
+        final MethodHandle reload = reloadMethod();
+        final int legacyFeed = legacyFeed();
         final MethodHandle level = staticMethod(enchant, "level", int.class, ItemStack.class, enchant);
         final Object saving = enchant.getField("economy")
             .get(null);
@@ -56,6 +58,34 @@ final class LatteGuns {
             .get(null);
         final MethodHandle damage = damageMethod();
         final MethodHandle shotProfile = profileMethod();
+
+        private MethodHandle reloadMethod() throws ReflectiveOperationException {
+            try {
+                return staticMethod(
+                    type("WeaponReload"),
+                    "duration",
+                    int.class,
+                    kinds,
+                    int.class,
+                    int.class,
+                    int.class);
+            } catch (ClassNotFoundException | NoSuchMethodException legacy) {
+                return null;
+            }
+        }
+
+        private int legacyFeed() throws ReflectiveOperationException {
+            try {
+                return modes.getField("LEGACY_QLZ_CAPACITY")
+                    .getInt(null);
+            } catch (NoSuchFieldException legacy) {
+                return 0;
+            }
+        }
+
+        int loadTime(Object kind, int mode, int rounds) throws Throwable {
+            return reload == null ? 40 : (int) reload.invoke(kind, mode, 0, rounds);
+        }
 
         private MethodHandle damageMethod() throws ReflectiveOperationException {
             try {
@@ -205,7 +235,10 @@ final class LatteGuns {
         if (k != Kind.QLZ && k != Kind.NODE || !weapon.hasTagCompound()) return 0;
         NBTTagCompound root = weapon.getTagCompound();
         if (!root.hasKey("gtsr.weapon")) return 0;
-        return root.hasKey("gtsr.weapon", 10) ? magazine(root.getCompoundTag("gtsr.weapon")) : -1;
+        if (!root.hasKey("gtsr.weapon", 10)) return -1;
+        NBTTagCompound state = root.getCompoundTag("gtsr.weapon");
+        // The old launcher could hold twelve rounds. No valid feed can contain more payment rows than rounds.
+        return state.getInteger("magazine") > (k == Kind.NODE ? 1 : 12) ? -1 : magazine(state);
     }
 
     // WeaponController.readablePayments is private. Match its on-disk check without invoking a player reload.
@@ -253,6 +286,18 @@ final class LatteGuns {
             now);
     }
 
+    /** A transferred weapon may still be closing its latch. Like GTSR, discard foreign-world deadlines. */
+    static int latch(NBTTagCompound n, long now) {
+        long left = n.getLong("feedReady") - now;
+        return left > 0 && left <= 44 ? (int) left : 0;
+    }
+
+    // Native resizeLauncher may leave excess rounds if their original mimic pack cannot accept a refund.
+    // Only the player can settle that refund. Latte can fire these rounds, never top them up.
+    static boolean fits(Kind kind, int rounds, int capacity, int legacy) {
+        return rounds >= 0 && rounds <= (kind == Kind.QLZ ? Math.max(capacity, legacy) : capacity);
+    }
+
     static int windup(Kind k, ItemStack gun, ItemStack ammo, long now) throws Throwable {
         if (!ready()) return -1;
         Object nativeKind = api.lookup.invoke(gun);
@@ -263,12 +308,19 @@ final class LatteGuns {
             .getCompoundTag("gtsr.weapon") : null;
         if (n != null) {
             if (n.getBoolean("hot") && !(k == Kind.LM12 && mode == 1) && heat(n, nativeKind, now) > .25F) return -1;
-            if ((k == Kind.QLZ || k == Kind.NODE) && n.getInteger("magazine") > 0)
-                return n.getInteger("magazine") <= (int) api.capacity.invoke(nativeKind, mode) ? 4 : -1;
+            if (k == Kind.QLZ || k == Kind.NODE) {
+                int loaded = magazine(k, gun);
+                if (!fits(k, loaded, (int) api.capacity.invoke(nativeKind, mode), api.legacyFeed)) return -1;
+                if (loaded > 0) return k == Kind.QLZ ? Math.max(4, latch(n, now)) : 4;
+            }
         }
-        if (available(k, nativeKind, ammo) == 0) return -1;
+        int units = available(k, nativeKind, ammo);
+        if (units <= 0) return -1;
         if (k == Kind.NODE) return 100;
-        if (k == Kind.QLZ) return 40;
+        if (k == Kind.QLZ) {
+            int reload = api.loadTime(nativeKind, mode, units);
+            return reload <= 0 ? -1 : n == null ? reload : Math.max(reload, latch(n, now));
+        }
         String id = ammo.hasTagCompound() ? ammo.getTagCompound()
             .getCompoundTag("gtsr.weapon")
             .getString("id") : "";
@@ -278,10 +330,12 @@ final class LatteGuns {
 
     private static String packId(ItemStack stack) throws Throwable {
         NBTTagCompound state = (NBTTagCompound) api.data.invoke(stack);
-        if (!state.hasKey("id")) state.setString(
-            "id",
-            UUID.randomUUID()
-                .toString());
+        if (state.getString("id")
+            .isEmpty())
+            state.setString(
+                "id",
+                UUID.randomUUID()
+                    .toString());
         return state.getString("id");
     }
 
@@ -290,8 +344,7 @@ final class LatteGuns {
         Random rng) throws Throwable {
         int capacity = (int) api.capacity.invoke(nativeKind, mode);
         int count = magazine(n);
-        if (count < 0 || count > capacity) return false;
-        NBTTagList paid = n.getTagList("magazinePayments", 10);
+        if (!fits(k, count, capacity, api.legacyFeed)) return false;
         if (count == 0) {
             count = Math.min(capacity, available(k, nativeKind, ammo));
             if (count < 1) return false;
@@ -301,7 +354,7 @@ final class LatteGuns {
             n.setInteger("ammoType", type);
             if (k == Kind.NODE) ammo.stackSize -= charge;
             else if (!(boolean) api.debit.invoke(ammo, charge)) return false;
-            paid = new NBTTagList();
+            NBTTagList paid = new NBTTagList();
             if (charge > 0) {
                 NBTTagCompound payment = new NBTTagCompound();
                 payment.setString("id", k == Kind.NODE ? "" : packId(ammo));
@@ -314,16 +367,23 @@ final class LatteGuns {
             }
             n.setTag("magazinePayments", paid);
             n.setInteger("paidMagazine", charge);
+            n.setInteger("magazine", count);
         }
+        return spendRound(n);
+    }
+
+    /** One successful shot retires at most one paid unit, oldest receipt first, even on legacy feeds. */
+    static boolean spendRound(NBTTagCompound n) {
+        int count = magazine(n);
+        if (count <= 0) return false;
         n.setInteger("magazine", count - 1);
         if (n.getInteger("paidMagazine") > 0) {
             n.setInteger("paidMagazine", n.getInteger("paidMagazine") - 1);
-            if (paid.tagCount() > 0) {
-                NBTTagCompound receipt = paid.getCompoundTagAt(0);
-                int left = receipt.getInteger("paid") - 1;
-                if (left < 1) paid.removeTag(0);
-                else receipt.setInteger("paid", left);
-            }
+            NBTTagList paid = n.getTagList("magazinePayments", 10);
+            NBTTagCompound receipt = paid.getCompoundTagAt(0);
+            int left = receipt.getInteger("paid") - 1;
+            if (left == 0) paid.removeTag(0);
+            else receipt.setInteger("paid", left);
         }
         return true;
     }
@@ -340,30 +400,39 @@ final class LatteGuns {
         long now = body.worldObj.getTotalWorldTime();
         NBTTagCompound n = (NBTTagCompound) api.data.invoke(gun);
         if (n.getLong("nextShot") > now && n.getLong("nextShot") <= now + 20) return -1;
+        if (k == Kind.QLZ) {
+            if (latch(n, now) > 0) return -1;
+            n.removeTag("feedReady");
+        }
         int saving = (int) api.level.invoke(gun, api.saving);
         boolean magazine = k == Kind.QLZ || k == Kind.NODE;
         boolean reserve = s.bond.charm(LatteCharm.Kind.RESERVE);
         ItemStack rounds = magazine && n.getInteger("magazine") > 0 ? null : pending.ammo;
+        boolean critical;
         if (magazine && reserve) {
             // A sample is never loaded into the physical chamber. A later mode switch can only refund paid ammo.
             int count = magazine(n);
-            if (count < 0 || count > (int) api.capacity.invoke(nativeKind, mode)) return -1;
-            if (count == 0) {
-                if (available(k, nativeKind, rounds) == 0) return -1;
-                int type = (boolean) api.matches.invoke(rounds, nativeKind, 1) ? 1 : 0;
-                n.setInteger("loadedType", type);
-                n.setInteger("ammoType", type);
-            }
+            int capacity = (int) api.capacity.invoke(nativeKind, mode);
+            if (!fits(k, count, capacity, api.legacyFeed)) return -1;
+            if (count == 0 && available(k, nativeKind, rounds) == 0) return -1;
+            critical = count == 0 ? (boolean) api.matches.invoke(rounds, nativeKind, 1)
+                : n.getInteger("loadedType") == 1;
             if (k == Kind.NODE) interval = 100;
+            else {
+                pending.feedCapacity = capacity;
+                pending.feedReload = api.loadTime(nativeKind, mode, capacity);
+            }
         } else if (magazine) {
             if (!chamber(k, nativeKind, n, rounds, mode, saving, body.getRNG())) return -1;
-            if (n.getInteger("magazine") == 0) interval = k == Kind.NODE ? 100 : 40;
+            critical = n.getInteger("loadedType") == 1;
+            if (k == Kind.NODE) interval = 100;
         } else {
             if (available(k, nativeKind, rounds) == 0) return -1;
             float value = Math.min(1, heat(n, nativeKind, now) + (k == Kind.LM12 ? .00625F : .04F));
             int cost = reserve ? 0 : (int) api.paid.invoke(1, saving, body.getRNG());
             if (!(boolean) api.debit.invoke(rounds, cost)) return -1;
             int type = (boolean) api.matches.invoke(rounds, nativeKind, 1) ? 1 : 0;
+            critical = type == 1;
             n.setInteger("loadedType", type);
             n.setInteger("ammoType", type);
             n.setString("loadedPack", packId(rounds));
@@ -382,7 +451,7 @@ final class LatteGuns {
             s.owner.worldObj.getTotalWorldTime());
         float bonus = multiplier(s.growth.training, true);
         if (k == Kind.NODE) {
-            pending.field = new Field(body, target, gun, time, n.getInteger("loadedType") == 1, bonus);
+            pending.field = new Field(body, target, gun, time, critical, bonus);
         } else {
             double dx = target.posX - body.posX, dz = target.posZ - body.posZ;
             double dy = target.posY + target.height * .55 - body.posY - body.getEyeHeight();
@@ -395,7 +464,7 @@ final class LatteGuns {
             Entity shot = (Entity) api.bullet.invoke(body.worldObj, body, nativeKind, damage, penetration, fire);
             api.freeze.invoke(shot, gun);
             api.setMode.invoke(shot, mode);
-            api.critical.invoke(shot, n.getInteger("loadedType") == 1);
+            api.critical.invoke(shot, critical);
             mark(shot);
             pending.projectile = shot;
         }

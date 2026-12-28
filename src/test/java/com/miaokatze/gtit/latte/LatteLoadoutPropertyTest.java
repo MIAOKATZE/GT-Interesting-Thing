@@ -52,6 +52,70 @@ class LatteLoadoutPropertyTest {
     }
 
     @Test
+    void previousTwelveRoundFeedsDrainPaidSourcesInOrderAndNeverTopUp() {
+        for (int capacity : new int[] { 6, 8 }) for (int paid = 0; paid <= 12; paid++) {
+            ItemStack gun = new ItemStack(new Item());
+            NBTTagCompound state = new NBTTagCompound();
+            gun.setTagInfo("gtsr.weapon", state);
+            state.setInteger("magazine", 12);
+            state.setInteger("paidMagazine", paid);
+            NBTTagList sources = new NBTTagList();
+            state.setTag("magazinePayments", sources);
+            for (int i = 0; i < paid; i += 3) {
+                NBTTagCompound row = new NBTTagCompound();
+                row.setString("id", "pack" + i / 3);
+                row.setInteger("paid", Math.min(3, paid - i));
+                sources.appendTag(row);
+            }
+            for (int fired = 0; fired < 12; fired++) {
+                int left = LatteGuns.magazine(Kind.QLZ, gun);
+                assertEquals(12 - fired, left);
+                assertTrue(LatteGuns.fits(Kind.QLZ, left, capacity, 12));
+                assertEquals(left <= capacity, LatteGuns.fits(Kind.QLZ, left, capacity, 0));
+                assertEquals(Math.max(0, paid - fired), state.getInteger("paidMagazine"));
+                if (fired < paid) assertEquals(
+                    "pack" + fired / 3,
+                    sources.getCompoundTagAt(0)
+                        .getString("id"));
+                else assertEquals(0, sources.tagCount());
+                assertTrue(LatteGuns.spendRound(state));
+            }
+            assertFalse(LatteGuns.spendRound(state));
+            assertEquals(0, LatteGuns.magazine(Kind.QLZ, gun));
+            assertFalse(LatteGuns.fits(Kind.QLZ, 13, capacity, 12));
+            assertFalse(LatteGuns.fits(Kind.NODE, 2, 1, 12));
+        }
+    }
+
+    @Test
+    void rapidClipsAndBothSlowWheelsRetainTheLatchEvenWhenChangingTargets() {
+        for (int mode = 0; mode < 3; mode++) {
+            ItemStack gun = new ItemStack(new Item());
+            NBTTagCompound state = new NBTTagCompound();
+            state.setInteger("mode", mode);
+            gun.setTagInfo("gtsr.weapon", state);
+            ItemStack original = gun.copy();
+            int capacity = mode == 0 ? 6 : 8, interval = mode == 0 ? 4 : 12, reload = mode == 0 ? 36 : 44;
+            assertEquals(mode == 0, LatteCadence.rapid(Kind.QLZ, interval));
+            var feed = new LatteWeapons.ReserveFeed();
+            for (int i = 1; i <= 2 * capacity; i++) {
+                int wait = feed.afterShot(gun, null, capacity, reload, interval);
+                assertEquals(i % capacity == 0 ? reload : interval, wait);
+                var clock = new LatteWeapons.Windup();
+                clock.released(0, wait);
+                for (int t = 0; t < wait; t++)
+                    assertEquals(LatteWeapons.Fire.DRAW, clock.aim(t, t == 0, 4, 8, () -> true));
+                assertEquals(LatteWeapons.Fire.RELEASE, clock.aim(wait, false, 4, 8, () -> true));
+            }
+            assertTrue(ItemStack.areItemStacksEqual(original, gun));
+            state.setLong("feedReady", 110);
+            assertEquals(10, LatteGuns.latch(state, 100));
+            assertEquals(0, LatteGuns.latch(state, 110));
+            assertEquals(0, LatteGuns.latch(state, 1));
+        }
+    }
+
+    @Test
     void unrelatedOrBrokenReceiptsCannotBeReplacedByTakingAnotherRoundFromTheBag() {
         ItemStack gun = new ItemStack(new Item());
         assertEquals(0, LatteGuns.magazine(Kind.NODE, gun));

@@ -37,7 +37,7 @@ final class LatteFireLane {
             int mode = gun.hasTagCompound() ? gun.getTagCompound()
                 .getCompoundTag("gtsr.weapon")
                 .getInteger("mode") : 0;
-            automatic = k == Kind.LM12 || k == Kind.T20 || k == Kind.QLZ && mode == 2;
+            automatic = k == Kind.LM12 || k == Kind.T20;
             if (k == Kind.T20) {
                 splash = mode == 1 ? 3 : 1;
                 if (mode == 1) margin = 1.5;

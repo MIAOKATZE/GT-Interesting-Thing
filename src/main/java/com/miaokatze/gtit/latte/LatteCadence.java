@@ -14,6 +14,11 @@ final class LatteCadence {
     private boolean longBurst;
     private Kind previous;
 
+    // GTSR moved the rapid mode from wheel (2) to clip (0). Follow the installed mode interval.
+    static boolean rapid(Kind weapon, int interval) {
+        return (weapon == Kind.QLZ || weapon == Kind.CORE) && interval <= 4;
+    }
+
     static int draw(Form training, Kind weapon, int ticks) {
         if (training == Form.SOLDIER || ticks <= 0) return ticks;
         return switch (weapon) {

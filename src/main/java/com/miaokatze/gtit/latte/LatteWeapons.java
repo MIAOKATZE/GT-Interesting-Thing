@@ -441,6 +441,7 @@ public final class LatteWeapons {
 
     private final Windup windup = new Windup();
     private final LatteCadence cadence = new LatteCadence();
+    private final ReserveFeed feed = new ReserveFeed();
     private Shot drawing;
     private long nextMimicScan;
     private int mimicRevision;
@@ -470,6 +471,7 @@ public final class LatteWeapons {
 
     void retire() {
         cancelAim();
+        feed.clear();
         checkPacks = true;
         nextMimicScan = 0;
         field = null;
@@ -585,7 +587,9 @@ public final class LatteWeapons {
             k = selected.type;
             ItemStack weapon = selected.weapon, ammo = selected.ammo;
             long worldTime = s.body.worldObj.getTotalWorldTime();
-            boolean changed = aim != target || drawing == null || !drawing.matches(selected) || !drawing.authorized(s);
+            boolean changed = aim != target || drawing == null
+                || !drawing.authorized(s)
+                || !(drawing.matches(selected) || drawing.justLoaded(selected));
             Fire state = windup
                 .aim(time, changed, delay, duet ? LatteEncounter.interval(s.growth) : 8, () -> lane.clear(s, target));
             if (state == Fire.CLOSE) {
@@ -605,7 +609,7 @@ public final class LatteWeapons {
                     .clearPathEntity();
             if (state == Fire.DRAW) {
                 if (!duet && !s.handingTotem(time))
-                    s.body.combat(shot.loading() ? Beat.LOAD : Beat.AIM, weapon, windup.duration);
+                    s.body.combat(shot.loading(feed) ? Beat.LOAD : Beat.AIM, weapon, windup.duration);
                 committed = state;
                 return state;
             }
@@ -637,8 +641,10 @@ public final class LatteWeapons {
             if (!duet && committed == Fire.RELEASE) {
                 s.fired(time);
                 wait = cadence
-                    .afterShot(s.growth.training, k, lane.automatic || k == Kind.CORE && wait <= 4, time, wait);
+                    .afterShot(s.growth.training, k, lane.automatic || LatteCadence.rapid(k, wait), time, wait);
             }
+            if (shot.feedCapacity > 0) wait = feed.afterShot(weapon, ammo, shot.feedCapacity, shot.feedReload, wait);
+            else feed.clear();
             windup.released(time, wait);
             if (!duet && !s.handingTotem(time)) {
                 if (committed == Fire.DRAW) s.body.combat(Beat.LOAD, weapon, wait);
@@ -693,6 +699,39 @@ public final class LatteWeapons {
         return elevation(ammo, speed, mass, dx * dx + dz * dz, dy);
     }
 
+    /** The reserve charm waives ammunition, not the feed cycle. No virtual rounds or receipts enter the gun. */
+    static final class ReserveFeed {
+
+        private ItemStack launcher, supply;
+        private int mode, left;
+
+        private static int mode(ItemStack gun) {
+            return gun.hasTagCompound() ? gun.getTagCompound()
+                .getCompoundTag("gtsr.weapon")
+                .getInteger("mode") : 0;
+        }
+
+        boolean same(ItemStack gun, ItemStack ammo) {
+            return launcher == gun && supply == ammo && mode == mode(gun);
+        }
+
+        int afterShot(ItemStack gun, ItemStack ammo, int capacity, int reload, int wait) {
+            if (left == 0 || !same(gun, ammo)) {
+                launcher = gun;
+                supply = ammo;
+                mode = mode(gun);
+                left = capacity;
+            }
+            // Windup keeps this cooldown even when a target dies or navigation interrupts the next aim.
+            return --left == 0 ? Math.max(wait, reload) : wait;
+        }
+
+        void clear() {
+            launcher = supply = null;
+            left = 0;
+        }
+    }
+
     /** Work on copies. A cancelled spawn, stale slot or failing callback must never leave a free projectile. */
     static final class Shot {
 
@@ -704,6 +743,7 @@ public final class LatteWeapons {
         private boolean preserve, reserve;
         private ItemStack borrowed;
         private boolean finished;
+        int feedCapacity, feedReload;
         Entity projectile;
         LatteGuns.Field field;
         MobFirearms.Use use;
@@ -728,9 +768,10 @@ public final class LatteWeapons {
                 && reserve == s.bond.charm(LatteCharm.Kind.RESERVE);
         }
 
-        private boolean loading() {
+        private boolean loading(ReserveFeed feed) {
             Kind k = kind(weapon);
             if (k == Kind.CORE) return ammo != null && borrowed == null && MobFirearms.loaded(weapon) == 0;
+            if (k == Kind.QLZ && reserve && feed.same(liveWeapon, liveAmmo)) return feed.left == 0;
             return (k == Kind.QLZ || k == Kind.NODE || k == Kind.CROSS) && ammo != null;
         }
 
@@ -767,6 +808,17 @@ public final class LatteWeapons {
         boolean matches(LatteLoadout current) {
             return sameSource(current) && ItemStack.areItemStacksEqual(finished ? weapon : original, liveWeapon)
                 && (rounds == null || ItemStack.areItemStacksEqual(finished ? ammo : rounds, liveAmmo));
+        }
+
+        // The first shot changes the ammo source from a pack to the same weapon's paid magazine.
+        // Its native firing interval already includes the next aim. Do not add four ticks to the second shot.
+        boolean justLoaded(LatteLoadout current) {
+            return finished && current.type == Kind.QLZ
+                && current.ammoSlot == LatteLoadout.INTERNAL
+                && liveAmmo != null
+                && current.weaponSlot == weaponSlot
+                && current.weapon == liveWeapon
+                && ItemStack.areItemStacksEqual(weapon, liveWeapon);
         }
 
         boolean unchanged(LattePack pack) {
