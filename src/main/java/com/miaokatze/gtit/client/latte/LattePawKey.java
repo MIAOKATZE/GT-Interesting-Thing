@@ -9,9 +9,10 @@ import net.minecraft.client.renderer.Tessellator;
 
 import org.lwjgl.opengl.GL11;
 
-/** The cursor's actual switch, cap and five paw pads under a fixed, elevated orthographic camera. */
+/** One switch, cap and five paw pads, first beside the sleeve and then in the palm. */
 final class LattePawKey {
 
+    static final float GRASP = .24F;
     private static final double SIN = Math.sin(Math.toRadians(23)), COS = Math.cos(Math.toRadians(23));
     private static final double UP = Math.sin(Math.toRadians(41)), FRONT = Math.cos(Math.toRadians(41));
     private static final double SCALE = .337, HEIGHT = .72;
@@ -75,7 +76,30 @@ final class LattePawKey {
         }
     }
 
-    void draw(int x, int y, int size, boolean hot, boolean pressed) {
+    /** The model's palm transform carries the grip, scale and tilt of the cap. Depth lets both cuffs overlap it. */
+    void held(LatteRig rig, LatteMotion motion) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        Tessellator out = Tessellator.instance;
+        out.startDrawingQuads();
+        float[] m = motion.transforms, pivot = rig.bones[rig.palm].rest;
+        int j = rig.palm * 12;
+        for (int i = 0, p = 0; i < faces; i++) {
+            out.setColorOpaque_I(colors[i]);
+            for (int n = 0; n < 4; n++, p += 3) {
+                out.addVertex(heldPoint(m, j, pivot, p), heldPoint(m, j + 4, pivot, p), heldPoint(m, j + 8, pivot, p));
+            }
+        }
+        out.draw();
+    }
+
+    double heldPoint(float[] m, int row, float[] pivot, int p) {
+        double x = pivot[0] + (vertices[p] - 10) / 20D;
+        double y = pivot[1] + (10 - vertices[p + 1]) / 20D;
+        double z = pivot[2] + (vertices[p + 2] - 3) / 20D;
+        return m[row] * x + m[row + 1] * y + m[row + 2] * z + m[row + 3];
+    }
+
+    void draw(double x, double y, double size, boolean hot, boolean pressed) {
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
         try {
             GL11.glDisable(GL11.GL_TEXTURE_2D);

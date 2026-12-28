@@ -40,6 +40,7 @@ final class LatteRig {
     final Map<LattePose, Motion> clips = new java.util.EnumMap<>(LattePose.class);
     final float height;
     final int palm;
+    final Motion hug, hugSeated;
     final Motion[] cursor;
     final LatteJoints joints;
 
@@ -92,6 +93,9 @@ final class LatteRig {
             check(key.length() <= 64 && !names.containsKey(key));
             names.put(key, new Motion(in, bones.length));
         }
+        // Portrait-only clips never enter the network pose enum.
+        hug = names.get("hug");
+        hugSeated = names.get("hug_seated");
         // Older LTV2 files stop at the clip table. Only the four screen actors
         // may supply named joints for the secondary, real-time performance.
         joints = style >= CURSOR_BASE && style < TOY_BASE && in.available() > 0

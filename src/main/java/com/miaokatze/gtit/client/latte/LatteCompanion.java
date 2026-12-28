@@ -766,17 +766,17 @@ public final class LatteCompanion {
         return true;
     }
 
-    /** A local gesture, including in paused menus. Both meshes follow one path; neither owns input. */
+    /** A local gesture, including in paused menus. Neither the portrait nor the prop owns input. */
     @Desugar
     record Departure(Frame frame, int width, int height, int actor, int style, LattePose pose, long start) {
 
-        static final int MILLIS = 920;
+        static final int MILLIS = 1500;
 
         double offset(double phase) {
-            double dip = .045 * LatteScroll.smooth(phase / .13);
-            double rise = .11 * LatteScroll.smooth((phase - .27) / .16);
-            double fall = LatteScroll.smooth((phase - .43) / .57);
-            return frame.height() * (dip - rise) + (height - frame.y() + .065 * frame.height()) * fall;
+            double reach = .035 * LatteScroll.smooth(phase / .17) * (1 - LatteScroll.smooth((phase - .22) / .22));
+            double hop = .066 * LatteScroll.smooth((phase - .56) / .13);
+            double fall = LatteScroll.smooth((phase - .74) / .26);
+            return frame.height() * (reach - hop) + (height - frame.y() + .066 * frame.height()) * fall;
         }
 
         boolean draw(GuiScreen screen, long now) {
@@ -801,12 +801,21 @@ public final class LatteCompanion {
                 bottom,
                 (int) Math.round(frame.width() * sx),
                 (int) Math.round(frame.height() * sy))) return false;
-            LatteBubble.drawHide(
-                frame.hideX(),
-                frame.hideY() + (int) Math.round(dy),
-                frame.hideSize(),
-                phase > .13F && phase < .36F,
-                phase <= .13F);
+            // Spring out of the switch into the open hand. At contact the same mesh changes
+            // from GUI coordinates to the palm socket inside the portrait's depth pass.
+            LattePawKey key = LatteModels.pawKey();
+            if (phase < LattePawKey.GRASP || key == null) {
+                double take = LatteScroll.smooth((phase - .11) / (LattePawKey.GRASP - .11));
+                double across = key == null ? LatteScroll.smooth((phase - LattePawKey.GRASP) / .25) : 0;
+                double size = frame.hideSize() + (.23 * frame.width() - frame.hideSize()) * take;
+                double x = frame.hideX() + (frame.hideSize() - size) / 2;
+                double y = frame.hideY() + (frame.hideSize() - size) / 2;
+                x += (frame.x() + (.16 + .34 * across) * frame.width() - size / 2 - x) * take;
+                y += (frame.y() + (.84 - .13 * across) * frame.height() - size / 2 - y) * take + dy;
+                if (key != null) key.draw(x, y, size, false, phase < .06F);
+                else LatteBubble
+                    .drawHide((int) Math.round(x), (int) Math.round(y), (int) Math.round(size), false, false);
+            }
             return true;
         }
     }

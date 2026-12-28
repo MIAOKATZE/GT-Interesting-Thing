@@ -122,18 +122,22 @@ class LatteCompanionPropertyTest {
     }
 
     @Test
-    void thePawAndBothEarsLeaveTogetherEvenAboveTallChatPanels() {
+    void theReachAndHopPrecedeAnUninterruptedSlideEvenAboveTallChatPanels() {
+        assertEquals(1500, LatteCompanion.Departure.MILLIS);
+        assertEquals(.24F, LattePawKey.GRASP);
         for (int bottom : new int[] { 126, 260, 332, 360 }) {
             var f = LatteCompanion.corner(640, 360, bottom, 100);
             var exit = new LatteCompanion.Departure(f, 640, 360, 1, 0, LattePose.IDLE, 0);
+            assertEquals(bottom, f.hideY() + f.hideSize());
             assertEquals(0, exit.offset(0));
-            assertTrue(exit.offset(.13) > 0);
-            assertTrue(exit.offset(.43) < 0);
-            double last = exit.offset(.43);
-            for (int i = 44; i <= 100; ++i) {
+            assertTrue(exit.offset(.18) > 0);
+            assertTrue(exit.offset(.68) < 0);
+            double last = exit.offset(.74);
+            assertTrue(last < 0);
+            for (int i = 75; i <= 100; ++i) {
                 double delta = exit.offset(i * .01);
                 assertTrue(delta >= last);
-                assertEquals(bottom + delta, f.hideY() + delta + f.hideSize(), .0001);
+                assertTrue(f.y() + delta <= 360.0001);
                 last = delta;
             }
             assertEquals(360, f.y() + last, .0001);

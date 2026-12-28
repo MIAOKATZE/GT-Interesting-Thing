@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
+import net.minecraft.util.Vec3;
+
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtit.latte.LattePose;
@@ -51,6 +53,89 @@ class LatteRigPropertyTest {
                 assertEquals(9F, live.elapsedTicks());
             }
         }
+    }
+
+    @Test
+    void theKeyMatchesTheButtonAtPickupAndStaysBetweenBothPalmsThroughTheSlide() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory(), "Optional private runtime pack");
+        for (int style = 0; style < LatteRig.TABBY_RIG; style++) {
+            LatteRig rig = LatteProjectionPropertyTest.rig(style);
+            assertTrue(rig.palm >= 0);
+            assertNotNull(rig.hug);
+            assertNotNull(rig.hugSeated);
+            checkGrip(rig, style, LattePose.IDLE, 25);
+            checkGrip(rig, style, LattePose.SEATED, style == 2 ? 15.8F : 17);
+        }
+    }
+
+    private static void checkGrip(LatteRig rig, int style, LattePose pose, float centerY) {
+        float span = (float) (1.1 * Math.sqrt(18 * 18 + 22 * 22 + 16 * 16) / 1.73);
+        var lens = new LatteProjection.Lens(9, 3.5F, span, LatteProjection.SIZE / 2);
+        var right = rig.bones[rig.palm];
+        var left = oppositePalm(rig, right.rest);
+        LatteMotion live = new LatteMotion(rig), exit = new LatteMotion(rig);
+        live.mounted(style);
+        live.update(rig, pose, 0, 0, 0, 0, 0, false);
+        Vec3 last = null;
+        float[] pixel = new float[2], m = exit.transforms;
+        int p = rig.palm * 12;
+        for (int i = 24; i <= 100; i++) {
+            String label = LatteRig.NAMES[style] + "/" + pose + " at " + i + "%";
+            exit.depart(rig, live, pose.seated(), i / 100F);
+            assertTrue(exit.visible[rig.palm], label);
+            // The socket carries the key. Its parent still carries the actual palm at the same rest point.
+            Vec3 key = point(m, rig.palm, right.rest);
+            Vec3 hand = point(m, right.parent, right.rest);
+            double width = Math.hypot(Math.hypot(m[p], m[p + 4]), m[p + 8]);
+            lens.project((float) key.xCoord, (float) key.yCoord - centerY, (float) key.zCoord, pixel);
+            // Portrait frames are 10:9. The orthographic span is measured along the shorter side.
+            double x = .5 + .9 * (pixel[0] / LatteProjection.SIZE - .5), y = pixel[1] / LatteProjection.SIZE;
+            assertEquals(.23, .9 * width / span, i == 24 ? .01 : .03, label);
+            if (i == 24) {
+                assertEquals(.16, x, .01, label);
+                assertEquals(.84, y, .01, label);
+                assertFacingCamera(m, p, width, lens, label);
+            } else assertTrue(key.distanceTo(last) < width * (i <= 48 ? .16 : .08), label);
+            if (i < 48) {
+                assertTrue(hand.distanceTo(key) < .62 * width, label);
+            } else {
+                assertEquals(.5, x, .08, label);
+                assertTrue(y > .56 && y < .86, label);
+                assertTrue(exit.visible[left.parent], label);
+                Vec3 other = point(m, left.parent, left.rest);
+                assertEquals(.5, hand.distanceTo(key) / width, .15, label);
+                assertEquals(.5, other.distanceTo(key) / width, .15, label);
+                assertTrue(hand.distanceTo(other) > .6 * width, label);
+            }
+            last = key;
+        }
+    }
+
+    private static void assertFacingCamera(float[] m, int p, double width, LatteProjection.Lens lens, String label) {
+        // The handoff must preserve all three axes of the GUI key, including the raised paw relief.
+        double sy = lens.sinYaw, cy = lens.cosYaw, sp = lens.sinPitch, cp = lens.cosPitch;
+        double[] inverse = { cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp };
+        for (int i = 0; i < 9; i++) assertEquals(inverse[i], m[p + i + i / 3] / width, .04, label);
+    }
+
+    private static LatteRig.Bone oppositePalm(LatteRig rig, float[] rest) {
+        // Only the prop hand carries a tag. The other hand has a matching empty locator across the body.
+        for (var bone : rig.bones) {
+            if (bone.mesh.length == 0 && bone.parent >= 0
+                && Math.abs(bone.rest[0] + rest[0]) < .25
+                && Math.abs(bone.rest[1] - rest[1]) < .1
+                && Math.abs(bone.rest[2] - rest[2]) < .1) return bone;
+        }
+        return fail("Missing opposite palm locator");
+    }
+
+    private static Vec3 point(float[] m, int bone, float[] rest) {
+        int p = bone * 12;
+        float x = rest[0], y = rest[1], z = rest[2];
+        return Vec3.createVectorHelper(
+            m[p] * x + m[p + 1] * y + m[p + 2] * z + m[p + 3],
+            m[p + 4] * x + m[p + 5] * y + m[p + 6] * z + m[p + 7],
+            m[p + 8] * x + m[p + 9] * y + m[p + 10] * z + m[p + 11]);
     }
 
     @Test

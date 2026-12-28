@@ -218,20 +218,23 @@ final class LatteMotion {
         }
     }
 
-    /** A silent nuzzle in a scratch pose. The live portrait keeps its exact clock, gaze and server action. */
+    /** Use a separate pair of arms and palm locator. Never advance the live action or send a pet request. */
     void depart(LatteRig rig, LatteMotion live, boolean seated, float phase) {
         double t = Math.max(0, Math.min(1, phase));
-        // Lean into the first rub before the hop, then tuck the chin on the way down.
-        double seconds = .54 * Math.min(1, t / .42) + .52 * smooth((t - .42) / .58);
-        rig.clips.get(seated ? LattePose.PET_SEATED : LattePose.PET)
-            .sample(Math.round(seconds * TimelineTimebase.UNITS_PER_SECOND), pose);
-        float mix = live.active == null ? 1 : (float) smooth(t / .24);
+        LatteRig.Motion hug = seated ? rig.hugSeated : rig.hug;
+        if (hug != null) hug.sample(Math.round(t * hug.duration), pose);
+        else {
+            // Older packs still have the two-handed grip. Hold it before the first bite.
+            rig.clips.get(seated ? LattePose.EAT_SEATED : LattePose.EAT)
+                .sample(Math.round((.30 + .10 * smooth((t - .24) / .35)) * TimelineTimebase.UNITS_PER_SECOND), pose);
+        }
+        float mix = live.active == null ? 1 : (float) smooth(t / .22);
         if (mix < 1) blendFrom(live.pose, mix);
         float keep = 1 - mix;
         gaze.eyeX = live.gaze.eyeX * keep;
         gaze.eyeY = live.gaze.eyeY * keep;
         gaze.headX = live.gaze.headX * keep;
-        gaze.headY = live.gaze.headY * keep + (float) (13 * smooth((t - .46) / .38));
+        gaze.headY = live.gaze.headY * keep;
         gaze.tilt = live.gaze.tilt * keep;
         compose(rig, 0, live.mounted, keep);
     }

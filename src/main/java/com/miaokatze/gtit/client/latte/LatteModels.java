@@ -151,6 +151,8 @@ final class LatteModels {
         if (renderer == null) renderer = new MiaoVisionRenderer();
         SceneViewport viewport = new SceneViewport(x, Math.max(0, y), width, height);
         PORTRAIT.departure = viewport;
+        PORTRAIT.grasp = phase >= LattePawKey.GRASP && rig.palm >= 0 && PORTRAIT.strike.visible[rig.palm] ? pawKey()
+            : null;
         PORTRAIT.bottom = y;
         PORTRAIT.submitted = false;
         try {
@@ -159,6 +161,7 @@ final class LatteModels {
             return PORTRAIT.submitted;
         } finally {
             PORTRAIT.departure = null;
+            PORTRAIT.grasp = null;
         }
     }
 
@@ -219,6 +222,7 @@ final class LatteModels {
         private ModelInstance<LatteRig, LatteMotion> instance;
         private LatteMotion strike;
         private SceneViewport departure;
+        private LattePawKey grasp;
         private int bottom;
         private boolean entering;
         private boolean eating;
@@ -403,6 +407,7 @@ final class LatteModels {
                 GL11.glColor4f(1, 1, 1, 1);
                 for (int pass = 0; pass < 2; pass++) drawPass(rig, motion, pass, light);
                 if (serving != null) LatteBite.draw(rig, motion, serving);
+                if (grasp != null) grasp.held(rig, motion);
             } finally {
                 if (material != 0) GL20.glUseProgram(0);
                 GL11.glPopAttrib();
