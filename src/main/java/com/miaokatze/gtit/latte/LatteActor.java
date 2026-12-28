@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.latte;
 
+import java.util.regex.Pattern;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -238,22 +240,34 @@ public final class LatteActor extends EntityCreature {
         beat = next;
         combatStart = ticksExisted;
         // Firing a preloaded crossbow clears Loaded in place, without replacing its stack.
-        if (showing != item || next == Beat.RELEASE && combatGrip() == Grip.CROSSBOW
-            || (next == Beat.RELEASE || next == Beat.AIM) && combatGrip() == Grip.GUN) {
+        if (showing != item || next == Beat.RELEASE && combatGrip() == Grip.CROSSBOW || combatGrip() == Grip.GUN) {
             showing = item;
-            ItemStack icon = displayItem(item);
-            if (!ItemStack.areItemStacksEqual(icon, combatItem())) dataWatcher.updateObject(HELD, icon);
+            updateDisplay(item);
         }
         Grip grip = item == null ? Grip.EMPTY
-            : next == Beat.EASE ? combatGrip() : next == Beat.GUARD ? Grip.SHIELD : switch (LatteWeapons.kind(item)) {
+            : next == Beat.EASE ? combatGrip() : next == Beat.GUARD ? Grip.SHIELD : grip(LatteWeapons.kind(item));
+        int state = Math.max(0, Math.min(255, windup)) << 8 | grip.ordinal() << 4 | next.ordinal();
+        dataWatcher.updateObject(COMBAT, next == Beat.NONE ? 0 : ++sequence << 16 | state);
+    }
+
+    static Grip grip(LatteWeapons.Kind kind) {
+        return switch (kind) {
             case BOW, SHORT, LONG -> Grip.BOW;
             case CROSS -> Grip.CROSSBOW;
             case KNIFE, STAR, SPEAR -> Grip.THROW;
-            case CORE, GTMD, LM12, T20, QLZ, NODE -> Grip.GUN;
-            default -> Grip.BLADE;
-            };
-        int state = Math.max(0, Math.min(255, windup)) << 8 | grip.ordinal() << 4 | next.ordinal();
-        dataWatcher.updateObject(COMBAT, next == Beat.NONE ? 0 : ++sequence << 16 | state);
+            case CORE, GTMD -> Grip.GUN;
+            default -> kind.gun() ? Grip.GUN : Grip.BLADE;
+        };
+    }
+
+    /** A new round, bolt or charge receipt changes the model, without restarting the whole action. */
+    void syncGun(ItemStack item) {
+        if (item != null && showing == item && combatGrip() == Grip.GUN) updateDisplay(item);
+    }
+
+    private void updateDisplay(ItemStack item) {
+        ItemStack icon = displayItem(item);
+        if (!ItemStack.areItemStacksEqual(icon, combatItem())) dataWatcher.updateObject(HELD, icon);
     }
 
     private static final String[] TOOL_APPEARANCE = { "RenderHandle", "RenderHead", "RenderAccessory", "RenderExtra",
@@ -275,36 +289,103 @@ public final class LatteActor extends EntityCreature {
         }
         if (item.hasTagCompound()) {
             String key = Item.itemRegistry.getNameForObject(item.getItem());
-            NBTTagCompound tag = item.getTagCompound();
-            if ("gtmd:modern_kinetic_gun".equals(key)) {
-                String id = tag.getString("GunId");
-                if (id.length() <= 96 && id.matches("[a-z0-9_]+:[a-z0-9_]+")) {
-                    NBTTagCompound visible = new NBTTagCompound();
-                    visible.setString("GunId", id);
-                    copyGunState(tag, visible, "gttaczCombat");
-                    icon.setTagCompound(visible);
-                }
-            } else if (key != null && key.startsWith("gtsr:") && tag.hasKey("gtsr.weapon", 10)) {
-                NBTTagCompound visible = new NBTTagCompound();
-                copyGunState(tag, visible, "gtsr.weapon");
-                icon.setTagCompound(visible);
-            }
+            NBTTagCompound visible = gunAppearance(key, item.getTagCompound());
+            if (visible != null) icon.setTagCompound(visible);
         }
         return icon;
     }
 
-    /** Public model state only. Do not expose payment records or nested inventory contents. */
-    private static void copyGunState(NBTTagCompound source, NBTTagCompound visible, String key) {
-        if (!source.hasKey(key, 10)) return;
-        NBTTagCompound data = source.getCompoundTag(key), state = new NBTTagCompound();
-        if (data.hasKey("mode", 99)) state.setInteger("mode", data.getInteger("mode"));
-        if (data.hasKey("mode", 8) && data.getString("mode")
-            .length() <= 32) state.setString("mode", data.getString("mode"));
-        if (data.hasKey("magazine", 99)) state.setInteger("magazine", Math.max(0, data.getInteger("magazine")));
-        if ("gtsr.weapon".equals(key) && data.hasKey("reserve", 99))
-            state.setInteger("reserve", Math.max(0, data.getInteger("reserve")));
-        if (data.hasKey("chamber", 99)) state.setBoolean("chamber", data.getBoolean("chamber"));
-        visible.setTag(key, state);
+    private static final String[] STEAM_STATE = { "mode", "magazine", "reserve", "loadedType", "ammoType", "heat",
+        "hot", "beamTicks", "spentCell", "shotInterval", "spin", "inFlight", "swappingFeed" };
+    private static final String[] DOMINION_STATE = { "magazine", "chamber", "capacity", "inventoryFeed",
+        "magazineCarryover", "splitChamber", "reloading", "heldReloadTick", "heldReloadOwner", "heldReloadTicks",
+        "heldShotTime", "heldShotOwner", "heldShotLast", "heldShotBloom", "heldActionOwner", "heldDrawTick",
+        "heldDryTick", "manualCycleStart", "manualCycleTicks", "manualCycleOwner", "manualCycleSlot", "automaticCycle",
+        "roundPhase", "roundStarted", "roundTicks", "cylinderRemaining", "cylinderReloadMissing", "cylinderReloadEmpty",
+        "cylinderReloadClosing", "cylinderReloadCloseTick", "pumpSpentCase", "pumpCaseAt", "pumpCaseOwner",
+        "pumpCaseSlot", "backpackFeedState", "backpackFeedStart", "heat", "overheated", "heatMaximum", "charge",
+        "steamDrawPaid", "steamDrawReleased", "steamDrawFraction", "steamDrawCancelled", "steamDrawCancelFrom",
+        "steamArrowReady", "steamLoomShot", "steamLoomService", "steamLoomServiceStart" };
+    private static final String[] PART_SLOTS = { "scope", "stock", "muzzle", "grip", "laser", "extended_mag",
+        "backstrap", "cheek", "iron", "rail", "barrel", "forend", "pod" };
+    private static final Pattern PACK_ID = Pattern
+        .compile("[a-z0-9_.-]+:(?!\\.{1,2}(?:/|$))[a-z0-9_.-]+(?:/(?!\\.{1,2}(?:/|$))[a-z0-9_.-]+)*");
+    private static final Pattern TOKEN = Pattern.compile("[a-zA-Z0-9_.-]{1,64}");
+
+    /** Public model state only. Never copy serialized attachments, reserve items or payment records. */
+    static NBTTagCompound gunAppearance(String key, NBTTagCompound tag) {
+        if ("gtmd:modern_kinetic_gun".equals(key)) {
+            String id = tag.getString("GunId");
+            if (!validId(id)) return null;
+            NBTTagCompound visible = new NBTTagCompound();
+            visible.setString("GunId", id);
+            numbers(
+                tag,
+                visible,
+                "gttaczPartsInitialized",
+                "ZoomLevel",
+                "LaserOff",
+                "LampOn",
+                "LaserColor",
+                "gttaczSteamArrow",
+                "gttaczLoomBolts");
+            parts(tag, visible, "Attachments");
+            parts(tag, visible, "SlotAdapters");
+            if (validId(tag.getString("gtmdRound"))) visible.setString("gtmdRound", tag.getString("gtmdRound"));
+            if (validId(tag.getString("gtmdAuxRound")))
+                visible.setString("gtmdAuxRound", tag.getString("gtmdAuxRound"));
+            if (tag.hasKey("gttaczCombat", 10)) {
+                NBTTagCompound data = tag.getCompoundTag("gttaczCombat"), state = new NBTTagCompound();
+                numbers(data, state, DOMINION_STATE);
+                token(data, state, "mode");
+                token(data, state, "heldReloadClip");
+                visible.setTag("gttaczCombat", state);
+            }
+            return visible;
+        }
+        if (key == null || !key.startsWith("gtsr:") || !tag.hasKey("gtsr.weapon", 10)) return null;
+        NBTTagCompound visible = new NBTTagCompound(), state = new NBTTagCompound();
+        numbers(tag.getCompoundTag("gtsr.weapon"), state, STEAM_STATE);
+        visible.setTag("gtsr.weapon", state);
+        return visible;
+    }
+
+    private static boolean validId(String id) {
+        return id.length() <= 128 && PACK_ID.matcher(id)
+            .matches();
+    }
+
+    private static void token(NBTTagCompound data, NBTTagCompound state, String key) {
+        String value = data.getString(key);
+        if (TOKEN.matcher(value)
+            .matches()) state.setString(key, value);
+    }
+
+    private static void parts(NBTTagCompound tag, NBTTagCompound visible, String key) {
+        if (!tag.hasKey(key, 10)) return;
+        NBTTagCompound source = tag.getCompoundTag(key), ids = new NBTTagCompound();
+        for (String slot : PART_SLOTS) {
+            if (!source.hasKey(slot, 8)) continue;
+            String id = source.getString(slot);
+            // An explicit empty slot suppresses the pack's factory part.
+            if (id.isEmpty() || validId(id)
+                || "SlotAdapters".equals(key) && TOKEN.matcher(id)
+                    .matches())
+                ids.setString(slot, id);
+        }
+        visible.setTag(key, ids);
+    }
+
+    private static void numbers(NBTTagCompound source, NBTTagCompound visible, String... keys) {
+        for (String key : keys) {
+            if (!source.hasKey(key, 99) || !Double.isFinite(source.getDouble(key))) continue;
+            if ("magazine".equals(key) || "reserve".equals(key))
+                visible.setInteger(key, Math.max(0, source.getInteger(key)));
+            else visible.setTag(
+                key,
+                source.getTag(key)
+                    .copy());
+        }
     }
 
     /** Only the icon travels with the transient pose. Private names, containers and other tags stay server-side. */

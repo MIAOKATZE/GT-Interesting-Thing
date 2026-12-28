@@ -92,8 +92,8 @@ class LatteOptionalGunLinkagePropertyTest {
         }
         try (Isolated loader = new Isolated(roots)) {
             for (String name : new String[] { "LatteActor", "LatteSession", "LatteCombat", "LatteLoadout",
-                "LatteCadence", "LatteFireLane", "LatteGuns", "LatteGuns$Api", "LatteDominion", "LatteDominion$Api" })
-                loader.initialize(COMMON + name);
+                "LatteCadence", "LatteFireLane", "LatteGuns", "LatteGuns$Api", "LatteDominion", "LatteDominion$Api",
+                "LatteGunCycle", "LatteGunCycle$Native" }) loader.initialize(COMMON + name);
             Class<?> weapons = loader.initialize(COMMON + "LatteWeapons");
             weapons.getDeclaredConstructor()
                 .newInstance();

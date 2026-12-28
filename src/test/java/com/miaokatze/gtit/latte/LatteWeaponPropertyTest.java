@@ -250,21 +250,22 @@ class LatteWeaponPropertyTest {
     void explicitPrimaryAndVariantRoundsNeverCrossCalibers() {
         String[][] expected = { { "PortableLM12", "Ammo762Pack", "MimicAmmo762Pack" },
             { "PortableT20", "Ammo20Pack", "MimicAmmo20Pack" }, { "PortableQLZ04", "Ammo35Pack", "MimicAmmo35Pack" },
-            { "PortableSingularity", "SteamEntangledSingularity", "CriticalSteamEntangledSingularity" } };
+            { "PortableSingularity", "SteamEntangledSingularity", "CriticalSteamEntangledSingularity" },
+            { "PortableContainment", "ContainmentAmmo" } };
         Set<Kind> kinds = EnumSet.noneOf(Kind.class);
         for (String[] pair : expected) {
             Kind weapon = identify("gtsr:" + pair[0]);
             assertTrue(weapon.gun());
             assertTrue(kinds.add(weapon));
             assertEquals(LattePack.RANGED, weapon.slot());
-            for (String[] other : expected) for (int i = 1; i <= 2; i++) {
+            for (String[] other : expected) for (int i = 1; i < other.length; i++) {
                 Kind ammo = identify("gtsr:" + other[i]);
                 assertEquals(LattePack.AMMO, ammo.slot());
                 assertEquals(pair == other, weapon.pairs(ammo));
             }
         }
-        for (String unsupported : new String[] { "gtsr:PortableContainment", "other:PortableLM12",
-            "gtsr:ContainmentAmmo", "other:diamond_pickaxe", "minecraft:crossbow", "TConstruct:arrow", "minecraft:air",
+        for (String unsupported : new String[] { "other:PortableContainment", "other:PortableLM12",
+            "other:ContainmentAmmo", "other:diamond_pickaxe", "minecraft:crossbow", "TConstruct:arrow", "minecraft:air",
             "" }) assertEquals(Kind.NONE, identify(unsupported));
     }
 

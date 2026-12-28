@@ -70,6 +70,11 @@ final class LatteGunPose {
             : candidate(Item.itemRegistry.getNameForObject(item.getItem()));
     }
 
+    static String model(ItemStack stack) {
+        return stack != null && stack.hasTagCompound() ? stack.getTagCompound()
+            .getString("GunId") : "";
+    }
+
     // The two native observer layers are client implementation classes. Resolve their members once on first use.
     static MethodHandle method(Class<?> owner, String name, Class<?>... arguments) throws ReflectiveOperationException {
         Method m = owner.getDeclaredMethod(name, arguments);
@@ -94,6 +99,7 @@ final class LatteGunPose {
     private int signal;
     private double lastX, lastY, lastZ;
     private boolean ready;
+    boolean aligned;
     private double last;
     private Provider provider;
     LatteActor actor;
@@ -117,6 +123,10 @@ final class LatteGunPose {
     }
 
     void track(LatteActor actor, float partial) {
+        if (this.actor != actor) {
+            tracked = observedStack = null;
+            observer = null;
+        }
         this.actor = actor;
         this.partial = partial;
         yaw = actor.prevRotationYaw
@@ -158,7 +168,9 @@ final class LatteGunPose {
         if (provider == null) return;
         double now = actor.ticksExisted + (double) partial;
         // Firing replaces the public magazine snapshot, but it must not restart a spinning barrel.
-        boolean reset = tracked == null || tracked.getItem() != item.getItem() || now < last;
+        boolean reset = tracked == null || tracked.getItem() != item.getItem()
+            || now < last
+            || tracked != item && !model(tracked).equals(model(item));
         boolean changed = reset || tracked != item;
         boolean event = reset || actor.combatSignal() != signal;
         if (reset) {
@@ -176,6 +188,7 @@ final class LatteGunPose {
         this.duration = duration;
         shotAge = event && beat == Beat.RELEASE ? this.age : shotAge + elapsed;
         recoil = exchange = serviceX = serviceY = serviceZ = 0;
+        aligned = provider == Provider.STEAM;
         try {
             Native api = provider.get();
             ready = api != null && api.sample(this, item, changed, event);
@@ -185,7 +198,7 @@ final class LatteGunPose {
         }
         if (!ready) return;
         // Both player layers return resolved palm positions. The gun's orientation is applied only once.
-        if (provider == Provider.STEAM) pose.angle = pose.elevation = 0;
+        if (aligned) pose.angle = pose.elevation = 0;
         else {
             pose.angle = -heading;
             pose.elevation = pitch;

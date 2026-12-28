@@ -13,6 +13,7 @@ import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.Vec3;
 
 import org.lwjgl.opengl.GL11;
@@ -47,7 +48,9 @@ final class LatteGunSteam implements LatteGunPose.Native {
     private final MethodHandle recoil = method(client("WeaponMotion"), "recoil", kind, float.class),
         reach = method(client("WeaponMotion"), "reach", float.class),
         seat = method(common("WeaponReload"), "seat", kind, int.class);
-    private final Field reserve = snapshot.getField("reserve");
+    private final MethodHandle interval = method(common("WeaponMode"), "interval", kind, int.class),
+        cellAge = method(client("ContainmentModel"), "cellAge", snapshot, float.class),
+        cellReach = method(client("WeaponMotion"), "cellReach", float.class);
     private final MethodHandle lookup = method(common("PortableWeapons"), "kind", ItemStack.class),
         mode = method(common("WeaponController"), "mode", ItemStack.class, kind), key = field(kind, "modelKey"),
         id = field(kind, "id"), grip = method(pose, "localGrip"),
@@ -64,7 +67,14 @@ final class LatteGunSteam implements LatteGunPose.Native {
         previous = writable(state, "previousSpinAngle"), angle = writable(state, "spinAngle"),
         clock = writable(observer, "clock"), weapon = snapshot.getField("kind"), selected = snapshot.getField("mode"),
         magazine = snapshot.getField("magazine"), shot = snapshot.getField("shotAge"),
-        duration = snapshot.getField("reloadDuration"), ticks = snapshot.getField("reloadTicks");
+        duration = snapshot.getField("reloadDuration"), ticks = snapshot.getField("reloadTicks"),
+        reserve = snapshot.getField("reserve"), ammo = snapshot.getField("ammoType"),
+        swap = snapshot.getField("swappingFeed"), charge = snapshot.getField("chargeTicks"),
+        chargingTime = snapshot.getField("chargeDuration"), lifting = snapshot.getField("drawTicks"),
+        heat = snapshot.getField("heat"), hot = snapshot.getField("overheated"), spin = snapshot.getField("spin"),
+        serial = snapshot.getField("shotSerial"), cadence = snapshot.getField("shotInterval"),
+        flight = snapshot.getField("inFlight"), beam = snapshot.getField("beamTicks"),
+        spent = snapshot.getField("spentCell");
     private final Constructor<?> view = state.getDeclaredConstructor(int.class), blank = snapshot.getConstructor();
     private final Map<Integer, Object> states;
 
@@ -80,6 +90,8 @@ final class LatteGunSteam implements LatteGunPose.Native {
         final Object state, snapshot;
         Object physical;
         float sample;
+        int receivedAt, shots;
+        NBTTagCompound tag;
 
         Frame(EntityPlayer player, Object state, Object snapshot) {
             this.player = player;
@@ -109,27 +121,49 @@ final class LatteGunSteam implements LatteGunPose.Native {
         Frame frame = (Frame) p.feed;
         frame.physical = basis.invoke(player, p.gun, p.partial);
         Object s = frame.snapshot;
-        weapon.setInt(s, (int) id.invoke(p.gun));
-        selected.setInt(s, (int) mode.invoke(item, p.gun));
-        boolean loading = p.beat == Beat.LOAD && p.age < p.duration;
-        int loaded = 0, spare = 0;
-        if (item.hasTagCompound()) {
-            var tag = item.getTagCompound()
-                .getCompoundTag("gtsr.weapon");
-            loaded = tag.getInteger("magazine");
-            spare = tag.getInteger("reserve");
+        if (changed || frame.tag == null) {
+            frame.tag = item.hasTagCompound() ? item.getTagCompound()
+                .getCompoundTag("gtsr.weapon") : new NBTTagCompound();
+            frame.receivedAt = p.actor.ticksExisted;
+            NBTTagCompound tag = frame.tag;
+            int setting = (int) mode.invoke(item, p.gun);
+            weapon.setInt(s, (int) id.invoke(p.gun));
+            selected.setInt(s, setting);
+            heat.setFloat(s, tag.getFloat("heat"));
+            hot.setBoolean(s, tag.getBoolean("hot"));
+            flight.setBoolean(s, tag.getBoolean("inFlight"));
+            spent.setBoolean(s, tag.getBoolean("spentCell"));
+            int gap = tag.getInteger("shotInterval");
+            cadence.setInt(s, gap > 0 ? gap : (int) interval.invoke(p.gun, setting));
         }
-        if (loading && p.age >= (int) seat.invoke(p.gun, p.duration)) loaded = Math.max(loaded, spare);
-        magazine.setInt(s, loaded);
+        NBTTagCompound tag = frame.tag;
+        if (event && p.beat == Beat.RELEASE) frame.shots++;
+        serial.setInt(s, frame.shots);
+        boolean loading = p.beat == Beat.LOAD && p.age < p.duration;
+        int loaded = tag.getInteger("magazine"), spare = tag.getInteger("reserve");
+        boolean seated = loading && p.age >= (int) seat.invoke(p.gun, p.duration);
+        magazine.setInt(s, seated ? Math.max(loaded, spare) : loaded);
         reserve.setInt(s, spare);
+        ammo.setInt(s, physicalAmmo(tag, seated));
+        swap.setBoolean(s, loading && tag.getBoolean("swappingFeed"));
         duration.setInt(s, loading ? p.duration : 0);
         ticks.setInt(s, loading ? p.duration - (int) p.age : 0);
+        int remaining = Math.max(0, tag.getInteger("beamTicks") - (p.actor.ticksExisted - frame.receivedAt));
+        int drawTime = p.beat == Beat.AIM ? p.duration : 0;
+        int drawTicks = Math.min(drawTime, (int) p.age);
+        beam.setInt(s, remaining);
+        chargingTime.setInt(s, drawTime);
+        lifting.setInt(s, drawTicks);
+        charge.setInt(s, remaining > 0 && (p.beat == Beat.RELEASE || p.beat == Beat.AIM) ? 1 : drawTicks);
         float age = Math.min(1000, p.shotAge);
         shot.setInt(s, (int) age);
-        frame.sample = loading ? p.age - (int) p.age : age - (int) age;
+        frame.sample = loading || drawTime > 0 ? p.age - (int) p.age : age - (int) age;
         received.setLong(frame.state, clock.getLong(null));
         // Only a renderer with a rotor consumes this channel.
-        if (p.beat == Beat.RELEASE) p.spin = (p.spin + omega * p.elapsed) % 360;
+        float speed = tag.hasKey("spin", 99) ? Math.max(0, Math.min(1, tag.getFloat("spin")))
+            : p.beat == Beat.RELEASE ? 1 : 0;
+        spin.setFloat(s, speed);
+        p.spin = (p.spin + speed * omega * p.elapsed) % 360;
         previous.setFloat(frame.state, p.spin);
         angle.setFloat(frame.state, p.spin);
         p.recoil = (float) recoil.invoke(p.gun, age);
@@ -144,7 +178,8 @@ final class LatteGunSteam implements LatteGunPose.Native {
             states.remove(entity, frame.state);
         }
         Vec3 main = world(frame.physical, (Vec3) grip.invoke());
-        Vec3 rest = world(frame.physical, loading ? (Vec3) support.invoke(p.gun) : left);
+        Vec3 fixed = (Vec3) support.invoke(p.gun);
+        Vec3 rest = world(frame.physical, fixed);
         fit(
             p,
             main,
@@ -154,7 +189,9 @@ final class LatteGunSteam implements LatteGunPose.Native {
             player.prevPosY + (player.posY - player.prevPosY) * p.partial - player.yOffset,
             player.prevPosZ + (player.posZ - player.prevPosZ) * p.partial,
             p.yaw);
-        if (loading) {
+        // A self-feeding cell can use the free palm during RELEASE. Its path must not steer the receiver.
+        if (left.squareDistanceTo(fixed) > 0) {
+            if (!loading) p.exchange = (float) cellReach.invoke((float) cellAge.invoke(s, frame.sample));
             Vec3 live = world(frame.physical, left);
             double yaw = Math.toRadians(p.yaw);
             double x = live.xCoord - rest.xCoord, z = live.zCoord - rest.zCoord;
@@ -163,6 +200,12 @@ final class LatteGunSteam implements LatteGunPose.Native {
             p.serviceZ = (z * Math.cos(yaw) - x * Math.sin(yaw)) * p.unitsPerBlock;
         }
         return true;
+    }
+
+    static int physicalAmmo(NBTTagCompound tag, boolean seated) {
+        boolean carried = tag.getInteger("magazine") > 0 || tag.getBoolean("inFlight");
+        return !seated && carried && tag.hasKey("loadedType", 99) ? tag.getInteger("loadedType")
+            : tag.getInteger("ammoType");
     }
 
     /** Undo only the actor's world transform. WeaponPose has already applied sight correction and pitch. */

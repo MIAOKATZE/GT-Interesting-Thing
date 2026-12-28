@@ -89,35 +89,44 @@ final class LatteLoadout {
 
     /** A bound slot never falls through. Borrowed weapons must pass the actual shot's range and readiness checks. */
     static LatteLoadout ranged(LattePack pack, Form training, int preferred, Predicate<LatteLoadout> ready) {
+        return ranged(pack, training, preferred, Long.MIN_VALUE, ready);
+    }
+
+    static LatteLoadout ranged(LattePack pack, Form training, int preferred, long now, Predicate<LatteLoadout> ready) {
         if (!pack.canTake(RANGED)) return null;
-        if (pack.getStackInSlot(RANGED) != null) return candidate(pack, training, RANGED, ready);
+        if (pack.getStackInSlot(RANGED) != null) return candidate(pack, training, RANGED, now, ready);
         if (preferred >= CARGO && accessible(pack, preferred)) {
-            LatteLoadout current = candidate(pack, training, preferred, ready);
+            LatteLoadout current = candidate(pack, training, preferred, now, ready);
             if (current != null) return current;
         }
         for (int i = CARGO, end = end(pack); i < end; i++) {
             if (i == preferred || pack.getStackInSlot(i) == null || !pack.canTake(i)) continue;
-            LatteLoadout pair = candidate(pack, training, i, ready);
+            LatteLoadout pair = candidate(pack, training, i, now, ready);
             if (pair != null) return pair;
         }
         return null;
     }
 
-    private static LatteLoadout candidate(LattePack pack, Form training, int slot, Predicate<LatteLoadout> ready) {
+    private static LatteLoadout candidate(LattePack pack, Form training, int slot, long now,
+        Predicate<LatteLoadout> ready) {
         if (!permitted(training, pack.getStackInSlot(slot))) return null;
-        LatteLoadout pair = pair(pack, slot);
+        LatteLoadout pair = pair(pack, slot, now);
         return pair != null && ready.test(pair) ? pair : null;
     }
 
     /** Recheck the selected slot, including a new binding or a changed ammo preference, after spawn callbacks. */
     static LatteLoadout current(LattePack pack, Form training, int slot) {
+        return current(pack, training, slot, Long.MIN_VALUE);
+    }
+
+    static LatteLoadout current(LattePack pack, Form training, int slot, long now) {
         if (!pack.canTake(RANGED) || !accessible(pack, slot)
             || slot != RANGED && pack.getStackInSlot(RANGED) != null
             || !permitted(training, pack.getStackInSlot(slot))) return null;
-        return pair(pack, slot);
+        return pair(pack, slot, now);
     }
 
-    private static LatteLoadout pair(LattePack pack, int index) {
+    private static LatteLoadout pair(LattePack pack, int index, long now) {
         ItemStack weapon = pack.getStackInSlot(index);
         Kind type = kind(weapon);
         if (type.slot() != RANGED || weapon.stackSize != 1 || LatteShield.accepts(weapon)) return null;
@@ -129,6 +138,8 @@ final class LatteLoadout {
                 .getBoolean("Loaded")) return loadedBolt(weapon) ? new LatteLoadout(pack, index, INTERNAL, type) : null;
         }
         if (type == Kind.GTMD) return LatteDominion.pair(pack, index);
+        if (type == Kind.CONTAINMENT && now != Long.MIN_VALUE && LatteGuns.beam(weapon, now))
+            return new LatteLoadout(pack, index, INTERNAL, type);
         int rounds = type == Kind.CORE ? MobFirearms.loaded(weapon) : LatteGuns.magazine(type, weapon);
         if (rounds < 0) return null;
         if (rounds > 0) return new LatteLoadout(pack, index, INTERNAL, type);
@@ -139,12 +150,12 @@ final class LatteLoadout {
     private static boolean matches(Kind type, ItemStack weapon, ItemStack stack) {
         if (type == Kind.CORE) return MobFirearms.accepts(weapon, stack);
         Kind ammo = kind(stack);
-        if (!type.pairs(ammo)) return false;
+        if (!type.pairs(ammo) || type.gun() && !LatteGuns.matches(type, weapon, stack)) return false;
         return switch (ammo) {
             case SHAFT, BOLT -> stack.stackSize == 1 && stocked(stack);
             case LIGHT, MEDIUM, HEAVY -> stack.stackSize == 1 && stack.getItemDamage() >= 0
                 && stack.getItemDamage() < stack.getMaxDamage();
-            case SEED -> stack.getItemDamage() == 0;
+            case SEED, CELL -> stack.getItemDamage() == 0;
             case ARROW -> true;
             default -> false;
         };

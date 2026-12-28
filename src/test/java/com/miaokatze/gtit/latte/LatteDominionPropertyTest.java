@@ -57,48 +57,61 @@ class LatteDominionPropertyTest {
         ItemStack live = gun(0, false), rounds = new ItemStack(new Item(), supplied);
         Bolt bolt = closed ? Bolt.CLOSED : Bolt.OPEN;
         Shot shot = new Shot(live, rounds);
-        assertTrue(LatteDominion.debit(shot, reserve, capacity, 46, bolt, FireMode.AUTO));
+        shot.reserve = reserve;
+        var magazine = new com.miaokatze.miaokatzecore.api.firearm.Magazine(capacity, 0, false);
+        int available = LatteGunCycle.take(shot, capacity);
+        assertEquals(available, magazine.load(available));
+        assertTrue(magazine.fire(bolt));
         assertEquals(0, state(live).getInteger("magazine"));
         assertEquals(supplied, rounds.stackSize);
         if (reserve) {
+            assertEquals(capacity - 1, magazine.total());
             assertTrue(ItemStack.areItemStacksEqual(live, shot.weapon));
             assertTrue(ItemStack.areItemStacksEqual(rounds, shot.ammo));
-            assertEquals(capacity, shot.feedCapacity);
-            assertEquals(46, shot.feedReload);
         } else {
             int remaining = Math.min(capacity, supplied) - 1;
-            NBTTagCompound state = state(shot.weapon);
             assertEquals(supplied - remaining - 1, shot.ammo.stackSize);
-            assertEquals(closed && remaining > 0, state.getBoolean("chamber"));
-            assertEquals(
-                remaining,
-                LatteDominion.magazine(state, capacity, bolt)
-                    .total());
-            assertEquals("AUTO", state.getString("mode"));
+            assertEquals(closed && remaining > 0, magazine.chamber());
+            assertEquals(remaining, magazine.total());
         }
     }
 
     @Test
-    void theCharmCannotCreateAChamberOrConvertAnExistingMagazine() {
-        ItemStack loaded = gun(30, true);
+    void aWaiverStillRequiresARealSupplyAndDoesNotConvertTheChamber() {
         for (boolean reserve : new boolean[] { true, false }) {
-            Shot staged = new Shot(loaded, null);
-            assertTrue(LatteDominion.debit(staged, reserve, 30, 46, Bolt.CLOSED, FireMode.SEMI));
-            assertEquals(reserve ? 30 : 29, state(staged.weapon).getInteger("magazine"));
+            Shot staged = new Shot(gun(30, true), null);
+            staged.reserve = reserve;
+            assertEquals(0, LatteGunCycle.take(staged, 30));
+            assertEquals(30, state(staged.weapon).getInteger("magazine"));
             assertTrue(state(staged.weapon).getBoolean("chamber"));
-            assertFalse(
-                LatteDominion.debit(new Shot(gun(0, false), null), reserve, 30, 46, Bolt.CLOSED, FireMode.AUTO));
-            assertFalse(
-                LatteDominion
-                    .debit(new Shot(loaded, new ItemStack(new Item())), reserve, 30, 46, Bolt.CLOSED, FireMode.AUTO));
+            Shot empty = new Shot(gun(0, false), new ItemStack(new Item(), 0));
+            empty.reserve = reserve;
+            assertEquals(0, LatteGunCycle.take(empty, 30));
         }
-        assertNull(LatteDominion.magazine(state(loaded), 30, Bolt.OPEN));
-        assertNull(LatteDominion.magazine(state(loaded), 29, Bolt.CLOSED));
-        state(loaded).setInteger("magazineCarryover", 1);
-        assertNull(LatteDominion.magazine(state(loaded), 30, Bolt.CLOSED));
-        state(loaded).removeTag("magazineCarryover");
-        state(loaded).setString("magazine", "30");
-        assertNull(LatteDominion.magazine(state(loaded), 30, Bolt.CLOSED));
+        NBTTagCompound n = state(gun(30, true));
+        n.setString("magazine", "30");
+        assertFalse(LatteDominion.valid(n));
+    }
+
+    @Test
+    void onlyAnUnsetSelectorCanUseThePackDefault() {
+        for (FireMode chosen : FireMode.values()) {
+            for (FireMode fallback : FireMode.values()) {
+                java.util.List<FireMode> available = java.util.Arrays.asList(chosen, fallback);
+                assertSame(chosen, LatteDominion.selector(chosen.name(), available, fallback));
+                assertSame(
+                    chosen,
+                    LatteDominion.selector(
+                        chosen.name()
+                            .toLowerCase(java.util.Locale.ROOT),
+                        available,
+                        fallback));
+                assertSame(fallback, LatteDominion.selector("", available, fallback));
+                assertNull(LatteDominion.selector("unsupported", available, fallback));
+                if (chosen != fallback) assertNull(
+                    LatteDominion.selector(chosen.name(), java.util.Collections.singletonList(fallback), fallback));
+            }
+        }
     }
 
     @Test

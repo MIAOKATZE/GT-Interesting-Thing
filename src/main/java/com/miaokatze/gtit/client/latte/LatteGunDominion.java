@@ -10,13 +10,16 @@ import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Field;
 import java.util.Map;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBiped;
+import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 import net.minecraftforge.client.IItemRenderer.ItemRenderType;
 import net.minecraftforge.client.MinecraftForgeClient;
 
@@ -60,6 +63,13 @@ final class LatteGunDominion implements LatteGunPose.Native {
         int.class,
         long.class,
         boolean.class);
+    private final MethodHandle shotAge = method(
+        type("combat.HeldShotCue"),
+        "age",
+        NBTTagCompound.class,
+        int.class,
+        long.class,
+        float.class);
     private final MethodHandle load = method(
         reloadCue,
         "write",
@@ -102,6 +112,9 @@ final class LatteGunDominion implements LatteGunPose.Native {
         long.class,
         float.class);
     private final MethodHandle reach = method(type("client.model.ReloadFraming"), "reach", String.class, float.class);
+    private final MethodHandle round = method(sampler, "roundState", NBTTagCompound.class),
+        roundProgress = method(sampler, "roundProgress", NBTTagCompound.class, long.class, float.class),
+        palm = field(observer, "PALM_Y");
     private final MethodHandle end = method(observer, "end", RenderPlayer.class);
     private final MethodHandle yaw = method(observer, "yaw", float.class);
     private final Field clock = hands.getDeclaredField("partialTicks");
@@ -117,9 +130,10 @@ final class LatteGunDominion implements LatteGunPose.Native {
         Object renderer = MinecraftForgeClient.getItemRenderer(item, ItemRenderType.EQUIPPED);
         if (!bridge.isInstance(renderer) || !item.hasTagCompound()) return false;
         Object model = visual.invoke(renderer, item);
-        Object profile = model == null ? null : hold.invoke(model);
-        if (profile == null) return false;
+        if (model == null) return false;
+        Object profile = hold.invoke(model);
         p.gun = layer.invoke(renderer);
+        ItemStack previous = p.display;
         if (changed || p.display == null) {
             p.display = item.copy();
             if (!p.display.getTagCompound()
@@ -129,18 +143,33 @@ final class LatteGunDominion implements LatteGunPose.Native {
             .getCompoundTag("gttaczCombat");
         long now = p.actor.worldObj.getTotalWorldTime();
         int owner = p.actor.getEntityId();
-        boolean empty = state.getInteger("magazine") == 0 && !state.getBoolean("chamber");
+        // A fresh magazine or bolt snapshot can arrive inside the shot clip. Keep its original clock.
+        if (changed && previous != null && !state.hasKey("heldShotTime", 4)) {
+            NBTTagCompound old = previous.getTagCompound()
+                .getCompoundTag("gttaczCombat");
+            if (Float.isFinite((float) shotAge.invoke(old, owner, now, p.partial)))
+                fire.invoke(state, owner, old.getLong("heldShotTime"), old.getBoolean("heldShotLast"));
+        }
         if (event) {
-            state.setBoolean("reloading", p.beat == Beat.LOAD);
+            // Server-authored action clocks survive stack refreshes and drive both the model and the palms.
+            // Only simple integrations without receipts need a local event from the combat beat.
+            NBTTagCompound source = item.getTagCompound()
+                .getCompoundTag("gttaczCombat");
+            boolean empty = state.getInteger("magazine") == 0 && !state.getBoolean("chamber");
             if (p.beat == Beat.RELEASE) {
-                fire.invoke(state, owner, now, empty);
+                if (!source.hasKey("heldShotTime", 4) || source.getInteger("heldShotOwner") != owner)
+                    fire.invoke(state, owner, now, empty);
                 shot.invoke(effects.invoke(p.gun), p.actor, gun.invoke(model), true);
             }
-        }
-        if (event && p.beat == Beat.LOAD && p.duration > 0) {
-            Map<?, ?> actions = (Map<?, ?>) clips.invoke(bank.invoke(model));
-            String name = empty && actions.containsKey("reload_empty") ? "reload_empty" : "reload";
-            load.invoke(state, owner, now, p.duration, name);
+            if (!hasAction(source)) {
+                boolean loading = p.beat == Beat.LOAD && p.duration > 0;
+                state.setBoolean("reloading", loading);
+                if (loading) {
+                    Map<?, ?> actions = (Map<?, ?>) clips.invoke(bank.invoke(model));
+                    String name = empty && actions.containsKey("reload_empty") ? "reload_empty" : "reload";
+                    load.invoke(state, owner, now, p.duration, name);
+                }
+            }
         }
         float look = (float) Math.toRadians(MathHelper.wrapAngleTo180_float(p.heading - p.yaw));
         p.heading = (float) Math.toDegrees((float) yaw.invoke(look));
@@ -148,6 +177,10 @@ final class LatteGunDominion implements LatteGunPose.Native {
         Object pose = samplerOf.invoke(p.gun);
         p.recoil = (float) impulse.invoke(effects.invoke(p.gun), p.actor, id.invoke(gun.invoke(model)));
         p.exchange = 0;
+        if (profile == null) {
+            ordinaryHands(p, (float) palm.invoke());
+            return true;
+        }
         try {
             // arms resolves the native reload, including the observer-specific hand channels.
             // Capture their targets before GunObserver.solve projects them onto Steve's arms.
@@ -165,19 +198,62 @@ final class LatteGunDominion implements LatteGunPose.Native {
                 p.serviceY = (support[1] - moving[1]) * unit;
                 p.serviceZ = (support[2] - moving[2]) * unit;
             }
-            if (p.beat == Beat.LOAD) {
-                float phase = (float) progress.invoke(state, owner, now, p.partial);
+            if (state.getBoolean("reloading")) {
+                NBTTagCompound stage = (NBTTagCompound) round.invoke(state);
+                float phase = stage == null ? (float) progress.invoke(state, owner, now, p.partial)
+                    : (float) roundProgress.invoke(stage, now, p.partial);
                 String clip = (String) action.invoke(pose);
                 // GunPose already computed HeldReloadCue.poseWeight. Unblended clips expose
                 // the player's native reach envelope instead of an instantaneous full lean.
-                if (phase >= 0 && clip != null)
-                    p.exchange = (float) blend.invoke(model) > 0 ? (float) weight.invoke(pose)
+                if (phase >= 0 && phase <= 1 && clip != null)
+                    p.exchange = stage == null && (float) blend.invoke(model) > 0 ? (float) weight.invoke(pose)
                         : (float) reach.invoke(clip, phase);
             }
         } finally {
             end.invoke(player);
         }
         return true;
+    }
+
+    static boolean hasAction(NBTTagCompound state) {
+        return state.hasKey("heldReloadTick", 4) || state.hasKey("roundStarted", 4)
+            || state.hasKey("manualCycleStart", 4)
+            || state.hasKey("steamLoomServiceStart", 4)
+            || state.hasKey("backpackFeedStart", 4);
+    }
+
+    /** Without an observer profile the pack leaves the item on the ordinary player arm. */
+    private static void ordinaryHands(LatteGunPose p, float palm) {
+        if (!(p.feed instanceof ModelBiped)) p.feed = new ModelBiped();
+        ModelBiped model = (ModelBiped) p.feed;
+        model.heldItemRight = 1;
+        model.aimedBow = p.beat == Beat.AIM || p.beat == Beat.RELEASE;
+        model.setRotationAngles(0, 0, p.actor.ticksExisted + p.partial, p.heading, p.pitch, 1F / 16, p.actor);
+        p.aligned = true;
+        fit(p, hand(model.bipedRightArm, -1, palm), hand(model.bipedLeftArm, 1, palm));
+    }
+
+    static float[] hand(ModelRenderer arm, float x, float y) {
+        Vec3 point = Vec3.createVectorHelper(x, y, 0);
+        point.rotateAroundX(-arm.rotateAngleX);
+        point.rotateAroundY(arm.rotateAngleY);
+        point.rotateAroundZ(-arm.rotateAngleZ);
+        return new float[] { (float) (point.xCoord + arm.rotationPointX), (float) (point.yCoord + arm.rotationPointY),
+            (float) (point.zCoord + arm.rotationPointZ) };
+    }
+
+    /** RenderPlayer's ordinary held-item transform, relative to the palm already solved above. */
+    private static void equipped(LatteGunPose p, ModelRenderer arm, float palm) {
+        GL11.glRotatef((float) Math.toDegrees(arm.rotateAngleZ), 0, 0, 1);
+        GL11.glRotatef((float) Math.toDegrees(arm.rotateAngleY), 0, 1, 0);
+        GL11.glRotatef((float) Math.toDegrees(arm.rotateAngleX), 1, 0, 0);
+        GL11.glTranslatef(0, (7 - palm) / 16, 1F / 16);
+        GL11.glTranslatef(.25F, .1875F, -.1875F);
+        GL11.glScalef(.375F, .375F, .375F);
+        GL11.glRotatef(60, 0, 0, 1);
+        GL11.glRotatef(-90, 1, 0, 0);
+        GL11.glRotatef(20, 0, 0, 1);
+        Minecraft.getMinecraft().entityRenderer.itemRenderer.renderItem(p.actor, p.display, 0);
     }
 
     // RenderPlayer.preRenderCallback scales the standard 16-pixel model by 15/16.
@@ -204,7 +280,8 @@ final class LatteGunDominion implements LatteGunPose.Native {
         float previous = clock.getFloat(p.gun);
         try {
             clock.setFloat(p.gun, p.partial);
-            draw.invoke(p.gun, ItemRenderType.EQUIPPED, p.display, true, false, -1F, p.context);
+            if (p.feed instanceof ModelBiped model) equipped(p, model.bipedRightArm, (float) palm.invoke());
+            else draw.invoke(p.gun, ItemRenderType.EQUIPPED, p.display, true, false, -1F, p.context);
         } finally {
             clock.setFloat(p.gun, previous);
         }

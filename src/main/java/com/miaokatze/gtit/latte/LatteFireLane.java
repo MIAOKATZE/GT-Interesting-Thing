@@ -32,6 +32,7 @@ final class LatteFireLane {
         if (duet) return true;
         if (k == Kind.GTMD) {
             automatic = dominion.automatic();
+            splash = dominion.splash;
             return true;
         }
         if (k == Kind.CORE) {
@@ -43,6 +44,12 @@ final class LatteFireLane {
                 .getCompoundTag("gtsr.weapon")
                 .getInteger("mode") : 0;
             automatic = k == Kind.LM12 || k == Kind.T20;
+            if (k == Kind.NODE) {
+                speed = LatteGuns.speed(gun);
+                mass = LatteGuns.gravity(gun);
+                rise = LatteGuns.rise(body, target, gun);
+                return Double.isFinite(rise);
+            }
             if (k == Kind.T20) {
                 splash = mode == 1 ? 3 : 1;
                 if (mode == 1) margin = 1.5;
@@ -87,10 +94,12 @@ final class LatteFireLane {
         double horizontal = Math.hypot(dx, dz);
         if (speed == 0 || horizontal < .01) return clear(from, friends, eye, end);
         double scale = speed / Math.hypot(horizontal, rise);
-        double step = horizontal * scale, up = rise * scale, x = 0, y = 0;
+        double step = horizontal * scale, up = rise * scale;
+        double offset = projectile == Kind.NODE ? .5 / speed : 0;
+        double x = step * offset, y = up * offset;
         double drag = drag(projectile);
         Vec3 start = eye;
-        for (int tick = 1; tick <= 32; tick++) {
+        for (int tick = 1; tick <= (projectile == Kind.NODE ? 64 : 32); tick++) {
             if (x + step >= horizontal) return clear(from, friends, start, end);
             x += step;
             y += up;
@@ -119,7 +128,7 @@ final class LatteFireLane {
     }
 
     static double drag(Kind projectile) {
-        return projectile == Kind.STAR ? .85 : projectile == Kind.QLZ ? 1 : .99;
+        return projectile == Kind.STAR ? .85 : projectile == Kind.QLZ || projectile == Kind.NODE ? 1 : .99;
     }
 
     static double gravity(Kind projectile, double mass, int tick) {
@@ -128,6 +137,7 @@ final class LatteFireLane {
             case SPEAR -> .07;
             case STAR -> tick / 8 * .018;
             case QLZ -> .035;
+            case NODE -> mass;
             default -> .05;
         };
     }

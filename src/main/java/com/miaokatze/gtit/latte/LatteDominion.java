@@ -23,24 +23,21 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 
 import com.miaokatze.miaokatzecore.api.firearm.FireMode;
-import com.miaokatze.miaokatzecore.api.firearm.Magazine;
 import com.miaokatze.miaokatzecore.api.firearm.Magazine.Bolt;
-import com.miaokatze.miaokatzecore.api.firearm.ShotClock;
-import com.miaokatze.miaokatzecore.api.firearm.ShotSpread;
-import com.miaokatze.miaokatzecore.api.firearm.Trigger;
 
-/** Optional GTMD bridge for ordinary, single-projectile magazine guns. Never open a player combat session. */
+/** Optional GTMD bridge. Bind the installed gun pack and action state machine without opening a player session. */
 final class LatteDominion {
 
     private static final String STATE = "gttaczCombat";
 
-    private static final class Api {
+    static final class Api extends LatteGunCycle.Native {
 
         final Object gun, ammo, packs;
-        final MethodHandle id, definition, conventional, parse, cartridge, inventory, choices, current, select;
-        final MethodHandle resolve, initial, profile, sealed, range, remaining, bloom, spread, damage, apply;
+        final MethodHandle id, definition, parse, cartridge, inventory, choices, current, select;
+        final MethodHandle resolve, initial, profile, sealed, range, remaining, bloom, spread, damage, apply, direction,
+            blast;
 
-        private static Class<?> type(String name) throws ClassNotFoundException {
+        static Class<?> type(String name) throws ClassNotFoundException {
             return Class.forName("com.miaokatze.gttacz." + name);
         }
 
@@ -58,7 +55,7 @@ final class LatteDominion {
                 .get(null);
             id = staticMethod(mod, "id", String.class, ItemStack.class);
             definition = staticMethod(mod, "gun", gunType, ItemStack.class);
-            conventional = staticMethod(service, "scoredActions", boolean.class, gunType);
+
             parse = staticMethod(key, "parse", key, String.class);
             cartridge = virtualMethod(type("pack.GunPackRegistry"), "getAmmo", round, key);
             inventory = virtualMethod(round, "isInventoryItem", boolean.class);
@@ -87,14 +84,23 @@ final class LatteDominion {
             bloom = staticMethod(cone, "afterShot", float.class, double.class, mode);
             spread = staticMethod(
                 cone,
-                "angle",
+                "inaccuracy",
                 double.class,
                 mode,
+                boolean.class,
                 boolean.class,
                 boolean.class,
                 double.class,
                 double.class,
                 boolean.class);
+            direction = method(
+                type("combat.BulletImpact"),
+                "direction",
+                Vec3.class,
+                java.util.Random.class,
+                double.class,
+                boolean.class);
+            blast = method(type("combat.GunEffects"), "explosionStrength", double.class, double.class);
             damage = staticMethod(type("combat.BulletImpact"), "damageAt", double.class, spec, mode, double.class);
             apply = staticMethod(
                 Class.forName("com.miaokatze.monolithicdominion.combat.CombatDamage"),
@@ -107,7 +113,7 @@ final class LatteDominion {
 
         static Api load() {
             try {
-                return new Api();
+                return cpw.mods.fml.common.Loader.isModLoaded("gtmd") ? new Api() : null;
             } catch (Throwable failure) {
                 unavailable("GTMD", failure);
                 return null;
@@ -116,7 +122,7 @@ final class LatteDominion {
     }
 
     /** Pure inventory checks and the trigger clock must not try to load GTMD on an ordinary GTIT installation. */
-    private static final class Binding {
+    static final class Binding {
 
         static final Api INSTANCE = Api.load();
         static final AttributeModifier DIRECT = new AttributeModifier(UUID.randomUUID(), "Latte bullet", 1, 0)
@@ -138,31 +144,58 @@ final class LatteDominion {
         try {
             if (kind == Kind.GTMD_AMMO) return !round(stack).isEmpty();
             return stack.stackSize == 1 && stack.getItem() == api.gun
-                && (boolean) api.conventional.invoke(api.definition.invoke(stack));
+                && api.definition.invoke(stack) != null
+                && api.resolve.invoke(stack) != null;
         } catch (Throwable failure) {
             if (failure instanceof Error fatal && !(fatal instanceof LinkageError)) throw fatal;
             return false;
         }
     }
 
-    /** A paid chamber always wins. Only an empty gun may change its cartridge, and only on the staged copy. */
+    /** Keep paid rounds with their weapon. A sealed launcher with a persisted zero is spent. */
     static LatteLoadout pair(LattePack pack, int slot) {
         Api api = Binding.INSTANCE;
         ItemStack gun = pack.getStackInSlot(slot);
         NBTTagCompound root = gun.getTagCompound();
-        if (root.hasKey(STATE) && !root.hasKey(STATE, 10)) return null;
+        if (api == null || root == null || root.hasKey(STATE) && !root.hasKey(STATE, 10)) return null;
         NBTTagCompound data = root.getCompoundTag(STATE);
         if (!valid(data)) return null;
-        if (data.getInteger("magazine") != 0 || data.getBoolean("chamber"))
-            return new LatteLoadout(pack, slot, LatteLoadout.INTERNAL, Kind.GTMD);
         try {
-            List<?> choices = (List<?>) api.choices.invoke(gun);
-            String current = (String) api.current.invoke(gun);
+            Object spec = api.resolve.invoke(gun);
+            if (spec == null) return null;
+            String id = (String) read(spec, "id");
+            Object resource = read(spec, "resource");
+            String wanted = null;
+            boolean internal;
+            if (read(spec, "steamDraw") != null) {
+                wanted = (String) read(api.arrow.invoke(gun), "ammoId");
+                internal = wanted.isEmpty();
+            } else if (resource == api.loom) {
+                internal = (int) api.loaded.invoke(gun) > 0;
+                wanted = api.bolts;
+            } else if (resource != null) {
+                internal = (boolean) api.tank.invoke(resource)
+                    && (int) api.stored.invoke(resource, gun) >= (int) read(resource, "cost");
+                if (!internal) return null;
+            } else if ((int) api.sealed.invoke(id) > 0) {
+                internal = (int) api.sealedMagazine.invoke(id, data) > 0;
+                if (!internal) return null;
+            } else {
+                boolean feed = (boolean) read(read(spec, "behavior"), "inventoryFeed");
+                internal = !feed && (data.getInteger("magazine") > 0 || data.getBoolean("chamber")
+                    || (int) api.carry.invoke(id, data) > 0);
+                if (root.hasKey("gtmdReserve", 8)) wanted = root.getString("gtmdReserve");
+            }
+            if (internal) return new LatteLoadout(pack, slot, LatteLoadout.INTERNAL, Kind.GTMD);
+            final String selected = wanted;
+            final String current = (String) api.current.invoke(gun);
+            final List<?> choices = (List<?>) api.choices.invoke(gun);
             int supply = LatteLoadout.find(pack, LattePack.AMMO, stack -> {
                 if (stack.getItem() != api.ammo) return false;
                 try {
-                    String id = round(stack);
-                    return !id.isEmpty() && (id.equals(current) || choices.contains(id));
+                    String cartridge = round(stack);
+                    return !cartridge.isEmpty() && (selected != null ? selected.equals(cartridge)
+                        : current.equals(cartridge) || choices.contains(cartridge));
                 } catch (Throwable invalid) {
                     if (invalid instanceof Error fatal && !(fatal instanceof LinkageError)) throw fatal;
                     return false;
@@ -179,52 +212,72 @@ final class LatteDominion {
         return (!data.hasKey("magazine") || data.hasKey("magazine", 3)) && data.getInteger("magazine") >= 0
             && (!data.hasKey("chamber") || data.hasKey("chamber", 1) && (data.getByte("chamber") & ~1) == 0)
             && !data.getBoolean("reloading")
-            && !data.getBoolean("inventoryFeed")
-            && !data.getBoolean("overheated")
-            && data.getInteger("magazineCarryover") == 0;
+            && (!data.hasKey("mode") || data.hasKey("mode", 8));
     }
 
-    private static Object read(Object object, String field) throws ReflectiveOperationException {
+    static Object read(Object object, String field) throws ReflectiveOperationException {
         return object.getClass()
             .getField(field)
             .get(object);
     }
 
-    private final Object spec, mode;
-    private final String ammo;
-    private final FireMode selector;
-    private final Bolt bolt;
-    private final int capacity, reload, aim, series;
-    private final double interval, burstInterval, burstCooldown, range, pierce, knockback;
+    final Object spec, mode, resource;
+    final String id, ammo;
+    final FireMode selector;
+    final Bolt bolt;
+    final int capacity, reload, aim, pellets, drawTicks, boltTicks;
+    final boolean inventory, backpack, scored, sealed, automaticCycle;
+    final double splash, speed, gravity, friction;
+    private final double range, pierce, knockback;
+    private final Object effects;
 
     private LatteDominion(Object spec, Object behavior, FireMode selector, Object mode) throws Throwable {
         this.spec = spec;
         this.mode = mode;
         this.selector = selector;
+        id = (String) read(spec, "id");
         ammo = (String) read(spec, "ammoId");
         bolt = (Bolt) read(spec, "bolt");
         capacity = (int) read(spec, "capacity");
         reload = (int) read(spec, "reloadEmptyTicks");
         aim = Math
             .max((int) read(behavior, "fireReadyTicks"), (int) Math.ceil(20 * (double) read(behavior, "aimSeconds")));
-        series = (int) read(spec, "burstCount");
-        interval = ShotClock.interval((double) read(mode, "rpm"));
-        burstInterval = (double) read(behavior, "burstInterval");
-        burstCooldown = (double) read(behavior, "burstCooldown");
-        range = (double) Binding.INSTANCE.range
-            .invoke(read(mode, "speed"), read(spec, "friction"), read(spec, "lifeTicks"));
+        speed = (double) read(mode, "speed");
+        gravity = (double) read(spec, "gravity");
+        friction = (double) read(spec, "friction");
+        range = (double) Binding.INSTANCE.range.invoke(speed, friction, (int) read(spec, "lifeTicks"));
         pierce = (double) read(mode, "armorIgnore");
         knockback = (double) read(mode, "knockback");
+        resource = read(spec, "resource");
+        Object steam = read(spec, "steamDraw");
+        drawTicks = steam == null ? 0 : (int) read(steam, "ticks");
+        boltTicks = (int) read(spec, "boltTicks");
+        pellets = (int) read(spec, "projectiles");
+        inventory = (boolean) read(behavior, "inventoryFeed");
+        backpack = (boolean) read(behavior, "backpackFeed");
+        scored = (boolean) read(spec, "conventional");
+        sealed = (int) Binding.INSTANCE.sealed.invoke(id) > 0;
+        automaticCycle = (boolean) read(behavior, "automaticCycle");
+        effects = read(behavior, "effects");
+        splash = (boolean) read(effects, "explosion") ? (double) read(effects, "explosionRadius") : 0;
     }
 
-    // GTMD caches immutable specs by attachments and ammo. Keep only the last view for this companion.
+    static FireMode selector(String saved, List<?> available, FireMode fallback) {
+        if (saved.isEmpty()) return fallback;
+        for (Object allowed : available) if (((FireMode) allowed).name()
+            .equalsIgnoreCase(saved)) return (FireMode) allowed;
+        return null;
+    }
+
     static LatteDominion resolve(ItemStack gun, ItemStack supply, LatteDominion last) throws Throwable {
         Api api = Binding.INSTANCE;
+        if (api == null) return null;
         Object spec = api.resolve.invoke(gun);
         if (spec == null) return null;
         NBTTagCompound data = gun.getTagCompound()
             .getCompoundTag(STATE);
-        if (supply != null) {
+        if (!valid(data)) return null;
+        if (supply != null && read(spec, "resource") == null) {
             String id = round(supply);
             if (id.isEmpty() || data.getInteger("magazine") > 0 || data.getBoolean("chamber")) return null;
             if (!id.equals(read(spec, "ammoId"))) {
@@ -238,42 +291,18 @@ final class LatteDominion {
                 spec = next;
             }
         }
-        FireMode selector = (FireMode) api.initial.invoke(spec);
-        String saved = data.getString("mode");
-        if (!saved.isEmpty()) {
-            for (Object allowed : (List<?>) read(spec, "modes")) {
-                if (((FireMode) allowed).name()
-                    .equalsIgnoreCase(saved)) selector = (FireMode) allowed;
-            }
-        }
-        if (last == null || last.spec != spec || last.selector != selector) {
-            Object behavior = read(spec, "behavior"), effects = read(behavior, "effects");
-            Object mode = api.profile.invoke(spec, selector);
-            if (!(boolean) read(spec, "conventional") || (boolean) read(spec, "entityProjectile")
-                || (int) read(spec, "projectiles") != 1
-                || (boolean) read(spec, "oneByOne")
-                || (int) api.sealed.invoke(read(spec, "id")) != 0
-                || read(spec, "bolt") == Bolt.MANUAL
-                || read(spec, "resource") != null
-                || read(spec, "steamDraw") != null
-                || read(mode, "charge") != null
-                || (boolean) read(behavior, "inventoryFeed")
-                || (boolean) read(behavior, "roundStages")
-                || read(behavior, "heat") != null
-                || read(behavior, "cylinderReload") != null
-                || (boolean) read(effects, "igniteEntity")
-                || (boolean) read(effects, "igniteBlock")
-                || (boolean) read(effects, "explosion")) return null;
-            last = new LatteDominion(spec, behavior, selector, mode);
-        }
-        return magazine(data, last.capacity, last.bolt) == null ? null : last;
-    }
-
-    static Magazine magazine(NBTTagCompound data, int capacity, Bolt bolt) {
-        int loaded = data.getInteger("magazine");
-        boolean chamber = data.getBoolean("chamber");
-        if (!valid(data) || loaded > capacity || bolt == Bolt.MANUAL || bolt == Bolt.OPEN && chamber) return null;
-        return new Magazine(capacity, loaded, chamber);
+        FireMode selected = selector(
+            data.getString("mode"),
+            (List<?>) read(spec, "modes"),
+            (FireMode) api.initial.invoke(spec));
+        if (selected == null) return null;
+        if (last == null || last.spec != spec || last.selector != selected)
+            last = new LatteDominion(spec, read(spec, "behavior"), selected, api.profile.invoke(spec, selected));
+        if (last.bolt == Bolt.OPEN && data.getBoolean("chamber")) return null;
+        if (data.getInteger("magazine") > last.capacity && (int) api.saved
+            .invoke(api.restore.invoke(last.id, last.capacity, data.getInteger("magazine"), false, data)) == 0)
+            return null;
+        return last;
     }
 
     boolean automatic() {
@@ -285,89 +314,33 @@ final class LatteDominion {
     }
 
     int windup(boolean loading) {
-        return loading ? Math.max(reload, aim) : aim;
+        return loading && !inventory ? Math.max(reload, aim) : aim;
     }
 
-    boolean prepare(Shot shot, boolean reserve) throws Throwable {
-        if (shot.ammo != null) {
-            if (!ammo.equals(round(shot.ammo))) return false;
-            if (!reserve) Binding.INSTANCE.select.invoke(shot.weapon, ammo);
-        }
-        return debit(shot, reserve, capacity, reload, bolt, selector);
-    }
-
-    static boolean debit(Shot shot, boolean reserve, int capacity, int reload, Bolt bolt, FireMode selector) {
-        NBTTagCompound root = shot.weapon.getTagCompound(), data = root.getCompoundTag(STATE);
-        Magazine paid = magazine(data, capacity, bolt);
-        if (paid == null || (paid.total() == 0) != (shot.ammo != null)) return false;
-        if (shot.ammo != null && shot.ammo.stackSize <= 0) return false;
-        if (reserve) {
-            shot.feedCapacity = capacity;
-            shot.feedReload = reload;
-            return true;
-        }
-        if (shot.ammo != null) shot.ammo.stackSize -= paid.load(shot.ammo.stackSize);
-        if (!paid.fire(bolt)) return false;
-        data.setInteger("magazine", paid.magazine());
-        data.setBoolean("chamber", paid.chamber());
-        data.setInteger("capacity", capacity);
-        data.setString("mode", selector.name());
-        root.setTag(STATE, data);
-        return true;
-    }
-
-    /** Fractional rate, burst cost and bloom belong to one companion. Only successful commits advance them. */
-    static final class TriggerState {
-
-        private ItemStack weapon;
-        private Object profile;
-        private Trigger trigger;
-        private ShotClock clock;
-        private long last;
-        private double bloom;
-        double spread;
-
-        void reset() {
-            weapon = null;
-            profile = null;
-        }
-
-        int paid(LatteDominion gun, ItemStack live, long now) throws Throwable {
-            if (weapon != live || profile != gun.mode || now < last || now - last > 40) {
-                weapon = live;
-                profile = gun.mode;
-                clock = new ShotClock(now);
-                trigger = new Trigger(gun.selector, gun.series, false);
-                bloom = 0;
-            }
-            if (!trigger.wantsShot()) {
-                trigger.cancel();
-                trigger.press(now, true);
-            }
-            boolean more = trigger.paid();
-            clock.advance(
-                now,
-                gun.selector == FireMode.BURST ? more ? gun.burstInterval : gun.burstCooldown : gun.interval);
-            spread = (double) Binding.INSTANCE.remaining.invoke(bloom, (double) (now - last));
-            bloom = (float) Binding.INSTANCE.bloom.invoke(spread, gun.mode);
-            last = now;
-            return (int) Math.ceil(clock.nextShot() - now);
-        }
-    }
-
-    /** Recheck the actual dispersed segment. A miss, intervening body or wall can never transfer the hit. */
-    void impact(LatteSession s, EntityLivingBase target, double bloom) throws Throwable {
+    /** Use GTMD's per-pellet spread, damage curves and exposure. Only already engaged mobs are eligible. */
+    void impact(LatteSession s, EntityLivingBase target, LatteGunCycle trigger) throws Throwable {
         Api api = Binding.INSTANCE;
         LatteActor from = s.body;
         if (!hostile(s, target) || !target.canBeCollidedWith() || target.boundingBox == null) return;
         Vec3 start = Vec3.createVectorHelper(from.posX, from.posY + from.getEyeHeight(), from.posZ);
-        Vec3 look = Vec3.createVectorHelper(
-            target.posX - start.xCoord,
-            target.posY + target.height * .55 - start.yCoord,
-            target.posZ - start.zCoord);
+        Vec3 look = Vec3
+            .createVectorHelper(
+                target.posX - start.xCoord,
+                target.posY + target.height * .55 - start.yCoord,
+                target.posZ - start.zCoord)
+            .normalize();
         double dx = from.posX - from.prevPosX, dz = from.posZ - from.prevPosZ;
-        double angle = (double) api.spread.invoke(mode, true, false, dx * dx + dz * dz, bloom, from.onGround);
-        Vec3 direction = ShotSpread.direction(look.normalize(), from.getRNG(), angle);
+        double angle = (double) api.spread
+            .invoke(mode, scored, true, false, dx * dx + dz * dz, trigger.spread, from.onGround) * trigger.scale;
+        for (int i = 0; i < pellets && hostile(s, target); i++) {
+            Vec3 direction = (Vec3) api.direction.invoke(look, from.getRNG(), angle, scored);
+            trace(s, target, start, direction);
+        }
+    }
+
+    private void trace(LatteSession s, EntityLivingBase target, Vec3 start, Vec3 direction) throws Throwable {
+        LatteActor from = s.body;
+        Api api = Binding.INSTANCE;
         Vec3 end = start.addVector(direction.xCoord * range, direction.yCoord * range, direction.zCoord * range);
         MovingObjectPosition hit = target.boundingBox.expand(.1, .1, .1)
             .calculateIntercept(start, end);
@@ -384,7 +357,37 @@ final class LatteDominion {
         double distance = start.distanceTo(end);
         if (from.worldObj.func_147447_a(start, end, false, true, false) != null) return;
         double amount = (double) api.damage.invoke(spec, mode, distance) * multiplier(s.growth.training, true);
-        if (!(amount > 0) || !Double.isFinite(amount) || !hostile(s, target)) return;
+        if (amount > 0 && Double.isFinite(amount) && hostile(s, target)) hit(s, target, direction, amount);
+        if (splash > 0) {
+            // GTMD's player explosion includes bystanders. Reuse its falloff on eligible targets only.
+            AxisAlignedBB area = AxisAlignedBB.getBoundingBox(
+                end.xCoord - splash,
+                end.yCoord - splash,
+                end.zCoord - splash,
+                end.xCoord + splash,
+                end.yCoord + splash,
+                end.zCoord + splash);
+            from.worldObj.playSoundEffect(end.xCoord, end.yCoord, end.zCoord, "random.explode", 1, .85F);
+            for (EntityLivingBase mob : from.worldObj.getEntitiesWithinAABB(EntityLivingBase.class, area)) {
+                if (!hostile(s, mob)) continue;
+                double d = mob.getDistance(end.xCoord, end.yCoord - mob.getEyeHeight(), end.zCoord);
+                double fraction = (double) api.blast
+                    .invoke(effects, d, (double) from.worldObj.getBlockDensity(end, mob.boundingBox));
+                double blast = (double) read(effects, "explosionDamage") * fraction
+                    * multiplier(s.growth.training, true);
+                if (blast > 0) api.apply.invoke(
+                    (Entity) mob,
+                    DamageSource.causeMobDamage(from)
+                        .setExplosion()
+                        .setProjectile(),
+                    (float) blast);
+            }
+        }
+    }
+
+    private void hit(LatteSession s, EntityLivingBase target, Vec3 direction, double amount) throws Throwable {
+        LatteActor from = s.body;
+        Api api = Binding.INSTANCE;
         // One bullet can have two damage components. Suppress vanilla launches for both, even on cancellation.
         IAttributeInstance resistance = target.getEntityAttribute(SharedMonsterAttributes.knockbackResistance);
         boolean suppress = resistance != null && resistance.getAttributeValue() < 1
@@ -409,6 +412,7 @@ final class LatteDominion {
                 target.velocityChanged |= pendingVelocity;
             }
         }
+        if (accepted && (boolean) read(effects, "igniteEntity")) target.setFire((int) read(effects, "igniteSeconds"));
         double horizontal = Math.hypot(direction.xCoord, direction.zCoord);
         double impulse = knockback * (resistance == null ? 1 : 1 - resistance.getAttributeValue());
         if (!accepted || impulse <= 0 || horizontal < .0001 || !hostile(s, target)) return;

@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 
+import net.minecraft.client.model.ModelBiped;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.Vec3;
 
 import org.junit.jupiter.api.Test;
@@ -17,11 +19,54 @@ class LatteGunPosePropertyTest {
     @Test
     void routeAlreadyClassifiedGunsWithoutMaintainingASecondSteamCatalogue() {
         assertSame(LatteGunPose.Provider.DOMINION, LatteGunPose.candidate("gtmd:modern_kinetic_gun"));
-        for (String kind : new String[] { "LM12", "T20", "QLZ04", "Singularity" })
+        for (String kind : new String[] { "LM12", "T20", "QLZ04", "Singularity", "Containment" })
             assertSame(LatteGunPose.Provider.STEAM, LatteGunPose.candidate("gtsr:Portable" + kind));
         assertSame(LatteGunPose.Provider.STEAM, LatteGunPose.candidate("gtsr:FutureWeapon"));
         for (String name : new String[] { null, "", "gtmd:ammo", "other:modern_kinetic_gun",
             "gtsr_extra:PortableLM12" }) assertNull(LatteGunPose.candidate(name));
+    }
+
+    @Test
+    void theCurrentRoundStaysVisibleUntilTheReplacementIsSeated() {
+        NBTTagCompound state = new NBTTagCompound();
+        state.setInteger("loadedType", 1);
+        state.setInteger("ammoType", 0);
+        state.setInteger("magazine", 1);
+        assertEquals(1, LatteGunSteam.physicalAmmo(state, false));
+        assertEquals(0, LatteGunSteam.physicalAmmo(state, true));
+        state.setInteger("magazine", 0);
+        assertEquals(0, LatteGunSteam.physicalAmmo(state, false));
+        state.setBoolean("inFlight", true);
+        assertEquals(1, LatteGunSteam.physicalAmmo(state, false));
+    }
+
+    @Test
+    void nativePhaseClocksTakePriorityOverTheGeneralLoadingBeat() {
+        for (String clock : new String[] { "heldReloadTick", "roundStarted", "manualCycleStart",
+            "steamLoomServiceStart", "backpackFeedStart" }) {
+            NBTTagCompound state = new NBTTagCompound();
+            state.setInteger(clock, 10);
+            assertFalse(LatteGunDominion.hasAction(state));
+            state.setLong(clock, 10);
+            assertTrue(LatteGunDominion.hasAction(state));
+        }
+    }
+
+    @Test
+    void ordinaryPlayerPalmsFollowTheArmRotationWithoutChangingItsLength() {
+        ModelBiped model = new ModelBiped();
+        double length = Math.hypot(1, 9);
+        // Vec3 rotates with MathHelper's 65536-entry sine table. Allow one angular step per axis.
+        double tolerance = length * 3 * 2 * Math.PI / 65536;
+        for (int i = -12; i <= 12; i++) {
+            var arm = model.bipedRightArm;
+            arm.rotateAngleX = i * .2F;
+            arm.rotateAngleY = i * -.16F;
+            arm.rotateAngleZ = i * .06F;
+            float[] palm = LatteGunDominion.hand(arm, -1, 9);
+            double x = palm[0] - arm.rotationPointX, y = palm[1] - arm.rotationPointY, z = palm[2] - arm.rotationPointZ;
+            assertEquals(length, Math.sqrt(x * x + y * y + z * z), tolerance);
+        }
     }
 
     @Test
