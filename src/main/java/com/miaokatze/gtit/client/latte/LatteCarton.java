@@ -39,7 +39,7 @@ final class LatteCarton implements ISimpleBlockRenderingHandler {
             paper[i] = pose.visible[i] && (bone.mask == LatteMotion.PARCEL || bone.parent >= 0 && paper[bone.parent]);
             if (paper[i]) size += bone.mesh.length;
         }
-        float scale = LatteRig.visualHeight(0) / rig.height;
+        float scale = LatteRig.openingHeight(0) / rig.height;
         float[] out = new float[size];
         float[] m = pose.transforms;
         int p = 0;

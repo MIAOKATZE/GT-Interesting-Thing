@@ -44,13 +44,30 @@ final class LatteRig {
     final Motion[] cursor;
     final LatteJoints joints;
 
+    // The parcel is authored at the original kitten scale and must still fit a placed block.
+    private static final float PACKED_KITTEN = 1.29F;
+
     static float visualHeight(int style) {
-        return style == TABBY_RIG ? 3.35F : style == 0 ? 1.29F : 1.96F;
+        return style == TABBY_RIG ? 3.35F : style == 0 ? PACKED_KITTEN * 1.20F : 1.96F;
+    }
+
+    static float openingHeight(float age) {
+        double flight = LatteScroll
+            .smooth((age - LattePose.EMERGE_RELEASE) / (LattePose.EMERGE_LAND - LattePose.EMERGE_RELEASE));
+        return PACKED_KITTEN + (visualHeight(0) - PACKED_KITTEN) * (float) flight;
     }
 
     /** Form or cursor look, not a rig index. The separate block cat keeps its own authored size. */
     static double relativeHeight(int style) {
         return style == 0 ? (double) visualHeight(0) / visualHeight(1) : 1;
+    }
+
+    /**
+     * Portraits share a fixed lens. Undo the height difference already present in the two source meshes.
+     * Cursor rigs share a common height, so they use relativeHeight directly.
+     */
+    static double portraitScale(int style) {
+        return style == 0 ? relativeHeight(style) * 34.2 / 32.6 : 1;
     }
 
     static LatteRig read(int style, InputStream input) throws IOException {

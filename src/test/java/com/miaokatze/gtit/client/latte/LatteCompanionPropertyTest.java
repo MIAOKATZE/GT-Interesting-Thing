@@ -101,10 +101,11 @@ class LatteCompanionPropertyTest {
         assertEquals(adult.captionLeft(), kitten.captionLeft());
         assertEquals(adult.captionWidth(), kitten.captionWidth());
         assertEquals(adult.floating(), kitten.floating());
-        double ratio = LatteRig.visualHeight(0) / LatteRig.visualHeight(1);
+        double ratio = LatteRig.portraitScale(0);
         assertEquals(width * ratio, kitten.width(), .501);
         assertEquals(adult.height() * ratio, kitten.height(), .501);
-        assertFalse(kitten.hit(adult.centerX(), adult.y() + adult.height() / 4));
+        assertFalse(kitten.hit(kitten.centerX(), kitten.y() - 1));
+        assertTrue(kitten.hit(kitten.centerX(), kitten.y()));
         assertTrue(kitten.hit(kitten.centerX(), kitten.centerY()));
         assertTrue(kitten.hideSize() >= 11 && kitten.hideSize() <= 26);
         assertTrue(kitten.hideX() + kitten.hideSize() < kitten.centerX());

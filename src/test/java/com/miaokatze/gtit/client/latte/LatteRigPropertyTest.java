@@ -139,6 +139,35 @@ class LatteRigPropertyTest {
     }
 
     @Test
+    void theBoxKeepsItsScaleUntilReleaseAndTheKittenReachesFullHeightByLanding() {
+        assertEquals(1.548F, LatteRig.visualHeight(0), 1e-6);
+        assertEquals(1.96F, LatteRig.visualHeight(1));
+        assertEquals(1.96F, LatteRig.visualHeight(2));
+        assertEquals(3.35F, LatteRig.visualHeight(LatteRig.TABBY_RIG));
+        float previous = 1.29F;
+        for (int i = 0; i <= LattePose.EMERGE_TICKS * 10; i++) {
+            float age = i / 10F;
+            float height = LatteRig.openingHeight(age);
+            if (age <= LattePose.EMERGE_RELEASE) assertEquals(1.29F, height);
+            if (age >= LattePose.EMERGE_LAND) assertEquals(LatteRig.visualHeight(0), height);
+            assertTrue(height >= previous && height - previous < .008F);
+            previous = height;
+        }
+    }
+
+    @Test
+    void theKittenKeepsHerWorldProportionsAcrossBothSetsOfMeshes() throws IOException {
+        assumeTrue(new File("plan/latte/runtime/assets/gtit/latte").isDirectory(), "Optional private runtime pack");
+        double ratio = 1.548 / 1.96;
+        double kitten = LatteProjectionPropertyTest.rig(0).height;
+        double adult = LatteProjectionPropertyTest.rig(1).height;
+        assertEquals(ratio, LatteRig.portraitScale(0) * kitten / adult, 1e-6);
+        double pawKitten = LatteProjectionPropertyTest.rig(LatteRig.CURSOR_BASE).height;
+        double pawAdult = LatteProjectionPropertyTest.rig(LatteRig.CURSOR_BASE + 1).height;
+        assertEquals(ratio, LatteRig.relativeHeight(0) * pawKitten / pawAdult, 1e-6);
+    }
+
+    @Test
     void cartonOnlyDrawsDuringOpeningEvenIfTheGreetingIsInterrupted() throws IOException {
         File file = new File("plan/latte/runtime/assets/gtit/latte/kitten.ltv");
         assumeTrue(file.isFile(), "Optional private runtime pack");

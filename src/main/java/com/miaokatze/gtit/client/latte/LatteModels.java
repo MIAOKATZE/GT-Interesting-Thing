@@ -571,14 +571,15 @@ final class LatteModels {
                 func_147906_a(actor, actor.getCommandSenderName(), x, y + actor.height, z, 48);
                 return;
             }
-            float scale = LatteRig.visualHeight(rigId) / slot.instance.resource().height;
+            float age = opening ? slot.instance.pose()
+                .elapsedTicks() : 0;
+            float height = opening && rigId == 0 ? LatteRig.openingHeight(age) : LatteRig.visualHeight(rigId);
+            float scale = height / slot.instance.resource().height;
             GL11.glPushMatrix();
             try {
                 GL11.glTranslated(x, y, z);
                 if (opening) {
                     // The box stays on the block grid as she peeks out. Only swivel after the walls fold.
-                    float age = slot.instance.pose()
-                        .elapsedTicks();
                     float blend = (float) LatteScroll.smooth(
                         (age - LattePose.EMERGE_RELEASE) / (LattePose.EMERGE_TICKS - LattePose.EMERGE_RELEASE - 1));
                     yaw += (1 - blend) * align;
@@ -589,14 +590,8 @@ final class LatteModels {
             } finally {
                 GL11.glPopMatrix();
             }
-            if (owned) LatteClient.worldReply(
-                actor,
-                x,
-                y,
-                z,
-                scale * slot.instance.resource().height,
-                renderManager.playerViewY,
-                renderManager.playerViewX);
+            if (owned)
+                LatteClient.worldReply(actor, x, y, z, height, renderManager.playerViewY, renderManager.playerViewX);
             if (actor.pose() == LattePose.RESCUE) {
                 LatteTotem.summon(
                     actor.getEntityId(),

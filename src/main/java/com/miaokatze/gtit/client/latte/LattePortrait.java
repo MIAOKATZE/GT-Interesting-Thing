@@ -58,7 +58,7 @@ public final class LattePortrait extends Widget<LattePortrait> implements Intera
     }
 
     private static float scale(Form form) {
-        return form == null ? 1 : (float) LatteRig.relativeHeight(form.ordinal());
+        return form == null ? 1 : (float) LatteRig.portraitScale(form.ordinal());
     }
 
     /** The text stays at the player's GUI scale, just above the ears of the displayed look. */

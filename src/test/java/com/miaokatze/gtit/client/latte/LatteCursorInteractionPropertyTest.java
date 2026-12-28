@@ -28,7 +28,7 @@ class LatteCursorInteractionPropertyTest {
             for (int appearance = 0; appearance < 3; ++appearance) {
                 int look = options.shape(appearance);
                 boolean kitten = shape == 0 ? appearance == 0 : shape == 1;
-                double scale = kitten ? 1.29 / 1.96 : 1;
+                double scale = kitten ? 1.548 / 1.96 : 1;
                 for (int size : new int[] { 50, 100, 150 }) {
                     live.step(640, 360, 320, 180, MS, options.with("size", size), look, false);
                     assertEquals(scale, live.side / LatteCursorSession.size(640, 360, size), 1.e-6);

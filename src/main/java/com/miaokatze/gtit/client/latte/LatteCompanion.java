@@ -113,7 +113,7 @@ public final class LatteCompanion {
 
         /** Apply growth after layout so even a narrow sidebar keeps the size difference. */
         Frame forLook(int style) {
-            double scale = LatteRig.relativeHeight(style);
+            double scale = LatteRig.portraitScale(style);
             if (scale == 1) return this;
             int w = (int) Math.round(width * scale), h = (int) Math.round(height * scale);
             return new Frame(centerX() - w / 2, y + height - h, w, h, floating, width);
