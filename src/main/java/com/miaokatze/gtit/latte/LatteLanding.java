@@ -186,11 +186,25 @@ final class LatteLanding {
             return enemy == null ? nav.getPathToXYZ(x, y, z) : nav.getPathToEntityLiving(enemy);
         // A single loaded chunk can still contain an entire corridor. Limit the native pathfinder's
         // goal radius (including its four neighbour probes) instead of requesting the large cache.
-        int reach = Math.max(2, Math.max(Math.abs(bx - x), Math.abs(bz - z)));
-        if (!body.onGround || reach > 6 || !searchLoaded(body, gx, gz, reach)) return null;
+        // PathFinder tests neighbours against a Euclidean radius around the goal. A Chebyshev
+        // bound can reject both first steps on a diagonal, even with the whole route loaded.
+        int gy = enemy == null ? y : floor(enemy.boundingBox.minY);
+        int reach = searchRadius(
+            floor(body.boundingBox.minX) - gx,
+            floor(body.boundingBox.minY + .5) - gy,
+            floor(body.boundingBox.minZ) - gz);
+        if (!localSearchLoaded(body, gx, gz, reach, range)) return null;
         PathFinder finder = new PathFinder(world, true, nav.getCanBreakDoors(), nav.getAvoidsWater(), true);
         return enemy == null ? finder.createEntityPathTo(body, x, y, z, reach)
             : finder.createEntityPathTo(body, enemy, reach);
+    }
+
+    static int searchRadius(double dx, double dy, double dz) {
+        return Math.max(2, (int) Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz)));
+    }
+
+    static boolean localSearchLoaded(LatteActor body, int gx, int gz, int reach, float range) {
+        return body.onGround && reach <= range && searchLoaded(body, gx, gz, reach);
     }
 
     /**

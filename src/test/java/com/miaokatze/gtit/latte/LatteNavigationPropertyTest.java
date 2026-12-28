@@ -27,8 +27,7 @@ import org.junit.jupiter.api.Test;
 
 class LatteNavigationPropertyTest {
 
-    @Property(tries = 30)
-    void theFirstNeighbourProbeCannotLeaveAnIsolatedChunk(@ForAll @IntRange(min = -48, max = 48) int chunk) {
+    private static LatteActor loadedSquare(int chunk, int side) {
         var body = allocate(LatteActor.class);
         body.worldObj = allocate(WorldServer.class);
         body.width = LatteActor.WIDTH;
@@ -40,8 +39,15 @@ class LatteNavigationPropertyTest {
                 new Class<?>[] { IChunkProvider.class },
                 (proxy, method, args) -> {
                     assertEquals("chunkExists", method.getName());
-                    return (int) args[0] == chunk && (int) args[1] == chunk;
+                    int x = (int) args[0] - chunk, z = (int) args[1] - chunk;
+                    return x >= 0 && x < side && z >= 0 && z < side;
                 }));
+        return body;
+    }
+
+    @Property(tries = 30)
+    void theFirstNeighbourProbeCannotLeaveAnIsolatedChunk(@ForAll @IntRange(min = -48, max = 48) int chunk) {
+        var body = loadedSquare(chunk, 1);
         int base = chunk * 16;
         for (int offset : new int[] { 0, 1, 7, 14, 15 }) {
             double min = base + offset + .9;
@@ -53,6 +59,32 @@ class LatteNavigationPropertyTest {
             assertFalse(LatteLanding.searchLoaded(body, base + 3, goal, 4));
             assertFalse(LatteLanding.searchLoaded(body, goal, base + 12, 4));
         }
+    }
+
+    @Property(tries = 30)
+    void eightBlockPursuitNeedsOnlyTheLocalSearchArea(@ForAll @IntRange(min = -48, max = 48) int chunk) {
+        var body = loadedSquare(chunk, 2);
+        int goal = chunk * 16 + 16, start = goal - 8;
+        assertFalse(body.worldObj.checkChunksExist(start - 32, 0, goal - 32, start + 32, 255, goal + 32));
+        // Both corridors are loaded. The second leaves one neighbour probe just outside the loaded square.
+        for (int z : new int[] { goal, goal + 8 }) {
+            body.posX = start + .5;
+            body.posZ = z + .5;
+            set(body, "boundingBox", AxisAlignedBB.getBoundingBox(start + .2, 64, z + .2, start + .8, 66, z + .8));
+            body.onGround = true;
+            assertEquals(z == goal, LatteLanding.localSearchLoaded(body, goal, z, 8, 16));
+            assertEquals(z == goal, LatteLanding.localSearchLoaded(body, goal, z, 8, 8));
+            assertFalse(LatteLanding.localSearchLoaded(body, goal, z, 8, 7.99F));
+            body.onGround = false;
+            assertFalse(LatteLanding.localSearchLoaded(body, goal, z, 8, 16));
+        }
+    }
+
+    @Test
+    void localSearchIncludesTheFirstDiagonalStep() {
+        assertEquals(6, LatteLanding.searchRadius(4, 0, -4));
+        assertEquals(8, LatteLanding.searchRadius(-8, 0, 0));
+        assertEquals(9, LatteLanding.searchRadius(8, 1, 0));
     }
 
     @Property(tries = 100)
