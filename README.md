@@ -30,8 +30,8 @@ English · [简体中文](./README.zh-CN.md)
 </p>
 
 <p align="center">
-  <a href="#vending"><img src="README/ui/trade-en.png" width="49%" alt="The Neko Vending Machine shop"></a>
-  <a href="#pocket"><img src="README/ui/pocket-en.png" width="49%" alt="Storage inside the Dimensional Pocket"></a>
+  <a href="#vending"><img src="README/ui/trade-en.png" width="54%" alt="The Neko Vending Machine shop"></a>
+  <a href="#pocket"><img src="README/ui/pocket-en.svg" width="44%" alt="Storage inside the Dimensional Pocket"></a>
 </p>
 
 ## Basic Information
@@ -159,7 +159,7 @@ Features a dual-currency team wallet (**Miao Coin** &amp; **Shiny Miao Coin**, a
 </p>
 
 <p align="center">
-  <a href="README/ui/pocket-zh.png"><img src="README/ui/pocket-zh.png" width="640" alt="Neko Dimensional Pocket UI"></a><br>
+  <a href="README/ui/pocket-en.svg"><img src="README/ui/pocket-en.svg" width="640" alt="Neko Dimensional Pocket UI"></a><br>
   <em>Neko Dimensional Pocket · Fluid Tanks, 5 Item Rows &amp; 12 Essentia Slots</em>
 </p>
 

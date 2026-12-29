@@ -30,8 +30,8 @@
 </p>
 
 <p align="center">
-  <a href="#vending"><img src="README/ui/trade-zh.png" width="49%" alt="猫猫售货机的货架"></a>
-  <a href="#pocket"><img src="README/ui/pocket-zh.png" width="49%" alt="次元口袋里的随身仓库"></a>
+  <a href="#vending"><img src="README/ui/trade-zh.png" width="54%" alt="猫猫售货机的货架"></a>
+  <a href="#pocket"><img src="README/ui/pocket-zh.svg" width="44%" alt="次元口袋里的随身仓库"></a>
 </p>
 
 ## 基本信息
@@ -159,7 +159,7 @@
 </p>
 
 <p align="center">
-  <a href="README/ui/pocket-zh.png"><img src="README/ui/pocket-zh.png" width="640" alt="次元口袋界面"></a><br>
+  <a href="README/ui/pocket-zh.svg"><img src="README/ui/pocket-zh.svg" width="640" alt="次元口袋界面"></a><br>
   <em>猫猫次元口袋 · 流体储罐、五排物品栏与十二种源质栏</em>
 </p>
 
