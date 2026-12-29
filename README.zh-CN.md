@@ -5,7 +5,7 @@
 </p>
 
 <h1 align="center">GT-Interesting-Thing</h1>
-<p align="center"><strong><em>GTNH 趣味道具、猫猫售货机、次元口袋、饰品戒指与实用 QoL 模组</em></strong></p>
+<p align="center"><strong><em>带拿铁一起玩 GTNH · 猫猫售货机、次元口袋、十格戒指与趣味道具</em></strong></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="代码许可 AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
@@ -18,21 +18,73 @@
 <p align="center">
   <a href="https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest">下载发布版</a> ·
   <a href="https://miaokatze.com/guide/gtit">中文 Wiki</a> ·
+  <a href="#latte">拿铁猫猫</a> ·
   <a href="#vending">猫猫售货机</a> ·
   <a href="#pocket">次元口袋</a> ·
   <a href="#rings">十格戒指</a> ·
   <a href="#gifts">礼包中心</a>
 </p>
 
+<p align="center">
+  <a href="#latte"><img src="README/latte/hello.webp" width="900" alt="第一次见面，小拿铁从猫箱里跳了出来"></a>
+</p>
+
+<p align="center">
+  <a href="#vending"><img src="README/ui/trade-zh.png" width="49%" alt="猫猫售货机的货架"></a>
+  <a href="#pocket"><img src="README/ui/pocket-zh.png" width="49%" alt="次元口袋里的随身仓库"></a>
+</p>
+
 ## 基本信息
 
 | 项目 | 说明 |
 | --- | --- |
-| **源码版本** | [`v2.1.54`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.1.54) |
+| **源码版本** | [`v2.2.7`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.7) |
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
-| **必需前置** | **[MIAOKATZE Core 1.0.27+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
+| **必需前置** | **[MIAOKATZE Core 1.0.36+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
+
+---
+
+<a id="latte"></a>
+
+## 拿铁猫猫
+
+刚进世界，先翻翻背包。找块平地放好**拿铁猫箱**，箱盖上方留一格。**千万得亲自来开！** 谁先掀开盖子，小拿铁就认谁。
+
+<p align="center">
+  <a href="README/latte/handbook.webp"><img src="README/latte/handbook.webp" width="49%" alt="拿铁手册里的相伴页"></a>
+  <a href="README/latte/forms.webp"><img src="README/latte/forms.webp" width="49%" alt="三种形态与外观预览"></a>
+</p>
+
+- **摸摸头**　空手右击她。头顶冒出「…」时，她有事找你。手里忙着接线，也可以按「回应拿铁」。错过了她不会掉心情，不过想攒成长值，得抽空陪她玩。
+- **陪她长大**　潜行右击她，或按 `L` 翻开手册。攒满 100 点成长值，喂一块猫猫饼干。下次再攒满，带上饼干和守望徽章，就能解锁士兵拿铁。
+- **一起出门**　在「行装」里给她收拾背包、选好武器。跟随时，谁欺负你她就去揍谁。让她留守，走到 12 格外或去了别的维度，遇上致命摔伤、砸伤或生物攻击，猫猫图腾还能救你一命。
+
+任务书从「有趣物语」的**箱子里有动静**开始，接着翻到[第二章「拿铁猫猫」](#quests)。
+
+### 挂载拿铁
+
+让她在家留守，照样能在屏幕边上见到她。打开手册的「挂载」页，调好大小和显示场景。挡住格子了？点一下旁边的猫爪键，她会把键也抱走。等不及的话，点「现在就回来」。
+
+<p align="center">
+  <a href="README/latte/portrait.webp"><img src="README/latte/portrait.webp" width="900" alt="三只拿铁各自抱起猫爪键，悄悄溜下屏幕"></a>
+</p>
+
+### 光标猫猫
+
+在「设置」里打开**光标猫猫**。可以让她跟着拿铁换装，也可以挑一只方块猫。试试左键、右键，再按一下中键，看看她伸哪只爪子。
+
+<p align="center">
+  <a href="README/latte/cursors.webp"><img src="README/latte/cursors.webp" width="888" alt="方块猫、小拿铁、拿铁和士兵拿铁跟着按键抬爪"></a>
+</p>
+
+把玩具收好，空手按住左键拖一拖，她就会扑向光点。想安静看配方，也可以单独选她在哪些界面出现，或开启「减弱动效」。
+
+<p align="center">
+  <a href="README/latte/settings.webp"><img src="README/latte/settings.webp" width="49%" alt="挂载设置"></a>
+  <a href="README/latte/cursor-settings.webp"><img src="README/latte/cursor-settings.webp" width="49%" alt="光标猫猫的形象选择"></a>
+</p>
 
 ---
 
@@ -198,13 +250,20 @@
 
 ---
 
+<a id="quests"></a>
+
 ## BetterQuesting 任务线
 
-**37 个双语任务节点**涵盖猫猫售货机、ME 存储、次元口袋、飞行饰品与周目轮回。其中 35 项计入章节完成度。
+**两章共 60 项中英双语任务**
 
 <p align="center">
-  <a href="README/BQ.png"><img src="README/BQ.png" width="900" alt="GT 有趣物语任务线"></a><br>
-  <em>GT 有趣物语任务线</em>
+  <a href="README/quests/main-zh.webp"><img src="README/quests/main-zh.webp" width="900" alt="有趣物语 · 38 项任务"></a><br>
+  <em>有趣物语 · 38 项任务</em>
+</p>
+
+<p align="center">
+  <a href="README/quests/latte-zh.webp"><img src="README/quests/latte-zh.webp" width="900" alt="拿铁猫猫 · 22 项任务"></a><br>
+  <em>拿铁猫猫 · 22 项任务</em>
 </p>
 
 ---

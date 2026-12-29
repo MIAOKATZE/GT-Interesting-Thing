@@ -5,7 +5,7 @@ English · [简体中文](./README.zh-CN.md)
 </p>
 
 <h1 align="center">GT-Interesting-Thing</h1>
-<p align="center"><strong><em>Neko Vending Machine, Dimensional Pocket, 10-Slot Baubles Rings &amp; QoL Gadgets for GTNH</em></strong></p>
+<p align="center"><strong><em>Meet Latte in GTNH · Neko Vending Machine, Dimensional Pocket, Ten Ring Slots &amp; More</em></strong></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
@@ -18,21 +18,73 @@ English · [简体中文](./README.zh-CN.md)
 <p align="center">
   <a href="https://github.com/MIAOKATZE/GT-Interesting-Thing/releases/latest">Latest Release</a> ·
   <a href="https://miaokatze.com/en/guide/gtit">Wiki</a> ·
+  <a href="#latte">Meet Latte</a> ·
   <a href="#vending">Vending Machine</a> ·
   <a href="#pocket">Dimensional Pocket</a> ·
   <a href="#rings">10-Slot Rings</a> ·
   <a href="#gifts">Gift Center</a>
 </p>
 
+<p align="center">
+  <a href="#latte"><img src="README/latte/hello.webp" width="900" alt="Little Latte springs out of her box"></a>
+</p>
+
+<p align="center">
+  <a href="#vending"><img src="README/ui/trade-en.png" width="49%" alt="The Neko Vending Machine shop"></a>
+  <a href="#pocket"><img src="README/ui/pocket-en.png" width="49%" alt="Storage inside the Dimensional Pocket"></a>
+</p>
+
 ## Basic Information
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.1.54`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.1.54) |
+| **Source version** | [`v2.2.7`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.7) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependencies** | **[MIAOKATZE Core 1.0.27+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, VendingMachine `0.4.103+` |
+| **Required Dependencies** | **[MIAOKATZE Core 1.0.36+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, VendingMachine `0.4.103+` |
+
+---
+
+<a id="latte"></a>
+
+## Meet Latte
+
+Check your backpack when you first join. Set **Latte’s Cat Box** on level ground with a block of air above the lid. **Open it yourself!** Little Latte follows whoever lifts the lid first.
+
+<p align="center">
+  <a href="README/latte/handbook.webp"><img src="README/latte/handbook.webp" width="49%" alt="The first page of Latte’s Handbook"></a>
+  <a href="README/latte/forms.webp"><img src="README/latte/forms.webp" width="49%" alt="Preview all three looks"></a>
+</p>
+
+- **Say hello.** Right-click Latte with an empty hand to pet her. A little “…” means she wants your attention. Use **Answer Latte** if your hands are full. Missing a cue won’t hurt her mood. She needs time with you to grow.
+- **Watch her grow.** Sneak and right-click her or press `L` to open the handbook. At 100 XP, give her a Kitty Biscuit. Reach 100 XP again and bring another biscuit and a Sentinel Badge to unlock Latte the Soldier.
+- **Head out together.** Pack her bag and choose a weapon under **Gear**. She’ll defend you while following. Leave her at home and travel at least 12 blocks away or into another dimension, and her totem can save you from a fatal fall, a falling block or a mob attack.
+
+Start with the cat box in the first chapter of the quest book, then turn to [Latte’s chapter](#quests).
+
+### Latte on your screen
+
+Even when she stays home, Latte can keep you company in the corner of your screen. Open **Portrait** in the handbook to choose her size and where she appears. Need a better view of a slot? Tap the paw button. She’ll take it with her on the way down. Choose **Bring her back now** if you miss her.
+
+<p align="center">
+  <a href="README/latte/portrait.webp"><img src="README/latte/portrait.webp" width="900" alt="All three forms of Latte hugging the paw button on their way off screen"></a>
+</p>
+
+### Cursor Cat
+
+Open **Settings** and turn on **Cursor Cat**. Match Latte’s current look or pick Block Cat. Try the left, right and middle mouse buttons and watch her paws.
+
+<p align="center">
+  <a href="README/latte/cursors.webp"><img src="README/latte/cursors.webp" width="888" alt="Block Cat and all three looks for Latte tap along with you"></a>
+</p>
+
+Put her toys away, then drag with an empty cursor to make her pounce on a spot of light. You can also pick which screens she visits and turn down the motion.
+
+<p align="center">
+  <a href="README/latte/settings.webp"><img src="README/latte/settings.webp" width="49%" alt="Portrait settings"></a>
+  <a href="README/latte/cursor-settings.webp"><img src="README/latte/cursor-settings.webp" width="49%" alt="Choose a Cursor Cat"></a>
+</p>
 
 ---
 
@@ -198,13 +250,20 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 
 ---
 
+<a id="quests"></a>
+
 ## BetterQuesting
 
-**37 bilingual quest nodes** cover the Neko Vending Machine, ME storage, the Dimensional Pocket, flight accessories and reincarnation. Of these, 35 count toward chapter completion.
+**60 bilingual quests across two chapters**
 
 <p align="center">
-  <a href="README/BQ.png"><img src="README/BQ.png" width="900" alt="GT Interesting Thing quest line"></a><br>
-  <em>GT Interesting Thing quest line</em>
+  <a href="README/quests/main-en.webp"><img src="README/quests/main-en.webp" width="900" alt="Interesting Thing · 38 quests"></a><br>
+  <em>Interesting Thing · 38 quests</em>
+</p>
+
+<p align="center">
+  <a href="README/quests/latte-en.webp"><img src="README/quests/latte-en.webp" width="900" alt="Latte the Cat · 22 quests"></a><br>
+  <em>Latte the Cat · 22 quests</em>
 </p>
 
 ---
