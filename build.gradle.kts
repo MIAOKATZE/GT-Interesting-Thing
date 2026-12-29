@@ -3,7 +3,10 @@ plugins {
     id("com.gtnewhorizons.gtnhconvention")
 }
 
-sourceSets.test {
+val sourceSets = extensions.getByType<org.gradle.api.tasks.SourceSetContainer>()
+val javaToolchains = extensions.getByType<org.gradle.jvm.toolchain.JavaToolchainService>()
+
+sourceSets.named("test") {
     compileClasspath += sourceSets["mixin"].output
     runtimeClasspath += sourceSets["mixin"].output
 }
@@ -36,7 +39,7 @@ val compatibilityReaderRuntime = configurations.create("compatibilityReaderRunti
     isCanBeResolved = true
 }
 dependencies {
-    testCompileOnly("org.ow2.asm:asm-tree:9.9")
+    add("testCompileOnly", "org.ow2.asm:asm-tree:9.9")
     add(compatibilityReaderRuntime.name, "org.ow2.asm:asm-tree:9.9")
 }
 
@@ -103,7 +106,7 @@ mapOf(
         group = "verification"
         description = "Reads isolated GTNH $pack API/Mixin descriptors and injection calls; no game launch."
         mainClass = "com.miaokatze.gtit.testutil.PackCompatibilityContractTest"
-        classpath = sourceSets.test.get().runtimeClasspath
+        classpath = sourceSets["test"].runtimeClasspath
         inputs.files(artifacts)
         args(listOf(pack) + artifacts.files.sortedBy { it.name }.map { it.absolutePath })
     }
@@ -111,8 +114,8 @@ mapOf(
         group = "verification"
         description = "Links the same modern production bytecode to isolated GTNH $pack APIs without class initialization."
         mainClass = "com.miaokatze.gtit.testutil.PlatformLinkageContracts"
-        classpath = compatibilityReaderRuntime + sourceSets.test.get().runtimeClasspath + sourceSets.main.get().compileClasspath
-        val productionClasses = sourceSets.main.get().output.classesDirs + sourceSets.getByName("mixin").output.classesDirs
+        classpath = compatibilityReaderRuntime + sourceSets["test"].runtimeClasspath + sourceSets["main"].compileClasspath
+        val productionClasses = sourceSets["main"].output.classesDirs + sourceSets.getByName("mixin").output.classesDirs
         inputs.files(artifacts, productionClasses)
         dependsOn("compileMixinJava")
         args(pack, productionClasses.asPath, artifacts.asPath)
