@@ -1,0 +1,19 @@
+{
+  "properties:10": {
+    "betterquesting:10": {
+      "bg_image:8": "",
+      "bg_size:3": 256,
+      "desc:8": "My first shelter was just big enough for a bed. I opened §3Latte's Cat Box§r and quietly dug two blocks farther.\n\nStart with §6Something in the Box§r in §3GTIT · Interesting Thing§r. Follow the middle row as she grows up. Look up for her favorite pastimes and down for travel gear.",
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtit:latte_box"
+      },
+      "name:8": "§3§lGTIT · Latte the Cat§r",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questLineIDHigh:4": 5139813699862659072,
+  "questLineIDLow:4": 2
+}

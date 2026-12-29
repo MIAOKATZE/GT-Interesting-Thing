@@ -45,6 +45,7 @@ public class NekoMusicConfig {
     public static float music_volume = 0.3f;
 
     /** 当前客户端的静音偏好，独立于玩家、机器与存档，不向服务器同步。 */
+    @Config.LangKey("gtit.config.music.muted")
     @Config.DefaultBoolean(false)
     @Config.Sync(false)
     @Config.Comment("当前客户端是否关闭猫猫售货机 BGM；通过 GUI 开关切换时即时保存")

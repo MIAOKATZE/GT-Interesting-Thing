@@ -6,6 +6,7 @@ package com.miaokatze.gtit.client.gui;
 import java.util.function.IntConsumer;
 
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
@@ -75,10 +76,13 @@ public class NekoDefaultTradeSyncDialog extends Dialog<Integer> {
     /** 提示文案（按模式取文案） */
     private TextWidget<?> buildMessage() {
         return new TextWidget<>(
-            IKey.dynamic(() -> EnumChatFormatting.WHITE + (this.forceMode ? "默认贸易组已更新。" : "检测到默认贸易组更新，是否同步？"))).top(12)
-                .widthRel(0.9f)
-                .height(24)
-                .horizontalCenter();
+            IKey.dynamic(
+                () -> EnumChatFormatting.WHITE + StatCollector
+                    .translateToLocal(this.forceMode ? "gtit.trade.update.applied" : "gtit.trade.update.title")))
+                        .top(12)
+                        .widthRel(0.9f)
+                        .height(24)
+                        .horizontalCenter();
     }
 
     /**
@@ -96,7 +100,7 @@ public class NekoDefaultTradeSyncDialog extends Dialog<Integer> {
             return row.child(
                 new ButtonWidget<>().size(60, 16)
                     .left(65)
-                    .overlay(IKey.str("知道了"))
+                    .overlay(IKey.lang("gtit.trade.update.ack"))
                     .onMouseTapped(mouse -> {
                         this.closeWith(RESULT_ACK);
                         return true;
@@ -105,7 +109,7 @@ public class NekoDefaultTradeSyncDialog extends Dialog<Integer> {
         return row.child(
             new ButtonWidget<>().size(36, 16)
                 .left(7)
-                .overlay(IKey.str("是"))
+                .overlay(IKey.lang("gtit.trade.update.yes"))
                 .onMouseTapped(mouse -> {
                     this.closeWith(RESULT_RESTORE);
                     return true;
@@ -113,7 +117,7 @@ public class NekoDefaultTradeSyncDialog extends Dialog<Integer> {
             .child(
                 new ButtonWidget<>().size(36, 16)
                     .left(47)
-                    .overlay(IKey.str("否"))
+                    .overlay(IKey.lang("gtit.trade.update.no"))
                     .onMouseTapped(mouse -> {
                         this.closeWith(RESULT_DISMISS);
                         return true;
@@ -121,8 +125,8 @@ public class NekoDefaultTradeSyncDialog extends Dialog<Integer> {
             .child(
                 new ButtonWidget<>().size(96, 16)
                     .left(87)
-                    .overlay(IKey.str("否且不再通知"))
-                    .tooltipBuilder(t -> t.addLine(IKey.str("保持现状，且后续默认贸易组例行更新不再询问（更新标签强制覆盖不受影响）")))
+                    .overlay(IKey.lang("gtit.trade.update.never"))
+                    .tooltipBuilder(t -> t.addLine(IKey.lang("gtit.trade.update.never_hint")))
                     .onMouseTapped(mouse -> {
                         this.closeWith(RESULT_NEVER);
                         return true;

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Got spare coins and feeling lucky? Open §6抽奖 (Lottery)§r and choose the pool matching your currency:\n§6§l1. Regular pool§r: §55 Neko Coins§r per draw.\n§6§l2. Shimmering pool§r: §51 Shimmering Neko Coin§r per draw.\n\n§6Pity progress§r shows draws so far against the threshold—your GTNHLib team shares pity progress per pool, and pulling the guaranteed rarity or better resets it. Pick the same pool next time to keep building.",
+      "desc:8": "Open §6Lottery§r and pick a pool. Each draw costs §55 Neko Coins§r in the regular pool or §51 Shimmering Neko Coin§r in the shimmering pool.\n\nCheck §6Pity progress§r at the bottom to see how close you are to a guaranteed prize. Your GTNHLib team shares progress in each pool. Getting a prize of the guaranteed rarity or higher resets that pool's counter.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

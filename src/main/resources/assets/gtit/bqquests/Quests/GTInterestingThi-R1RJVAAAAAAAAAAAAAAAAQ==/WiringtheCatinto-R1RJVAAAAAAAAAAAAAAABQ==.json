@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once your AE network is running, stop hauling stacks by hand: craft the original Vending Machine ME hatch by itself to turn it into an §3ME Neko Vending Uplink Hatch§r.\n\nReplace one casing per machine and attach a powered ME cable with a §5spare channel§r to pay straight from storage. To push purchases back into ME, toggle §6ME output: off§r on in 贸易 (Trades) and confirm—if returns stall, check channels, power, and storage space.",
+      "desc:8": "Craft the original Vending Machine ME hatch on its own to get an §3ME Neko Vending Uplink Hatch§r. Replace one casing with it and connect a powered ME cable with §5one free channel§r. The machine can now take payments straight from ME storage.\n\nTo store purchases there too, open §6Trade§r, click §6ME output: off§r and confirm. If items get stuck, check channels, power and free storage space.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

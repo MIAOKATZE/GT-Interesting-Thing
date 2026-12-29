@@ -14,8 +14,10 @@ import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
 final class TerminalConfirmationDialog extends Dialog<Boolean> {
 
     private String message = "";
-    private String confirmText = "确认";
-    private String cancelText = "取消";
+    private String confirmText = IKey.lang("gtit.vending.ui.confirm")
+        .get();
+    private String cancelText = IKey.lang("gtit.vending.ui.cancel")
+        .get();
     private Runnable action = () -> {};
 
     TerminalConfirmationDialog(String name) {

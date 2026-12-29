@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ready to pull ten at once? A ten-pull on the bundled regular pool costs §550 Neko Coins§r.\n\n§6Empty the output slots§r before clicking 十连 (Ten-pull) so all prizes have room—if it warns there isn't space, collect old drops first.",
+      "desc:8": "Save §550 Neko Coins§r for ten draws in the regular pool.\n\n§6Clear the output slots§r before you click §6Draw 10§r. If the machine says it needs more room, collect any prizes left from your last draw.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

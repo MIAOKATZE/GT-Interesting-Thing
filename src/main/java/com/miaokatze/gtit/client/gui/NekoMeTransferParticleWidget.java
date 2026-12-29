@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Random;
 
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
@@ -377,9 +378,15 @@ public class NekoMeTransferParticleWidget extends Widget<NekoMeTransferParticleW
      */
     private void buildTooltip(RichTooltip tooltip) {
         if (queueRef != null && !queueRef.isEmpty()) {
-            tooltip.addLine(IKey.str(EnumChatFormatting.LIGHT_PURPLE + "物品正在传输至 ME 网络..."));
-            tooltip.addLine(IKey.str(EnumChatFormatting.GRAY + "直接点击物品可取出并中断传输"));
-            tooltip.addLine(IKey.str(EnumChatFormatting.GRAY + "队列中还有 " + queueRef.size() + " 个物品待传输"));
+            tooltip.addLine(
+                IKey.str(
+                    EnumChatFormatting.LIGHT_PURPLE + StatCollector.translateToLocal("gtit.vending.ui.me_transfer")));
+            tooltip.addLine(
+                IKey.str(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtit.vending.ui.me_take_back")));
+            tooltip.addLine(
+                IKey.str(
+                    EnumChatFormatting.GRAY
+                        + StatCollector.translateToLocalFormatted("gtit.vending.ui.me_queue", queueRef.size())));
         }
     }
 

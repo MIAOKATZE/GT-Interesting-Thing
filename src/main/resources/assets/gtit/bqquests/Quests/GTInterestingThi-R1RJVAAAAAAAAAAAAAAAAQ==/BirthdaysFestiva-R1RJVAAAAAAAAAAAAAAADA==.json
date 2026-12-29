@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Now that you know the mailbox, open §6签到 → 纪念日§r (Sign-in → Anniversaries) and set your birthday as §5MM-DD§r (you can save up to §55 more anniversaries§r too).\n\nLog in on your birthday and check 邮件 (Mail) for the bundled greeting with a §2cake§r attached.",
+      "desc:8": "Open §6Sign-in → Anniversaries§r and enter your birthday as §5MM-DD§r. You can also save §5five other dates§r.\n\nLog in on your birthday and check §6Mail§r for a greeting with a §2cake§r attached.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

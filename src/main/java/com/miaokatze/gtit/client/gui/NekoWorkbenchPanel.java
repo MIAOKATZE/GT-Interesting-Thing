@@ -87,7 +87,9 @@ public class NekoWorkbenchPanel extends ModularPanel {
                     text -> { if (nei != null) nei.setSearch(text); }))
             .autoUpdateOnChange(true)
             .setMaxLength(256)
-            .hintText("搜索物品 / @模组")
+            .hintText(
+                IKey.lang("gtit.vending.ui.catalog_search")
+                    .get())
             .setTextColor(NekoVendingTheme.INK)
             .background(NekoVendingTheme.INPUT)
             .left(0)
@@ -97,9 +99,9 @@ public class NekoWorkbenchPanel extends ModularPanel {
             .setEnabledIf(w -> nei != null && nei.isActive())
             .tooltipBuilder(
                 t -> NekoVendingTheme.tooltip(t)
-                    .addLine("NEI 原生搜索；右键清空；支持 Ctrl+A/C/V、中文输入")
-                    .addLine("其他搜索前缀遵循当前 NEI 设置")
-                    .addLine("左键选取或按住拖到编辑槽；右键选取 1 个；Esc 取消选取"));
+                    .addLine(IKey.lang("gtit.vending.ui.catalog_search_hint"))
+                    .addLine(IKey.lang("gtit.vending.ui.catalog_prefix_hint"))
+                    .addLine(IKey.lang("gtit.vending.ui.catalog_pick_hint")));
         catalog.child(catalogSearchInput);
         catalog.child(
             new TextFieldWidget().name("nekoCatalogQuantity")
@@ -114,20 +116,20 @@ public class NekoWorkbenchPanel extends ModularPanel {
                 .setEnabledIf(w -> nei != null && nei.isActive())
                 .tooltipBuilder(
                     t -> NekoVendingTheme.tooltip(t)
-                        .addLine("选取数量：1～2147483647（离开输入框后生效）")
-                        .addLine("交易槽使用此数量；抽奖幻影槽保留原堆叠上限和同物品增减规则")
-                        .addLine("选取后可连续配置多个槽；点击空白或按 Esc 取消")));
+                        .addLine(IKey.lang("gtit.vending.ui.catalog_qty_hint", Integer.MAX_VALUE))
+                        .addLine(IKey.lang("gtit.vending.ui.catalog_qty_limits"))
+                        .addLine(IKey.lang("gtit.vending.ui.catalog_pick_repeat"))));
         child(place(catalog, NekoWorkbenchLayout::catalog));
         child(
             place(
-                IKey.str("NEI · 物品目录 / 仅编辑草稿")
+                IKey.lang("gtit.vending.ui.catalog_draft")
                     .color(NekoVendingTheme.MUTED)
                     .asWidget()
                     .setEnabledIf(w -> enabled.getAsBoolean()),
                 l -> l.rect(l.catalogX() + 8, 84, l.catalogWidth() - 16, 14)));
         child(
             place(
-                IKey.str("NEI 目录不可用（未启用或隐藏）\n可从背包复制物品到幽灵槽")
+                IKey.lang("gtit.vending.ui.catalog_unavailable")
                     .color(NekoVendingTheme.MUTED)
                     .asWidget()
                     .setEnabledIf(w -> enabled.getAsBoolean() && (nei == null || !nei.isActive())),

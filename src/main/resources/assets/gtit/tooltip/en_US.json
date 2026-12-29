@@ -111,7 +111,7 @@
         "common": [
           {
             "type": "line",
-            "text": "§6Standard currency§r for the Neko Vending Machine; the two currencies have separate balances."
+            "text": "§6Standard currency§r for the [item:gregtech:gt.blockmachines@14610|Neko Vending Machine]. Each currency has its own balance."
           },
           {
             "type": "line",
@@ -159,7 +159,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§6Standard currency§r for the Neko Vending Machine; the §ateam wallet§r balance is shared by all members."
+            "text": "§6Standard currency§r for the [item:gregtech:gt.blockmachines@14610|Neko Vending Machine]. All teammates share the §ateam wallet§r."
           },
           {
             "type": "line",
@@ -179,7 +179,7 @@
         "common": [
           {
             "type": "line",
-            "text": "§dRare currency§r for the Neko Vending Machine; the two currencies have separate balances."
+            "text": "§dRare currency§r for the [item:gregtech:gt.blockmachines@14610|Neko Vending Machine]. Each currency has its own balance."
           },
           {
             "type": "line",
@@ -223,7 +223,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§dRare currency§r for the Neko Vending Machine, tracked separately from standard Neko Coins."
+            "text": "§dRare currency§r for the [item:gregtech:gt.blockmachines@14610|Neko Vending Machine]. Its balance is separate from regular [item:gtit:neko_coin@0|Neko Coins]."
           },
           {
             "type": "line",
@@ -337,7 +337,7 @@
           },
           {
             "type": "line",
-            "text": "Recipe: §b1 each§r of the other seven rings and 2 Neko Coins."
+            "text": "Combine §b1 of each§r of the other seven rings with 2 [item:gtit:neko_coin@0|Neko Coins]."
           },
           {
             "type": "dynamic",
@@ -639,7 +639,7 @@
           },
           {
             "type": "line",
-            "text": "Unlock each column by depositing a total of 16 machine casings of its tier; the steam column uses Bronze Plated Bricks."
+            "text": "Deposit 16 casings of the matching tier to unlock a column. Use [item:gregtech:gt.blockcasings@10|Bronze Plated Bricks] for steam."
           },
           {
             "type": "line",
@@ -707,7 +707,7 @@
           },
           {
             "type": "line",
-            "text": "Ore veins: §b144-block§r horizontal radius, aligned to vein-region boundaries. Underground fluids are scanned by entire oil field."
+            "text": "Scans a §b144-block§r radius aligned to vein regions. Fluid scans cover an entire oil field."
           },
           {
             "type": "line",
@@ -758,7 +758,7 @@
         "common": [
           {
             "type": "line",
-            "text": "Uses §b1§r ME Drive slot to store items, fluids and essentia independently."
+            "text": "Uses §b1§r [item:appliedenergistics2:tile.BlockDrive@0|ME Drive] slot to store items, fluids and essentia separately."
           },
           {
             "type": "line",
@@ -777,7 +777,7 @@
           },
           {
             "type": "warning",
-            "text": "Crafting a Dimension Pocket consumes this unit; move its contents out first."
+            "text": "Empty this unit before crafting a [item:gtit:neko_dimension_pocket@0|Neko Dimensional Pocket]. The recipe consumes it."
           },
           {
             "type": "dynamic",
@@ -904,7 +904,7 @@
           },
           {
             "type": "warning",
-            "text": "Crafting consumes an Infinity Storage Unit; move its contents out first."
+            "text": "Crafting consumes a [item:gtit:gtit.neko_infinity_unit@0|Neko Infinity Storage Unit]. Empty it first."
           },
           {
             "type": "dynamic",
@@ -931,7 +931,7 @@
           },
           {
             "type": "warning",
-            "text": "Crafting consumes an Infinity Storage Unit; empty the unit first."
+            "text": "Crafting consumes a [item:gtit:gtit.neko_infinity_unit@0|Neko Infinity Storage Unit]. Empty it first."
           },
           {
             "type": "dynamic",
@@ -1139,7 +1139,7 @@
         "common": [
           {
             "type": "line",
-            "text": "Keeps §adimensional channels§r running continuously without spending Neko Coins."
+            "text": "Keeps §adimensional channels§r running without spending [item:gtit:neko_coin@0|Neko Coins]."
           },
           {
             "type": "line",
@@ -1147,7 +1147,7 @@
           },
           {
             "type": "line",
-            "text": "Set the batch interval to §b1–60 seconds§r (default: 5 seconds). Runs the first batch immediately when enabled, then at the chosen interval."
+            "text": "Runs a batch as soon as you enable it, then every §b1–60 seconds§r. The default is 5 seconds."
           },
           {
             "type": "line",
@@ -1166,7 +1166,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "Keeps §adimensional channels§r running continuously without spending Neko Coins."
+            "text": "Keeps §adimensional channels§r running without spending [item:gtit:neko_coin@0|Neko Coins]."
           },
           {
             "type": "line",
@@ -1209,7 +1209,7 @@
             ],
             "rows": [
               [
-                "Coin charging",
+                "[item:gtit:neko_coin@0|Coin] charging",
                 "Each element: standard §b+1§r / shimmering §b+10",
                 "§aOn"
               ],
@@ -1254,7 +1254,7 @@
           },
           {
             "type": "warning",
-            "text": "Coin charging and essentia conversion are on by default, consuming coins and primal essentia; disable them separately."
+            "text": "Charging spends [item:gtit:neko_coin@0|Neko Coins]. Conversion uses primal essentia. Both start enabled and can be turned off separately."
           },
           {
             "type": "warning",
@@ -1274,7 +1274,7 @@
         "common": [
           {
             "type": "line",
-            "text": "Remotely opens the bound Neko Vending Machine, including §aacross dimensions§r."
+            "text": "Opens the bound [item:gregtech:gt.blockmachines@14610|Neko Vending Machine] remotely, even §aacross dimensions§r."
           },
           {
             "type": "table",
@@ -1317,7 +1317,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§e[right:Right-click]§r a Neko Vending Machine to bind, then hold and §e[right:Right-click]§r to remotely open its §atrading screen§r."
+            "text": "§e[right:Right-click]§r a [item:gregtech:gt.blockmachines@14610|Neko Vending Machine] to bind. Hold the terminal and §e[right:Right-click]§r to §atrade remotely§r."
           },
           {
             "type": "line",
@@ -1341,7 +1341,7 @@
         "common": [
           {
             "type": "line",
-            "text": "Trade with items and §6Neko Coins§r; wallet balances are shared by the team."
+            "text": "Trade with items and §6[item:gtit:neko_coin@0|Neko Coins]§r. Your team shares a wallet."
           },
           {
             "type": "table",
@@ -1358,25 +1358,25 @@
               ],
               [
                 "ME connection",
-                "Dedicated uplink hatch",
+                "[item:gregtech:gt.blockmachines@14611|ME uplink hatch]",
                 "Sent to the network when output is enabled"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "ME must be powered and have a channel. Enabling output also exports existing products; anything that does not fit stays in the output slots."
+            "text": "ME needs power and a channel. Enabling ME output also sends existing stock. Overflow stays in the slots."
           },
           {
             "type": "line",
-            "text": "Bind a §aportable terminal§r for access across dimensions."
+            "text": "Bind a §a[item:gtit:neko_vending_terminal@0|portable terminal]§r to trade across dimensions."
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "Structure: §b5 wide × 4 high × 2 deep§r; up to 1 uplink hatch."
+            "text": "§b5 wide × 4 high × 2 deep§r. Fits up to 1 [item:gregtech:gt.blockmachines@14611|ME Neko Vending Uplink Hatch]."
           },
           {
             "type": "line",
@@ -1391,11 +1391,11 @@
         "quick": [
           {
             "type": "line",
-            "text": "Trade §6Neko Coins§r and items; coins can be paid from the §ateam wallet§r."
+            "text": "Pay with items and §6[item:gtit:neko_coin@0|Neko Coins]§r from your §ateam wallet§r."
           },
           {
             "type": "line",
-            "text": "Structure: 5 wide × 4 high × 2 deep; optional dedicated ME uplink hatch, up to 1."
+            "text": "5 wide × 4 high × 2 deep. Fits up to 1 [item:gregtech:gt.blockmachines@14611|ME Neko Vending Uplink Hatch]."
           },
           {
             "type": "line",
@@ -1415,7 +1415,7 @@
         "common": [
           {
             "type": "line",
-            "text": "Connects the Neko Vending Machine to an §bME network§r for ingredients and output."
+            "text": "Connects the [item:gregtech:gt.blockmachines@14610|Neko Vending Machine] to an §bME network§r for ingredients and output."
           },
           {
             "type": "table",
@@ -1462,7 +1462,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "Connects the Neko Vending Machine to an §aME item network§r for trading ingredients and output."
+            "text": "Connects the [item:gregtech:gt.blockmachines@14610|Neko Vending Machine] to an §aME item network§r for trade inputs and outputs."
           },
           {
             "type": "line",

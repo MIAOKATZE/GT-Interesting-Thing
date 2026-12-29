@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Short on regular coins in a pinch? On the same §6闪烁猫猫币§r page, pick the reverse offer and click §6交易一次 (Trade once)§r to swap §51 shimmering coin§r for §256 regular coins§r (no cooldown).\n\nA round trip loses §c8 coins§r, so hold onto your shimmering coins if you plan to spend them soon.",
+      "desc:8": "Short on change? Open the §6Shimmering Neko Coin§r tab, choose the reverse offer and click §6Trade once§r. You'll get §256 Neko Coins§r for §51 Shimmering Neko Coin§r with no cooldown.\n\nTrading both ways costs you §c8 Neko Coins§r. If you plan to spend the shimmering coin soon, keep it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

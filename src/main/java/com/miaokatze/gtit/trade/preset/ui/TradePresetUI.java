@@ -322,8 +322,16 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
             if (!data.snapshot.errors.isEmpty()) text.append(String.join("\n\n", data.snapshot.errors))
                 .append("\n\n");
             return text.append(
-                IKey.lang("gtit.preset.ui.help")
-                    .get())
+                String.join(
+                    "\n",
+                    IKey.lang("gtit.preset.ui.help.refresh")
+                        .get(),
+                    IKey.lang("gtit.preset.ui.help.apply")
+                        .get(),
+                    IKey.lang("gtit.preset.ui.help.save")
+                        .get(),
+                    IKey.lang("gtit.preset.ui.help.icon")
+                        .get()))
                 .toString();
         }
 
@@ -697,18 +705,23 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
             ListWidget<IWidget, ?> changes = new ListWidget<>().pos(10, 65)
                 .widthRelOffset(1f, -20)
                 .heightRelOffset(1f, -99);
-            for (PresetSummary preset : data.snapshot.presets) changes.child(
-                new NekoSingleLineTextWidget(
-                    IKey.dynamic(
-                        () -> (selected.contains(preset.id) ? "+ " : "− ") + preset.name
-                            + (preset.defaultUpdateAvailable ? " · 更新" : ""))).alignment(Alignment.CenterLeft)
-                                .color(
-                                    () -> selected.contains(preset.id) ? UtilityUiStyle.MANAGER_SUCCESS
-                                        : NekoVendingTheme.MUTED)
-                                .shadow(false)
-                                .size(160, 26)
-                                .scale(.9f)
-                                .setEnabledIf(w -> selected.contains(preset.id) || preset.selected));
+            for (PresetSummary preset : data.snapshot.presets)
+                changes
+                    .child(
+                        new NekoSingleLineTextWidget(
+                            IKey.dynamic(
+                                () -> (selected.contains(preset.id) ? "+ " : "− ")
+                                    + (preset.defaultUpdateAvailable
+                                        ? IKey.lang("gtit.trade.update.pending", preset.name)
+                                            .get()
+                                        : preset.name))).alignment(Alignment.CenterLeft)
+                                            .color(
+                                                () -> selected.contains(preset.id) ? UtilityUiStyle.MANAGER_SUCCESS
+                                                    : NekoVendingTheme.MUTED)
+                                            .shadow(false)
+                                            .size(160, 26)
+                                            .scale(.9f)
+                                            .setEnabledIf(w -> selected.contains(preset.id) || preset.selected));
             impact.child(changes);
             impact.child(
                 button("reload", "gtit.preset.reload", () -> finish(TradePresetManager.reload(player()), true)).left(10)

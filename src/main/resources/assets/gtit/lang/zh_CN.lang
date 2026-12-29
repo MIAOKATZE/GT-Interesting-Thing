@@ -108,10 +108,7 @@ gtit.gui.volume.title=音乐音量
 gtit.gui.volume.percent=%s%%
 
 # BQ quests [pack=gtit] BEGIN
-### Quest Lines ###
-
-## GT 有趣物语
-
+## GTIT · 有趣物语
 betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.name=§3§lGTIT · 有趣物语§r
 betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.desc=给漫长的 GTNH 开荒添一套顺手又有猫猫味的生活便利系统。%n§6§l1. 开猫猫店§r：在§3猫猫售货机§r换物资、每日签到、抽奖、寄信，还能和队友共用钱包。%n§3§l2. 跑图神器§r：做浮空核心、探矿核心，再凑齐七枚功能戒合出自由飞行。%n§5§l3. 随身仓库§r：把无限存储装进次元口袋连回 ME，出门在外也能随时补货。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAQ.name=§3§l选条路开启猫猫物语§r
@@ -157,7 +154,7 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAFg.desc=还在漫山遍野靠脚盲挖�
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAFw.name=跟着地图直奔目标矿脉
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAFw.desc=聊天栏跳出扫描成功后，立刻§6打开 JourneyMap§r，打开对应图层查看§2矿脉或地下流体标记§r。%n%n这片没找到目标就走出扫描范围再扫一发；想改找另一类资源，手持核心§6Shift + 右击§r切模式再扫即可。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAGA.name=收一枚功能戒试戴手感
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAGA.desc=除了靠核心飞天扫矿，GTIT 还藏着七枚各有绝活的功能戒：去地牢、废弃矿井翻箱能摸到，也能直接在§3猫猫售货机§r的§6「GTIT」页§r换。%n%n拿到手就戴进§6戒指槽§r体会一下加成；后面想合成终极自由飞行的§3御风§r，记得七种戒指各留一枚别丢。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAGA.desc=地牢和废弃矿井的箱子里能翻到§3功能戒指§r，猫猫售货机的 GTIT 页也能换。戴进§6戒指槽§r，试试这枚能帮上什么忙。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAGQ.name=遥握：够到高处的仓口
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAGQ.desc=看得见高处的仓口却够不着？戴上§3遥握§r，每枚把方块交互距离§2拉远 2 格§r；两个戒指槽全戴遥握，直接多出§24 格§r手长，修线调仓爽翻。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAGg.name=磐躯：出门多揣十颗心
@@ -186,6 +183,59 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.name=把仓库做成次元口袋
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=§4§l用装有物资的单元合成口袋会丢失全部库存！§r%n%n先用§3ME-IO 端口§r把单元里的物品、流体和源质转回网络，确认已经清空再合成。%n%n把§3猫猫次元口袋§r戴进饰品槽，默认按 §6B§r 就能打开随身仓库。空手按住 Alt 右击 GT 机器，还能直接抽取流体。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.name=把猫猫售货机揣兜里逛
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJg.desc=在外面搭分厂，发现少带了材料？用§3猫猫贸易机便携终端§r右击一台你有权使用的售货机，就能把柜台带在身上。%n%n只要售货机所在区块保持加载，对空右击就能跨维度购物。想换一家店，右击另一台售货机即可。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.name=口袋接 ME 无线补货
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=出门前，把常用的建材存进另一枚§3猫猫无限存储单元§r。用口袋绑定它，再把单元装回已通电、区块保持加载的 ME 驱动器或 ME 箱子。%n%n口袋按设定的库存从这枚单元补货，多余的物资也能送回去。临时补货可以用猫猫币，常驻工地则适合§3通道持续化升级插件§r。开启持续化后，带着口袋就能自动同步，不再消耗猫猫币。%n%n§4§l插件一旦装上就无法取出。§r
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKA.name=§3§l箱子里有动静§r
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKA.desc=刚进世界，背包里就有个箱子在动？找找§3拿铁猫箱§r，和它一块儿送来的还有一份§3猫猫零食礼包§r。没收到的话，先腾出两格地方。%n%n翻到§6「GTIT · 拿铁猫猫」§r，咱们挑个地方开箱。要是她已经站在你脚边了，就带她一起往下看吧。
+
+## GTIT · 拿铁猫猫
+betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAg.name=§3§lGTIT · 拿铁猫猫§r
+betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAg.desc=开荒头晚，我挖了个只够摆床的小山洞。打开拿铁猫箱，又默默往里挖了两格。%n%n先到§3「有趣物语」§r看看§6「箱子里有动静」§r。回来沿中间一排§2陪她长大§r，往上找她的小爱好，往下给她收拾行装。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKQ.name=§3§l箱子里有动静！§r
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKQ.desc=把§3拿铁猫箱§r摆在平地上，箱盖上方空出一格。%n%n§6千万得亲自来开！！§r谁右击揭开盖子，这只小猫就认谁。要是家里已经有一只，多出来的猫箱就送给朋友吧。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKg.name=摸摸头
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKg.desc=空手§6右击拿铁§r，摸摸她的头。要是她头顶正好冒出了「…」，先看看她想跟你玩什么。%n%n想翻§3拿铁手册§r，按住潜行再右击她。也可以去「控制」里给手册绑个键。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKw.name=分你一半
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKw.desc=刚才领的§3猫爪薄脆§r还在吗？拿一块§6右击拿铁§r，看看她爱不爱吃。%n%n放在行囊里的吃食，她饿了会自己拿。只有亲手喂的那一口，才算你俩一起分享过。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALA.name=回忆册的第一页
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALA.desc=摸完头，又拿羽毛逗了她半天，怎么还差一件？这两样都算§3互动§r。分她一口面包，或带她出门走一程试试。%n%n§3互动、分享、做事§r，凑齐其中两样，陪满一小时，就能在§6「相伴」§r翻到新的一页。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALQ.name=小拿铁长大了
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALQ.desc=好感满了，还是个小不点？长大看的是§3成长值§r。陪她多攒几页回忆，等凑满 §5100 点§r，带上§3猫猫饼干§r，找块开阔地。%n%n在成长树点§6「喂饼干长大」§r。成长值从头攒，好感和练过的本事都还在。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALg.name=§3§l这回换我保护你§r
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALg.desc=成长值再攒满 §5100 点§r，带上§3猫猫饼干§r和§3守望徽章§r，在成长树解锁§3士兵拿铁§r。往后两种形态随时能换。%n%n还想看小不点儿背大弓？去§6「外观」§r用神奇猫条固定模样，本事照旧。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALw.name=借过一下，拿铁
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAALw.desc=要拿的东西刚好被她挡住了？点一下旁边的§6猫爪键§r。瞧，她连按钮都抱走了。%n%n想让她早点回来，去§6「挂载设置」§r点§3「现在就回来」§r。她在家留守时也能这样陪着你。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMA.name=鼠标后面跟了只猫
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMA.desc=去§6「设置」§r打开§3光标猫猫§r，挪挪鼠标，再敲几下键盘。%n%n手停下来 §530 秒§r，看看窗口边上。她把自己的玩具箱也带来了。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMQ.name=她在等你呢
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMQ.desc=拿根§3羽毛§r逗逗她，手边只有一截线也行。%n%n瞧见她头顶冒出§6「…」§r，空手右击她，或按§6「回应拿铁」§r。她最开心的就是你肯停下来陪她玩一会儿。忙着接线也别急，没赶上不会掉心情。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMg.name=拿铁，来杯拿铁
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMg.desc=「你一说要杯拿铁，我就忍不住回头。」%n%n给她戴上§3便携咖啡机§r，到「相伴」的餐盘里选§6咖啡§r。给空瓶留个位置，接过来可别烫着！
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMw.name=拿铁，回家啦
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAMw.desc=出门走了老远，才想起还让她在家等着？翻开手册，在§6「相伴」§r点§3「召回」§r。%n%n找块能站稳脚的地方接她。她一回来就会跟着你走，想让她留下，记得再选一次§6「留守」§r。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANA.name=多一排口袋
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANA.desc=拿铁起初能装 §59 格§r东西。换上§3拿铁的行囊§r就有 §518 格§r，§3加固行囊§r能装 §527 格§r。%n%n等战斗结束，走到她身边，在§6「行装」§r里换包。换小包前，记得先把多出来的格子腾空。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANQ.name=还有一块！
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANQ.desc=在§6「行装」§r里打开§3拾取§r，给她的包留点空位。挖掉脚边一块圆石，站在她身边等一等。%n%n别按 Q 扔给她。你特地丢掉的东西，她可不会又给你捡回来。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANg.name=只捡矿，别捡石头
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANg.desc=给拿铁戴上§3分拣花篮§r，往她包里放一块想捡的矿石当样品。她只收跟样品一样的东西，连标签都得对上。%n%n矿掉得太远，换§3拾光磁扣§r。满地都是矿，试试§3快手腰包§r。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANw.name=给小拿铁一面盾
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAANw.desc=小拿铁也能提剑出门了。把剑放进§6近战栏§r，再给她的副手配面§3软垫圆盾§r，正面挡住就能少挨一半伤害。%n%n她会自己从包里挑剑和斧头。要她拿镐，得你亲手递过去。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOA.name=别忘了带箭
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOA.desc=弓给她了，箭还全在你背上呢。分一把放进她的§6弹药栏§r或§6行囊§r。%n%n小拿铁就会拉普通弓。长大后还能用§3匠魂弓弩§r，换弩的时候可别忘了换弩箭。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOQ.name=这一梭子交给她
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOQ.desc=装了 §3GTSR§r 或 §3GTMD§r，先把枪调到想用的§6射击模式§r，再交给长大后的拿铁。她接过来就照着这个模式打。%n%n普通拿铁习惯打几发就停一停。要压住怪群，找§3士兵拿铁§r。没装枪械模组，带把好弓也一样能出门。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOg.name=铃铛，还是发夹？
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOg.desc=§3暖绒铃§r能让你俩更快攒够一页回忆。戴上§3四叶草发夹§r，摸摸头还能帮她回血。%n%n我在这两件里挑了半天，直到翻开§6「行装」§r，发现有整整 §58 个饰品槽§r。%n%n……那就都戴上吧。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOw.name=最后一支箭
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAOw.desc=给拿铁戴上§3星匣吊坠§r，最后一支箭就能用上一路。可别把它拿走，她还得有箭才能开弓。用枪也得带对弹药，枪本身要能附§3弹药节约§r。%n%n更心疼装备？§3永动星核§r能替她省下护甲、武器和工具的耐久与电量。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAPA.name=背后就交给你了
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAPA.desc=带拿铁出门，手册里会亮起§3「近身守护」§r。背后有怪偷袭，她会赶来帮忙。%n%n试着一起对付一只怪。离她别超过 §512 格§r，你俩在 §56 秒内§r先后打中它，这场架就能记进回忆册。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAPQ.name=家里有人等你
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAPQ.desc=让拿铁在家§6留守§r，走出 §512 格§r，再翻开手册的「设置」。看到§2「图腾就绪」§r，你就多了一次保命的机会。记得让她那边的区块保持加载。%n%n§c虚空和玩家的攻击挡不住。§r看见那行字就好，可别真往下跳！
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAPg.name=给她留盏灯
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAPg.desc=哪怕还是只小不点，拿铁也会从家里赶来救你。等她跑回留守的地方，再等§3猫猫图腾§r冷却好，才能护你下一次。%n%n忙完了也回去看看她吧。开箱那天分给她的§3猫爪薄脆§r，这里还剩两块。
+
 # BQ quests [pack=gtit] END
 
 # Reincarnation Cycle GUI (v1.8.8 贴图化接线；经格式化路径消费的键保留 %% 转义，按钮/tooltip 走 translateToLocal 直读路径用单 %)
@@ -835,8 +885,7 @@ gtit.preset.ui.id=稳定 ID
 gtit.preset.ui.conflicts=互斥 ID
 gtit.preset.ui.select_tabs=选择要导出的页签
 gtit.preset.ui.replace=替换贸易内容
-gtit.preset.ui.keep_content=保留原有贸易。
-仅修改预设信息。
+gtit.preset.ui.keep_content=仅改预设信息，保留现有贸易。
 gtit.preset.ui.no_tabs=暂无可导出的页签
 gtit.preset.ui.icon=图标
 gtit.preset.ui.ghost=背包 / NEI 幽灵槽
@@ -850,10 +899,10 @@ gtit.preset.ui.status.updated=操作完成
 gtit.preset.ui.status.loading=正在刷新目录…
 gtit.preset.ui.status.error=操作失败，请查看详情。
 gtit.preset.ui.status.notices=目录有 %s 条提示，请查看详情。
-gtit.preset.ui.help=刷新目录：重新读取服务器 MiaoTrade 文件，不安装贸易。
-应用选择：安装勾选的贸易组。AE 基础与强化互斥。
-保存预设不会自动启用。复制内置预设后可另存为新 ID。
-图标是幽灵槽，不消耗背包物品。
+gtit.preset.ui.help.refresh=刷新目录只读取服务器上的 MiaoTrade 文件。
+gtit.preset.ui.help.apply=应用选择会安装勾选的贸易组。AE 基础与强化只能选一个。
+gtit.preset.ui.help.save=保存后要另行启用。想改内置预设，先复制到新 ID。
+gtit.preset.ui.help.icon=把物品拖到图标槽只会留下图样，物品还在背包里。
 
 # v1.8.100 trade sources and command guidance
 gtit.command.unknown=未知子命令：%s。使用 /gtit help 查看有效入口。
@@ -880,6 +929,24 @@ gtit.trade.lottery=抽奖
 gtit.trade.mail=邮件
 gtit.trade.editing=[编辑模式]
 gtit.trade.foundation=基础默认 · 固定启用
+gtit.config.music.volume=猫猫售货机音乐音量
+gtit.config.music.muted=关闭猫猫售货机音乐
+gtit.vending.ui.catalog_draft=NEI · 物品目录 / 仅编辑草稿
+gtit.vending.ui.me_transfer=物品正在传输至 ME 网络…
+gtit.vending.ui.me_take_back=点击物品取回并停止传输。
+gtit.vending.ui.me_queue=还有 %s 个物品等待传输。
+gtit.trade.update.applied=默认贸易组已更新。
+gtit.trade.update.ack=知道了
+gtit.trade.update.yes=是
+gtit.trade.update.no=否
+gtit.trade.update.never=否且不再通知
+gtit.trade.update.never_hint=保留当前交易，常规更新时不再询问。强制更新仍会生效。
+gtit.trade.tooltip.choice_output=随机产出一项：
+gtit.trade.tooltip.choice_input=完整满足以下一项：
+gtit.trade.tooltip.requirements=需求：
+gtit.trade.tooltip.shift_trade=Shift + 点击执行交易
+gtit.trade.cooldown_ready=§e[猫猫售货机] §a交易组「%s」冷却已结束，可以再次交易！§r
+
 gtit.trade.update.title=更新默认贸易？
 gtit.trade.update.warning=将恢复对应默认组的编辑内容。
 gtit.trade.update.later=暂不
@@ -988,8 +1055,6 @@ gtit.tooltip.scanner.mode=§e模式：%s
 gtit.tooltip.pocket.elements=§d元素储量§r：
 
 gtit.tooltip.terminal.unbound=尚未绑定 [item:gregtech:gt.blockmachines@14610|猫猫售货机]
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.name=口袋接 ME 无线补货
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=出门前，把常用的建材存进另一枚§3猫猫无限存储单元§r。用口袋绑定它，再把单元装回已通电、区块保持加载的 ME 驱动器或 ME 箱子。%n%n口袋按设定的库存从这枚单元补货，多余的物资也能送回去。临时补货可以用猫猫币，常驻工地则适合§3通道持续化升级插件§r。开启持续化后，带着口袋就能自动同步，不再消耗猫猫币。%n%n§4§l插件一旦装上就无法取出。§r
 
 # V9 interfaces
 gtit.vending.ui.title=猫猫售货机

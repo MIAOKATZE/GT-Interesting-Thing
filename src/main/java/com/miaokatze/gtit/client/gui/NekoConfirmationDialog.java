@@ -27,9 +27,11 @@ public class NekoConfirmationDialog extends Dialog<Boolean> {
     /** 确认时执行的回调 */
     private Runnable runnable = () -> {};
     /** 确认按钮文本（默认"确认"，可经 {@link #setButtonText} 覆写） */
-    private String confirmText = "确认";
+    private String confirmText = IKey.lang("gtit.vending.ui.confirm")
+        .get();
     /** 取消按钮文本（默认"取消"，可经 {@link #setButtonText} 覆写） */
-    private String cancelText = "取消";
+    private String cancelText = IKey.lang("gtit.vending.ui.cancel")
+        .get();
 
     /**
      * 构造确认对话框

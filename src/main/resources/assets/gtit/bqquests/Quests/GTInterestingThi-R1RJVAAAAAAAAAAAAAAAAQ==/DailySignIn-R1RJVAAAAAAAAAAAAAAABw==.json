@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Make it your first stop each login: open §6签到 → 每月签到§r (Sign-in → Monthly Sign-in) and click §6签到§r below the calendar.\n\nKeep the streak going for §2consecutive sign-in bonuses§r—and even if you miss a day, every claim still counts toward your cumulative total.",
+      "desc:8": "Open §6Sign-in → Monthly sign-in§r on the vending machine. Click §6Sign In§r below the calendar to collect today's reward.\n\nVisit every day for §2Streak Rewards§r. A missed day breaks your streak, but every day you signed in still counts toward your total.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

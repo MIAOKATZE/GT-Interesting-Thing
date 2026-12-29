@@ -8,6 +8,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.StatCollector;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -165,7 +166,10 @@ public class NekoTradeDisplayWidgetV2 extends ItemDisplayWidget implements Inter
             .isEmpty() || !currencyEntries.isEmpty();
         if (hasRequirements) {
             builder.emptyLine();
-            builder.addLine(EnumChatFormatting.DARK_GREEN + "" + EnumChatFormatting.ITALIC + "需求:");
+            builder.addLine(
+                EnumChatFormatting.DARK_GREEN + ""
+                    + EnumChatFormatting.ITALIC
+                    + StatCollector.translateToLocal("gtit.trade.tooltip.requirements"));
 
             // 猫猫币花费（逐条货币一行）
             for (NekoBigItemStack currencyEntry : currencyEntries) {
@@ -194,18 +198,20 @@ public class NekoTradeDisplayWidgetV2 extends ItemDisplayWidget implements Inter
         // --- BQ 锁定状态（金色）---
         if (bqLocked) {
             builder.emptyLine();
-            builder.addLine(EnumChatFormatting.GOLD + "[BQ锁定] 前置任务未完成");
+            builder.addLine(EnumChatFormatting.GOLD + StatCollector.translateToLocal("gtit.trade.tooltip.bq_locked"));
         }
 
         // --- 冷却时间（青色）---
         if (cooldownRemaining > 0) {
             builder.emptyLine();
-            builder.addLine(EnumChatFormatting.AQUA + "冷却剩余: " + cooldownRemaining + "秒");
+            builder.addLine(
+                EnumChatFormatting.AQUA
+                    + StatCollector.translateToLocalFormatted("gtit.trade.tooltip.cooldown", cooldownRemaining));
         }
 
         // --- 操作提示（灰色）---
         builder.emptyLine();
-        builder.addLine(EnumChatFormatting.GRAY + "Shift+点击 执行交易");
+        builder.addLine(EnumChatFormatting.GRAY + StatCollector.translateToLocal("gtit.trade.tooltip.shift_trade"));
     }
 
     // ==================== 自定义渲染 ====================

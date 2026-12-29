@@ -10,8 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.util.ChatComponentText;
-import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.ChatComponentTranslation;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -109,21 +108,13 @@ public class NekoNotificationScheduler {
     }
 
     private void broadcast(List<EntityPlayerMP> recipients, NekoTradeGroup group) {
-        String groupName = "未知";
-        if (group.getCategory() != null && group.getCategory()
-            .getKey() != null) {
-            groupName = group.getCategory()
+        Object groupName = group.getCategory() == null ? null
+            : group.getCategory()
                 .getKey();
-        }
-        String message = EnumChatFormatting.YELLOW + "[猫猫售货机] "
-            + EnumChatFormatting.GREEN
-            + "交易组「"
-            + groupName
-            + "」冷却已结束，可以再次交易！"
-            + EnumChatFormatting.RESET;
+        if (groupName == null) groupName = new ChatComponentTranslation("gtit.category.unknown");
         for (EntityPlayerMP member : recipients) {
             try {
-                member.addChatComponentMessage(new ChatComponentText(message));
+                member.addChatComponentMessage(new ChatComponentTranslation("gtit.trade.cooldown_ready", groupName));
                 member.worldObj.playSoundAtEntity(member, "random.orb", 0.2F, 1.8F);
             } catch (RuntimeException | LinkageError failure) {
                 LOG.error("[NekoNotify] 团队成员播报失败: " + member.getCommandSenderName(), failure);

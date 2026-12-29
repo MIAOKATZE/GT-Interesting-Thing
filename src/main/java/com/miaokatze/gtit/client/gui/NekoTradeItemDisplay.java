@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
@@ -52,7 +53,9 @@ public class NekoTradeItemDisplay {
         if (entry == null) return;
         boolean multi = !entry.getAlternatives()
             .isEmpty();
-        if (multi) tooltip.addLine(color + (output ? "随机产出一项：" : "完整满足以下一项："));
+        if (multi) tooltip.addLine(
+            color + StatCollector
+                .translateToLocal(output ? "gtit.trade.tooltip.choice_output" : "gtit.trade.tooltip.choice_input"));
         describeOption(tooltip, entry, output, color);
         for (NekoBigItemStack option : entry.getAlternatives()) describeOption(tooltip, option, output, color);
     }
@@ -60,11 +63,13 @@ public class NekoTradeItemDisplay {
     private static void describeOption(com.cleanroommc.modularui.screen.RichTooltip tooltip, NekoBigItemStack option,
         boolean output, String color) {
         if (option == null || option.getBaseStack() == null) return;
-        String name = option.hasOreDict() ? "矿词 [" + option.getOreDict() + "]"
+        String name = option.hasOreDict()
+            ? StatCollector.translateToLocalFormatted(
+                output ? "gtit.trade.tooltip.ore_output" : "gtit.trade.tooltip.ore_input",
+                option.getOreDict())
             : option.getBaseStack()
                 .getDisplayName();
-        tooltip.addLine(
-            color + "  " + option.getStackSize() + " × " + name + (output && option.hasOreDict() ? "（随机物品）" : ""));
+        tooltip.addLine(color + "  " + option.getStackSize() + " × " + name);
     }
 
     // ==================== 字段 ====================

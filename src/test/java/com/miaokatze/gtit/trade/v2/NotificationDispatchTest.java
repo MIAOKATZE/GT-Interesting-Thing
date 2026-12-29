@@ -22,6 +22,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedPlayerList;
 import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.WorldServer;
 
@@ -68,8 +69,9 @@ public final class NotificationDispatchTest {
 
         @Override
         public void addChatComponentMessage(IChatComponent message) {
-            if (!message.getUnformattedText()
-                .contains("冷却已结束")) return;
+            if (!(message instanceof ChatComponentTranslation)) return;
+            ChatComponentTranslation translation = (ChatComponentTranslation) message;
+            if (!"gtit.trade.cooldown_ready".equals(translation.getKey())) return;
             chats++;
             if (duringChat != null) duringChat.run();
         }
