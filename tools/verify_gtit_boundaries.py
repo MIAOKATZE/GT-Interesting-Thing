@@ -155,7 +155,13 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
         )
     else:
         mod_src = mod_java.read_text(encoding="utf-8", errors="replace")
-        m_dep = re.search(r"required-after:miaokatzecore@\[([^,\]]+),", mod_src)
+        # Preserve string literals when removing Java comments.
+        code = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*[\s\S]*?\*/', r"\1", mod_src)
+        match = re.search(r'(?m)^\s*@Mod\s*\((?:[^"()]|"(?:\\.|[^"\\])*")*?'
+                          r'\bdependencies\s*=\s*"([^"]*)"\s*[,)]', code)
+        dependencies = match[1] if match else ""
+        orders = {token.strip().partition("@")[0] for token in dependencies.split(";")}
+        m_dep = re.search(r"(?:^|;)\s*required-after:miaokatzecore@\[([^,\]]+),", dependencies)
         if not m_dep:
             findings.append(
                 GtitFinding(
@@ -172,7 +178,7 @@ def verify_gtit_repo(repo: Path, *, allow_artgen_chronicles: bool = False) -> li
                     f"@Mod miaokatzecore min '{m_dep.group(1)}' != dependencies.gradle default '{core_ver}'",
                 )
             )
-        if not re.search(r"required-before:gregtech\b", mod_src):
+        if "required-before:gregtech" not in orders:
             findings.append(
                 GtitFinding(
                     "mod_annotation.missing_gregtech_order",

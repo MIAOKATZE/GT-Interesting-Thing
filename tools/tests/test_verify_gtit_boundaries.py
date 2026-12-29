@@ -47,6 +47,20 @@ def _run_main(argv: list[str]) -> tuple[int, str, str]:
 
 
 class VerifyGtitBoundariesTests(unittest.TestCase):
+    def test_dependency_order_must_be_in_mod_annotation(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_minimal_repo(root)
+            mod = root / "src/main/java/com/miaokatze/gtit/main/GTInterestingThing.java"
+            source = mod.read_text(encoding="utf-8")
+            for token in ("", "required-before:gregtech-extra", "required-before:gregtech@[5,)"):
+                with self.subTest(token=token):
+                    changed = source.replace("required-before:gregtech", token)
+                    mod.write_text('/* @Mod(dependencies = "required-before:gregtech") */\n'
+                                   + changed + '\n// required-before:gregtech\n', encoding="utf-8")
+                    rules = {f.rule for f in vgb.verify_gtit_repo(root)}
+                    self.assertEqual("mod_annotation.missing_gregtech_order" in rules, "@" not in token)
+
     def test_valid_minimal_repo_passes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
