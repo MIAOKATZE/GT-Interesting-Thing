@@ -38,6 +38,7 @@ public final class NekoOutputStateTest {
         final NekoMeTransferQueue queue = new NekoMeTransferQueue(this, this, () -> {}, () -> this.meMode);
         NekoOutputScene scene;
         boolean lost, accept = true, meMode = true, visible = true;
+        boolean failAfterWrite, pendingTransfer;
         int accepted = Integer.MAX_VALUE, injected, resets, acceptCalls, injectCalls;
 
         public ItemStack get(int slot) {
@@ -82,12 +83,18 @@ public final class NekoOutputStateTest {
             return lost;
         }
 
+        public boolean hasPendingTransfer() {
+            return pendingTransfer;
+        }
+
         public appeng.api.storage.data.IAEItemStack inject(ItemStack stack) {
             injectCalls++;
             int take = Math.min(accepted, stack.stackSize);
             injected += take;
             final ItemStack remainder = stack.copy();
-            remainder.stackSize -= take;
+            // The write succeeded but the post-change callback failed. The fallback is not a receipt.
+            if (failAfterWrite) pendingTransfer = true;
+            else remainder.stackSize -= take;
             if (remainder.stackSize == 0) return null;
             return (appeng.api.storage.data.IAEItemStack) java.lang.reflect.Proxy.newProxyInstance(
                 getClass().getClassLoader(),
@@ -634,6 +641,27 @@ public final class NekoOutputStateTest {
             h.pending.size() == 1 && h.pending.get(0).stackSize == 7,
             "detached legacy ME entry preserved paid pending");
         check(h.injected == 4, "legacy migration never injects detached copy");
+    }
+
+    private static void meUnknownSharedOutput() {
+        Host h = new Host();
+        h.ledger.beginBatch(3);
+        h.deliver(h.enqueue(64), 0);
+        h.deliver(h.enqueue(64), 1);
+        h.deliver(h.enqueue(1), 2);
+        long drop = h.dropId(0);
+        check(drop == h.dropId(1) && drop == h.dropId(2), "129 items share one visible body");
+        h.queue.enqueueExisting(100, 10000);
+        h.failAfterWrite = true;
+        h.queue.tick(15000);
+        check(h.slots[0] == null && h.ledger.slot(0) == null, "unknown write relinquishes only its own slot");
+        check(
+            h.slots[1].stackSize == 64 && h.slots[2].stackSize == 1 && h.dropId(1) == drop && h.dropId(2) == drop,
+            "unattempted slots retain their original identity and quantity");
+        check(h.queue.isEmpty() && !h.queue.retrieveEarliest() && h.resets >= 2, "remaining output is local again");
+        h.queue.readFromNBT(h.queue.writeToNBT(15000), 20000);
+        h.queue.tick(30000);
+        check(h.injectCalls == 1 && h.pending.isEmpty() && ownedQuantity(h) == 129, "reload cannot replay the write");
     }
 
     private static int ownedQuantity(Host host) {
@@ -1451,6 +1479,7 @@ public final class NekoOutputStateTest {
         legacyShapeSettlement();
         nativeBlockShapeMigration();
         meRaces();
+        meUnknownSharedOutput();
         meExistingOutputStaggerAndBudget();
         meStaggerPersistenceAndFailures();
         meToggleDuringDelivery();

@@ -661,6 +661,10 @@ public final class CoinOpsController {
         }
         try {
             UUID playerId = getPlayerId();
+            if (multiblock != null && multiblock.hasPendingMeTransfer()) {
+                tradeResultNotifier.accept("ME 交易已暂停，请联系管理员核对这台售货机的库存。");
+                return;
+            }
             if (playerId == null || multiblock == null || !multiblock.hasUplink()) {
                 tradeResultNotifier.accept("未连接 Uplink，无法从 ME 导入");
                 return;
@@ -693,7 +697,11 @@ public final class CoinOpsController {
                 }
                 // Exact-item uplink extraction returns the unfulfilled count (0..requested).
                 // A partial extraction is credited exactly; unextracted coins stay in ME.
-                int remain = multiblock.extractFromUplink(coinStack);
+                int remain = multiblock.extractFromUplink(coinStack, playerId);
+                if (multiblock.hasPendingMeTransfer()) {
+                    tradeResultNotifier.accept("猫猫币尚未入账，请联系管理员核对 ME 库存。");
+                    return;
+                }
                 if (remain < 0 || remain > requested) {
                     throw new IllegalStateException("Invalid ME extraction remainder: " + remain);
                 }

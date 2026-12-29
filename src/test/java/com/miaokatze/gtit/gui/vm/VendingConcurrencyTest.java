@@ -69,9 +69,10 @@ public final class VendingConcurrencyTest {
         sharedStateAndCompetition();
         singleTradeRefresh();
         disconnectedMeRefund();
+        VendingMeSettlementTest.run();
         oldDisplayOrders();
         canonicalDefinition();
-        System.out.println("VendingConcurrencyTest: 7 cases passed");
+        System.out.println("VendingConcurrencyTest: 11 cases passed");
         CoinWithdrawalCapacityTest.run();
         WalletCreditCapacityTest.run();
         com.miaokatze.gtit.trade.WalletConservationTest.run();

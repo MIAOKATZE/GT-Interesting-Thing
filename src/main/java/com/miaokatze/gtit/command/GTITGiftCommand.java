@@ -12,6 +12,7 @@ import java.util.UUID;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
@@ -22,6 +23,9 @@ import net.minecraft.util.EnumChatFormatting;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.miaokatze.gtit.common.items.terminal.NekoVendingTarget;
+import com.miaokatze.gtit.common.items.terminal.RemoteVendingAccess;
+import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.lottery.LotteryConfig;
 import com.miaokatze.gtit.lottery.LotteryManager;
 import com.miaokatze.gtit.mail.Mail;
@@ -60,6 +64,7 @@ public class GTITGiftCommand extends CommandBase {
 
     /** 统一 logger（O2-B02 去中心化：与主类同用 "gtit" logger 名，日志过滤口径不变） */
     private static final Logger LOG = LogManager.getLogger("gtit");
+    private static final String ME_RECOVERY = "/gtit nekovm recovery <维度> <X> <Y> <Z> [accept <编号>]";
 
     @Override
     public String getCommandName() {
@@ -165,6 +170,7 @@ public class GTITGiftCommand extends CommandBase {
                     "edit",
                     "reload",
                     "timereset",
+                    "recovery",
                     "defultreset",
                     "help",
                     "tutorial");
@@ -463,6 +469,7 @@ public class GTITGiftCommand extends CommandBase {
             }
             case "reload" -> handleNekoVMReload(player);
             case "timereset" -> handleNekoVMTimeReset(player);
+            case "recovery" -> handleMeRecovery(player, args);
             case "defultreset", "defaultreset" -> {
                 if (args.length != 2) {
                     sender.addChatMessage(new ChatComponentTranslation("gtit.command.defaultreset.usage"));
@@ -480,6 +487,52 @@ public class GTITGiftCommand extends CommandBase {
             case "help" -> handleNekoVMFullHelp(sender);
             default -> sendNekoVMHelp(sender);
         }
+    }
+
+    private void handleMeRecovery(EntityPlayerMP player, String[] args) {
+        if (!TradePresetManager.canResetDefaults(player)) {
+            player.addChatMessage(new ChatComponentText("请联系单人存档拥有者或服务器 OP4 核对 ME 交易。"));
+            return;
+        }
+        if (args.length != 6 && (args.length != 8 || !"accept".equals(args[6]))) {
+            player.addChatMessage(new ChatComponentText(ME_RECOVERY));
+            return;
+        }
+        NekoVendingTarget target = new NekoVendingTarget(
+            parseInt(player, args[2]),
+            parseInt(player, args[3]),
+            parseInt(player, args[4]),
+            parseInt(player, args[5]));
+        var tile = RemoteVendingAccess.findLoaded(target);
+        if (tile == null || tile.isInvalid() || !(tile.getMetaTileEntity() instanceof MTENekoVendingMachineV2 machine)) {
+            player.addChatMessage(new ChatComponentText("未找到售货机，请核对控制器坐标并加载所在区块。"));
+            return;
+        }
+        if (args.length == 8) {
+            if (machine.acceptMeTransfer(args[7])) {
+                LOG.info("[NekoVMV2] {} 核定 ME 交易 {}", player.getCommandSenderName(), args[7]);
+                player.addChatMessage(new ChatComponentText("已结案，库存未变，如需自动出货请重新开启 ME 输出。"));
+            } else player.addChatMessage(new ChatComponentText("没有匹配的待核交易，请重新查询编号。"));
+            return;
+        }
+        NBTTagCompound pending = machine.getPendingMeTransfer();
+        if (pending == null) {
+            player.addChatMessage(new ChatComponentText("这台售货机没有待核对的 ME 交易。"));
+            return;
+        }
+        player.addChatMessage(new ChatComponentText(meTransferSummary(pending)));
+        player.addChatMessage(new ChatComponentText("核对 ME 库存和服务器日志后，在查询命令末尾加 accept <编号> 结案（不会补发物品）。"));
+    }
+
+    static String meTransferSummary(NBTTagCompound pending) {
+        NBTTagCompound item = pending.getCompoundTag("item");
+        int itemId = item.getInteger("id");
+        Item type = Item.getItemById(itemId);
+        String name = type == null ? "#" + itemId : Item.itemRegistry.getNameForObject(type);
+        String player = pending.getString("player");
+        return "编号 " + pending.getString("id") + "  " + pending.getString("action") + " " + name + ":"
+            + item.getInteger("Damage") + " × " + pending.getInteger("count")
+            + (item.hasKey("tag", 10) ? "（含附加数据）" : "") + (player.isEmpty() ? "" : "  玩家 " + player);
     }
 
     /**
@@ -604,6 +657,7 @@ public class GTITGiftCommand extends CommandBase {
         sender.addChatMessage(new ChatComponentText("/gtit nekovm edit on|off - 开关可视化编辑模式"));
         sender.addChatMessage(new ChatComponentText("/gtit nekovm reload - 热重载配置"));
         sender.addChatMessage(new ChatComponentText("/gtit nekovm timereset - 重置当前玩家/团队交易历史与冷却"));
+        sender.addChatMessage(new ChatComponentText(ME_RECOVERY + " - 核对 ME 交易（单人存档拥有者或 OP4）"));
         sender.addChatMessage(new ChatComponentTranslation("gtit.command.defaultreset.help"));
         sender.addChatMessage(new ChatComponentText("/gtit nekovm help - 完整帮助"));
     }
@@ -1019,6 +1073,7 @@ public class GTITGiftCommand extends CommandBase {
         sender.addChatMessage(new ChatComponentText(EnumChatFormatting.WHITE + "  热重载交易和标签页配置"));
         sender.addChatMessage(new ChatComponentText(EnumChatFormatting.YELLOW + "/gtit nekovm timereset"));
         sender.addChatMessage(new ChatComponentText(EnumChatFormatting.WHITE + "  重置当前玩家/团队的交易历史、次数与冷却"));
+        sender.addChatMessage(new ChatComponentText(ME_RECOVERY + " - 核对 ME 交易（单人存档拥有者或 OP4）"));
         sender.addChatMessage(new ChatComponentTranslation("gtit.command.defaultreset.help"));
         sender.addChatMessage(new ChatComponentText(EnumChatFormatting.YELLOW + "/gtit presets"));
         sender.addChatMessage(new ChatComponentTranslation("gtit.command.presets.help"));

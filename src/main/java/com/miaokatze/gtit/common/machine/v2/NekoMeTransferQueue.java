@@ -9,16 +9,13 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagList;
 
 /**
- * ME 传输队列 collaborator（A01 蓝图 M1 / O2-07 一期，抽取自 MTENekoVendingMachineV2，
- * 方法体逐字搬移 + 窄接口注入）
- * <p>
- * 持有 ME 模式下「产出落槽 → 3 秒延迟 → 注入 ME 网络」的传输队列全部状态与行为：
- * FIFO tick 消费（槽位校验/remainder 重试/uplink 丢失清队）、GUI 取回、容量判定、
+ * 持有 ME 模式下「产出落槽 → 3 秒延迟 → 注入 ME 网络」的传输队列状态与行为。
+ * FIFO tick 消费（槽位校验、明确余量重试、异常隔离）、GUI 取回、容量判定、
  * 投放交汇点入队、序列化（内置 <b>O2-19 脏标记缓存</b>：GUI 打开期每 tick 的同步轮询
  * 命中缓存直接返回上次结果，仅在入队/取回/tick 变更/NBT 载入后失效）与 NBT 片段读写
  * （键名 {@code meTransferQueue} 与条目内 {@code creationTime}/{@code slotIndex} 冻结）。
  * <p>
- * 窄接口注入（不持机器引用）：{@link UplinkOps} 承接 canAccept/inject/isLost 三触点，
+ * 窄接口注入（不持机器引用）：{@link UplinkOps} 承接 ME 注入与回执状态，
  * {@link OutputSlots} 承接出货槽读写，{@code markDirty} 承接基类脏标记，
  * {@code meOutputMode} 供应商承接交汇点模式判定。B2-02 后全队列仅服务器主线程访问。
  */
@@ -30,8 +27,13 @@ public final class NekoMeTransferQueue {
         /** ME 网络当前能否接收指定物品栈（simulate 探测，含能量/空间校验） */
         boolean canAccept(ItemStack stack);
 
-        /** 实际注入 ME 网络，返回未注入完的剩余 AEItemStack（null/stackSize<=0 表示全部成功） */
+        /** Actual ME remainder, valid only when the host has no pending transfer. */
         appeng.api.storage.data.IAEItemStack inject(ItemStack stack);
+
+        /** The host has quarantined this attempted stack for manual reconciliation. */
+        default boolean hasPendingTransfer() {
+            return false;
+        }
 
         /** uplink 是否已断开（uplinkHatch == null 判定） */
         boolean isLost();
@@ -100,11 +102,9 @@ public final class NekoMeTransferQueue {
     }
 
     /**
-     * 处理 ME 传输队列（原宿主 processMeTransferQueue，方法体逐字搬移）
-     * <p>
      * 每 tick 最多探测/注入一个条目；各条目错开倒计时，并保留完整 3 秒停留 + 2 秒淡出。
      * <p>
-     * 若注入未完全成功（返回 remainder），将槽位更新为剩余物品并重置延迟，稍后重试。
+     * 仅明确的剩余量可重试。结果未知时由宿主保留凭据，其余槽恢复本地领取。
      * <p>
      * 如果 uplink 已断开（isLost），取消作业，真实物品留在原出货槽，不重播出货。
      * <p>
@@ -175,6 +175,12 @@ public final class NekoMeTransferQueue {
             }
             int before = actual.stackSize;
             appeng.api.storage.data.IAEItemStack remainder = uplink.inject(actual.copy());
+            if (uplink.hasPendingTransfer()) {
+                // Only this slot was submitted. The other slots of the visible group still belong to the player.
+                out.set(entry.slotIndex, null);
+                cancelAll();
+                return;
+            }
             long remaining = remainder == null ? 0 : remainder.getStackSize();
             // Only an actual accepted quantity is removed, never a simulation result.
             int accepted = (int) Math.max(0, Math.min((long) before, (long) before - Math.max(0, remaining)));

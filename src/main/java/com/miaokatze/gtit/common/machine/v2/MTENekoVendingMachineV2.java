@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.function.Consumer;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -38,6 +37,11 @@ import com.miaokatze.gtit.register.TextureManager;
 import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
 import com.miaokatze.gtit.trade.v2.NekoTradeResult;
 
+import appeng.api.config.Actionable;
+import appeng.api.networking.security.MachineSource;
+import appeng.api.storage.data.IAEItemStack;
+import appeng.util.Platform;
+import appeng.util.item.AEItemStack;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.IIconContainer;
@@ -269,6 +273,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
 
     /** ME 输出模式：true 时产出发往 ME 网络，false 时走本地出货槽 */
     private boolean meOutputMode = false;
+    private NBTTagCompound pendingMeTransfer;
 
     /** ME 传输队列：meOutputMode=true 时产出进入此队列，3 秒后注入 ME 网络 */
     /**
@@ -282,13 +287,18 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         }
 
         @Override
-        public appeng.api.storage.data.IAEItemStack inject(net.minecraft.item.ItemStack stack) {
-            return injectItemToUplink(stack);
+        public IAEItemStack inject(ItemStack stack) {
+            return transferMe(uplinkHatch, stack, MeAction.OUTPUT, null);
+        }
+
+        @Override
+        public boolean hasPendingTransfer() {
+            return hasPendingMeTransfer();
         }
 
         @Override
         public boolean isLost() {
-            return uplinkHatch == null;
+            return uplinkHatch == null || pendingMeTransfer != null;
         }
     }, new NekoMeTransferQueue.OutputSlots() {
 
@@ -333,12 +343,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
             NekoOutputLedger.Token token = outputLedger.slot(slot);
             return token != null && outputScene != null && outputScene.isVisible(token.dropId);
         }
-    }, () -> {
-        markTradeStateChanged();
-        if (getBaseMetaTileEntity() != null) {
-            getBaseMetaTileEntity().markDirty();
-        }
-    }, () -> meOutputMode);
+    }, this::markMeChanged, () -> meOutputMode);
 
     private final NekoOutputScene outputScene = new NekoOutputScene(
         outputLedger,
@@ -569,7 +574,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
             playerId,
             groupId,
             tradeIndex,
-            new InternalInputSlotAccessor(uplinkHatch),
+            new InternalInputSlotAccessor(uplinkHatch, playerId),
             new InternalOutputSlotAccessor());
     }
 
@@ -589,36 +594,25 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         if (!mMachine) {
             return NekoTradeResult.fail(NekoTradeResult.Status.NOT_FORMED);
         }
+        boolean alreadyPending = hasPendingMeTransfer();
         NekoTradeResult result = NekoTradeExecutor.INSTANCE.executeTrade(
             playerId,
             groupId,
             tradeIndex,
-            new InternalInputSlotAccessor(uplinkHatch),
+            new InternalInputSlotAccessor(uplinkHatch, playerId),
             new InternalOutputSlotAccessor());
         if (result.isSuccess()) markTradeStateChanged();
+        else if (!alreadyPending && hasPendingMeTransfer())
+            return NekoTradeResult.fail(result.getStatus(), "ME 交易已暂停，请联系管理员核对这台售货机的库存。");
         return result;
     }
 
-    /**
-     * 安全调用 uplink hatch 的 {@code removeItem}，捕获所有异常避免整机崩溃。
-     * <p>
-     * 当 uplink 未连接或调用抛出异常时，返回原始请求数量（表示全部未满足）。
-     *
-     * @param stack    请求的物品栈（会被 uplink 内部读取，建议传入 copy）
-     * @param simulate true 表示模拟提取
-     * @param ore      矿物词典名（可选）
-     * @param tracker  提取追踪器（可选）
-     * @return 未满足的剩余数量；异常时返回 {@code stack.stackSize}
-     */
-    private int safeRemoveItemFromUplink(ItemStack stack, boolean simulate, String ore,
-        Consumer<appeng.api.storage.data.IAEItemStack> tracker) {
-        if (uplinkHatch == null || stack == null || stack.stackSize <= 0) {
-            return stack == null ? 0 : stack.stackSize;
-        }
+    private int simulateMeRemainder(ItemStack stack) {
+        if (uplinkHatch == null || pendingMeTransfer != null) return stack.stackSize;
         try {
-            return uplinkHatch.removeItem(stack, simulate, ore, tracker);
-        } catch (Throwable t) {
-            LOG.error("[NekoVMV2] safeRemoveItemFromUplink 异常，视为提取失败", t);
+            return uplinkHatch.removeItem(stack.copy(), true, null, tracker -> {});
+        } catch (Throwable failure) {
+            LOG.warn("[NekoVMV2] ME simulation unavailable", failure);
             return stack.stackSize;
         }
     }
@@ -654,7 +648,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         // 模拟提取大数量反推实际可用（详见 InternalInputSlotAccessor.getMECurrencyAmount）
         final int probeSize = 1_000_000_000;
         coinStack.stackSize = probeSize;
-        int remain = safeRemoveItemFromUplink(coinStack, true, null, tracker -> {});
+        int remain = simulateMeRemainder(coinStack);
         return probeSize - remain;
     }
 
@@ -668,11 +662,15 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * @return 未满足的剩余数量（0 = 全部提取成功，等于 stackSize = 完全失败）
      */
     public int extractFromUplink(ItemStack stack) {
+        return extractFromUplink(stack, null);
+    }
+
+    public int extractFromUplink(ItemStack stack, UUID player) {
         if (stack == null || stack.stackSize <= 0) {
             return stack == null ? 0 : stack.stackSize;
         }
-        // simulate=false 实际提取，传入 copy 防止 uplink 内部修改影响调用方
-        return safeRemoveItemFromUplink(stack.copy(), false, null, tracker -> {});
+        IAEItemStack taken = transferMe(uplinkHatch, stack, MeAction.IMPORT, player);
+        return taken == null ? stack.stackSize : stack.stackSize - (int) taken.getStackSize();
     }
 
     /**
@@ -695,14 +693,12 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * @param mode true 开启 ME 输出模式，false 关闭
      */
     public void setMeOutputMode(boolean mode) {
+        if (mode && pendingMeTransfer != null) return;
         if (this.meOutputMode != mode) {
             this.meOutputMode = mode;
             if (!mode) meTransferQueue.cancelAll();
             else meTransferQueue.enqueueExisting(outputItems.getSlots(), System.currentTimeMillis());
-            markTradeStateChanged();
-            if (getBaseMetaTileEntity() != null) {
-                getBaseMetaTileEntity().markDirty();
-            }
+            markMeChanged();
         }
     }
 
@@ -719,7 +715,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * @return true 表示 uplink 已连接且 ME 网络激活（可切换 ME 输出模式）
      */
     public boolean hasUplink() {
-        return uplinkHatch != null && uplinkHatch.isActive();
+        return pendingMeTransfer == null && uplinkHatch != null && uplinkHatch.isActive();
     }
 
     /**
@@ -1214,6 +1210,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
     @Override
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
+        writePendingMe(aNBT);
         aNBT.setTag("inputItems", inputItems.serializeNBT());
         aNBT.setTag("outputItems", outputItems.serializeNBT());
         aNBT.removeTag("outputBuffer");
@@ -1244,6 +1241,8 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
+        pendingMeTransfer = aNBT.hasKey("pendingMeTransfer", 10)
+            ? (NBTTagCompound) aNBT.getCompoundTag("pendingMeTransfer").copy() : null;
         restoringOutput = true;
         outputBuffer.clear();
         java.util.List<NBTTagCompound> pendingTokens = new java.util.ArrayList<>();
@@ -1267,9 +1266,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         outputLedger.restore(aNBT.getCompoundTag("outputLedger"), actual, new ArrayList<>(outputBuffer), pendingTokens);
         newBufferedOutputs = !outputBuffer.isEmpty();
         // 加载 ME 输出模式状态
-        if (aNBT.hasKey("meOutputMode")) {
-            meOutputMode = aNBT.getBoolean("meOutputMode");
-        }
+        meOutputMode = pendingMeTransfer == null && aNBT.getBoolean("meOutputMode");
         // 加载 ME 传输队列（阶段 4，v1.6.23 增加 slotIndex 兼容；A01 蓝图 M1 片段委托，旧档默认 -1 保留）
         meTransferQueue.readFromNBT(aNBT.getTagList("meTransferQueue", 10));
         outputScene.restore(aNBT.getCompoundTag("outputScene"));
@@ -1417,45 +1414,102 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         }
     }
 
-    /**
-     * 将物品栈直接注入 uplink 的 ME 网络
-     * <p>
-     * 使用 {@code appeng.util.Platform.poweredInsert} 的 modulate 模式直接注入网络存储，
-     * 绕过 VendingMachine uplink hatch 的 pendingItemInject 缓冲（该缓冲会忽略 damage/meta
-     * 错误合并同 Item 类的不同物品）。
-     * <p>
-     * 若获取能量/存储失败或发生异常，返回原始 stack 的 AEItemStack，让上层保留物品并重试。
-     *
-     * @param stack 待注入的物品栈
-     * @return 未注入完的剩余 AEItemStack；null 或 stackSize<=0 表示全部注入成功
-     */
-    private appeng.api.storage.data.IAEItemStack injectItemToUplink(ItemStack stack) {
+    private enum MeAction {
+        OUTPUT("向 ME 出货", true), REFUND("退回 ME", true), PAYMENT("从 ME 扣款", false), IMPORT("从 ME 导入货币", false);
+
+        final String label;
+        final boolean insert;
+
+        MeAction(String label, boolean insert) {
+            this.label = label;
+            this.insert = insert;
+        }
+    }
+
+    // Use AE's native receipt: remainder on insertion, extracted amount on withdrawal. An ambiguous
+    // call leaves no locally claimable stack. Its separate record blocks ME writes until reviewed.
+    private IAEItemStack transferMe(MTEVendingUplinkHatch hatch, ItemStack stack, MeAction action, UUID player) {
         if (stack == null || stack.stackSize <= 0) return null;
-        appeng.api.storage.data.IAEItemStack aeStack = appeng.util.item.AEItemStack.create(stack);
-        if (aeStack == null) {
-            LOG.error("[NekoVMV2] injectItemToUplink 无法将物品转换为 AEItemStack");
+        IAEItemStack request = AEItemStack.create(stack.copy());
+        IAEItemStack unchanged = action.insert ? request : null;
+        if (hatch == null || hatch != uplinkHatch || pendingMeTransfer != null) return unchanged;
+        boolean dispatched = false;
+        try {
+            if (!hatch.isActive()) return unchanged;
+            var proxy = hatch.getProxy();
+            var storage = proxy.getStorage();
+            if (storage == null) return unchanged;
+            var inventory = storage.getItemInventory();
+            var energy = action.insert ? proxy.getEnergy() : null;
+            if (inventory == null || (action.insert && energy == null)) return unchanged;
+            var source = new MachineSource(hatch);
+            dispatched = true;
+            IAEItemStack receipt = action.insert
+                ? Platform.poweredInsert(energy, inventory, request, source, Actionable.MODULATE)
+                : inventory.extractItems(request, Actionable.MODULATE, source);
+            if (receipt == null) return null;
+            long count = receipt.getStackSize();
+            if (count < 0 || count > stack.stackSize || !NekoOutputLedger.same(stack, receipt.getItemStack()))
+                throw new IllegalStateException("Invalid ME transfer receipt");
+            return receipt;
+        } catch (Throwable failure) {
+            if (!dispatched) {
+                LOG.warn("[NekoVMV2] ME transfer unavailable before dispatch", failure);
+                return unchanged;
+            }
+            NBTTagCompound receipt = new NBTTagCompound();
+            receipt.setString("id", UUID.randomUUID().toString());
+            receipt.setString("action", action.label);
+            if (player != null) receipt.setString("player", player.toString());
+            ItemStack identity = stack.copy();
+            identity.stackSize = 1; // Vanilla Count is a byte. Store the full quantity separately.
+            receipt.setTag("item", identity.writeToNBT(new NBTTagCompound()));
+            receipt.setInteger("count", stack.stackSize);
+            var base = getBaseMetaTileEntity();
+            if (base != null && base.getWorld() != null && base.getWorld().provider != null) {
+                receipt.setInteger("dimension", base.getWorld().provider.dimensionId);
+                receipt.setInteger("x", base.getXCoord());
+                receipt.setInteger("y", base.getYCoord());
+                receipt.setInteger("z", base.getZCoord());
+            }
+            pendingMeTransfer = receipt;
+            // OUTPUT is called inside the queue iterator. It removes the ambiguous slot before cancelling the rest.
+            meOutputMode = false;
+            if (action != MeAction.OUTPUT) meTransferQueue.cancelAll();
+            LOG.error("[NekoVMV2] ME transfer needs review: {}", receipt, failure);
             return null;
         }
-        // An input accessor may still hold the hatch that supplied a receipt after this machine
-        // disconnects. No live destination means nothing was inserted, not a null/success receipt.
-        if (uplinkHatch == null) return aeStack;
-        try {
-            appeng.api.networking.energy.IEnergySource energy = uplinkHatch.getProxy()
-                .getEnergy();
-            appeng.api.networking.storage.IStorageGrid storage = uplinkHatch.getProxy()
-                .getStorage();
-            if (storage == null) return aeStack;
-            return appeng.util.Platform.poweredInsert(
-                energy,
-                storage.getItemInventory(),
-                aeStack,
-                new appeng.api.networking.security.MachineSource(uplinkHatch),
-                appeng.api.config.Actionable.MODULATE);
-        } catch (Throwable t) {
-            // v1.7.33: 注入失败时返回原始 AEItemStack，物品保留在出货槽中稍后重试
-            LOG.error("[NekoVMV2] injectItemToUplink 失败，物品保留在出货槽中", t);
-            return aeStack;
-        }
+    }
+
+    public boolean hasPendingMeTransfer() {
+        return pendingMeTransfer != null;
+    }
+
+    public NBTTagCompound getPendingMeTransfer() {
+        return pendingMeTransfer == null ? null : (NBTTagCompound) pendingMeTransfer.copy();
+    }
+
+    public boolean acceptMeTransfer(String id) {
+        if (pendingMeTransfer == null || !pendingMeTransfer.getString("id").equals(id)) return false;
+        pendingMeTransfer = null;
+        markMeChanged();
+        return true;
+    }
+
+    private void markMeChanged() {
+        markTradeStateChanged();
+        if (getBaseMetaTileEntity() != null) getBaseMetaTileEntity().markDirty();
+    }
+
+    private void writePendingMe(NBTTagCompound tag) {
+        if (pendingMeTransfer == null) tag.removeTag("pendingMeTransfer");
+        else tag.setTag("pendingMeTransfer", getPendingMeTransfer());
+    }
+
+    @Override
+    public void setItemNBT(NBTTagCompound tag) {
+        super.setItemNBT(tag);
+        writePendingMe(tag);
     }
 
     // === 维护检查 ===
@@ -1722,40 +1776,18 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * @return 输入槽访问器（永不为 null）
      */
     public NekoTradeExecutor.InputSlotAccessor createInputSlotAccessor() {
-        return new InternalInputSlotAccessor(uplinkHatch);
+        return new InternalInputSlotAccessor(uplinkHatch, null);
     }
 
-    /**
-     * 内置输入槽访问器
-     * <p>
-     * 实现 {@link NekoTradeExecutor.InputSlotAccessor} 接口，
-     * 直接操作本机器的 {@link #inputItems}。
-     * <p>
-     * 当构造时传入非 null 的 {@link MTEVendingUplinkHatch} 时，
-     * 同时实现 ME 网络物品/货币提取能力：
-     * <ul>
-     * <li>{@link #canExtractFromME} / {@link #extractFromME}：通过 uplink 的
-     * {@code removeItem} 接口从 ME 网络提取物品</li>
-     * <li>{@link #getMECurrencyAmount} / {@link #tryDeductMECurrency}：通过
-     * {@link NekoCurrencyRegistrar} 将 currencyId 转为猫猫币物品，
-     * 再经 uplink 从 ME 提取</li>
-     * </ul>
-     * <p>
-     * V2 的 currencyId（"neko"、"shimmeringNeko"）与 VM 的 CurrencyType
-     * （dreamcraft 硬币系统）不互通，因此不走 uplink 的 removeCoins 路径，
-     * 而是直接以"猫猫币物品"形式从 ME 提取（1 物品 = 1 货币值）。
-     */
+    /** Pin the offering hatch for the trade. A replacement cannot receive a previous hatch's refund. */
     private class InternalInputSlotAccessor implements NekoTradeExecutor.InputSlotAccessor {
 
         /** 连接的 uplink hatch，为 null 时所有 ME 方法返回默认值（无 ME 能力） */
         private final MTEVendingUplinkHatch uplinkHatch;
+        private final UUID player;
 
-        /**
-         * 构造输入槽访问器
-         *
-         * @param uplinkHatch 连接的 uplink hatch，可为 null
-         */
-        InternalInputSlotAccessor(MTEVendingUplinkHatch uplinkHatch) {
+        InternalInputSlotAccessor(MTEVendingUplinkHatch uplinkHatch, UUID player) {
+            this.player = player;
             this.uplinkHatch = uplinkHatch;
         }
 
@@ -1780,7 +1812,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         public java.util.List<ItemStack> getMEItems(
             java.util.List<com.miaokatze.gtit.trade.v2.NekoBigItemStack> required, boolean strict) {
             java.util.List<ItemStack> result = new java.util.ArrayList<>();
-            if (uplinkHatch == null || !uplinkHatch.isActive()) return result;
+            if (uplinkHatch != MTENekoVendingMachineV2.this.uplinkHatch || !hasUplink()) return result;
             try {
                 appeng.api.storage.IMEMonitor<appeng.api.storage.data.IAEItemStack> inventory = uplinkHatch.getProxy()
                     .getStorage()
@@ -1818,69 +1850,44 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
 
         @Override
         public ItemStack extractExactFromME(ItemStack stack) {
-            if (uplinkHatch == null || !uplinkHatch.isActive()) return null;
-            try {
-                appeng.api.storage.data.IAEItemStack extracted = uplinkHatch.getProxy()
-                    .getStorage()
-                    .getItemInventory()
-                    .extractItems(
-                        appeng.util.item.AEItemStack.create(stack),
-                        appeng.api.config.Actionable.MODULATE,
-                        new appeng.api.networking.security.MachineSource(uplinkHatch));
-                if (extracted == null) return null;
-                ItemStack result = extracted.getItemStack();
-                result.stackSize = (int) extracted.getStackSize();
-                return result;
-            } catch (Throwable t) {
-                LOG.error("[NekoVMV2] Exact ME extraction failed", t);
-                return null;
-            }
+            IAEItemStack taken = transferMe(uplinkHatch, stack, MeAction.PAYMENT, player);
+            if (taken == null || taken.getStackSize() == 0) return null;
+            ItemStack confirmed = stack.copy();
+            confirmed.stackSize = (int) taken.getStackSize();
+            return confirmed;
         }
 
         @Override
         public void refundME(ItemStack stack) {
-            appeng.api.storage.data.IAEItemStack remainder = uplinkHatch == null
-                ? appeng.util.item.AEItemStack.create(stack)
-                : injectItemToUplink(stack);
-            if (remainder != null && remainder.getStackSize() > 0) {
-                ItemStack pending = remainder.getItemStack();
-                pending.stackSize = (int) remainder.getStackSize();
-                for (ItemStack part : new com.miaokatze.gtit.trade.v2.NekoBigItemStack(pending).getCombinedStacks())
-                    outputBuffer.add(part);
-                newBufferedOutputs = true;
-                if (getBaseMetaTileEntity() != null) getBaseMetaTileEntity().markDirty();
-            }
+            IAEItemStack remainder = transferMe(uplinkHatch, stack, MeAction.REFUND, player);
+            if (remainder == null || remainder.getStackSize() == 0) return;
+            ItemStack pending = stack.copy();
+            pending.stackSize = (int) remainder.getStackSize();
+            for (ItemStack part : new com.miaokatze.gtit.trade.v2.NekoBigItemStack(pending).getCombinedStacks())
+                outputBuffer.add(part);
+            newBufferedOutputs = true;
+            if (getBaseMetaTileEntity() != null) getBaseMetaTileEntity().markDirty();
         }
 
         @Override
         public boolean canExtractFromME(ItemStack stack) {
             if (uplinkHatch == null || stack == null || stack.stackSize <= 0) return false;
-            // simulate=true 模拟提取，返回未满足的剩余数量；0 表示全部满足
-            // 传入 copy 防止 uplink 内部修改影响调用方
-            int remain = safeRemoveItemFromUplink(stack.copy(), true, null, tracker -> {});
-            return remain == 0;
+            return uplinkHatch == MTENekoVendingMachineV2.this.uplinkHatch && simulateMeRemainder(stack) == 0;
         }
 
         @Override
         public boolean extractFromME(ItemStack stack) {
             if (uplinkHatch == null || stack == null || stack.stackSize <= 0) return false;
-            // simulate=false 实际提取
-            int remain = safeRemoveItemFromUplink(stack.copy(), false, null, tracker -> {});
-            return remain == 0;
+            ItemStack taken = extractExactFromME(stack);
+            if (taken == null) return false;
+            if (taken.stackSize == stack.stackSize) return true;
+            refundME(taken);
+            return false;
         }
 
         @Override
         public int getMECurrencyAmount(String currencyId) {
-            if (uplinkHatch == null) return 0;
-            ItemStack coinStack = NekoCurrencyRegistrar.getItemStack(currencyId, 1);
-            if (coinStack == null) return 0;
-            // 通过模拟提取大数量反推 ME 中猫猫币物品的实际可用数量
-            // uplink.removeItem 返回"未满足的剩余数量"，所以实际可用 = probeSize - remain
-            // probeSize 取 10 亿（足够覆盖任何合理场景，又远小于 int 上限避免溢出风险）
-            final int probeSize = 1_000_000_000;
-            coinStack.stackSize = probeSize;
-            int remain = safeRemoveItemFromUplink(coinStack, true, null, tracker -> {});
-            return probeSize - remain;
+            return uplinkHatch == MTENekoVendingMachineV2.this.uplinkHatch ? getUplinkCurrencyAmount(currencyId) : 0;
         }
 
         @Override
@@ -1888,9 +1895,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
             if (uplinkHatch == null || amount <= 0) return false;
             ItemStack coinStack = NekoCurrencyRegistrar.getItemStack(currencyId, amount);
             if (coinStack == null) return false;
-            // simulate=false 实际提取指定数量的猫猫币物品
-            int remain = safeRemoveItemFromUplink(coinStack, false, null, tracker -> {});
-            return remain == 0;
+            return extractFromME(coinStack);
         }
     }
 

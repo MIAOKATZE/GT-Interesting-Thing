@@ -197,7 +197,8 @@ public final class WalletManagerPersistenceTest {
             }
 
             @Override
-            public int extractFromUplink(ItemStack stack) {
+            public int extractFromUplink(ItemStack stack, UUID player) {
+                SimpleAssert.eq(id, player, "the import is bound to the requesting player");
                 requests[0] += stack.stackSize;
                 wallet.addCount(COIN, 10); // Room disappeared after quoting, before delivering the receipt.
                 return 3;
