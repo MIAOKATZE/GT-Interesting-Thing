@@ -68,6 +68,7 @@ public final class NekoTradeMatcher {
             if (coin == null) return new Check(null, "交易所需货币未注册");
             required.add(new NekoBigItemStack(coin));
         }
+        if (required.isEmpty()) return new Check(new Plan(supplies, new int[0]), null);
         java.util.Set<String> currencies = new java.util.LinkedHashSet<>();
         for (NekoBigItemStack slot : required) for (NekoBigItemStack option : slot.getOptions()) {
             String id = option.hasOreDict() ? null : NekoCurrencyRegistrar.getNekoCurrencyId(option.getBaseStack());
@@ -77,6 +78,15 @@ public final class NekoTradeMatcher {
             int count = wallet.getCount(id);
             ItemStack coin = NekoCurrencyRegistrar.getItemStack(id, count);
             if (coin != null && count > 0) supplies.add(new Supply(coin, -1, id));
+        }
+        // For one fixed price the flow spends wallet funds first. OR choices can prefer physical stock.
+        if (required.size() == 1 && supplies.size() == 1) {
+            NekoBigItemStack price = required.get(0);
+            if (price.getAlternatives()
+                .isEmpty() && price.getStackSize() > 0 && price.getStackSize() <= supplies.get(0).stack.stackSize) {
+                Plan paid = flow(required, supplies, trade.isRecordNBT());
+                if (paid != null) return new Check(paid, null);
+            }
         }
         ItemStack[] local = input.getCopyOfInputs();
         for (int i = 0; i < local.length; i++)

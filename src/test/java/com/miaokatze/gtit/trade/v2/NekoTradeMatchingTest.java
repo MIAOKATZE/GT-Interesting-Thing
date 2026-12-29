@@ -35,6 +35,7 @@ public final class NekoTradeMatchingTest {
 
         ItemStack[] slots;
         List<ItemStack> me = new ArrayList<>();
+        int meReads;
 
         Input(ItemStack... slots) {
             this.slots = slots;
@@ -51,6 +52,7 @@ public final class NekoTradeMatchingTest {
         }
 
         public List<ItemStack> getMEItems() {
+            meReads++;
             return me;
         }
     }
@@ -216,6 +218,49 @@ public final class NekoTradeMatchingTest {
             "ore coin requires actual physical candidate");
     }
 
+    private static void walletSnapshots() {
+        com.miaokatze.gtit.currency.NekoCurrencyRegistrar.nekoCoinItem = Items.emerald;
+        com.miaokatze.gtit.trade.NekoWallet wallet = new com.miaokatze.gtit.trade.NekoWallet();
+        wallet.addCount("neko", 4);
+        Input input = new Input();
+        input.me.add(new ItemStack(Items.emerald));
+        NekoTrade trade = new NekoTrade();
+        check(NekoTradeMatcher.plan(trade, wallet, input) != null, "free trade needs no payment");
+        NekoBigItemStack price = new NekoBigItemStack(new ItemStack(Items.emerald, 4));
+        trade.getFromItems()
+            .add(price);
+        NekoTradeMatcher.Plan paid = NekoTradeMatcher.plan(trade, wallet, input);
+        check(
+            paid != null && paid.consumed[0] == 4 && "neko".equals(paid.supplies.get(0).currency)
+                && wallet.getCount("neko") == 4,
+            "wallet covers the fixed price without spending during planning");
+        check(input.meReads == 0, "free and wallet-covered trades must not scan ME, got " + input.meReads);
+
+        price.setStackSize(5);
+        NekoTradeMatcher.Plan split = NekoTradeMatcher.plan(trade, wallet, input);
+        check(
+            split != null && split.consumed[0] == 4 && split.consumed[1] == 1 && input.meReads == 1,
+            "one coin short still draws the balance from ME");
+        price.setStackSize(4);
+        price.getBaseStack().stackTagCompound = new NBTTagCompound();
+        price.getBaseStack().stackTagCompound.setString("owner", "test");
+        trade.setRecordNBT(true);
+        check(
+            NekoTradeMatcher.plan(trade, wallet, input) == null && input.meReads == 2,
+            "an untagged wallet cannot satisfy a strict tagged currency");
+        price.getBaseStack().stackTagCompound = null;
+        NekoBigItemStack choice = iron(1);
+        choice.getAlternatives()
+            .add(price);
+        trade.getFromItems()
+            .set(0, choice);
+        input.me.add(new ItemStack(Items.iron_ingot));
+        NekoTradeMatcher.Plan preferred = NekoTradeMatcher.plan(trade, wallet, input);
+        check(
+            preferred != null && preferred.consumed[0] == 0 && input.meReads == 3,
+            "first physical choice still takes priority over a funded wallet alternative");
+    }
+
     private static void shortageDiagnosis() {
         com.miaokatze.gtit.currency.NekoCurrencyRegistrar.nekoCoinItem = Items.emerald;
         com.miaokatze.gtit.currency.NekoCurrencyRegistrar.shimmeringNekoCoinItem = Items.diamond;
@@ -230,15 +275,7 @@ public final class NekoTradeMatchingTest {
             .add(new NekoBigItemStack(new ItemStack(Items.diamond, 3)));
         trade.getFromItems()
             .add(iron(5));
-        final int[] snapshots = { 0 };
-        Input input = new Input(new ItemStack(Items.emerald, 1), new ItemStack(Items.iron_ingot, 1)) {
-
-            @Override
-            public List<ItemStack> getMEItems() {
-                snapshots[0]++;
-                return me;
-            }
-        };
+        Input input = new Input(new ItemStack(Items.emerald, 1), new ItemStack(Items.iron_ingot, 1));
         input.me.add(new ItemStack(Items.emerald, 2));
         input.me.add(new ItemStack(Items.iron_ingot, 2));
         NekoTradeGroup group = new NekoTradeGroup();
@@ -257,7 +294,7 @@ public final class NekoTradeMatchingTest {
                         .contains(Items.iron_ingot.getItemStackDisplayName(new ItemStack(Items.iron_ingot)) + " × 2"),
                 "mixed failure identifies each currency and material using wallet, local and ME stock together");
             check(
-                snapshots[0] == 1 && wallet.getCount("neko") == 2 && input.slots[0].stackSize == 1,
+                input.meReads == 1 && wallet.getCount("neko") == 2 && input.slots[0].stackSize == 1,
                 "diagnosis snapshots ME once and never consumes resources");
         } finally {
             NekoTradeDatabase.INSTANCE.removeTradeGroup(group.getId());
@@ -631,6 +668,7 @@ public final class NekoTradeMatchingTest {
             executeAndCompensate();
             oneTimeCooldown();
             parserAndWallet();
+            walletSnapshots();
             shortageDiagnosis();
             com.miaokatze.gtit.trade.NekoTradeJson.validateDepth("{\"trades\":[{\"alternatives\":[{\"amount\":1}]}]}");
             StringBuilder deep = new StringBuilder();
