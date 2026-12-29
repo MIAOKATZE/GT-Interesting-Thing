@@ -83,7 +83,8 @@ public final class NekoTradeMatcher {
         if (required.size() == 1 && supplies.size() == 1) {
             NekoBigItemStack price = required.get(0);
             if (price.getAlternatives()
-                .isEmpty() && price.getStackSize() > 0 && price.getStackSize() <= supplies.get(0).stack.stackSize) {
+                .isEmpty() && price.getStackSize() > 0
+                && price.getStackSize() <= supplies.get(0).stack.stackSize) {
                 Plan paid = flow(required, supplies, trade.isRecordNBT());
                 if (paid != null) return new Check(paid, null);
             }

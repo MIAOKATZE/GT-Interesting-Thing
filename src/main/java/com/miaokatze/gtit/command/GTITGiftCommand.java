@@ -504,7 +504,8 @@ public class GTITGiftCommand extends CommandBase {
             parseInt(player, args[4]),
             parseInt(player, args[5]));
         var tile = RemoteVendingAccess.findLoaded(target);
-        if (tile == null || tile.isInvalid() || !(tile.getMetaTileEntity() instanceof MTENekoVendingMachineV2 machine)) {
+        if (tile == null || tile.isInvalid()
+            || !(tile.getMetaTileEntity() instanceof MTENekoVendingMachineV2 machine)) {
             player.addChatMessage(new ChatComponentText("未找到售货机，请核对控制器坐标并加载所在区块。"));
             return;
         }
@@ -530,9 +531,17 @@ public class GTITGiftCommand extends CommandBase {
         Item type = Item.getItemById(itemId);
         String name = type == null ? "#" + itemId : Item.itemRegistry.getNameForObject(type);
         String player = pending.getString("player");
-        return "编号 " + pending.getString("id") + "  " + pending.getString("action") + " " + name + ":"
-            + item.getInteger("Damage") + " × " + pending.getInteger("count")
-            + (item.hasKey("tag", 10) ? "（含附加数据）" : "") + (player.isEmpty() ? "" : "  玩家 " + player);
+        return "编号 " + pending.getString("id")
+            + "  "
+            + pending.getString("action")
+            + " "
+            + name
+            + ":"
+            + item.getInteger("Damage")
+            + " × "
+            + pending.getInteger("count")
+            + (item.hasKey("tag", 10) ? "（含附加数据）" : "")
+            + (player.isEmpty() ? "" : "  玩家 " + player);
     }
 
     /**

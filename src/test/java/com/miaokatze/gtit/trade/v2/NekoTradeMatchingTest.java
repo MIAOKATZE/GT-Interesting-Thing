@@ -231,7 +231,8 @@ public final class NekoTradeMatchingTest {
             .add(price);
         NekoTradeMatcher.Plan paid = NekoTradeMatcher.plan(trade, wallet, input);
         check(
-            paid != null && paid.consumed[0] == 4 && "neko".equals(paid.supplies.get(0).currency)
+            paid != null && paid.consumed[0] == 4
+                && "neko".equals(paid.supplies.get(0).currency)
                 && wallet.getCount("neko") == 4,
             "wallet covers the fixed price without spending during planning");
         check(input.meReads == 0, "free and wallet-covered trades must not scan ME, got " + input.meReads);

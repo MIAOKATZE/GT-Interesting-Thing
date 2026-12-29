@@ -1242,7 +1242,9 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
         pendingMeTransfer = aNBT.hasKey("pendingMeTransfer", 10)
-            ? (NBTTagCompound) aNBT.getCompoundTag("pendingMeTransfer").copy() : null;
+            ? (NBTTagCompound) aNBT.getCompoundTag("pendingMeTransfer")
+                .copy()
+            : null;
         restoringOutput = true;
         outputBuffer.clear();
         java.util.List<NBTTagCompound> pendingTokens = new java.util.ArrayList<>();
@@ -1415,7 +1417,11 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
     }
 
     private enum MeAction {
-        OUTPUT("向 ME 出货", true), REFUND("退回 ME", true), PAYMENT("从 ME 扣款", false), IMPORT("从 ME 导入货币", false);
+
+        OUTPUT("向 ME 出货", true),
+        REFUND("退回 ME", true),
+        PAYMENT("从 ME 扣款", false),
+        IMPORT("从 ME 导入货币", false);
 
         final String label;
         final boolean insert;
@@ -1458,7 +1464,10 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
                 return unchanged;
             }
             NBTTagCompound receipt = new NBTTagCompound();
-            receipt.setString("id", UUID.randomUUID().toString());
+            receipt.setString(
+                "id",
+                UUID.randomUUID()
+                    .toString());
             receipt.setString("action", action.label);
             if (player != null) receipt.setString("player", player.toString());
             ItemStack identity = stack.copy();
@@ -1490,7 +1499,8 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
     }
 
     public boolean acceptMeTransfer(String id) {
-        if (pendingMeTransfer == null || !pendingMeTransfer.getString("id").equals(id)) return false;
+        if (pendingMeTransfer == null || !pendingMeTransfer.getString("id")
+            .equals(id)) return false;
         pendingMeTransfer = null;
         markMeChanged();
         return true;

@@ -130,7 +130,10 @@ public final class GTITCommandTest {
         String[] query = { "nekovm", "recovery", "-2147483648", "1", "64", "-3" };
         sender.messages.clear();
         command.processCommand(sender, query);
-        check(sender.messages.get(0).contains("只有玩家"), "Recovery needs an authenticated player");
+        check(
+            sender.messages.get(0)
+                .contains("只有玩家"),
+            "Recovery needs an authenticated player");
 
         MinecraftServer previous = MinecraftServer.getServer();
         try {
@@ -165,8 +168,11 @@ public final class GTITCommandTest {
         pending.setTag("item", stack.writeToNBT(new NBTTagCompound()));
         String summary = GTITGiftCommand.meTransferSummary(pending);
         check(
-            summary.contains("test-id") && summary.contains("提取") && summary.contains("Alice")
-                && summary.contains("minecraft:dye:4") && summary.contains("129") && !summary.contains("private-tag"),
+            summary.contains("test-id") && summary.contains("提取")
+                && summary.contains("Alice")
+                && summary.contains("minecraft:dye:4")
+                && summary.contains("129")
+                && !summary.contains("private-tag"),
             "Report the full amount and identity without sending item NBT to chat");
     }
 
