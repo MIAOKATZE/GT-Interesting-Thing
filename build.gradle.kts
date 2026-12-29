@@ -19,12 +19,14 @@ tasks.withType<Jar>().configureEach {
     )
 }
 // JUnit 5 + jqwik property suites run via :test alongside the existing JavaExec suites.
-// Avoid scanning large mod JARs for fixture superclasses; scope JUnit Platform discovery to *PropertyTest.
+// List standalone JUnit suites explicitly to avoid scanning large mod JARs for fixture superclasses.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     useJUnitPlatform()
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
     isScanForTestClasses = false
     include("**/*PropertyTest.class")
+    include("com/miaokatze/gtit/client/latte/LatteBindingTest.class")
+    include("com/miaokatze/gtit/latte/LatteGunBooksTest.class")
     classpath += configurations.getByName("nativeLwjglTestRuntime")
 }
 
