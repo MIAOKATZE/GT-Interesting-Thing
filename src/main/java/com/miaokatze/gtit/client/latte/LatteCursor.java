@@ -320,7 +320,6 @@ public final class LatteCursor {
         LatteCursorSession before = painting;
         painting = s;
         try {
-            s.align();
             boolean ok = LatteCursorCanvas.draw(
                 s.look,
                 s.row,

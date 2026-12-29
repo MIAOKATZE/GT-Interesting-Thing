@@ -330,10 +330,6 @@ final class LatteModels {
             return motion;
         }
 
-        LatteMotion forecast(int form, int row) {
-            return bind(form) ? landing(row) : null;
-        }
-
         /** A single forecast at the start of a stroke. Never alter the visible pose or its clock. */
         LatteMotion landing(int row) {
             LatteRig rig = instance.resource();

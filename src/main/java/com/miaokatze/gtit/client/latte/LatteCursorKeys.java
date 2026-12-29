@@ -42,14 +42,8 @@ public final class LatteCursorKeys {
     }
 
     public static boolean accepts(int keyCode, boolean typing) {
-        if (typing) return false;
-        LatteCursorSettings settings = LatteCursorSettings.current();
-        if (!settings.accepts(keyCode, false, false)) return false;
-        if (settings.accepts(keyCode, false, true)) return true;
-        for (KeyBinding binding : Minecraft.getMinecraft().gameSettings.keyBindings) {
-            if (binding != null && binding.getKeyCode() == keyCode) return false;
-        }
-        return true;
+        return LatteCursorSettings.current()
+            .accepts(keyCode, typing);
     }
 
     /** Recompute the legend on opening the key editor, not for every key on every frame. */

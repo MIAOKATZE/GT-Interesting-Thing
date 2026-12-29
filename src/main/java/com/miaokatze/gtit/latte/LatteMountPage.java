@@ -10,6 +10,7 @@ import static com.miaokatze.gtit.latte.LatteControls.surface;
 import static com.miaokatze.gtit.latte.LatteHandbookPanel.*;
 import static com.miaokatze.miaoui.template.MiaoPageStyle.Tone.*;
 
+import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.widget.ParentWidget;
@@ -58,21 +59,19 @@ final class LatteMountPage {
         toggle(c, 108, FEATHER, "portraitMotion");
         toggle(c, 131, CHAT, "invitations")
             .addTooltipLine(IKey.dynamic(() -> tr("mount.respond", LatteClient.responseBinding())));
-        panel.controls.button(
-            c,
-            "portraitSize",
-            13,
-            157,
-            96,
-            null,
-            () -> tr("mount.size", current().portraitSize),
-            NORMAL,
-            ALWAYS,
-            () -> {
-                int size = current().portraitSize;
-                current().with("portraitSize", size == 125 ? 75 : size + 25)
-                    .apply();
-            })
+        IPanelHandler editor = IPanelHandler.simple(panel, (parent, player) -> new LatteMountEditor(panel), true);
+        panel.controls
+            .button(
+                c,
+                "portraitSize",
+                13,
+                157,
+                96,
+                null,
+                () -> tr("mount.size", current().portraitSize),
+                NORMAL,
+                ALWAYS,
+                editor::openPanel)
             .addTooltipLine(IKey.lang(KEY + "hint.portraitSize"));
         panel.controls.button(
             c,

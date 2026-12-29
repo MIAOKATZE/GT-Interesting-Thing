@@ -35,9 +35,6 @@ final class LatteCursorCanvas {
     private static final LatteModels.Slot CURSOR = new LatteModels.Slot();
     private static final LatteKeyLegend.Bounds PRINT = new LatteKeyLegend.Bounds();
     private static final LatteActorPose.Frame FRAME = new LatteActorPose.Frame();
-    private static final LatteModels.Slot FORECAST = new LatteModels.Slot();
-    private static final float[] CONTACT = new float[2];
-    private static int lastContact = -1;
     private static LatteProjection[] projections;
     private static ShaderProgram shader;
     private static int printRegion;
@@ -56,10 +53,8 @@ final class LatteCursorCanvas {
 
     static void clear() {
         CURSOR.close();
-        FORECAST.close();
         LatteCelPass.clear();
         lastGesture = null;
-        lastContact = -1;
         ACTOR.close();
         LatteToyCanvas.clear();
         if (shader != null && shader.getProgram() != 0) shader.close();
@@ -105,32 +100,6 @@ final class LatteCursorCanvas {
             GTInterestingThing.LOG.warn("Latte cursor media unavailable", e);
             return false;
         }
-    }
-
-    /** Predicted centre of the downstroke in the unmirrored 128px square. */
-    static boolean anchor(int look, int row, float[] xy) {
-        if (look < 0 || look >= LatteProjection.LOOKS
-            || !LatteGesture.paw(row)
-            || xy == null
-            || xy.length < 2
-            || !ready()) return false;
-        int key = look * LatteRig.CURSOR_CLIPS + row;
-        if (key != lastContact) {
-            LatteMotion pose = FORECAST.forecast(look + LatteRig.CURSOR_BASE, row);
-            LatteProjection projection = projections[look];
-            if (pose == null || !projection.pad(LatteGesture.right(row) ? 1 : 0, row, pose, xy)) return false;
-            if (row == LatteGesture.BOTH || row == LatteGesture.FLANKS) {
-                if (!projection.pad(1, row, pose, CONTACT)) return false;
-                xy[0] = (xy[0] + CONTACT[0]) * .5F;
-                xy[1] = (xy[1] + CONTACT[1]) * .5F;
-            }
-            CONTACT[0] = xy[0];
-            CONTACT[1] = xy[1];
-            lastContact = key;
-        }
-        xy[0] = CONTACT[0];
-        xy[1] = CONTACT[1];
-        return true;
     }
 
     /** Coordinates are relative to the current GUI transform. Character masks stay inside the selected square. */

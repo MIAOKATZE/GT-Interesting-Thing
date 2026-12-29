@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiCommandBlock;
 import net.minecraft.client.gui.GuiControls;
@@ -118,7 +119,6 @@ public final class LatteCursorInput {
         if (ModularScreen.getCurrent() == null) return;
         GuiScreen gui = Minecraft.getMinecraft().currentScreen;
         if (gui == null) return;
-        LatteCompanion.draw(gui, event.getX(), event.getY());
         if (!LatteCursor.drawn()) LatteCursor.screen(gui, event.getX(), event.getY());
     }
 
@@ -234,9 +234,7 @@ public final class LatteCursorInput {
             if (overSlot(container.inventorySlots, base.getGuiLeft(), base.getGuiTop(), x, y, r)) return false;
             if (nei && LatteNei.reserved(container, x, y, r)) return false;
         }
-        for (var b : ((GuiScreenAccessor) gui).getButtonList()) {
-            if (b.visible && overlaps(x, y, r, b.xPosition, b.yPosition, b.width, b.height)) return false;
-        }
+        if (overButton(((GuiScreenAccessor) gui).getButtonList(), x, y, r)) return false;
         if (LatteCompanion.overlaps(gui, x, y, r)) return false;
         if (nei) {
             for (int i = -1; i <= 1; ++i) {
@@ -248,8 +246,15 @@ public final class LatteCursorInput {
         return true;
     }
 
+    static boolean overButton(List<GuiButton> buttons, double x, double y, double radius) {
+        for (GuiButton b : buttons) {
+            if (b.visible && overlaps(x, y, radius, b.xPosition, b.yPosition, b.width, b.height)) return true;
+        }
+        return false;
+    }
+
     // A container can expose genuine slots beyond its declared rectangle (e.g. Baubles at x = -18).
-    // Read positions only when testing a prop. Slots can scroll without changing their indices.
+    // Read positions only for hit tests. Slots can scroll without changing their indices.
     static boolean overSlot(Container container, int left, int top, double x, double y, double radius) {
         if (container == null) return true;
         int count = container.inventorySlots.size();
@@ -262,6 +267,8 @@ public final class LatteCursorInput {
     }
 
     static boolean overlaps(double x, double y, double r, int left, int top, int w, int h) {
+        // The first pixel past a slot can already be an outside-window drop. Match vanilla's half-open hit box.
+        if (r == 0) return x >= left && x < left + w && y >= top && y < top + h;
         return x + r >= left && x - r <= left + w && y + r >= top && y - r <= top + h;
     }
 

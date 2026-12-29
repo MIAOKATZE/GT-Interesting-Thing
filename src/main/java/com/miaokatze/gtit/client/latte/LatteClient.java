@@ -72,7 +72,6 @@ public final class LatteClient {
                 LatteModels.reloadCarton();
                 LatteCursor.clear();
                 LatteTotem.reload();
-                LatteChatClearance.clear();
             });
     }
 
@@ -161,7 +160,6 @@ public final class LatteClient {
         BUBBLE.clear();
         FEELING.clear();
         LatteCompanion.clear();
-        LatteChatClearance.clear();
         LatteModels.clear();
     }
 
@@ -264,7 +262,7 @@ public final class LatteClient {
         // Consume action replies here. The next packet can already be the resulting memory or a plain sync.
         boolean book = LatteBubbleTiming.bookCue(state.cue) && ModularScreen.isActive("gtit", LatteHandbook.ID);
         if (book && !LatteHandbook.showingCompanion()) return;
-        // A direct gesture still deserves a reply when the hotbar portrait is turned off or yields to chat.
+        // A direct gesture still deserves a reply when the HUD portrait is turned off.
         boolean world = !book && state.together
             && (state.cue == Cue.WELCOME || LatteBubbleTiming.bookCue(state.cue) && state.cue != Cue.MEMORY)
             && freeView()
@@ -366,26 +364,8 @@ public final class LatteClient {
         LatteTotem.scene(e.partialTicks);
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void overlay(RenderGameOverlayEvent.Post e) {
-        if (e.type == RenderGameOverlayEvent.ElementType.HOTBAR) {
-            // Let Forge paint chat afterwards, at the user's original scale and coordinates.
-            if (MC.thePlayer != null && MC.theWorld != null && showPortrait()) {
-                int width = e.resolution.getScaledWidth();
-                int height = e.resolution.getScaledHeight();
-                var frame = LatteCompanion.hud(width, height);
-                if (frame != null) drawPortrait(
-                    frame,
-                    width,
-                    height,
-                    e.partialTicks,
-                    clamp(glance, 21),
-                    clamp(MC.thePlayer.rotationPitch * .17F, 12),
-                    null,
-                    false);
-            }
-            return;
-        }
         if (e.type != RenderGameOverlayEvent.ElementType.ALL || MC.currentScreen != null
             || MC.gameSettings.hideGUI
             || view == null
@@ -395,11 +375,24 @@ public final class LatteClient {
         LatteCursor.hud(w, h);
         if (view.trial.duelling()) bar(w);
         LatteTotem.overlay(w, h, e.partialTicks);
+        // Forge paints chat after HOTBAR. The mounted portrait belongs to the completed HUD.
+        if (!showPortrait()) return;
+        var frame = LatteCompanion.hud(w, h);
+        if (frame != null) drawPortrait(
+            frame,
+            w,
+            h,
+            e.partialTicks,
+            clamp(glance, 21),
+            clamp(MC.thePlayer.rotationPitch * .17F, 12),
+            null,
+            false);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void afterGui(GuiScreenEvent.DrawScreenEvent.Post e) {
         LatteCursor.screen(e.gui, e.mouseX, e.mouseY);
+        LatteCompanion.draw(e.gui, e.mouseX, e.mouseY, e.renderPartialTicks);
     }
 
     private static float clamp(float value, float cap) {
@@ -427,11 +420,9 @@ public final class LatteClient {
             bottom,
             (int) Math.round(frame.width() * sx),
             (int) Math.round(frame.height() * sy))) return false;
-        int min = MC.currentScreen == null
-            ? LatteChatClearance.leftLimit(height, frame.y() - 38, frame.y() + frame.height())
-            : frame.captionLeft();
+        int leftEdge = frame.captionLeft();
         if (FEELING.dots(clock) && (hint == null || "touch".equals(hint) || "pat".equals(hint))) hint = "...";
-        BUBBLE.draw(min, frame.captionLeft() + frame.captionWidth() + 3, frame.centerX(), frame.y(), hint);
+        BUBBLE.draw(leftEdge, Math.min(width, leftEdge + frame.captionWidth() + 3), frame.centerX(), frame.y(), hint);
         return true;
     }
 

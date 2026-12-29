@@ -82,8 +82,7 @@ final class LatteFraming {
         }
         if (right <= left || bottom <= top) return;
 
-        // Use the exact authored key/paw camera at contact. Its sockets are
-        // shared with the click forecast and the spark and toy placement.
+        // Keep the authored key/paw camera aligned with the toy sockets at contact.
         boolean planted = strike && frame.phase >= LatteGesture.CONTACT;
         double size = lens.scale;
         if (!planted) {

@@ -15,14 +15,17 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntityFurnace;
 import net.minecraft.world.storage.ISaveHandler;
 import net.minecraft.world.storage.MapStorage;
 
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.config.GiftConfig;
+import com.miaokatze.gtit.latte.CatBox;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.trade.v2.NekoBqQuestIdParser;
@@ -51,8 +54,24 @@ public final class GiftSystemTest {
         capacityBoundaries(root);
         nbtBoundaries(root);
         validation();
+        catBoxIsNotFuel();
         System.out.println(
             "GiftSystemTest: migration, default policies, revisions, atomic writes, exact/over-limit/malformed NBT persistence and wireless receipts passed");
+    }
+
+    private static void catBoxIsNotFuel() {
+        CatBox box = new CatBox();
+        CatBox.Parcel item = new CatBox.Parcel(box);
+        check(TileEntityFurnace.isItemFuel(new ItemStack(Blocks.planks)), "ordinary planks remain fuel");
+        check(
+            box.getMaterial()
+                .isToolNotRequired(),
+            "the cat box can still be harvested by hand");
+        for (int axis = 0; axis < 2; axis++) {
+            ItemStack parcel = new ItemStack(item, 1, axis);
+            check(TileEntityFurnace.getItemBurnTime(parcel) == 0, "cat box cannot fuel furnaces or boilers");
+            check(box.isToolEffective("axe", axis), "an axe still speeds up harvesting");
+        }
     }
 
     private static void defaultUpdateConsent(Path root) throws Exception {

@@ -29,10 +29,9 @@ public final class LatteCursorSettings {
     public final int shape, size, intensity, toy, volume, position, distance;
     // The portrait and Cursor Cat share the local file, never each other's visibility or scale.
     public final boolean portraitHud, portraitGui, portraitMotion, invitations;
-    public final int portraitSize, portraitHideSeconds;
+    public final int portraitSize, portraitPosition, portraitHideSeconds;
 
     private final Properties options = new Properties();
-    private final BitSet allow = new BitSet(Keyboard.KEYBOARD_SIZE);
     private final BitSet ignore = new BitSet(Keyboard.KEYBOARD_SIZE);
 
     LatteCursorSettings(Properties source) {
@@ -67,7 +66,8 @@ public final class LatteCursorSettings {
         portraitGui = flag(source, "portraitGui", true);
         portraitMotion = flag(source, "portraitMotion", true);
         invitations = flag(source, "invitations", true);
-        portraitSize = number(source, "portraitSize", 75, 125, 25, 100);
+        portraitSize = number(source, "portraitSize", 75, 125, 1, 100);
+        portraitPosition = number(source, "portraitPosition", -1, 1000, 1, -1);
         portraitHideSeconds = switch (source.getProperty("portraitHideSeconds", "")) {
             case "15" -> 15;
             case "60" -> 60;
@@ -78,11 +78,10 @@ public final class LatteCursorSettings {
         for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
             if (!supported(code)) continue;
             String name = "key." + code;
-            String choice = source.getProperty(name);
-            if ("true".equalsIgnoreCase(choice)) allow.set(code);
-            else if ("false".equalsIgnoreCase(choice)) ignore.set(code);
-            else continue;
-            options.setProperty(name, choice);
+            if ("false".equalsIgnoreCase(source.getProperty(name))) {
+                ignore.set(code);
+                options.setProperty(name, "false");
+            }
         }
     }
 
@@ -107,38 +106,29 @@ public final class LatteCursorSettings {
             .isEmpty();
     }
 
-    public boolean accepts(int keyCode, boolean typing, boolean actionBound) {
-        return enabled && keyboard && !typing && responds(keyCode, actionBound);
+    public boolean accepts(int keyCode, boolean typing) {
+        return enabled && keyboard && !typing && responds(keyCode);
     }
 
     /** The keycap shows the chosen response even when the master switch is off. */
-    public boolean responds(int keyCode, boolean actionBound) {
-        if (!supported(keyCode)) return false;
-        return allow.get(keyCode) || !ignore.get(keyCode) && automatic(keyCode, actionBound);
+    public boolean responds(int keyCode) {
+        return supported(keyCode) && !ignore.get(keyCode);
     }
 
-    private static boolean automatic(int keyCode, boolean actionBound) {
-        if (actionBound) return false;
-        return switch (keyCode) {
-            case Keyboard.KEY_W, Keyboard.KEY_A, Keyboard.KEY_S, Keyboard.KEY_D, Keyboard.KEY_LSHIFT, Keyboard.KEY_RSHIFT, Keyboard.KEY_SPACE -> false;
-            default -> true;
-        };
-    }
-
-    public LatteCursorSettings toggleKey(int keyCode, boolean actionBound) {
+    public LatteCursorSettings toggleKey(int keyCode) {
         if (!supported(keyCode)) return this;
         Properties next = copy();
         String name = "key." + keyCode;
-        boolean desired = !responds(keyCode, actionBound);
-        if (desired == automatic(keyCode, actionBound)) next.remove(name);
-        else next.setProperty(name, Boolean.toString(desired));
+        if (ignore.get(keyCode)) next.remove(name);
+        else next.setProperty(name, "false");
         return new LatteCursorSettings(next);
     }
 
     public LatteCursorSettings allKeys(boolean enabled) {
+        if (enabled) return resetKeys();
         Properties next = copy();
         for (int code = 1; code < Keyboard.KEYBOARD_SIZE; code++) {
-            if (supported(code)) next.setProperty("key." + code, Boolean.toString(enabled));
+            if (supported(code)) next.setProperty("key." + code, "false");
         }
         return new LatteCursorSettings(next);
     }

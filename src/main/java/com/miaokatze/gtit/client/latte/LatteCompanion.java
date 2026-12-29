@@ -7,8 +7,6 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiHopper;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.inventory.GuiBrewingStand;
@@ -18,7 +16,6 @@ import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.client.gui.inventory.GuiDispenser;
 import net.minecraft.client.gui.inventory.GuiFurnace;
 import net.minecraft.client.gui.inventory.GuiInventory;
-import net.minecraft.client.renderer.InventoryEffectRenderer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.ContainerBrewingStand;
@@ -62,18 +59,15 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import gregtech.common.gui.modularui.util.MTEItemStackHandler;
 
-/** The same half portrait beside the hotbar and beside an unobstructed inventory. All input is in GUI units. */
+/** One bottom-anchored portrait across the HUD and GUI. Native controls keep their input. */
 public final class LatteCompanion {
 
     private static final Minecraft MC = Minecraft.getMinecraft();
-    private static final int MIN_WIDTH = 44;
     private static final int CAPTION = 38;
     private static boolean nei;
-    private static boolean drawn;
     private static long hiddenUntil;
     private static Frame hiding;
     private static Departure departure;
-    private static float partial;
     private static GuiScreen gesture;
     private static Tap tap;
     private static int swallowed;
@@ -101,22 +95,18 @@ public final class LatteCompanion {
     }
 
     @Desugar
-    record Frame(int x, int y, int width, int height, boolean floating, int captionWidth) {
-
-        Frame(int x, int y, int width, int height, boolean floating) {
-            this(x, y, width, height, floating, width);
-        }
+    record Frame(int x, int y, int width, int height, int captionWidth) {
 
         Frame(int x, int y, int width, int height) {
-            this(x, y, width, height, false);
+            this(x, y, width, height, width);
         }
 
-        /** Apply growth after layout so even a narrow sidebar keeps the size difference. */
+        /** Growth changes the silhouette but keeps the mount and caption anchored. */
         Frame forLook(int style) {
             double scale = LatteRig.portraitScale(style);
             if (scale == 1) return this;
             int w = (int) Math.round(width * scale), h = (int) Math.round(height * scale);
-            return new Frame(centerX() - w / 2, y + height - h, w, h, floating, width);
+            return new Frame(centerX() - w / 2, y + height - h, w, h, width);
         }
 
         int captionLeft() {
@@ -159,38 +149,12 @@ public final class LatteCompanion {
             int half = row < 10 ? 27 : row < 60 ? 39 : 45;
             return 100 * Math.abs(mx - centerX()) <= half * width;
         }
-
-        boolean covers(int left, int top, int w, int h) {
-            return w > 0 && h > 0 && left < x + width && top < y + height && left + w > x && top + h > y - CAPTION;
-        }
-
-        /** Keep the feet in place. Move left at full size before shrinking below a short sidebar. */
-        Frame avoid(int left, int top, int w, int h) {
-            if (!covers(left, top, w, h)) return this;
-            int bottom = y + height;
-            int beside = Math.min(width, left - 2 - 5);
-            int below = Math.min(width, (bottom - top - h - CAPTION - 2) * 10 / 9);
-            int size = Math.max(beside, below);
-            if (size < MIN_WIDTH) return null;
-            int right = beside >= below ? left - 2 : x + width;
-            int tall = Math.min(height, size * 9 / 10);
-            return new Frame(right - size, bottom - tall, size, tall);
-        }
     }
 
-    static Frame fit(int screenHeight, int left, int right, int bottom) {
-        return fit(screenHeight, left, right, bottom, 100);
-    }
-
-    static Frame fit(int screenHeight, int left, int right, int bottom, int scale) {
-        // The largest wave extends almost eleven model units to either side. Give the hands room
-        // without moving the feet off the bottom of the window or changing scale between poses.
-        int preferred = Math.max(68, Math.min(154, screenHeight * 3 / 7));
-        int width = Math.min(right - left, preferred * scale / 100);
-        if (width < MIN_WIDTH) return null;
-        int height = Math.min(screenHeight / 2, width * 9 / 10);
-        if (bottom < height + CAPTION + 2) return null;
-        return new Frame(right - width, bottom - height, width, height);
+    static Frame mounted(int width, int height, int position, int size, int style) {
+        var area = LatteMountArea.frame(width, height, position, size);
+        if (area == null) return null;
+        return new Frame(area.x(), area.y(), area.width(), area.height()).forLook(style);
     }
 
     /** A local pause follows the owner across screens, never changing the server's mounted flag. */
@@ -207,40 +171,8 @@ public final class LatteCompanion {
         LatteCursorSettings settings = LatteCursorSettings.current();
         if (!settings.portraitHud || hidden()) return null;
         View view = LatteClient.view();
-        if (view != null && view.pose == LattePose.EMERGE) return null;
-        int left = LatteChatClearance.leftLimit(height, height / 2 - CAPTION, height);
-        Frame beside = fit(height, left, width / 2 - 96, height, settings.portraitSize);
-        if (beside == null && left != 0) {
-            // Long chat lines need the whole bottom row. Move above them without moving the chat panel.
-            int bottom = LatteChatClearance.above(height);
-            int available = (bottom - CAPTION - 2) * 10 / 9;
-            beside = fit(
-                height,
-                Math.max(5, width / 2 - 96 - available),
-                width / 2 - 96,
-                bottom,
-                settings.portraitSize);
-        }
-        return beside == null || view == null ? beside : beside.forLook(view.appearance.ordinal());
-    }
-
-    static Frame corner(int width, int height, int bottom, int scale) {
-        int preferred = Math.min(92, Math.max(64, height / 4)) * scale / 100;
-        int size = Math.min(Math.min(preferred, width - 10), (bottom - CAPTION - 2) * 10 / 9);
-        if (size < MIN_WIDTH) return null;
-        int tall = size * 9 / 10;
-        return new Frame(5, bottom - tall, size, tall, true);
-    }
-
-    static Frame chatCorner(int width, int height, int top, int right, int scale) {
-        Frame above = corner(width, height, top, scale);
-        if (above != null) return above;
-        // On small screens expanded chat often extends almost to the top. Use the far margin, keeping
-        // links on the left and the text editor along the bottom clear.
-        Frame beside = corner(width - right, height, height - 28, scale);
-        if (beside == null) beside = corner(width, height, height - 28, 75);
-        if (beside == null) return null;
-        return new Frame(width - 5 - beside.width(), beside.y(), beside.width(), beside.height(), true);
+        if (view == null || !view.mounted || view.pose == LattePose.EMERGE) return null;
+        return mounted(width, height, settings.portraitPosition, settings.portraitSize, view.appearance.ordinal());
     }
 
     static Frame bounds(GuiScreen screen) {
@@ -248,7 +180,6 @@ public final class LatteCompanion {
         if (view == null || !view.mounted
             || view.pose == LattePose.EMERGE
             || hidden()
-            || !LatteCursorSettings.current().portraitGui
             || MC.theWorld == null
             || screen == null
             || screen != MC.currentScreen
@@ -258,90 +189,31 @@ public final class LatteCompanion {
             || MC.gameSettings.showDebugInfo
             || WorldCameras.currentOwnerId() != null) return null;
         // The handbook has its own live model and input targets, including the mount preview.
-        if (ModularScreen.isActive("gtit", LatteHandbook.ID)) return null;
-        Frame frame = layout(screen);
-        return frame == null ? null : frame.forLook(view.appearance.ordinal());
-    }
-
-    private static Frame layout(GuiScreen screen) {
-        Frame beside = margin(screen);
-        if (beside != null) return beside;
-        // Full-screen maps, child panels, editors and crowded inventories still get a small companion.
-        // Only the paw key owns input here. The underlying UI keeps every click on the figure itself.
-        int scale = LatteCursorSettings.current().portraitSize;
-        if (screen instanceof GuiChat) {
-            var chat = MC.ingameGUI.getChatGUI();
-            int right = LatteChatClearance.rightEdge(chat.func_146228_f(), chat.func_146244_h());
-            return chatCorner(screen.width, screen.height, LatteChatClearance.above(screen.height), right, scale);
-        }
-        return corner(screen.width, screen.height, screen.height - 28, scale);
-    }
-
-    private static Frame margin(GuiScreen screen) {
-        GuiContainer gui = screen instanceof GuiContainer container ? container : null;
-        if (gui != null && gui.inventorySlots == null) return null;
-        GuiContainerAccessor access = (GuiContainerAccessor) gui;
-        ModularScreen modular = ModularScreen.getCurrent();
-        int left;
-        if (modular != null) {
-            if (!root(modular)) return null;
-            var area = modular.getMainPanel()
-                .getArea();
-            if (area.width <= 0 || area.height <= 0) return null;
-            left = area.x;
-        } else {
-            if (gui == null || access.getXSize() <= 0 || access.getYSize() <= 0) return null;
-            if (gui instanceof ModularGui machine && !root(machine)) return null;
-            left = access.getGuiLeft();
-        }
-        boolean viewer = nei && gui != null && LatteNei.active(modular);
-        int footer = viewer && LatteNei.hasFooter() ? 28 : 0;
-        Frame frame = fit(
+        LatteCursorSettings settings = LatteCursorSettings.current();
+        if (!settings.portraitGui || ModularScreen.isActive("gtit", LatteHandbook.ID)) return null;
+        return mounted(
+            screen.width,
             screen.height,
-            5,
-            left - 7,
-            screen.height - footer,
-            LatteCursorSettings.current().portraitSize);
-        if (frame != null && viewer) frame = LatteNei.belowBookmarks(frame);
-        // NEI can re-center even with active effects. Use the actual potion column, not a GUI offset heuristic.
-        int effects = gui instanceof InventoryEffectRenderer ? MC.thePlayer.getActivePotionEffects()
-            .size() : 0;
-        int effectsHeight = effects > 0 ? 32 + (effects > 5 ? 132 / (effects - 1) : 33) * (effects - 1) : 0;
-        while (frame != null) {
-            Frame before = frame;
-            if (gui instanceof ModularGui machine) {
-                // Machine covers and tabs may sit to the left of the declared GUI rectangle.
-                for (var widget : machine.getContext()
-                    .getMainWindow()
-                    .getChildren()) {
-                    var pos = widget.getAbsolutePos();
-                    if (pos.x >= left || !widget.isEnabled()) continue;
-                    var size = widget.getSize();
-                    frame = frame.avoid(pos.x, pos.y, size.width, size.height);
-                    if (frame == null) return null;
-                }
-            }
-            if (effects > 0) frame = frame.avoid(left - 124, access.getGuiTop(), 140, effectsHeight);
-            if (frame == null) return null;
-            // Baubles and machine slots can extend beyond the container's declared rectangle.
-            for (int i = 0; gui != null && i < gui.inventorySlots.inventorySlots.size(); ++i) {
-                Slot slot = gui.inventorySlots.getSlot(i);
-                if (access.getGuiLeft() + slot.xDisplayPosition - 1 >= left) continue;
-                frame = frame.avoid(
-                    access.getGuiLeft() + slot.xDisplayPosition - 1,
-                    access.getGuiTop() + slot.yDisplayPosition - 1,
-                    18,
-                    18);
-                if (frame == null) return null;
-            }
-            for (GuiButton b : ((GuiScreenAccessor) screen).getButtonList()) {
-                if (b.visible) frame = frame.avoid(b.xPosition, b.yPosition, b.width, b.height);
-                if (frame == null) return null;
-            }
-            // A move can uncover a different button. Each retry strictly reduces the right edge or width.
-            if (before == frame) return !viewer || LatteNei.clear(gui, frame) ? frame : null;
-        }
-        return null;
+            settings.portraitPosition,
+            settings.portraitSize,
+            view.appearance.ordinal());
+    }
+
+    /** Test only the pointer, never move the portrait to clear a panel, extended slot or bookmark. */
+    private static boolean free(GuiScreen screen, int x, int y) {
+        if (OverlayStack.isHoveringOverlay()
+            || LatteCursorInput.overButton(((GuiScreenAccessor) screen).getButtonList(), x, y, 0)) return false;
+        ModularScreen modular = ModularScreen.getCurrent();
+        if (modular != null && modular.getContext()
+            .isHovered()) return false;
+        if (screen instanceof ModularGui machine && machine.getCursor()
+            .getHovered() != null) return false;
+        if (!(screen instanceof GuiContainer gui)) return true;
+        GuiContainerAccessor access = (GuiContainerAccessor) gui;
+        if (inside(access, x, y)
+            || LatteCursorInput.overSlot(gui.inventorySlots, access.getGuiLeft(), access.getGuiTop(), x, y, 0))
+            return false;
+        return !nei || !LatteNei.active(modular) || LatteNei.free(x, y) && !LatteNei.reserved(gui, x, y, 0);
     }
 
     private static boolean root(ModularScreen screen) {
@@ -446,23 +318,14 @@ public final class LatteCompanion {
 
     @SubscribeEvent
     public void before(GuiScreenEvent.DrawScreenEvent.Pre e) {
-        partial = e.renderPartialTicks;
-        drawn = false;
         painted = null;
         gear = null;
         gearHint = null;
     }
 
-    @SubscribeEvent
-    public void after(GuiScreenEvent.DrawScreenEvent.Post e) {
-        if (!drawn) draw(e.gui, e.mouseX, e.mouseY);
-    }
-
-    /** NEI calls this before the vanilla cursor and tooltips. Post is a fallback for screens that skip NEI. */
-    static void draw(GuiScreen screen, int mx, int my) {
-        if (drawn || screen == null || screen != MC.currentScreen) return;
-        drawn = true;
-        painted = null;
+    /** Called once after screen, NEI and MUI2 foreground rendering. */
+    static void draw(GuiScreen screen, int mx, int my, float partial) {
+        if (screen == null || screen != MC.currentScreen) return;
         if (departure != null) {
             if (screen == gesture && departure.draw(screen, Minecraft.getSystemTime())) return;
             departure = null;
@@ -473,13 +336,15 @@ public final class LatteCompanion {
             return;
         }
         focus(screen);
-        boolean looking = f.hit(mx, my) && !LatteCursorInput.typing(MC);
-        boolean hot = looking && !f.floating() && interactive(screen);
+        boolean paw = f.hideButton(mx, my);
+        boolean available = (paw || f.hit(mx, my)) && free(screen, mx, my) && !LatteCursorInput.typing(MC);
+        boolean looking = !paw && available;
+        boolean hot = looking && interactive(screen);
         if (!hot) hoverTime = 0;
         else if (hoverTime == 0) hoverTime = 1;
         float yaw = yaw((mx - f.x()) / (double) f.width());
         float pitch = pitch((my - f.y()) / (double) f.height());
-        boolean hide = f.hideButton(mx, my) && MC.thePlayer.inventory.getItemStack() == null && pending == null;
+        boolean hide = paw && available && MC.thePlayer.inventory.getItemStack() == null && pending == null;
         String prompt = hide ? "hide" : prompt(hot, true);
         boolean curious = looking && MC.thePlayer.inventory.getItemStack() == null || interested(prompt);
         if (LatteClient.drawPortrait(f, screen.width, screen.height, partial, yaw, pitch, prompt, curious)) {
@@ -599,7 +464,6 @@ public final class LatteCompanion {
         if (LatteClient.matchesShortcut(code)) return open(screen);
         return LatteClient.matchesResponse(code) && gesture == screen
             && painted != null
-            && !painted.floating()
             && canSwitch(screen)
             && painted.equals(bounds(screen))
             && LatteClient.respond();
@@ -766,6 +630,8 @@ public final class LatteCompanion {
         Frame pressed = hiding;
         hiding = null;
         boolean over = painted != null && painted.hideButton(x, y)
+            && free(screen, x, y)
+            && !LatteCursorInput.typing(MC)
             && pending == null
             && MC.thePlayer.inventory.getItemStack() == null
             && !picking
@@ -854,15 +720,16 @@ public final class LatteCompanion {
     }
 
     static boolean overlaps(GuiScreen screen, double x, double y, double radius) {
-        return screen == gesture && painted != null
-            && LatteCursorInput.overlaps(
-                x,
-                y,
-                radius,
-                painted.hideX(),
-                painted.y() - CAPTION,
-                painted.x() + painted.width() - painted.hideX(),
-                painted.height() + CAPTION);
+        // The cursor and its idle props can render before the mounted portrait.
+        Frame frame = bounds(screen);
+        return frame != null && LatteCursorInput.overlaps(
+            x,
+            y,
+            radius,
+            frame.hideX(),
+            frame.y() - CAPTION,
+            frame.x() + frame.width() - frame.hideX(),
+            frame.height() + CAPTION);
     }
 
     private static boolean paintedAt(GuiScreen screen, int x, int y) {
@@ -870,25 +737,20 @@ public final class LatteCompanion {
             // Empty-hand taps and turns belong to the actual MUI2 widget. Take only a carried stack.
             return MC.thePlayer.inventory.getItemStack() != null && gear.contains(x, y);
         }
-        if (screen != gesture || painted == null
-            || !(screen instanceof GuiContainer gui)
-            || !(painted.contains(x, y) || painted.hideButton(x, y) || LatteClient.onCaption(x, y))
-            || OverlayStack.isHoveringOverlay()
-            || !painted.equals(bounds(screen))
-            || nei && LatteNei.active(ModularScreen.getCurrent()) && !LatteNei.free(x, y)) return false;
-        if (!painted.floating()) return true;
-        // Over the compact figure, let slots and controls work. Guard only a carried stack over empty
-        // space where a vanilla press or a split release would otherwise be a drop outside the window.
-        GuiContainerAccessor access = (GuiContainerAccessor) gui;
-        return MC.thePlayer.inventory.getItemStack() != null && !inside(access, x, y)
-            && !LatteCursorInput.overSlot(gui.inventorySlots, access.getGuiLeft(), access.getGuiTop(), x, y, 0);
+        // Keep outside-window drop protection over blank pixels, even if the current container
+        // does not allow feeding. A real slot or control always owns its own press and release.
+        return screen == gesture && painted != null
+            && screen instanceof GuiContainer
+            && (painted.contains(x, y) || painted.hideButton(x, y) || LatteClient.onCaption(x, y))
+            && painted.equals(bounds(screen))
+            && free(screen, x, y);
     }
 
     private static boolean click(GuiScreen screen, int x, int y, int button, boolean sneak) {
         if (button < 0 || button > 1) return false;
         if (!paintedAt(screen, x, y)) return false;
         ItemStack held = MC.thePlayer.inventory.getItemStack();
-        if (gear == null && (painted.floating() || !painted.hit(x, y) || !interactive(screen))) return held != null;
+        if (gear == null && (!painted.hit(x, y) || !interactive(screen))) return held != null;
         if (pending != null) return true;
         hintTime = 0;
         hoverTime = 1;

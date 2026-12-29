@@ -6,6 +6,7 @@ package com.miaokatze.gtit.latte;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.MapColor;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.EntityLivingBase;
@@ -42,7 +43,9 @@ public final class CatBox extends Block {
     }
 
     public CatBox() {
-        super(Material.wood);
+        // Vanilla furnaces treat every Material.wood block as fuel.
+        super(new Material(MapColor.woodColor));
+        setHarvestLevel("axe", 0);
         setBlockName("latte_box");
         setBlockTextureName("gtit:latte/box");
         setCreativeTab(CreativeTabManager.CREATIVE_TAB);

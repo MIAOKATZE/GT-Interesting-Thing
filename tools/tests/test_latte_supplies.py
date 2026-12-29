@@ -162,13 +162,13 @@ class LatteSupplyTests(unittest.TestCase):
     @unittest.skipUnless(TEXTURES.is_dir(), "private Latte assets absent in public checkout")
     def test_private_icons_are_distinct_rgba_sprites(self):
         # The inventory parcel and the placed block have separate art. The Cat Totem appears only on activation.
-        large = {*CHARMS, *CAFE, "cookie", "treat"}
-        self.assertEqual(31, len(large))
-        sizes = {f"items/latte/latte_{kind}.png": 24 if kind in large else 16 for kind in ITEMS}
-        sizes.update({"blocks/latte/box.png": 16, "blocks/latte/lid.png": 16, "latte/ward.png": 16,
-                      "items/latte/latte_box.png": 24, "items/latte/cat_snack_gift.png": 24})
-        self.assertEqual(40, len(sizes))
-        self.check_sprites(TEXTURES, sizes)
+        icons = [f"items/latte/latte_{kind}.png" for kind in ("box", *ITEMS)]
+        icons.append("items/latte/cat_snack_gift.png")
+        prefix = "assets/gtit/textures/"
+        bundle = (ROOT / "gradle/latte-runtime.txt").read_text("utf-8").splitlines()
+        self.assertCountEqual(icons, [p[len(prefix):] for p in bundle if p.startswith(prefix + "items/latte/")])
+        self.check_sprites(TEXTURES, dict.fromkeys(
+            [*icons, "blocks/latte/box.png", "blocks/latte/lid.png", "latte/ward.png"], 16))
 
     def check_sprites(self, root, sizes):
         seen = {}

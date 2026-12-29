@@ -7,10 +7,8 @@ import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.inventory.Slot;
 
 import com.cleanroommc.modularui.screen.ModularScreen;
-import com.miaokatze.gtit.client.latte.LatteCompanion.Frame;
 
 import codechicken.nei.BookmarkPanel;
-import codechicken.nei.ItemsGrid;
 import codechicken.nei.LayoutManager;
 import codechicken.nei.NEIClientConfig;
 import codechicken.nei.Widget;
@@ -19,7 +17,7 @@ import codechicken.nei.api.INEIGuiHandler;
 import codechicken.nei.guihook.GuiContainerManager;
 import codechicken.nei.guihook.IContainerDrawHandler;
 
-/** Optional NEI bridge. Keep Latte below the carried stack and tooltip, without rearranging any bookmarks. */
+/** Optional NEI bridge. Only the cursor cat draws below the carried stack and tooltip. */
 final class LatteNei implements IContainerDrawHandler {
 
     static void install() {
@@ -32,10 +30,6 @@ final class LatteNei implements IContainerDrawHandler {
             .isRecipeViewerEnabled(screen);
     }
 
-    static boolean hasFooter() {
-        return LayoutManager.instance() != null && !NEIClientConfig.isHidden();
-    }
-
     static boolean editing() {
         if (LayoutManager.instance() == null || NEIClientConfig.isHidden()) return false;
         BookmarkPanel bookmarks = LayoutManager.bookmarkPanel;
@@ -44,29 +38,6 @@ final class LatteNei implements IContainerDrawHandler {
             || LayoutManager.quantity != null && LayoutManager.quantity.focused()
             || LayoutManager.itemPanel != null && LayoutManager.itemPanel.draggedStack != null
             || bookmarks != null && bookmarks.inEditingState();
-    }
-
-    static Frame belowBookmarks(Frame frame) {
-        if (!hasFooter() || NEIClientConfig.isBookmarkPanelHidden()) return frame;
-        BookmarkPanel bookmarks = LayoutManager.bookmarkPanel;
-        ItemsGrid<?, ?> grid = bookmarks == null ? null : bookmarks.getGrid();
-        if (grid == null || grid.getColumns() < 1
-            || grid.getMask()
-                .isEmpty())
-            return frame;
-        // Leave the whole last populated row free, including group controls and the scroll rail.
-        int last = grid.getLastRowIndex();
-        if (grid.getRowIndex(frame.y() - 38) > last) return frame;
-        int bottom = frame.y() + frame.height();
-        int rows = Math.max(0, grid.getRowIndex(bottom) - last - 1);
-        return frame.avoid(0, 0, frame.x() + frame.width(), bottom - rows * ItemsGrid.SLOT_SIZE);
-    }
-
-    static boolean clear(GuiContainer gui, Frame f) {
-        if (reserved(gui, f.x(), f.y() - 38, f.width(), f.height() + 38)) return false;
-        if (!hasFooter()) return true;
-        return free(f.centerX(), f.centerY()) && free(f.centerX(), f.y() + f.height() - 1)
-            && free(f.centerX(), f.y() - 22);
     }
 
     /** Include extensions such as a scroll rail or effect sidebar even when the item panel is hidden. */
@@ -92,7 +63,6 @@ final class LatteNei implements IContainerDrawHandler {
 
     @Override
     public void renderObjects(GuiContainer gui, int x, int y) {
-        LatteCompanion.draw(gui, x, y);
         LatteCursor.screen(gui, x, y);
     }
 

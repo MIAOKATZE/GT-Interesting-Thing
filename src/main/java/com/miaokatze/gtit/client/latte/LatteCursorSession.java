@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtit.client.latte;
 
-import static com.miaokatze.gtit.client.latte.LatteScroll.smooth;
 import static java.lang.Math.*;
 
 /** A single actor and its props. Menus, live input and deterministic replays never share clocks. */
@@ -16,7 +15,6 @@ final class LatteCursorSession {
     final LatteAttention attention = new LatteAttention();
     final LatteToy toy = new LatteToy();
     final LatteChest chest = new LatteChest();
-    private final float[] pad = new float[2];
     LatteCursorSettings options;
     private LatteCursorSettings layout;
     LatteChest.Space space;
@@ -25,7 +23,7 @@ final class LatteCursorSession {
     float heading, yaw, pitch;
     boolean laser, follow, hud;
     private boolean editing;
-    private boolean pinned;
+    private boolean pointerTap;
     private double pressX, pressY;
     double tipX, tipY, flash;
     private long last;
@@ -39,7 +37,7 @@ final class LatteCursorSession {
         path.reset();
         chest.reset();
         last = now = 0;
-        pinned = laser = false;
+        pointerTap = laser = false;
         side = phase = flash = 0;
         row = cue = motion = 0;
     }
@@ -56,7 +54,7 @@ final class LatteCursorSession {
             scroll.reset();
             toy.clear();
             chest.reset();
-            pinned = laser = false;
+            pointerTap = laser = false;
         }
     }
 
@@ -67,7 +65,7 @@ final class LatteCursorSession {
         else chest.activity(false, time);
         if (scroll.active) scroll.reset();
         if (LatteGesture.paw(gesture.row())) gesture.reset();
-        pinned = laser = false;
+        pointerTap = laser = false;
         toy.clear();
     }
 
@@ -79,7 +77,7 @@ final class LatteCursorSession {
         activity(true, time);
         if (!gesture.down(code, LatteCursorKeys.gesture(code), time)) return false;
         scroll.reset();
-        pinned = false;
+        pointerTap = false;
         attention.type(time * 1e-9);
         toy.start(options.toy, gesture.row(), 0, time);
         return true;
@@ -95,7 +93,7 @@ final class LatteCursorSession {
         if (next == 0 || !gesture.down(-1 - index, next, time)) return;
         activity(false, time);
         scroll.reset();
-        pinned = !hud;
+        pointerTap = !hud;
         pressX = x;
         pressY = y;
         toy.start(options.toy, next, 0, time);
@@ -112,7 +110,7 @@ final class LatteCursorSession {
             toy.clear();
             scroll.push(detents, path.heading, time);
         }
-        pinned = false;
+        pointerTap = false;
     }
 
     static double size(int w, int h, int percent) {
@@ -202,6 +200,8 @@ final class LatteCursorSession {
         pitch = follow ? path.lookY : 0;
         centerX = path.x;
         centerY = path.y;
+        if (pointerTap && !quiet && settings.toy == 0 && row != LatteGesture.FLANKS && gesture.showImpact(now))
+            clickSpark();
         attention.pose(now * 1e-9, dt, look, row, phase, gesture.age(now), path.rest, quiet || path.dizzy, scroll);
         if (follow) chest.notice(attention, centerX);
         if (drag && settings.toy != 0 && !prize) {
@@ -213,34 +213,11 @@ final class LatteCursorSession {
         chest.opened = chest.caught = false;
     }
 
-    // Move the character, never scale or stretch a limb. The target stays on the original mouse-down point.
-    void align() {
-        if (!pinned || !LatteGesture.paw(row) || options.reducedMotion || !LatteCursorCanvas.anchor(look, row, pad))
-            return;
-        landAt(pad[0], pad[1]);
-    }
-
-    void landAt(double u, double v) {
-        double reach = smooth(phase / LatteGesture.CONTACT) * (1 - smooth((phase - LatteGesture.CONTACT) / .64));
-        if (gesture.holding()) {
-            double distance = hypot(pointerX - pressX, pointerY - pressY);
-            reach *= 1 - smooth((distance / side - .11) / .51);
-        }
-        double dx = pressX - (u - 64) * side / 128 - path.x;
-        double dy = pressY - (v - 64) * side / 128 - path.y;
-        reach /= max(1, hypot(dx, dy) / (side * .82));
-        centerX = max(side / 2, min(width - side / 2, path.x + dx * reach));
-        centerY = max(side / 2, min(height - side / 2, path.y + dy * reach));
-        // At the rim the character stays fully inside the GUI. A tiny spark can finish the tap
-        // where the pointer actually was, without stretching the arm or following a later move.
-        if (row == LatteGesture.FLANKS || options.toy != 0 || !gesture.showImpact(now)) return;
+    // Only the spark follows the press. Paw and keyboard strokes share the normal cursor path.
+    private void clickSpark() {
         tipX = 64 + (pressX - centerX) * 128 / side;
         tipY = 64 + (pressY - centerY) * 128 / side;
-        double residual = hypot(tipX - u, tipY - v);
-        if (residual >= 4 && residual <= 128 * sqrt(2)) {
-            double age = (gesture.accent(now) - LatteGesture.CONTACT) * 1.75;
-            flash = (1 - age) * smooth((residual - 4) / 6);
-        }
+        flash = 1 - (gesture.accent(now) - LatteGesture.CONTACT) * 1.75;
     }
 
     boolean draw() {

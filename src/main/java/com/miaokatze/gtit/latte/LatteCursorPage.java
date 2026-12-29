@@ -467,10 +467,9 @@ final class LatteCursorPage {
     }
 
     private void key(ParentWidget<?> p, int code, int x, int y, int w) {
-        BooleanSupplier linked = () -> bound.get(code);
-        BooleanSupplier chosen = () -> current().responds(code, linked.getAsBoolean());
+        BooleanSupplier chosen = () -> current().responds(code);
         ButtonWidget<?> b = choice(p, "key-" + code, x, y, w, 19, () -> keyName(code), chosen, () -> {
-            current().toggleKey(code, linked.getAsBoolean())
+            current().toggleKey(code)
                 .apply();
             if (chosen.getAsBoolean()) LatteCursor.tryKey(code);
         });
@@ -478,7 +477,7 @@ final class LatteCursorPage {
             .tooltipBuilder(t -> {
                 t.addLine(IKey.dynamic(() -> keyHint(code)));
                 t.addLine(IKey.lang(KEY + (chosen.getAsBoolean() ? "hint.ignore" : "hint.react")));
-                if (linked.getAsBoolean()) t.addLine(IKey.lang(KEY + "hint.bound"));
+                if (bound.get(code)) t.addLine(IKey.lang(KEY + "hint.bound"));
             });
     }
 

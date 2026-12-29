@@ -122,7 +122,40 @@ class LatteCursorInteractionPropertyTest {
     }
 
     @Test
-    void reachingTheRimLeavesASingleShortSparkAtTheOriginalButtonDown() {
+    void mouseAndKeyStrokesKeepEveryConfiguredPerchFromWindupThroughRelease() {
+        for (int form = 0; form < LatteCursorSettings.LOOKS; form++) {
+            for (int position = 0; position <= 2; position++) {
+                for (int distance = 0; distance <= 2; distance++) {
+                    LatteCursorSettings settings = STANDARD.with("position", position)
+                        .with("distance", distance);
+                    for (int token : new int[] { -1, -2, -3, -4, -5, Keyboard.KEY_A, Keyboard.KEY_RETURN })
+                        checkPerch(settings, form, token);
+                }
+            }
+        }
+    }
+
+    private static void checkPerch(LatteCursorSettings settings, int form, int token) {
+        LatteCursorSession s = new LatteCursorSession();
+        s.step(920, 516, 460, 260, MS, settings, form, false);
+        double x = s.centerX, y = s.centerY;
+        if (token > 0) assertTrue(s.key(token, true, 2 * MS));
+        else s.button(-1 - token, true, 460, 260, 2 * MS);
+        for (int ms : new int[] { 25, 75, 140, 240, 430, 680, 820 }) {
+            if (ms == 140) {
+                if (token > 0) s.key(token, false, ms * MS);
+                else s.button(-1 - token, false, 460, 260, ms * MS);
+            }
+            s.step(920, 516, 460, 260, ms * MS, settings, form, false);
+            assertEquals(x, s.centerX, 1.e-6);
+            assertEquals(y, s.centerY, 1.e-6);
+            if (ms == 75) assertNotEquals(0, s.cue);
+            if (token > 0) assertEquals(0, s.flash);
+        }
+    }
+
+    @Test
+    void onlyTheShortSparkStaysAtTheOriginalButtonDownWhenTheMouseMoves() {
         for (int look = 0; look < LatteCursorSettings.LOOKS; ++look) checkLanding(look);
     }
 
@@ -137,18 +170,12 @@ class LatteCursorInteractionPropertyTest {
                     s.button(0, false, x, y, 40 * MS);
                     s.step(640, 360, x + 1, y + 1, 75 * MS, settings, look, false);
                     assertEquals(LatteGesture.LEFT, s.cue);
-                    s.landAt(38, 77);
-                    if (x == 301 && y == 184) {
-                        assertEquals(0, s.flash);
-                        assertEquals(x, s.centerX - 26 * s.side / 128, 1.e-6);
-                        assertEquals(y, s.centerY + 13 * s.side / 128, 1.e-6);
-                    } else {
-                        assertTrue(s.flash > 0 && s.flash <= 1);
-                        assertEquals(x, s.centerX + (s.tipX - 64) * s.side / 128, 1.e-6);
-                        assertEquals(y, s.centerY + (s.tipY - 64) * s.side / 128, 1.e-6);
-                    }
+                    assertEquals(s.path.x, s.centerX);
+                    assertEquals(s.path.y, s.centerY);
+                    assertTrue(s.flash > 0 && s.flash <= 1);
+                    assertEquals(x, s.centerX + (s.tipX - 64) * s.side / 128, 1.e-6);
+                    assertEquals(y, s.centerY + (s.tipY - 64) * s.side / 128, 1.e-6);
                     s.step(640, 360, x, y, 181 * MS, settings, look, false);
-                    s.landAt(38, 77);
                     assertEquals(0, s.flash);
                 }
             }
