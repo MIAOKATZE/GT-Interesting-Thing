@@ -120,9 +120,9 @@ dependencies {
 
 
 
-// Prefer explicit -P properties, then exact-version sibling ../MIAOKATZE-Core/build/libs/ builds, then Maven.
-def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.27"
-def resolveLocalCoreJar = { String explicitProp, String exactName ->
+// Prefer explicit -P properties, then the matching sibling Core build, then Maven.
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.36"
+def resolveLocalCoreJar = { String explicitProp, String version ->
     def explicit = project.findProperty(explicitProp)
     if (explicit) {
         def explicitFile = file(explicit)
@@ -134,17 +134,25 @@ def resolveLocalCoreJar = { String explicitProp, String exactName ->
     if (providers.gradleProperty("miaokatzeCoreRepository").isPresent()) {
         return null
     }
-    def siblingLibs = file("../MIAOKATZE-Core/build/libs")
-    if (!siblingLibs.isDirectory()) {
-        return null
+    // Untagged Core builds still carry the previous tag in the artifact name.
+    def index = layout.projectDirectory.file("../MIAOKATZE-Core/build/local-core/${version}.txt")
+    def stem = providers.fileContents(index).asText.orNull?.trim()
+    if (stem != null && !(stem ==~ /miaokatzecore-v\d+\.\d+\.\d+(?:-[A-Za-z0-9_.+-]+)?/))
+        throw new GradleException("Invalid Core index ${index.asFile}. Run assemble in MIAOKATZE-Core.")
+    def base = stem ?: "miaokatzecore-v${version}"
+    def artifact = file("../MIAOKATZE-Core/build/libs/${base}-dev.jar")
+    if (stem == null) return artifact.isFile() ? artifact : null
+    if (!artifact.isFile())
+        throw new GradleException("Missing indexed Core JAR ${artifact}. Run assemble in MIAOKATZE-Core.")
+    new java.util.jar.JarFile(artifact).withCloseable { jar ->
+        def entry = jar.getEntry("mcmod.info")
+        def mods = entry ? jar.getInputStream(entry).withCloseable { new groovy.json.JsonSlurper().parse(it) } : []
+        if (!mods.any { it.modid == 'miaokatzecore' && it.version == version })
+            throw new GradleException("Core index ${index.asFile} does not identify a ${version} build: ${artifact}")
     }
-    def exact = new File(siblingLibs, exactName)
-    return exact.isFile() ? exact : null
+    return artifact
 }
-def coreDevJar = resolveLocalCoreJar(
-    "miaokatzeCoreDevJar",
-    "miaokatzecore-v${coreVersion}-dev.jar"
-)
+def coreDevJar = resolveLocalCoreJar("miaokatzeCoreDevJar", coreVersion)
 
 dependencies {
     if (coreDevJar != null) {
