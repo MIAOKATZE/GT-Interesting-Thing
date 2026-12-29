@@ -152,20 +152,30 @@ class LatteSupplyTests(unittest.TestCase):
                         if kind == "cookie":
                             self.assertIn("守望徽章" if language == "zh_CN" else "Sentinel Badge", body)
 
+    def test_ring_and_core_icons(self):
+        items = ASSETS / "textures/items"
+        paths = [*items.glob("ring_*.png"), items / "float_core.png", items / "electric_float_core.png",
+                 items / "telekinesis_ore_scanner_core.png"]
+        self.assertEqual(11, len(paths))
+        self.check_sprites(items, {p.name: 24 for p in paths})
+
     @unittest.skipUnless(TEXTURES.is_dir(), "private Latte assets absent in public checkout")
     def test_private_icons_are_distinct_rgba_sprites(self):
         # The inventory parcel and the placed block have separate art. The Cat Totem appears only on activation.
-        paths = [f"items/latte/latte_{kind}.png" for kind in ITEMS]
-        paths.extend(("blocks/latte/box.png", "blocks/latte/lid.png", "latte/ward.png"))
-        parcels = ("items/latte/latte_box.png", "items/latte/cat_snack_gift.png")
-        paths.extend(parcels)
-        self.assertEqual(40, len(paths))
+        large = {*CHARMS, *CAFE, "cookie", "treat"}
+        self.assertEqual(31, len(large))
+        sizes = {f"items/latte/latte_{kind}.png": 24 if kind in large else 16 for kind in ITEMS}
+        sizes.update({"blocks/latte/box.png": 16, "blocks/latte/lid.png": 16, "latte/ward.png": 16,
+                      "items/latte/latte_box.png": 24, "items/latte/cat_snack_gift.png": 24})
+        self.assertEqual(40, len(sizes))
+        self.check_sprites(TEXTURES, sizes)
+
+    def check_sprites(self, root, sizes):
         seen = {}
-        for path in paths:
+        for path, edge in sizes.items():
             with self.subTest(path=path):
-                sprite = (TEXTURES / path).read_bytes()
+                sprite = (root / path).read_bytes()
                 self.assertTrue(sprite.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"))
-                edge = 24 if path in parcels else 16
                 self.assertEqual((edge, edge, 8, 6), struct.unpack_from(">IIBB", sprite, 16))
                 self.assertIsNone(seen.get(sprite), f"{path} duplicates {seen.get(sprite)}")
                 seen[sprite] = path

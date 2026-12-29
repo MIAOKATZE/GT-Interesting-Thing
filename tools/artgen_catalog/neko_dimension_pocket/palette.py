@@ -20,8 +20,8 @@ from PIL import Image
 
 
 def reference_asset(items: Path, name: str) -> Path:
-    """Two retired cell sprites remain immutable palette inputs, not runtime items."""
-    if name in ("infinity_cell.png", "infinity_fluid_cell.png"):
+    """Read the original palette even after the runtime art changes."""
+    if name in ("infinity_cell.png", "infinity_fluid_cell.png", RING_L, RING_D, FLOAT):
         return Path(__file__).resolve().parents[1] / "reference" / name
     return items / name
 
