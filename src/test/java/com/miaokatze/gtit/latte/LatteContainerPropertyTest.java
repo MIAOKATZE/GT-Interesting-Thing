@@ -156,6 +156,83 @@ class LatteContainerPropertyTest {
         }
     }
 
+    @Property
+    void aSingleServingNeedsALegalReturnForItsBowl(@ForAll boolean fromHand, @ForAll boolean freeCargo) {
+        var bond = new LatteLedger("meal").adopt(UUID.randomUUID());
+        var owner = allocate(EntityPlayerMP.class);
+        owner.inventory = new InventoryPlayer(owner);
+        var session = new LatteSession(owner, bond);
+        var book = allocate(LatteContainer.class);
+        set(book, "session", session);
+        set(book, "viewer", owner);
+        set(book, "pack", bond.pack);
+        owner.openContainer = book;
+        Item filler = new Item(), bowl = new Item();
+        for (int i = 0; i < owner.inventory.mainInventory.length; i++)
+            owner.inventory.mainInventory[i] = new ItemStack(filler, 64);
+        for (int i = 0; i < bond.pack.capacity(); i++) bond.pack.set(CARGO + i, new ItemStack(filler, 64));
+        if (freeCargo) bond.pack.set(CARGO + 1, null);
+        int slot = fromHand ? OFFHAND : CARGO;
+        var soup = new ItemFood(4, false).setContainerItem(bowl);
+        bond.pack.set(slot, new ItemStack(soup));
+        ItemStack held = bond.pack.extract(slot, 1, false);
+        owner.inventory.setItemStack(held);
+        set(book, "lifted", Lifted.take(slot, held, 1, held));
+        ItemStack meal = LatteHunger.takeCursor(owner.inventory, false);
+        boolean refused = fromHand && !freeCargo;
+        assertEquals(refused, meal == null);
+        assertTrue(LatteContainer.holdingFromPack(session));
+        Item expected = refused ? soup : bowl;
+        assertSame(
+            expected,
+            owner.inventory.getItemStack()
+                .getItem());
+        LattePack saved = LatteContainer.forSave(session);
+        assertNotSame(bond.pack, saved);
+        assertSame(
+            expected,
+            saved.getStackInSlot(fromHand && freeCargo ? CARGO + 1 : slot)
+                .getItem());
+        assertNull(bond.pack.getStackInSlot(slot));
+        if (fromHand && freeCargo) assertNull(saved.getStackInSlot(OFFHAND));
+    }
+
+    @Property(tries = 64)
+    void swappingRequiresEnoughSpaceForTheWholeDisplacedStack(@ForAll @IntRange(min = 1, max = 64) int amount,
+        @ForAll @IntRange(min = 1, max = 64) int occupied) {
+        LattePack pack = new LattePack(null);
+        Item stored = new Item(), filler = new Item();
+        for (int i = 0; i < pack.capacity(); i++) pack.set(CARGO + i, new ItemStack(filler, 64));
+        ItemStack first = new ItemStack(stored, amount), second = new ItemStack(stored, occupied);
+        pack.set(CARGO, first);
+        pack.set(CARGO + 1, second);
+        int revision = pack.revision();
+        assertEquals(amount + occupied <= 64, pack.canSwap(CARGO, new ItemStack(filler)));
+        assertTrue(pack.canSwap(CARGO, first.copy()));
+        assertEquals(revision, pack.revision());
+        assertEquals(amount, first.stackSize);
+        assertEquals(occupied, second.stackSize);
+        second.setStackDisplayName("Reserved");
+        assertFalse(pack.canSwap(CARGO, new ItemStack(filler)));
+    }
+
+    @Test
+    void aLegacyCargoLiftCanOnlyReturnToItsOwnSlot() {
+        LattePack pack = new LattePack(null);
+        ItemStack legacy = new ItemStack(new Item());
+        legacy.setTagInfo("Contents", new ItemStack(new Item()).writeToNBT(new NBTTagCompound()));
+        assertFalse(pack.accepts(CARGO, legacy));
+        pack.set(CARGO, legacy);
+        ItemStack held = pack.extract(CARGO, 1, false);
+        Lifted lift = Lifted.take(CARGO, legacy, 1, held);
+        assertNotSame(pack, pack.includingCursor(CARGO, held));
+        assertNull(pack.getStackInSlot(CARGO));
+        assertNull(lift.restore(pack, held, held));
+        assertTrue(ItemStack.areItemStacksEqual(legacy, pack.getStackInSlot(CARGO)));
+        assertFalse(pack.canSwap(CARGO, new ItemStack(new Item())));
+        assertNull(pack.getStackInSlot(CARGO + 1));
+    }
+
     @Test
     void handbookUsesExactlyTheVisiblePlayerSlotsEvenWhenBackhandIsActive() {
         EntityPlayerMP owner = allocate(EntityPlayerMP.class);

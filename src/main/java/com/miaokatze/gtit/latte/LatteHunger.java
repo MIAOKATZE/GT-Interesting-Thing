@@ -238,9 +238,10 @@ final class LatteHunger {
         CombinedInvWrapper slots = new CombinedInvWrapper(cursor, new InvWrapper(inventory));
         ItemStack serving = take(slots, 0, 0, 1 + LattePack.playerSlots(inventory), true, creative);
         if (serving != null && !creative) {
-            inventory.setItemStack(cursor.getStackInSlot(0));
-            if (inventory.player != null && inventory.player.openContainer instanceof LatteContainer book)
-                book.served(held);
+            ItemStack after = cursor.getStackInSlot(0);
+            if (inventory.player != null && inventory.player.openContainer instanceof LatteContainer book
+                && !book.served(held, after)) return null;
+            inventory.setItemStack(after);
             inventory.markDirty();
         }
         return serving;

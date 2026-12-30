@@ -210,6 +210,118 @@ class LattePackPropertyTest {
         assertSame(shield, pack.extract(LattePack.OFFHAND, 1, false));
     }
 
+    @Property(tries = 63)
+    void partialShiftFromLegacySlotsDebitsExactlyWhatFit(@ForAll @IntRange(min = 2, max = 64) int count) {
+        LatteLedger ledger = new LatteLedger("test");
+        LattePack pack = ledger.adopt(UUID.randomUUID()).pack;
+        ItemStack food = new ItemStack(new LatteCafe(LatteCafe.Kind.WAFER), count).setStackDisplayName("For later");
+        ItemStack nested = new ItemStack(new Item(), count);
+        nested.setTagInfo("Contents", food.writeToNBT(new NBTTagCompound()));
+        for (int room = 1; room < count; room++) {
+            // A verified return can restore the old stack without registering a synthetic item in Forge.
+            assertNull(pack.putBack(LattePack.OFFHAND, food.copy()));
+            pack.set(LattePack.CARGO, nested.copy());
+            partialShift(ledger, pack, LattePack.OFFHAND, room);
+            partialShift(ledger, pack, LattePack.CARGO, room);
+        }
+    }
+
+    private static void partialShift(LatteLedger ledger, LattePack pack, int slot, int room) {
+        ItemStack source = pack.getStackInSlot(slot);
+        assertTrue(pack.canTake(slot));
+        assertFalse(pack.accepts(slot, source));
+        int count = source.stackSize;
+        int revision = pack.revision();
+        ledger.setDirty(false);
+        // MUI2 merges a copy into the player's inventory before writing the remainder to the source.
+        ItemStack remainder = source.copy();
+        ItemStack moved = remainder.splitStack(room);
+        ItemStack expected = remainder.copy();
+        assertTrue(pack.reduceLegacy(slot, remainder));
+        ItemStack saved = pack.getStackInSlot(slot);
+        assertTrue(ItemStack.areItemStacksEqual(expected, saved));
+        assertEquals(count, moved.stackSize + saved.stackSize);
+        assertEquals(revision + 1, pack.revision());
+        assertTrue(ledger.isDirty());
+        assertFalse(pack.accepts(slot, saved));
+        rejectedReduction(pack, slot, expected);
+        assertSame(saved, pack.extract(slot, count, false));
+    }
+
+    @Test
+    void anOldOversizedStackUsesNormalWritesOnceItFitsAgain() {
+        LattePack pack = new LatteLedger("test").adopt(UUID.randomUUID()).pack;
+        int slot = LattePack.CARGO;
+        Item item = new Item().setMaxStackSize(8);
+        // A single handler extraction would cap the first debit at eight and leave the wrong remainder.
+        pack.set(slot, new ItemStack(item, 29));
+        for (int remaining : new int[] { 12, 8 }) {
+            assertTrue(pack.reduceLegacy(slot, new ItemStack(item, remaining)));
+            assertEquals(remaining, pack.getStackInSlot(slot).stackSize);
+        }
+        rejectedReduction(pack, slot, new ItemStack(item, 7));
+    }
+
+    @Test
+    void aLegacyRemainderCannotReplaceAnItemOrChangeItsTags() {
+        LatteLedger ledger = new LatteLedger("test");
+        LattePack pack = ledger.adopt(UUID.randomUUID()).pack;
+        int slot = LattePack.OFFHAND;
+        ItemStack food = new ItemStack(new LatteCafe(LatteCafe.Kind.WAFER), 8).setStackDisplayName("For later");
+        assertNull(pack.putBack(slot, food));
+        ItemStack other = new ItemStack(new LatteCafe(LatteCafe.Kind.ROLL), 7).setStackDisplayName("For later");
+        ItemStack changed = food.copy();
+        changed.stackSize = 7;
+        changed.setItemDamage(1);
+        ItemStack renamed = food.copy()
+            .setStackDisplayName("Today");
+        renamed.stackSize = 7;
+        ledger.setDirty(false);
+        rejectedReduction(pack, slot, null);
+        rejectedReduction(pack, slot, other);
+        rejectedReduction(pack, slot, changed);
+        rejectedReduction(pack, slot, renamed);
+        for (int count : new int[] { -1, 0, 8, 9 }) {
+            ItemStack invalid = food.copy();
+            invalid.stackSize = count;
+            rejectedReduction(pack, slot, invalid);
+        }
+        assertFalse(ledger.isDirty());
+    }
+
+    @Test
+    void emptyValidAndInaccessibleSlotsCannotUseTheReductionPath() {
+        LattePack pack = new LattePack(null);
+        int slot = LattePack.OFFHAND;
+        ItemStack food = new ItemStack(new LatteCafe(LatteCafe.Kind.WAFER), 8);
+        rejectedReduction(pack, slot, new ItemStack(food.getItem(), 7));
+        pack.set(slot, food);
+        assertTrue(pack.accepts(slot, food));
+        rejectedReduction(pack, slot, new ItemStack(food.getItem(), 7));
+        ItemStack named = food.copy()
+            .setStackDisplayName("For later");
+        pack.set(LattePack.CARGO, named);
+        ItemStack remainder = named.copy();
+        remainder.stackSize--;
+        rejectedReduction(pack, LattePack.CARGO, remainder);
+        int hidden = LattePack.CARGO + pack.capacity();
+        pack.set(hidden, named.copy());
+        assertFalse(pack.canTake(hidden));
+        rejectedReduction(pack, hidden, remainder);
+        assertFalse(pack.reduceLegacy(-1, remainder));
+        assertFalse(pack.reduceLegacy(LattePack.SIZE, remainder));
+    }
+
+    private static void rejectedReduction(LattePack pack, int slot, ItemStack remainder) {
+        int revision = pack.revision();
+        ItemStack source = pack.getStackInSlot(slot);
+        ItemStack before = ItemStack.copyItemStack(source);
+        assertFalse(pack.reduceLegacy(slot, remainder));
+        assertSame(source, pack.getStackInSlot(slot));
+        assertTrue(ItemStack.areItemStacksEqual(before, source));
+        assertEquals(revision, pack.revision());
+    }
+
     @Test
     void nestedInventoryIsRefusedWhileCustomNamesAndDifferentTagsSurvive() {
         LattePack pack = new LattePack(null);

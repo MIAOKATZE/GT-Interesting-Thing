@@ -155,6 +155,7 @@ public final class LatteContainer extends ModularContainer implements IItemHandl
                 if (!pack.canTake(index)) return;
             } else if (!pack.accepts(index, stack)
                 || stack.stackSize > Math.min(pack.limit(index), stack.getMaxStackSize())) {
+                    pack.reduceLegacy(index, stack);
                     return;
                 }
         }
@@ -197,9 +198,14 @@ public final class LatteContainer extends ModularContainer implements IItemHandl
         if (held != null) resync(player.inventoryContainer);
     }
 
-    void served(ItemStack before) {
-        if (!client && lifted != null && viewer.openContainer == this)
-            lifted = lifted.served(before, viewer.inventory.getItemStack());
+    /** Only called after the serving copy has been paid. The last serving can return a different item. */
+    boolean served(ItemStack before, ItemStack after) {
+        if (client || lifted == null || viewer.openContainer != this) return true;
+        if (before.stackSize == 1 && after != null && lifted.matches(before)) {
+            if (pack.includingCursor(lifted.slot, after) == pack) return false;
+            lifted = new Lifted(lifted.slot, after);
+        } else lifted = lifted.served(before, after);
+        return true;
     }
 
     /** Don't fill the cursor's return space with a drop or an empty bowl between two clicks. */
@@ -251,6 +257,9 @@ public final class LatteContainer extends ModularContainer implements IItemHandl
             } else {
                 ItemStack source = target.getStack();
                 int count = source == null ? 0 : source.stackSize;
+                if (before != null && source != null
+                    && target.isItemValid(before)
+                    && !pack.canSwap(target.getSlotIndex(), before)) return null;
                 if (!swapBag(target, player)) super.slotClick(id, button, mode, player);
                 ItemStack cursor = player.inventory.getItemStack();
                 if (cursor != before) lifted = cursor == target.getStack() ? null
@@ -263,8 +272,14 @@ public final class LatteContainer extends ModularContainer implements IItemHandl
             return null;
         }
         ItemStack result = super.slotClick(id, button, mode, player);
-        if (lifted != null)
-            lifted = lifted.remainder(player.inventory.getItemStack(), mode == 5 && func_94532_c(button) == 2);
+        if (lifted != null) {
+            boolean dragEnd = mode == 5 && func_94532_c(button) == 2;
+            ItemStack cursor = player.inventory.getItemStack();
+            // Vanilla also copies the cursor when every destination was already full.
+            if (dragEnd && lifted.matches(before) && ItemStack.areItemStacksEqual(before, cursor))
+                player.inventory.setItemStack(before);
+            else lifted = lifted.remainder(cursor, dragEnd);
+        }
         return result;
     }
 

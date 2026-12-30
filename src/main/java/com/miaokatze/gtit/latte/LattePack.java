@@ -246,10 +246,23 @@ public final class LattePack {
         return amount > 0 && canTake(index) ? items.extractItem(index, amount, simulate) : null;
     }
 
+    /** Shift already credited the player. Debit a take-only legacy stack without authorizing new inserts. */
+    boolean reduceLegacy(int index, ItemStack remainder) {
+        if (remainder == null || remainder.stackSize <= 0 || !canTake(index)) return false;
+        ItemStack source = getStackInSlot(index);
+        if (source == null || remainder.stackSize >= source.stackSize
+            || !source.isItemEqual(remainder)
+            || !ItemStack.areItemStackTagsEqual(source, remainder)
+            || accepts(index, source) && source.stackSize <= Math.min(limit(index), source.getMaxStackSize()))
+            return false;
+        items.setStackInSlot(index, remainder.copy());
+        return true;
+    }
+
     /** Prefer the source, then any usable cargo slot. Never use the owner's inventory or a hidden row. */
     ItemStack putBack(int slot, ItemStack stack) {
-        // A verified lift may have started in a legacy offhand. Even a full pack must be able to undo it.
-        ItemStack rest = slot == OFFHAND && accessible(slot) && LatteHunger.edible(stack)
+        // Only a verified lift can undo a take from a legacy slot. Never redistribute a forbidden stack.
+        ItemStack rest = accessible(slot) && (isCargoSlot(slot) || slot == OFFHAND && LatteHunger.edible(stack))
             ? items.insertItem(slot, stack, false)
             : insert(slot, stack, false);
         if (rest == null) return null;
@@ -261,13 +274,28 @@ public final class LattePack {
 
     /** Vanilla omits the cursor from a player's save. Project it back onto a detached pack for this save only. */
     LattePack includingCursor(int slot, ItemStack stack) {
+        LattePack snapshot = snapshot();
+        return snapshot.putBack(slot, stack.copy()) == null ? snapshot : this;
+    }
+
+    /** A swap occupies the original return slot. Check the new capacity and available cargo before taking it. */
+    boolean canSwap(int slot, ItemStack incoming) {
+        ItemStack outgoing = getStackInSlot(slot);
+        if (outgoing == null || incoming == null
+            || outgoing.isItemEqual(incoming) && ItemStack.areItemStackTagsEqual(outgoing, incoming)) return true;
+        LattePack snapshot = snapshot();
+        snapshot.set(slot, incoming.copy());
+        return snapshot.putBack(slot, outgoing.copy()) == null;
+    }
+
+    private LattePack snapshot() {
         LattePack snapshot = new LattePack(null);
         snapshot.unresolved = unresolved;
         for (int i = 0; i < SIZE; i++) {
             ItemStack existing = getStackInSlot(i);
             if (existing != null) snapshot.set(i, existing.copy());
         }
-        return snapshot.putBack(slot, stack.copy()) == null ? snapshot : this;
+        return snapshot;
     }
 
     void write(NBTTagCompound tag) {
