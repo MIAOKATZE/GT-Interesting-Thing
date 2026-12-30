@@ -71,7 +71,7 @@ final class LatteRig {
     }
 
     // This reader is AGPL. MCAL 1.0 prohibits unauthorized reconstruction of standalone authoring assets
-    // from protected baked data. See NOTICE.md and legal/MCAL-1.0.md for scope and exceptions.
+    // from protected baked data. See NOTICE.md and LICENSE-MCAL.md for scope and exceptions.
     static LatteRig read(int style, InputStream input) throws IOException {
         DataInputStream in = new DataInputStream(input);
         check(in.readInt() == 0x4C545632);

@@ -11,7 +11,7 @@
     "license": "LicenseRef-MCAL-1.0",
     "effectiveFrom": "v2.2.12",
     "canonicalSource": "https://github.com/MIAOKATZE/MCAL/blob/f5799ed995327b66558cfa0531ec6a242d9272a2/MCAL-1.0.en.md",
-    "text": "legal/MCAL-1.0.md",
+    "text": "LICENSE-MCAL.md",
     "adoptionNotice": "NOTICE.md",
     "presentationFilesFromRepositoryRoot": [
       "README/latte/hello.webp",

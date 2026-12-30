@@ -5,7 +5,7 @@ import org.gradle.api.tasks.bundling.Jar
 
 val legalFiles = listOf(
     "LICENSE", "AGPL-ADDITIONAL-TERMS.md", "NOTICE.md",
-    "legal/CC-BY-NC-ND-4.0.txt", "legal/MCAL-1.0.md", "legal/asset-scope.json"
+    "LICENSE-CC-BY-NC-ND.txt", "LICENSE-MCAL.md", "legal/asset-scope.json"
 )
 
 tasks.withType<Jar>().configureEach {

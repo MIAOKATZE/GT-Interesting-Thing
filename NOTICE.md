@@ -22,7 +22,7 @@ The following general rules apply subject to the specific [Latte designations](#
 | `assets/gtit/sounds/neko_bgm_2.ogg` | Music | AGPL-3.0-only |
 | `assets/gtit/sounds/neko_bgm_3.ogg` | Music | AGPL-3.0-only |
 
-The [Creative Commons Attribution–NonCommercial–NoDerivatives 4.0 International license](legal/CC-BY-NC-ND-4.0.txt) governs the designated CC assets. The [official legal code](https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode.en) controls the meaning of NonCommercial, Adapted Material and Share.
+The [Creative Commons Attribution–NonCommercial–NoDerivatives 4.0 International license](LICENSE-CC-BY-NC-ND.txt) governs the designated CC assets. The [official legal code](https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode.en) controls the meaning of NonCommercial, Adapted Material and Share.
 
 - You may reproduce and share unadapted material for noncommercial purposes. You may make and reproduce adaptations for noncommercial purposes. Sharing adaptations requires a separate legal basis. Necessary technical changes under section 2(a)(4) are permitted. Whether sponsorship, advertising or donations affect a use depends on the circumstances.
 - Synchronizing a covered musical work, performance or sound recording with moving images creates Adapted Material. Check the rights for each recording before publishing a video or stream. The video permissions for Latte assets below do not extend to CC assets.
@@ -31,7 +31,7 @@ The [Creative Commons Attribution–NonCommercial–NoDerivatives 4.0 Internatio
 
 ## Latte assets (MCAL 1.0)
 
-**Adoption notice.** Starting with **GTIT v2.2.12**, MIAOKATZE licenses the original Latte material designated below under the [MIAOKATZE Core Asset License 1.0](legal/MCAL-1.0.md) (`LicenseRef-MCAL-1.0`). The [English text](https://github.com/MIAOKATZE/MCAL/blob/f5799ed995327b66558cfa0531ec6a242d9272a2/MCAL-1.0.en.md) bundled with these releases governs interpretation. GTIT v2.2.11 retains its own MCAL 1.0 terms and adoption notice, with Chinese governing interpretation. Earlier releases retain their accompanying terms, including the separate Latte rights reservation introduced in v2.2.0.
+**Adoption notice.** Starting with **GTIT v2.2.12**, MIAOKATZE licenses the original Latte material designated below under the [MIAOKATZE Core Asset License 1.0](LICENSE-MCAL.md) (`LicenseRef-MCAL-1.0`). The [English text](https://github.com/MIAOKATZE/MCAL/blob/f5799ed995327b66558cfa0531ec6a242d9272a2/MCAL-1.0.en.md) bundled with these releases governs interpretation. GTIT v2.2.11 retains its own MCAL 1.0 terms and adoption notice, with Chinese governing interpretation. Earlier releases retain their accompanying terms, including the separate Latte rights reservation introduced in v2.2.0.
 
 The Host Work is GTIT. Distribution Packages are its ordinary and development JARs carrying this notice and the full license, including runnable code modifications under MCAL section 3. The sources JAR omits the runtime assets. **All rights reserved (ARR)** except as expressly granted under MCAL or another valid authorization. Statutory exceptions remain unaffected.
 

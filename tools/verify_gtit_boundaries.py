@@ -25,8 +25,8 @@ REQUIRED_LEGAL_FILES = (
     "LICENSE",
     "AGPL-ADDITIONAL-TERMS.md",
     "NOTICE.md",
-    "legal/CC-BY-NC-ND-4.0.txt",
-    "legal/MCAL-1.0.md",
+    "LICENSE-CC-BY-NC-ND.txt",
+    "LICENSE-MCAL.md",
     "legal/asset-scope.json",
 )
 

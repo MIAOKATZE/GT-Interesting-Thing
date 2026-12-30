@@ -1,4 +1,4 @@
-English · [简体中文](./README.zh-CN.md)
+English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt) · [MCAL 1.0](LICENSE-MCAL.md)
 
 <p align="center">
   <a href="README/GTIT.png"><img src="README/GTIT.png" width="640" alt="GT-Interesting-Thing GTIT"></a>
@@ -8,7 +8,6 @@ English · [简体中文](./README.zh-CN.md)
 <p align="center"><strong><em>Meet Latte in GTNH · Neko Vending Machine, Dimensional Pocket, Ten Ring Slots &amp; More</em></strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/Code-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
   <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
@@ -274,7 +273,7 @@ Maintainers use regular JARs with the private suite in `MiaoTestLab/README.md`. 
 
 ## License &amp; Credits
 
-Code uses [AGPLv3](LICENSE) with [additional terms](AGPL-ADDITIONAL-TERMS.md). Designated artwork and sound effects use [CC BY-NC-ND 4.0](legal/CC-BY-NC-ND-4.0.txt). [Designated Latte assets](NOTICE.md#latte-assets-mcal-10) use [MCAL 1.0](legal/MCAL-1.0.md).
+Code uses [AGPLv3](LICENSE) with [additional terms](AGPL-ADDITIONAL-TERMS.md). Designated artwork and sound effects use [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt). [Designated Latte assets](NOTICE.md#latte-assets-mcal-10) use [MCAL 1.0](LICENSE-MCAL.md).
 
 [Credits and exceptions](NOTICE.md) · [Asset scope](legal/asset-scope.json)
 

@@ -1,4 +1,4 @@
-[English](./README.md) · 简体中文
+[English](./README.md) · 简体中文　|　[AGPL-3.0](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt) · [MCAL 1.0](LICENSE-MCAL.md)
 
 <p align="center">
   <a href="README/GTIT.png"><img src="README/GTIT.png" width="640" alt="GT-Interesting-Thing GTIT"></a>
@@ -8,7 +8,6 @@
 <p align="center"><strong><em>带拿铁一起玩 GTNH · 猫猫售货机、次元口袋、十格戒指与趣味道具</em></strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="代码许可 AGPL-3.0" src="https://img.shields.io/badge/Code-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
   <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
@@ -274,7 +273,7 @@
 
 ## 许可证与致谢
 
-代码采用 [AGPLv3](LICENSE) 及[附加条款](AGPL-ADDITIONAL-TERMS.md)。指定的普通美术和音效采用 [CC BY-NC-ND 4.0](legal/CC-BY-NC-ND-4.0.txt)。[指定的拿铁系列素材](NOTICE.md#latte-assets-mcal-10)采用 [MCAL 1.0](legal/MCAL-1.0.md)。
+代码采用 [AGPLv3](LICENSE) 及[附加条款](AGPL-ADDITIONAL-TERMS.md)。指定的普通美术和音效采用 [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt)。[指定的拿铁系列素材](NOTICE.md#latte-assets-mcal-10)采用 [MCAL 1.0](LICENSE-MCAL.md)。
 
 [署名与例外](NOTICE.md) · [素材清单](legal/asset-scope.json)
 
