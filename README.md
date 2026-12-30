@@ -38,7 +38,7 @@ English · [简体中文](./README.zh-CN.md)
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.11`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.11) |
+| **Source version** | [`v2.2.12`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.12) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
@@ -274,8 +274,8 @@ Maintainers use regular JARs with the private suite in `MiaoTestLab/README.md`. 
 
 ## License &amp; Credits
 
-Code uses [AGPLv3](LICENSE) with [additional terms](AGPL-ADDITIONAL-TERMS.md). Designated artwork and sound effects use [CC BY-NC-ND 4.0](ASSET-LICENSE.md). From v2.2.11, [designated Latte assets](LICENSES/GTIT-Latte.en.md) use [MCAL 1.0](LICENSES/MCAL-1.0.en.md).
+Code uses [AGPLv3](LICENSE) with [additional terms](AGPL-ADDITIONAL-TERMS.md). Designated artwork and sound effects use [CC BY-NC-ND 4.0](legal/CC-BY-NC-ND-4.0.txt). [Designated Latte assets](NOTICE.md#latte-assets-mcal-10) use [MCAL 1.0](legal/MCAL-1.0.md).
 
-[Credits and exceptions](NOTICE.md) · [Asset scope](LICENSES/asset-scope.json)
+[Credits and exceptions](NOTICE.md) · [Asset scope](legal/asset-scope.json)
 
 Thanks to the GTNH team and all players who provided feedback and testing.

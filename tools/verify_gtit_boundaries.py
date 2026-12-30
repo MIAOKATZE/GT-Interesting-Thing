@@ -24,17 +24,10 @@ import sys
 REQUIRED_LEGAL_FILES = (
     "LICENSE",
     "AGPL-ADDITIONAL-TERMS.md",
-    "AGPL-ADDITIONAL-TERMS.zh-CN.md",
-    "ASSET-LICENSE.md",
-    "ASSET-LICENSE.zh-CN.md",
     "NOTICE.md",
-    "NOTICE.zh-CN.md",
-    "LICENSES/CC-BY-NC-ND-4.0.txt",
-    "LICENSES/asset-scope.json",
-    "LICENSES/MCAL-1.0.zh-CN.md",
-    "LICENSES/MCAL-1.0.en.md",
-    "LICENSES/GTIT-Latte.zh-CN.md",
-    "LICENSES/GTIT-Latte.en.md",
+    "legal/CC-BY-NC-ND-4.0.txt",
+    "legal/MCAL-1.0.md",
+    "legal/asset-scope.json",
 )
 
 FORBIDDEN_TC_CONFIG_RE = re.compile(

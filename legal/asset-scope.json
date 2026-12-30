@@ -9,12 +9,10 @@
   "codeAdditionalTerms": "AGPL-ADDITIONAL-TERMS.md",
   "coreAssetLicense": {
     "license": "LicenseRef-MCAL-1.0",
-    "effectiveFrom": "v2.2.11",
-    "canonicalSource": "https://github.com/MIAOKATZE/MCAL/tree/v1.0",
-    "text": "LICENSES/MCAL-1.0.zh-CN.md",
-    "translation": "LICENSES/MCAL-1.0.en.md",
-    "adoptionNotice": "LICENSES/GTIT-Latte.zh-CN.md",
-    "adoptionTranslation": "LICENSES/GTIT-Latte.en.md",
+    "effectiveFrom": "v2.2.12",
+    "canonicalSource": "https://github.com/MIAOKATZE/MCAL/blob/f5799ed995327b66558cfa0531ec6a242d9272a2/MCAL-1.0.en.md",
+    "text": "legal/MCAL-1.0.md",
+    "adoptionNotice": "NOTICE.md",
     "presentationFilesFromRepositoryRoot": [
       "README/latte/hello.webp",
       "README/latte/portrait.webp",

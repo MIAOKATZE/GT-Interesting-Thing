@@ -4,11 +4,8 @@ import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.bundling.Jar
 
 val legalFiles = listOf(
-    "LICENSE", "AGPL-ADDITIONAL-TERMS.md", "AGPL-ADDITIONAL-TERMS.zh-CN.md",
-    "ASSET-LICENSE.md", "ASSET-LICENSE.zh-CN.md", "NOTICE.md", "NOTICE.zh-CN.md",
-    "LICENSES/CC-BY-NC-ND-4.0.txt", "LICENSES/asset-scope.json",
-    "LICENSES/MCAL-1.0.zh-CN.md", "LICENSES/MCAL-1.0.en.md",
-    "LICENSES/GTIT-Latte.zh-CN.md", "LICENSES/GTIT-Latte.en.md"
+    "LICENSE", "AGPL-ADDITIONAL-TERMS.md", "NOTICE.md",
+    "legal/CC-BY-NC-ND-4.0.txt", "legal/MCAL-1.0.md", "legal/asset-scope.json"
 )
 
 tasks.withType<Jar>().configureEach {
@@ -64,7 +61,7 @@ val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
             ZipFile(file.get().asFile).use { archive ->
                 val counts = archive.entries().asSequence().filterNot { it.isDirectory }.groupingBy { it.name }.eachCount()
                 for (name in counts.keys) {
-                    if (name.startsWith("LICENSES/") || roots.any(name::startsWith)) {
+                    if (name.startsWith("legal/") || name.startsWith("LICENSES/") || roots.any(name::startsWith)) {
                         check(name in expected) { "$taskName contains an unexpected file: $name" }
                     }
                 }

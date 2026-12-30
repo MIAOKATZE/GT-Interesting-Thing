@@ -8,28 +8,27 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 EXCEPTIONS = {f"assets/gtit/latte/{name}" for name in ("paw.cam", "paw.pads", "bogu.gtb")}
 RUNTIME = set((ROOT / "gradle/latte-runtime.txt").read_text("utf-8").splitlines())
-SCOPE = json.loads((ROOT / "LICENSES/asset-scope.json").read_text("utf-8"))
+SCOPE = json.loads((ROOT / "legal/asset-scope.json").read_text("utf-8"))
 MCAL = SCOPE["coreAssetLicense"]
 
 
 class LatteLicenseTests(unittest.TestCase):
-    def test_adoption_matches_the_bundled_license_and_each_language(self):
+    def test_english_license_and_adoption_notice_match_scope(self):
         self.assertEqual("LicenseRef-MCAL-1.0", MCAL["license"])
-        self.assertEqual("v2.2.11", MCAL["effectiveFrom"])
+        self.assertEqual("v2.2.12", MCAL["effectiveFrom"])
+        self.assertEqual("NOTICE.md", MCAL["adoptionNotice"])
+        body = (ROOT / MCAL["text"]).read_text("utf-8")
+        self.assertIn("MCAL 1.0", body)
+        self.assertIn("The English text governs interpretation.", body)
+        notice = (ROOT / MCAL["adoptionNotice"]).read_text("utf-8")
+        for key in ("license", "effectiveFrom", "text", "canonicalSource"):
+            self.assertIn(MCAL[key], notice)
         rules = [rule["pattern"] for rule in SCOPE["rules"] if rule["license"] == MCAL["license"]]
-        for key in ("text", "translation"):
-            body = (ROOT / MCAL[key]).read_text("utf-8")
-            self.assertIn("MCAL 1.0", body)
-            self.assertNotRegex(body, "审阅稿|未生效|Not in effect")
-        for key in ("adoptionNotice", "adoptionTranslation"):
-            notice = (ROOT / MCAL[key]).read_text("utf-8")
-            self.assertIn(MCAL["license"], notice)
-            self.assertIn(MCAL["effectiveFrom"], notice)
-            for pattern in [*rules, *EXCEPTIONS]:
-                self.assertIn(f"`{pattern}`", notice)
-            for path in MCAL["presentationFilesFromRepositoryRoot"]:
-                self.assertTrue((ROOT / path).is_file(), path)
-                self.assertIn(Path(path).name, notice)
+        for pattern in [*rules, *EXCEPTIONS]:
+            self.assertIn(f"`{pattern}`", notice)
+        for path in MCAL["presentationFilesFromRepositoryRoot"]:
+            self.assertTrue((ROOT / path).is_file(), path)
+            self.assertIn(Path(path).name, notice)
 
     def test_plan_only_media_stays_out_of_the_bundle_and_sound_registry(self):
         private = {"laowu", "hiss", "gum"}

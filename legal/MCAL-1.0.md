@@ -1,6 +1,6 @@
 # MIAOKATZE Core Asset License
 
-**MCAL 1.0 · English translation**
+**MCAL 1.0 · English text**
 
 > This license applies only to works and assets expressly designated by their rights holders. See each work’s adoption notice for its scope and exclusions.
 
@@ -80,4 +80,4 @@ If your first breach consists solely of missing attribution, sources, licensing 
 
 The adoption notice must identify the Licensor, Host Work, applicable versions or releases, Distribution Package, assets covered, exceptions and license version. A Licensor may grant separate written permission for specific assets within its authority. Each new license version requires express adoption and cannot retroactively narrow existing valid grants. Each party remains responsible for any liability that applicable law does not allow it to exclude.
 
-The Chinese text governs interpretation. This English translation is provided for reference. Anyone may reproduce the complete, unmodified final text to adopt, explain or distribute this license. Modified licenses must use a different name and must not be presented as official MCAL versions.
+The English text governs interpretation. The Chinese translation is provided for reference. Anyone may reproduce the complete, unmodified final text to adopt, explain or distribute this license. Modified licenses must use a different name and must not be presented as official MCAL versions.

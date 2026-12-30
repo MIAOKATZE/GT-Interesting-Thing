@@ -38,7 +38,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| **源码版本** | [`v2.2.11`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.11) |
+| **源码版本** | [`v2.2.12`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.12) |
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
@@ -274,8 +274,8 @@
 
 ## 许可证与致谢
 
-代码采用 [AGPLv3](LICENSE) 及[附加条款](AGPL-ADDITIONAL-TERMS.zh-CN.md)。指定的普通美术和音效采用 [CC BY-NC-ND 4.0](ASSET-LICENSE.zh-CN.md)。自 v2.2.11 起，[指定的拿铁系列素材](LICENSES/GTIT-Latte.zh-CN.md)采用 [MCAL 1.0](LICENSES/MCAL-1.0.zh-CN.md)。
+代码采用 [AGPLv3](LICENSE) 及[附加条款](AGPL-ADDITIONAL-TERMS.md)。指定的普通美术和音效采用 [CC BY-NC-ND 4.0](legal/CC-BY-NC-ND-4.0.txt)。[指定的拿铁系列素材](NOTICE.md#latte-assets-mcal-10)采用 [MCAL 1.0](legal/MCAL-1.0.md)。
 
-[署名与例外](NOTICE.zh-CN.md) · [素材清单](LICENSES/asset-scope.json)
+[署名与例外](NOTICE.md) · [素材清单](legal/asset-scope.json)
 
 感谢 GTNH 开发团队以及所有提出建议和参与测试的玩家。

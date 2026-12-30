@@ -1,72 +1,81 @@
-# MIAOKATZE Projects: License Scope, Attribution, and Legal Compliance
+# GT-Interesting-Thing licensing and attribution
 
-## Project identification and material scope
+**MIAOKATZE** publishes [GT-Interesting-Thing](https://github.com/MIAOKATZE/GT-Interesting-Thing) (GTIT, mod ID `gtit`). Each license applies to the material it designates. The [asset scope](legal/asset-scope.json) lists the file rules in order. Later matches take priority. Runtime paths below start at the JAR root.
 
-- Original project: **GT-Interesting-Thing** (`gtit`).
-- Author/publisher: **MIAOKATZE**, subject to the actual authorship and upstream records.
-- Canonical source: https://github.com/MIAOKATZE/GT-Interesting-Thing
-- Separate licensing of code and assets began with **v2.1.11**. No earlier effective grant is withdrawn.
-- Exact resource designations: [LICENSES/asset-scope.json](LICENSES/asset-scope.json). Later matching rules override earlier rules.
-- Code and otherwise undesignated functional project material: AGPL-3.0-only; code additionally points to AGPL-ADDITIONAL-TERMS.md. Standard licenses and third-party notices retain their own terms.
+GTIT has licensed code and assets separately since v2.1.11. This notice covers only material the identified rights holders have authority to license. Existing valid grants remain in force.
 
-| Resource path | License | Scope / notice |
+## Code and functional material
+
+Project code and otherwise undesignated functional material use the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). The [additional terms](AGPL-ADDITIONAL-TERMS.md) apply to designated code. Preserve the unmodified AGPL text. You may modify, distribute and commercially use the code under its terms. When using assets with the code, check their permissions separately.
+
+The project link above identifies the source for attribution. Distributors must also meet applicable AGPL Corresponding Source obligations. If you use a network address to provide source, recipients must be able to obtain the corresponding version there. Other methods permitted by the AGPL remain available.
+
+## Independent assets (CC BY-NC-ND 4.0)
+
+The following general rules apply subject to the specific [Latte designations](#latte-assets-mcal-10) and third-party rights.
+
+| Path | Material | License |
 | --- | --- | --- |
-| `assets/gtit/textures/**` | CC-BY-NC-ND-4.0 | independent project artwork |
-| `assets/gtit/sounds/**` | CC-BY-NC-ND-4.0 | project sound effects |
-| `assets/gtit/sounds/neko_bgm_1.ogg` | AGPL-3.0-only | express music exception; no NC or ND designation |
-| `assets/gtit/sounds/neko_bgm_2.ogg` | AGPL-3.0-only | express music exception; no NC or ND designation |
-| `assets/gtit/sounds/neko_bgm_3.ogg` | AGPL-3.0-only | express music exception; no NC or ND designation |
+| `assets/gtit/textures/**` | Independent project artwork | CC-BY-NC-ND-4.0 |
+| `assets/gtit/sounds/**` | Project sound effects to the extent the project holds the relevant rights | CC-BY-NC-ND-4.0 |
+| `assets/gtit/sounds/neko_bgm_1.ogg` | Music | AGPL-3.0-only |
+| `assets/gtit/sounds/neko_bgm_2.ogg` | Music | AGPL-3.0-only |
+| `assets/gtit/sounds/neko_bgm_3.ogg` | Music | AGPL-3.0-only |
 
-The three neko_bgm_1/2/3.ogg tracks remain AGPL-3.0-only. The four pre-existing sound-effect recordings are designated CC BY-NC-ND 4.0 under this grant.
+The [Creative Commons Attribution–NonCommercial–NoDerivatives 4.0 International license](legal/CC-BY-NC-ND-4.0.txt) governs the designated CC assets. The [official legal code](https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode.en) controls the meaning of NonCommercial, Adapted Material and Share.
 
-Starting with GTIT v2.2.11, [MCAL 1.0](LICENSES/MCAL-1.0.en.md) applies to the original assets designated in the [Latte series adoption notice](LICENSES/GTIT-Latte.en.md), including protected baked data and the listed official presentation materials. This designation takes priority over the general artwork and sound rules. The camera, paw pad positioning and battlefield files `paw.cam`, `paw.pads` and `bogu.gtb` follow the default AGPL-3.0-only designation. Earlier notices and existing valid grants remain unaffected. The Chinese texts govern interpretation of MCAL and the adoption notice.
+- You may reproduce and share unadapted material for noncommercial purposes. You may make and reproduce adaptations for noncommercial purposes. Sharing adaptations requires a separate legal basis. Necessary technical changes under section 2(a)(4) are permitted. Whether sponsorship, advertising or donations affect a use depends on the circumstances.
+- Synchronizing a covered musical work, performance or sound recording with moving images creates Adapted Material. Check the rights for each recording before publishing a video or stream. The video permissions for Latte assets below do not extend to CC assets.
+- When sharing, follow section 3. Preserve supplied credits, copyright, license and warranty notices, link to the source where reasonably practicable, identify changes and retain prior modification notices. Include the license or its link. A clear accompanying notice can cover multiple files. Keep the asset attribution with separately shared files. Honor removal requests under section 3(a)(3) to the extent reasonably practicable.
+- Do not impose terms or technical measures that restrict recipients’ licensed rights. Section 6 governs termination and reinstatement.
 
+## Latte assets (MCAL 1.0)
 
-## 1. Licensing Structure
+**Adoption notice.** Starting with **GTIT v2.2.12**, MIAOKATZE licenses the original Latte material designated below under the [MIAOKATZE Core Asset License 1.0](legal/MCAL-1.0.md) (`LicenseRef-MCAL-1.0`). The [English text](https://github.com/MIAOKATZE/MCAL/blob/f5799ed995327b66558cfa0531ec6a242d9272a2/MCAL-1.0.en.md) bundled with these releases governs interpretation. GTIT v2.2.11 retains its own MCAL 1.0 terms and adoption notice, with Chinese governing interpretation. Earlier releases retain their accompanying terms, including the separate Latte rights reservation introduced in v2.2.0.
 
-1. Project code that the rights holders are authorized to license under this scheme is licensed under the GNU Affero General Public License, version 3 (AGPL-3.0-only), with the reasonable additional terms in AGPL-ADDITIONAL-TERMS.md. Preserve the standard AGPLv3 text unchanged.
-2. The ordinary artwork and sounds designated by the [independent asset notice](ASSET-LICENSE.md) and asset scope use CC BY-NC-ND 4.0, subject to specific exceptions.
-3. Designated Latte core assets use MCAL 1.0. All rights are reserved (ARR) except those expressly granted. Statutory rights remain unaffected.
-4. Third-party material remains under its applicable licenses. This scheme does not relicense another rights holder's material or change the licenses of external dependencies or Minecraft.
-5. Material not expressly included in a new grant, and previous versions, retain their effective existing permissions. A suffix, directory location, or Git author name does not by itself establish ownership.
+The Host Work is GTIT. Distribution Packages are its ordinary and development JARs carrying this notice and the full license, including runnable code modifications under MCAL section 3. The sources JAR omits the runtime assets. **All rights reserved (ARR)** except as expressly granted under MCAL or another valid authorization. Statutory exceptions remain unaffected.
 
-Each license applies to its designated material. AGPL-covered code may be commercially used under its terms. Uses involving CC or MCAL assets must separately satisfy the applicable asset permissions.
+### Runtime assets
 
-An original-project source link serves attribution and is distinct from a distributor's obligation to provide Corresponding Source. When choosing a network address as the source-delivery method, ensure that the relevant recipients can obtain the corresponding version as required by AGPLv3. An expired link or private repository inaccessible to those recipients is not a substitute. This notice neither mandates a hosting platform nor excludes other source-delivery methods permitted by AGPLv3.
+Coverage includes the original designs of Little Latte, Latte, Latte the Soldier and the cursor characters including Block Cat. It extends only to the designated material actually present in a package.
 
-## 2. Authorship and Provenance Records
+| Path | Protected material |
+| --- | --- |
+| `assets/gtit/latte/*.ltv` | Baked character, cursor, Cat Box and toy data, including original expression in meshes, texture mapping, skeletal layouts, poses and animation tracks |
+| `assets/gtit/textures/latte/*.png` | Character textures, portraits, cursors, toy frames and related artwork |
+| `assets/gtit/textures/items/latte/*.png` | Item, outfit and accessory icons |
+| `assets/gtit/textures/blocks/latte/*.png` | Block and model textures |
+| `assets/gtit/sounds/latte/*.ogg` | Original character and interaction sound design |
 
-MIAOKATZE is the author/publisher identification used for this project family. The actual copyright holders of particular material are determined by its genuine copyright and provenance records.
+The following files are outside MCAL. Their copyrightable project material follows AGPL-3.0-only.
 
-Use the original project name and canonical source address for this distribution, and retain applicable records of other authors, upstream projects, and asset sources.
+| Path | Purpose |
+| --- | --- |
+| `assets/gtit/latte/paw.cam` | Camera and attachment parameters |
+| `assets/gtit/latte/paw.pads` | Cursor paw pad positioning using bone IDs and an offset |
+| `assets/gtit/latte/bogu.gtb` | Battlefield structure and block layout |
 
-An adopted project's records must identify at least its original project name, canonical source address, actual author attributions, directories or files designated as independent assets, and third-party or other licensing exceptions. Directory-level scope with specified exceptions is permitted; an individual license file for every image is not required.
+MCAL leaves readers, rendering code, shaders, formats, functional parameters, gameplay mechanics and independent replacements outside its scope.
 
-Preserve genuine upstream provenance. Identify modifications reasonably, do not misrepresent an unofficial version as an official MIAOKATZE release, and do not imply endorsement that has not been given.
+- **Play and redistribution.** You may play, back up and redistribute the JAR, including in noncommercial modpacks. Keep any designated assets unchanged inside the package and retain credits, sources, this notice, the license and third-party notices. Identify modified builds. You may remove assets or replace them with independent work you have the right to use.
+- **Servers.** You may use the assets on noncommercial servers. MCAL prohibits their use to operate or promote commercial servers, even if Latte is free. Nonprofit cost sharing must meet all conditions in section 4, including fully voluntary contributions without rewards, actual necessary costs only and refunds of any excess.
+- **Baked data.** The baked data itself is protected. Normal decoding, caching and rendering are permitted. Subject to section 6 and its exceptions, you may not modify, separately distribute or transplant the assets, or reconstruct standalone authoring assets from baked data, even privately without profit.
 
-## 3. Independent Legal and Operational Compliance
+### Official presentation materials
 
-This section and section 6 of AGPL-ADDITIONAL-TERMS.md are declaratory notices about legal obligations, not additional conditions of AGPLv3 or the CC license. They create no author-approval procedure, submission of business credentials or tax documents to the author, use blacklist, or new automatic license-termination event.
+Section 5 covers the original Latte content in these files, relative to the source tree root.
 
-The copyright license does not exempt persons from law applicable to their identity, territory, users, and actual activities. Operators commercially distributing or operating the project, or modpacks, maps, servers, and services containing its material, remain responsible for legally applicable obligations, including:
+- `README/latte/hello.webp`, `README/latte/portrait.webp`, `README/latte/cursors.webp`, `README/latte/forms.webp`, `README/latte/handbook.webp`, `README/latte/settings.webp`, `README/latte/cursor-settings.webp`
+- `README/quests/latte-zh.webp`, `README/quests/latte-en.webp`
 
-- tax reporting, payment, invoicing, accounting, and registration where required;
-- business qualifications, licenses, permits, approvals, and filings legally required for the activity;
-- consumer rights, pricing and advertising requirements, and protection of personal information;
-- protection of minors, including legally required identity verification, anti-addiction measures, permitted service times, and spending protections.
+You may share them with the documentation or illustrate guides, reviews, wikis and videos. Credit the work and source where reasonably practicable. Creators may share their own gameplay recordings, streams and screenshots with in-game Latte sounds and receive platform revenue, creator payments and voluntary tips. These permissions exclude commercial server promotion and distribution of isolated sounds, frames or other reusable assets.
 
-The project author supplies no operator qualifications, approvals, guarantees, or endorsement. Whether a particular permit, registration, filing, or minors-protection measure is required depends on applicable law and the actual activity. This notice does not declare that every server needs one particular permit or that every instance of access by a minor is unlawful.
+## Attribution and other rights
 
-Fees, sponsorship, or donations do not by themselves establish an AGPLv3 violation. Copyright-license compliance, asset permissions, platform terms, and statutory business compliance are assessed separately. An open-source copyright permission must not be represented as another rights holder's authorization or a legal qualification to operate.
+Retain project identification, source links and genuine author, modification and third-party notices. Keep scope and provenance records consistent across source and binary distributions. Identify unofficial builds and avoid implying endorsement. File names, directory locations and Git authorship alone do not establish ownership.
 
-Labels such as "malicious porting" do not independently terminate a license. Removal of required attribution, misrepresentation of origin, false claims of official status, failure to provide required source, and other conduct are assessed according to their actual facts and the applicable license or law. Statutory liability is addressed under applicable law and competent authorities; license termination and reinstatement remain governed by the applicable license.
+Third-party and unverified material, Minecraft, dependencies, public domain works and CC0 contributions retain their respective status. Each separate permission covers only the recipients, material and uses it specifies. Applicable license texts govern any conflict with these summaries, including termination and reinstatement. Statutory rights and exceptions remain intact.
 
-This section does not excuse a use of independently licensed assets that requires separate permission.
+## Independent legal obligations
 
-## 4. Scope, Existing Grants, and Adoption
-
-This scheme applies only to new grants that authorized rights holders expressly adopt. It does not retroactively revoke effective previous permissions, override rights in third-party fonts, audio, models, or other material.
-
-When maintaining a distribution, reconcile the repository and JAR license files, provenance records, and asset scope. Preserve genuine third-party notices and keep source and binary scope declarations consistent.
-
-If an explanatory statement here is inconsistent with the applicable standard AGPLv3 or CC legal code, apply the standard license text. This notice must not be used to impose additional restrictions that the relevant standard license does not permit.
+Operators remain responsible for applicable taxes, business registrations, permits, consumer rights, privacy and protections for minors. Requirements depend on the jurisdiction and activity. The author provides no operating credentials or approvals. Fees and donations alone do not establish an AGPL violation. This paragraph and section 6 of the code additional terms create no licensing conditions, approval procedures or termination grounds.
