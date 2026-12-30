@@ -15,6 +15,7 @@ tasks.withType<Jar>().configureEach {
 // Include only reviewed runtime media. A clean public checkout builds without the private tree.
 val latteMedia = layout.projectDirectory.dir("plan/latte/runtime")
 val latteIndex = layout.projectDirectory.file("gradle/latte-runtime.txt")
+val latteNotice = layout.projectDirectory.file("README/latte/COPYRIGHT.txt")
 val latteRoots = listOf(
     "assets/gtit/latte/", "assets/gtit/textures/latte/", "assets/gtit/textures/items/latte/",
     "assets/gtit/textures/blocks/latte/", "assets/gtit/sounds/latte/"
@@ -33,6 +34,9 @@ for (path in lattePaths) {
 // RFG uses jar for the dev artifact and reobfuscates it to produce the ordinary JAR.
 tasks.named<Jar>("jar") {
     from(latteMedia) { include(lattePaths) }
+    if (latteMedia.asFile.isDirectory) {
+        latteRoots.forEach { path -> from(latteNotice) { into(path) } }
+    }
 }
 
 val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
@@ -47,6 +51,8 @@ val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
     val roots = latteRoots
     val paths = lattePaths
     val runtime = latteMedia.asFile
+    val notice = latteNotice.asFile
+    inputs.file(notice).withPropertyName("latteNotice")
     inputs.file(latteIndex).withPropertyName("latteRuntimeIndex")
     inputs.files(latteMedia.asFileTree.matching { include(paths) }).withPropertyName("latteRuntime")
     packaged.forEach { (name, file) -> inputs.file(file).withPropertyName(name) }
@@ -55,7 +61,7 @@ val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
             val file = runtime.resolve(name)
             check(file.canonicalFile.toPath().startsWith(runtime.canonicalFile.toPath())) { "Link outside pack: $name" }
             file
-        }
+        } + roots.associate { it + notice.name to notice }
         packaged.forEach { (taskName, file) ->
             val expected = if (taskName == "sourcesJar") legal else legal + media
             ZipFile(file.get().asFile).use { archive ->

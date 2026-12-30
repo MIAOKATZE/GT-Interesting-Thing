@@ -13,6 +13,14 @@ MCAL = SCOPE["coreAssetLicense"]
 
 
 class LatteLicenseTests(unittest.TestCase):
+    def test_directory_notice_identifies_license_and_exceptions(self):
+        text = (ROOT / "README/latte/COPYRIGHT.txt").read_text("utf-8")
+        for reference in ("MCAL 1.0", MCAL["text"], MCAL["adoptionNotice"], "legal/asset-scope.json",
+                          SCOPE["canonicalSource"], "AGPL-3.0-only"):
+            self.assertIn(reference, text)
+        for path in EXCEPTIONS:
+            self.assertIn(Path(path).name, text)
+
     def test_english_license_and_adoption_notice_match_scope(self):
         self.assertEqual("LicenseRef-MCAL-1.0", MCAL["license"])
         self.assertEqual("v2.2.12", MCAL["effectiveFrom"])
@@ -29,6 +37,10 @@ class LatteLicenseTests(unittest.TestCase):
         for path in MCAL["presentationFilesFromRepositoryRoot"]:
             self.assertTrue((ROOT / path).is_file(), path)
             self.assertIn(Path(path).name, notice)
+            directory_notice = (ROOT / path).with_name("COPYRIGHT.txt").read_text("utf-8")
+            self.assertIn("MCAL 1.0", directory_notice)
+            if Path(path).parent.name == "quests":
+                self.assertIn(Path(path).name, directory_notice)
 
     def test_plan_only_media_stays_out_of_the_bundle_and_sound_registry(self):
         private = {"laowu", "hiss", "gum"}

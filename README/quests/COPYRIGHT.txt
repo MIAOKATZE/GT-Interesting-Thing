@@ -1,0 +1,7 @@
+GT-Interesting-Thing | Latte quest previews
+Copyright (c) MIAOKATZE and the respective creators.
+
+MCAL 1.0 section 5 covers the original Latte content in latte-en.webp
+and latte-zh.webp. It does not designate the other quest previews.
+See LICENSE-MCAL.md and NOTICE.md at the repository root.
+https://github.com/MIAOKATZE/GT-Interesting-Thing/blob/master/NOTICE.md#latte-assets-mcal-10

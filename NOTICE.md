@@ -16,8 +16,8 @@ The following general rules apply subject to the specific [Latte designations](#
 
 | Path | Material | License |
 | --- | --- | --- |
-| `assets/gtit/textures/**` | Independent project artwork | CC-BY-NC-ND-4.0 |
-| `assets/gtit/sounds/**` | Project sound effects to the extent the project holds the relevant rights | CC-BY-NC-ND-4.0 |
+| `assets/gtit/textures/**/*.png` | Independent project artwork | CC-BY-NC-ND-4.0 |
+| `assets/gtit/sounds/**/*.ogg` | Project sound effects to the extent the project holds the relevant rights | CC-BY-NC-ND-4.0 |
 | `assets/gtit/sounds/neko_bgm_1.ogg` | Music | AGPL-3.0-only |
 | `assets/gtit/sounds/neko_bgm_2.ogg` | Music | AGPL-3.0-only |
 | `assets/gtit/sounds/neko_bgm_3.ogg` | Music | AGPL-3.0-only |
@@ -37,7 +37,7 @@ The Host Work is GTIT. Distribution Packages are its ordinary and development JA
 
 ### Runtime assets
 
-Coverage includes the original designs of Little Latte, Latte, Latte the Soldier and the cursor characters including Block Cat. It extends only to the designated material actually present in a package.
+Coverage includes the original designs of Little Latte, Latte, Latte the Soldier and the cursor characters including Block Cat. It extends only to the designated material actually present in a package. JARs with Latte assets include a short `COPYRIGHT.txt` in each directory below.
 
 | Path | Protected material |
 | --- | --- |

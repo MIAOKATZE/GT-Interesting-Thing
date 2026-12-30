@@ -1,0 +1,14 @@
+GT-Interesting-Thing (GTIT) | Latte
+Copyright (c) MIAOKATZE and the respective creators.
+All rights reserved except as granted under MCAL 1.0 or other valid permission.
+
+MCAL covers the designated original artwork, sound design and baked model
+and animation data. Keep these assets unchanged inside the GTIT JAR when
+redistributing it. MCAL prohibits separate distribution, reconstruction
+of standalone production assets from baked data, and use to operate or
+promote commercial servers. Section 5 covers official images and gameplay.
+
+paw.cam, paw.pads and bogu.gtb remain under AGPL-3.0-only.
+Third-party rights, earlier grants and statutory exceptions remain intact.
+See LICENSE-MCAL.md, NOTICE.md and legal/asset-scope.json at the root.
+https://github.com/MIAOKATZE/GT-Interesting-Thing/blob/master/NOTICE.md#latte-assets-mcal-10

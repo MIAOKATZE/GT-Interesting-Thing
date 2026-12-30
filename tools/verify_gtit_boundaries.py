@@ -28,6 +28,8 @@ REQUIRED_LEGAL_FILES = (
     "LICENSE-CC-BY-NC-ND.txt",
     "LICENSE-MCAL.md",
     "legal/asset-scope.json",
+    "README/latte/COPYRIGHT.txt",
+    "README/quests/COPYRIGHT.txt",
 )
 
 FORBIDDEN_TC_CONFIG_RE = re.compile(

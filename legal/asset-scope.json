@@ -28,12 +28,12 @@
   "ruleOrder": "last matching rule wins; paths are relative to src/main/resources or the JAR root; ** also matches zero directories",
   "rules": [
     {
-      "pattern": "assets/gtit/textures/**",
+      "pattern": "assets/gtit/textures/**/*.png",
       "license": "CC-BY-NC-ND-4.0",
       "kind": "independent project artwork"
     },
     {
-      "pattern": "assets/gtit/sounds/**",
+      "pattern": "assets/gtit/sounds/**/*.ogg",
       "license": "CC-BY-NC-ND-4.0",
       "kind": "project sound effects"
     },
