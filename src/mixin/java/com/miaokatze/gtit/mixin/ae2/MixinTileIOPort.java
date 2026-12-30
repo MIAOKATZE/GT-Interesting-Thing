@@ -114,7 +114,7 @@ public class MixinTileIOPort {
     }
 
     @Unique
-    static long gtit$safePoweredAmount(long budget, int unit) {
+    long gtit$safePoweredAmount(long budget, int unit) {
         if (unit <= 0 || budget <= Long.MAX_VALUE - unit) return budget;
         return (Long.MAX_VALUE / unit - 1) * unit;
     }

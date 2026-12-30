@@ -6,13 +6,23 @@ package com.miaokatze.gtit.mixin.ae2;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Modifier;
 import java.math.BigInteger;
 
+import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.constraints.Positive;
 
 class IOPortBudgetPropertyTest {
+
+    @Example
+    void staticMixinHelpersMustBePrivate() {
+        for (var method : MixinTileIOPort.class.getDeclaredMethods()) {
+            int modifiers = method.getModifiers();
+            if (Modifier.isStatic(modifiers)) assertTrue(Modifier.isPrivate(modifiers), method.getName());
+        }
+    }
 
     @Property
     void poweredRequestsPreserveUnitsAndLeaveTheRemainderAtSource(@ForAll @Positive int scale) {
@@ -20,7 +30,7 @@ class IOPortBudgetPropertyTest {
             long limit = Long.MAX_VALUE - unit;
             long capped = Long.MAX_VALUE / unit * unit;
             for (long budget : new long[] { 0, 1, 256L * unit, limit, limit + 1, capped, Long.MAX_VALUE }) {
-                long request = MixinTileIOPort.gtit$safePoweredAmount(budget, unit);
+                long request = new MixinTileIOPort().gtit$safePoweredAmount(budget, unit);
                 if (budget <= limit) assertEquals(budget, request);
                 else assertEquals(0L, request % unit);
                 assertTrue(request >= 0 && request <= budget);
