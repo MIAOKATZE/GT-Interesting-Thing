@@ -84,24 +84,6 @@
       "gtit:latte/end"
     ]
   },
-  "latte.laowu": {
-    "category": "hostile",
-    "sounds": [
-      "gtit:latte/laowu"
-    ]
-  },
-  "latte.hiss": {
-    "category": "hostile",
-    "sounds": [
-      "gtit:latte/hiss"
-    ]
-  },
-  "latte.gum": {
-    "category": "hostile",
-    "sounds": [
-      "gtit:latte/gum"
-    ]
-  },
   "latte.seal": {
     "category": "player",
     "sounds": [

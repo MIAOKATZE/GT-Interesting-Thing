@@ -7,6 +7,26 @@
   "rightsHolder": "MIAOKATZE; other applicable rights holders retain their existing notices",
   "defaultLicense": "AGPL-3.0-only",
   "codeAdditionalTerms": "AGPL-ADDITIONAL-TERMS.md",
+  "coreAssetLicense": {
+    "license": "LicenseRef-MCAL-1.0",
+    "effectiveFrom": "v2.2.11",
+    "canonicalSource": "https://github.com/MIAOKATZE/MCAL/tree/v1.0",
+    "text": "LICENSES/MCAL-1.0.zh-CN.md",
+    "translation": "LICENSES/MCAL-1.0.en.md",
+    "adoptionNotice": "LICENSES/GTIT-Latte.zh-CN.md",
+    "adoptionTranslation": "LICENSES/GTIT-Latte.en.md",
+    "presentationFilesFromRepositoryRoot": [
+      "README/latte/hello.webp",
+      "README/latte/portrait.webp",
+      "README/latte/cursors.webp",
+      "README/latte/forms.webp",
+      "README/latte/handbook.webp",
+      "README/latte/settings.webp",
+      "README/latte/cursor-settings.webp",
+      "README/quests/latte-zh.webp",
+      "README/quests/latte-en.webp"
+    ]
+  },
   "ruleOrder": "last matching rule wins; paths are relative to src/main/resources or the JAR root; ** also matches zero directories",
   "rules": [
     {
@@ -35,34 +55,49 @@
       "kind": "express music exception; no NC or ND designation"
     },
     {
-      "pattern": "assets/gtit/latte/**",
-      "license": "LicenseRef-Latte-ARR",
-      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+      "pattern": "assets/gtit/latte/*.ltv",
+      "license": "LicenseRef-MCAL-1.0",
+      "kind": "Original Latte models and animation, including baked data"
     },
     {
-      "pattern": "assets/gtit/textures/latte/**",
-      "license": "LicenseRef-Latte-ARR",
-      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+      "pattern": "assets/gtit/textures/latte/*.png",
+      "license": "LicenseRef-MCAL-1.0",
+      "kind": "Original Latte artwork"
     },
     {
-      "pattern": "assets/gtit/textures/items/latte/**",
-      "license": "LicenseRef-Latte-ARR",
-      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+      "pattern": "assets/gtit/textures/items/latte/*.png",
+      "license": "LicenseRef-MCAL-1.0",
+      "kind": "Original Latte artwork"
     },
     {
-      "pattern": "assets/gtit/textures/blocks/latte/**",
-      "license": "LicenseRef-Latte-ARR",
-      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+      "pattern": "assets/gtit/textures/blocks/latte/*.png",
+      "license": "LicenseRef-MCAL-1.0",
+      "kind": "Original Latte artwork"
     },
     {
-      "pattern": "assets/gtit/sounds/latte/**",
-      "license": "LicenseRef-Latte-ARR",
-      "kind": "Original Latte assets and their arrangement in the compiled resource bundle. Exceptions in LICENSES/Latte-ARR.md."
+      "pattern": "assets/gtit/sounds/latte/*.ogg",
+      "license": "LicenseRef-MCAL-1.0",
+      "kind": "Original Latte sound design"
+    },
+    {
+      "pattern": "assets/gtit/latte/paw.cam",
+      "license": "AGPL-3.0-only",
+      "kind": "Camera and attachment parameters"
+    },
+    {
+      "pattern": "assets/gtit/latte/paw.pads",
+      "license": "AGPL-3.0-only",
+      "kind": "Cursor paw pad positions (bone IDs and offset)"
+    },
+    {
+      "pattern": "assets/gtit/latte/bogu.gtb",
+      "license": "AGPL-3.0-only",
+      "kind": "Battlefield block layout"
     }
   ],
   "notes": [
     "The three neko_bgm_1/2/3.ogg tracks remain AGPL-3.0-only. The four pre-existing sound-effect recordings are designated CC BY-NC-ND 4.0 under this grant.",
-    "From v2.2.0 only the specified Latte series assets carry the ARR designation. CC0 field recordings remain CC0."
+    "MCAL applies only to the specified original material distributed with the adoption notice. Earlier releases retain their original terms."
   ],
   "existingGrants": "No valid existing grant is revoked or narrowed. Existing third-party terms and statutory rights remain applicable."
 }

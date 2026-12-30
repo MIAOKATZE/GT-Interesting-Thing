@@ -1,0 +1,60 @@
+"""Check the published Latte asset rules without access to the private media."""
+from fnmatch import fnmatchcase
+import json
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[2]
+EXCEPTIONS = {f"assets/gtit/latte/{name}" for name in ("paw.cam", "paw.pads", "bogu.gtb")}
+RUNTIME = set((ROOT / "gradle/latte-runtime.txt").read_text("utf-8").splitlines())
+SCOPE = json.loads((ROOT / "LICENSES/asset-scope.json").read_text("utf-8"))
+MCAL = SCOPE["coreAssetLicense"]
+
+
+class LatteLicenseTests(unittest.TestCase):
+    def test_adoption_matches_the_bundled_license_and_each_language(self):
+        self.assertEqual("LicenseRef-MCAL-1.0", MCAL["license"])
+        self.assertEqual("v2.2.11", MCAL["effectiveFrom"])
+        rules = [rule["pattern"] for rule in SCOPE["rules"] if rule["license"] == MCAL["license"]]
+        for key in ("text", "translation"):
+            body = (ROOT / MCAL[key]).read_text("utf-8")
+            self.assertIn("MCAL 1.0", body)
+            self.assertNotRegex(body, "审阅稿|未生效|Not in effect")
+        for key in ("adoptionNotice", "adoptionTranslation"):
+            notice = (ROOT / MCAL[key]).read_text("utf-8")
+            self.assertIn(MCAL["license"], notice)
+            self.assertIn(MCAL["effectiveFrom"], notice)
+            for pattern in [*rules, *EXCEPTIONS]:
+                self.assertIn(f"`{pattern}`", notice)
+            for path in MCAL["presentationFilesFromRepositoryRoot"]:
+                self.assertTrue((ROOT / path).is_file(), path)
+                self.assertIn(Path(path).name, notice)
+
+    def test_plan_only_media_stays_out_of_the_bundle_and_sound_registry(self):
+        private = {"laowu", "hiss", "gum"}
+        self.assertNotIn("assets/gtit/latte/maodie.ltv", RUNTIME)
+        sounds = json.loads((ROOT / "src/main/resources/assets/gtit/sounds.json").read_text("utf-8"))
+        self.assertFalse({f"latte.{name}" for name in private} & sounds.keys())
+        registered = set()
+        for event in sounds.values():
+            for sound in event["sounds"]:
+                name = sound if isinstance(sound, str) else sound["name"]
+                if name.startswith("gtit:latte/"):
+                    registered.add(f"assets/gtit/sounds/{name.removeprefix('gtit:')}.ogg")
+        packaged = {p for p in RUNTIME if p.startswith("assets/gtit/sounds/latte/")}
+        self.assertFalse({f"assets/gtit/sounds/latte/{name}.ogg" for name in private} & packaged)
+        self.assertSetEqual(packaged, registered)
+
+    def test_last_matching_rule_covers_each_runtime_file(self):
+        self.assertFalse(EXCEPTIONS - RUNTIME)
+        for path in sorted(RUNTIME):
+            with self.subTest(path=path):
+                rule = next((r for r in reversed(SCOPE["rules"]) if fnmatchcase(path, r["pattern"])), None)
+                self.assertIsNotNone(rule)
+                if path in EXCEPTIONS:
+                    self.assertEqual(path, rule["pattern"])
+                    self.assertEqual("AGPL-3.0-only", rule["license"])
+                else:
+                    self.assertIn(Path(path).suffix, {".ltv", ".png", ".ogg"}, "Review new Latte asset type")
+                    self.assertEqual(MCAL["license"], rule["license"])

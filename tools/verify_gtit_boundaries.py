@@ -31,7 +31,10 @@ REQUIRED_LEGAL_FILES = (
     "NOTICE.zh-CN.md",
     "LICENSES/CC-BY-NC-ND-4.0.txt",
     "LICENSES/asset-scope.json",
-    "LICENSES/Latte-ARR.md",
+    "LICENSES/MCAL-1.0.zh-CN.md",
+    "LICENSES/MCAL-1.0.en.md",
+    "LICENSES/GTIT-Latte.zh-CN.md",
+    "LICENSES/GTIT-Latte.en.md",
 )
 
 FORBIDDEN_TC_CONFIG_RE = re.compile(

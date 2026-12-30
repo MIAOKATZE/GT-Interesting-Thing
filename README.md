@@ -8,7 +8,7 @@ English · [简体中文](./README.zh-CN.md)
 <p align="center"><strong><em>Meet Latte in GTNH · Neko Vending Machine, Dimensional Pocket, Ten Ring Slots &amp; More</em></strong></p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
+  <a href="LICENSE"><img alt="Code license AGPL-3.0" src="https://img.shields.io/badge/Code-AGPL--3.0-blue.svg"></a>
   <img alt="Minecraft 1.7.10" src="https://img.shields.io/badge/Minecraft-1.7.10-blue.svg">
   <img alt="Forge 10.13.4.1614" src="https://img.shields.io/badge/Forge-10.13.4.1614-blue.svg">
   <a href="https://github.com/GTNewHorizons/GT-New-Horizons-Modpack"><img alt="GTNH 2.9.0–2.9.3" src="https://img.shields.io/badge/GTNH-2.9.0--2.9.3-orange.svg"></a>
@@ -38,7 +38,7 @@ English · [简体中文](./README.zh-CN.md)
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.8`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.8) |
+| **Source version** | [`v2.2.11`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.11) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
@@ -274,8 +274,8 @@ Maintainers use regular JARs with the private suite in `MiaoTestLab/README.md`. 
 
 ## License &amp; Credits
 
-Starting with v2.2.0, the [compiled Latte resource bundle](LICENSES/Latte-ARR.md) inside the runtime JAR reserves all rights in its original artwork, audio and arrangement. The code keeps its existing license. The public tree builds without models or private media. See the credits for CC0 exceptions.
+Code uses [AGPLv3](LICENSE) with [additional terms](AGPL-ADDITIONAL-TERMS.md). Designated artwork and sound effects use [CC BY-NC-ND 4.0](ASSET-LICENSE.md). From v2.2.11, [designated Latte assets](LICENSES/GTIT-Latte.en.md) use [MCAL 1.0](LICENSES/MCAL-1.0.en.md).
 
-Code is licensed under [AGPLv3](LICENSE) with [reasonable additional terms](AGPL-ADDITIONAL-TERMS.md); designated standalone assets are licensed under [CC BY-NC-ND 4.0](ASSET-LICENSE.md). Both licenses apply separately starting from v2.0.5; existing valid grants remain unaffected. [Attribution, Third-Party Exceptions &amp; Compliance Notice](NOTICE.md) · [Asset Scope](LICENSES/asset-scope.json)
+[Credits and exceptions](NOTICE.md) · [Asset scope](LICENSES/asset-scope.json)
 
 Thanks to the GTNH team and all players who provided feedback and testing.

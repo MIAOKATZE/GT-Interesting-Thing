@@ -108,7 +108,7 @@ class VerifyGtitBoundariesTests(unittest.TestCase):
             "src/main/resources/assets/gtit/sounds/latte/hello.ogg", "art/拿铁.bbmodel",
         ]
         public = [
-            "src/main/java/com/miaokatze/gtit/latte/LatteSession.java", "LICENSES/Latte-ARR.md",
+            "src/main/java/com/miaokatze/gtit/latte/LatteSession.java", "LICENSES/GTIT-Latte.zh-CN.md",
             "src/main/resources/assets/gtit/sounds.json", "gradle/latte-runtime.txt",
         ]
         with tempfile.TemporaryDirectory() as td:

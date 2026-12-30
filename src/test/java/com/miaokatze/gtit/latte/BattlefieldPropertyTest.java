@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -130,6 +132,45 @@ class BattlefieldPropertyTest {
         return copy;
     }
 
+    /** Standalone BGC1 example. Only the required flat court and activation marker, never installed in a world. */
+    private static byte[] minimalCourt() throws IOException {
+        ByteArrayOutputStream cells = new ByteArrayOutputStream();
+        int radius = BattlefieldPlan.COURT;
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
+            if (x * x + z * z > radius * radius) continue;
+            cells.write(x);
+            cells.write(BattlefieldPlan.FLOOR);
+            cells.write(z);
+            cells.write(x == 0 && z == 0 ? 1 : 0);
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        out.writeBytes("BGC1");
+        out.writeByte(2);
+        out.writeUTF("minecraft:stone");
+        out.writeByte(0);
+        out.writeUTF("gtit:latte_bogu");
+        out.writeByte(BattlefieldMarker.PAW_FLUSH);
+        out.writeInt(cells.size() / 4);
+        cells.writeTo(out);
+        out.writeInt(0);
+        byte[] result = bytes.toByteArray();
+        repairChecksum(result);
+        return result;
+    }
+
+    @Property(tries = 48)
+    void everyCellOfTheMinimalCourtIsRequired(@ForAll int seed) throws IOException {
+        byte[] bytes = minimalCourt();
+        BattlefieldPlan plan = new BattlefieldPlan(new ByteArrayInputStream(bytes));
+        assertEquals(BattlefieldPlan.FLOOR, plan.bottom[BattlefieldPlan.column(0, 0)]);
+        int first = bytes.length - 4 - plan.cells.length;
+        int index = Math.floorMod(seed, plan.cells.length / 4);
+        bytes[first + index * 4 + 1]--;
+        repairChecksum(bytes);
+        assertThrows(IOException.class, () -> new BattlefieldPlan(new ByteArrayInputStream(bytes)));
+    }
+
     private static byte[] resource() throws IOException {
         Path file = Paths.get("plan/latte/runtime" + BattlefieldPlan.RESOURCE);
         assumeTrue(Files.exists(file), "Optional private ToolGT building export");
@@ -139,7 +180,7 @@ class BattlefieldPropertyTest {
     @Test
     void rejectBadDataBeforeTouchingTheWorld() throws IOException {
         assertThrows(IOException.class, () -> new BattlefieldPlan(new ByteArrayInputStream(new byte[15])));
-        byte[] bytes = resource();
+        byte[] bytes = minimalCourt();
         bytes[bytes.length - 1] ^= 1;
         assertThrows(IOException.class, () -> new BattlefieldPlan(new ByteArrayInputStream(bytes)));
         // Even a correct checksum cannot authorize a substituted block name.
@@ -157,7 +198,7 @@ class BattlefieldPropertyTest {
 
     @Test
     void aValidChecksumDoesNotPermitAColumnAboveThePaw() throws IOException {
-        byte[] original = resource();
+        byte[] original = minimalCourt();
         BattlefieldPlan plan = new BattlefieldPlan(new ByteArrayInputStream(original));
         int first = original.length - 4 - plan.cells.length;
         for (int height : new int[] { -1, 0, 3, 21, BattlefieldPlan.MAX }) {

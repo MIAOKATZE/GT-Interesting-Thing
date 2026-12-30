@@ -5,7 +5,7 @@
 - Original project: **GT-Interesting-Thing** (`gtit`).
 - Author/publisher: **MIAOKATZE**, subject to the actual authorship and upstream records.
 - Canonical source: https://github.com/MIAOKATZE/GT-Interesting-Thing
-- This licensing arrangement is adopted from **v2.1.11**. No earlier effective grant is withdrawn.
+- Separate licensing of code and assets began with **v2.1.11**. No earlier effective grant is withdrawn.
 - Exact resource designations: [LICENSES/asset-scope.json](LICENSES/asset-scope.json). Later matching rules override earlier rules.
 - Code and otherwise undesignated functional project material: AGPL-3.0-only; code additionally points to AGPL-ADDITIONAL-TERMS.md. Standard licenses and third-party notices retain their own terms.
 
@@ -19,17 +19,18 @@
 
 The three neko_bgm_1/2/3.ogg tracks remain AGPL-3.0-only. The four pre-existing sound-effect recordings are designated CC BY-NC-ND 4.0 under this grant.
 
-From v2.2.0, the [Latte series designation](LICENSES/Latte-ARR.md) overrides the broad art and sound entries above only for the listed paths. All rights reserved for the original Latte assets and their original selection and arrangement in the compiled resource bundle inside the JAR. The linked credits identify the underlying CC0 recordings.
+Starting with GTIT v2.2.11, [MCAL 1.0](LICENSES/MCAL-1.0.en.md) applies to the original assets designated in the [Latte series adoption notice](LICENSES/GTIT-Latte.en.md), including protected baked data and the listed official presentation materials. This designation takes priority over the general artwork and sound rules. The camera, paw pad positioning and battlefield files `paw.cam`, `paw.pads` and `bogu.gtb` follow the default AGPL-3.0-only designation. Earlier notices and existing valid grants remain unaffected. The Chinese texts govern interpretation of MCAL and the adoption notice.
 
 
 ## 1. Licensing Structure
 
 1. Project code that the rights holders are authorized to license under this scheme is licensed under the GNU Affero General Public License, version 3 (AGPL-3.0-only), with the reasonable additional terms in AGPL-ADDITIONAL-TERMS.md. Preserve the standard AGPLv3 text unchanged.
-2. Independent artwork, models, animation, artistic interface elements, icons, sound effects, and music expressly designated as covered assets are licensed under CC BY-NC-ND 4.0. See ASSET-LICENSE.md and the official CC legal code.
-3. Third-party material remains under its applicable licenses. This scheme does not relicense another rights holder's material or change the licenses of external dependencies or Minecraft.
-4. Material not expressly included in a new grant, and previous versions, retain their effective existing permissions. A suffix, directory location, or Git author name does not by itself establish ownership.
+2. The ordinary artwork and sounds designated by the [independent asset notice](ASSET-LICENSE.md) and asset scope use CC BY-NC-ND 4.0, subject to specific exceptions.
+3. Designated Latte core assets use MCAL 1.0. All rights are reserved (ARR) except those expressly granted. Statutory rights remain unaffected.
+4. Third-party material remains under its applicable licenses. This scheme does not relicense another rights holder's material or change the licenses of external dependencies or Minecraft.
+5. Material not expressly included in a new grant, and previous versions, retain their effective existing permissions. A suffix, directory location, or Git author name does not by itself establish ownership.
 
-These licenses are not alternative choices for the same material and do not substitute for each other. AGPL-covered code may be commercially used under its terms; a use involving NC assets must separately satisfy the applicable asset permissions.
+Each license applies to its designated material. AGPL-covered code may be commercially used under its terms. Uses involving CC or MCAL assets must separately satisfy the applicable asset permissions.
 
 An original-project source link serves attribution and is distinct from a distributor's obligation to provide Corresponding Source. When choosing a network address as the source-delivery method, ensure that the relevant recipients can obtain the corresponding version as required by AGPLv3. An expired link or private repository inaccessible to those recipients is not a substitute. This notice neither mandates a hosting platform nor excludes other source-delivery methods permitted by AGPLv3.
 

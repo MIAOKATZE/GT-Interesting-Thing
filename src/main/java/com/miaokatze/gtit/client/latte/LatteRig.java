@@ -70,6 +70,9 @@ final class LatteRig {
         return style == 0 ? relativeHeight(style) * 34.2 / 32.6 : 1;
     }
 
+    // This reader is AGPL. MCAL 1.0 prohibits unauthorized reconstruction of standalone authoring assets
+    // from protected baked data. See LICENSES/GTIT-Latte.en.md for scope and exceptions.
+    // 拿铁的烘焙数据受 MCAL 1.0 保护，未经许可禁止还原为独立制作素材。范围与例外见 LICENSES/GTIT-Latte.zh-CN.md。
     static LatteRig read(int style, InputStream input) throws IOException {
         DataInputStream in = new DataInputStream(input);
         check(in.readInt() == 0x4C545632);

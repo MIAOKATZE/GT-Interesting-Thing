@@ -1,68 +1,79 @@
 import java.util.zip.ZipFile
 
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.bundling.Jar
 
 val legalFiles = listOf(
     "LICENSE", "AGPL-ADDITIONAL-TERMS.md", "AGPL-ADDITIONAL-TERMS.zh-CN.md",
-    "ASSET-LICENSE.md", "ASSET-LICENSE.zh-CN.md", "NOTICE.md", "NOTICE.zh-CN.md"
+    "ASSET-LICENSE.md", "ASSET-LICENSE.zh-CN.md", "NOTICE.md", "NOTICE.zh-CN.md",
+    "LICENSES/CC-BY-NC-ND-4.0.txt", "LICENSES/asset-scope.json",
+    "LICENSES/MCAL-1.0.zh-CN.md", "LICENSES/MCAL-1.0.en.md",
+    "LICENSES/GTIT-Latte.zh-CN.md", "LICENSES/GTIT-Latte.en.md"
 )
 
 tasks.withType<Jar>().configureEach {
-    from(rootProject.projectDir) {
-        include(legalFiles)
-        include("LICENSES/**")
-    }
+    from(rootProject.projectDir) { include(legalFiles) }
 }
-
-val ordinaryJar = tasks.named<Jar>("jar")
 
 // Include only reviewed runtime media. A clean public checkout builds without the private tree.
 val latteMedia = layout.projectDirectory.dir("plan/latte/runtime")
 val latteIndex = layout.projectDirectory.file("gradle/latte-runtime.txt")
+val latteRoots = listOf(
+    "assets/gtit/latte/", "assets/gtit/textures/latte/", "assets/gtit/textures/items/latte/",
+    "assets/gtit/textures/blocks/latte/", "assets/gtit/sounds/latte/"
+)
 val lattePaths = providers.fileContents(latteIndex).asText.get().lineSequence().filter { it.isNotBlank() }.toList()
-require(lattePaths.isNotEmpty() && lattePaths.size == lattePaths.distinct().size && lattePaths.all {
-    it.startsWith("assets/gtit/") && it.none { ch -> ch == '*' || ch == '?' } && ".." !in it
-}) { "Expected an exact list of reviewed Latte runtime paths" }
+require(lattePaths.isNotEmpty() && lattePaths.size == lattePaths.distinct().size) {
+    "Expected a nonempty list of unique Latte runtime paths"
+}
+for (path in lattePaths) {
+    require(latteRoots.any(path::startsWith) && path.none { it in "*?\\:" } &&
+        path.split('/').none { it.isEmpty() || it == "." || it == ".." }) {
+        "Invalid Latte runtime path: $path"
+    }
+}
 
-ordinaryJar.configure {
+// RFG uses jar for the dev artifact and reobfuscates it to produce the ordinary JAR.
+tasks.named<Jar>("jar") {
     from(latteMedia) { include(lattePaths) }
 }
 
 val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
     group = "verification"
-    description = "Verify exact project license bytes and asset designations in the ordinary JAR."
+    description = "Verify license files and Latte media in the ordinary, dev and sources JARs."
     val root = rootProject.layout.projectDirectory
-    val sources = legalFiles.map { root.file(it) }
-    val designations = root.dir("LICENSES")
-    val packaged = ordinaryJar.flatMap { it.archiveFile }
-    inputs.files(sources).withPropertyName("projectLicenses")
-    inputs.dir(designations).withPropertyName("assetLicenses")
-    val index = latteIndex.asFile
+    val legal = legalFiles.associateWith { root.file(it).asFile }
+    val packaged = listOf("jar", "reobfJar", "sourcesJar").associateWith { name ->
+        tasks.named<AbstractArchiveTask>(name).flatMap { it.archiveFile }
+    }
+    inputs.files(legal.values).withPropertyName("projectLicenses")
+    val roots = latteRoots
+    val paths = lattePaths
     val runtime = latteMedia.asFile
-    inputs.file(index).withPropertyName("latteRuntimeIndex")
-    inputs.files(latteMedia.asFileTree.matching { include(lattePaths) }).withPropertyName("latteRuntime")
-    inputs.file(packaged).withPropertyName("ordinaryJar")
+    inputs.file(latteIndex).withPropertyName("latteRuntimeIndex")
+    inputs.files(latteMedia.asFileTree.matching { include(paths) }).withPropertyName("latteRuntime")
+    packaged.forEach { (name, file) -> inputs.file(file).withPropertyName(name) }
     doLast {
-        val legal = sources.map { it.asFile } + designations.asFileTree.files.sortedBy { it.path }
-        val expected = legal.associateBy { it.relativeTo(root.asFile).invariantSeparatorsPath }.toMutableMap()
-        val privatePaths = index.readLines().filter { it.isNotBlank() }
-        if (runtime.isDirectory) {
-            for (name in privatePaths) {
-                val media = runtime.resolve(name)
-                check(media.canonicalFile.toPath().startsWith(runtime.canonicalFile.toPath())) { "Link outside pack: $name" }
-                expected[name] = media
-            }
+        val media = if (!runtime.isDirectory) emptyMap() else paths.associateWith { name ->
+            val file = runtime.resolve(name)
+            check(file.canonicalFile.toPath().startsWith(runtime.canonicalFile.toPath())) { "Link outside pack: $name" }
+            file
         }
-        ZipFile(packaged.get().asFile).use { archive ->
-            val counts = archive.entries().asSequence().groupingBy { it.name }.eachCount()
-            if (!runtime.isDirectory) check(privatePaths.none(counts::containsKey)) {
-                "The public build contains private media"
-            }
-            expected.forEach { (name, source) ->
-                check(source.isFile) { "Missing distribution input: $name" }
-                check(counts[name] == 1) { "Missing or duplicate packaged file: $name" }
-                val actual = archive.getInputStream(archive.getEntry(name)).use { it.readBytes() }
-                check(actual.contentEquals(source.readBytes())) { "Stale packaged file: $name" }
+        packaged.forEach { (taskName, file) ->
+            val expected = if (taskName == "sourcesJar") legal else legal + media
+            ZipFile(file.get().asFile).use { archive ->
+                val counts = archive.entries().asSequence().filterNot { it.isDirectory }.groupingBy { it.name }.eachCount()
+                for (name in counts.keys) {
+                    if (name.startsWith("LICENSES/") || roots.any(name::startsWith)) {
+                        check(name in expected) { "$taskName contains an unexpected file: $name" }
+                    }
+                }
+                expected.forEach { (name, source) ->
+                    check(source.isFile) { "Missing distribution input: $name" }
+                    check(counts[name] == 1) { "$taskName missing or duplicate file: $name" }
+                    val actual = archive.getInputStream(archive.getEntry(name)).use { it.readBytes() }
+                    check(actual.contentEquals(source.readBytes())) { "$taskName stale file: $name" }
+                }
             }
         }
     }

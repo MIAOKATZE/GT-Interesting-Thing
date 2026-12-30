@@ -1,7 +1,6 @@
 assets/gtit/latte/bogu.gtb
 assets/gtit/latte/companion.ltv
 assets/gtit/latte/kitten.ltv
-assets/gtit/latte/maodie.ltv
 assets/gtit/latte/paw.cam
 assets/gtit/latte/paw.pads
 assets/gtit/latte/paw_block.ltv
@@ -18,12 +17,9 @@ assets/gtit/latte/toy_yarn.ltv
 assets/gtit/sounds/latte/bright.ogg
 assets/gtit/sounds/latte/catch.ogg
 assets/gtit/sounds/latte/end.ogg
-assets/gtit/sounds/latte/gum.ogg
 assets/gtit/sounds/latte/hello.ogg
-assets/gtit/sounds/latte/hiss.ogg
 assets/gtit/sounds/latte/key.ogg
 assets/gtit/sounds/latte/landing.ogg
-assets/gtit/sounds/latte/laowu.ogg
 assets/gtit/sounds/latte/latch.ogg
 assets/gtit/sounds/latte/oath.ogg
 assets/gtit/sounds/latte/open.ogg
