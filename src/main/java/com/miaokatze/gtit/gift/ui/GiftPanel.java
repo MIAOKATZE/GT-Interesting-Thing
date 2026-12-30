@@ -411,7 +411,7 @@ final class GiftPanel {
                     .addTooltipLine(IKey.dynamic(() -> messageText(message.getStringValue()))),
                 l -> l.rect(7, l.height - 26, l.width - 14, 20)));
         window.catalog(() -> editing.getBoolValue() && admin.getBoolValue());
-        NekoWorkbenchStyle.style(window);
+        if (sm.isClient()) NekoWorkbenchStyle.style(window);
         return window;
     }
 
@@ -527,7 +527,7 @@ final class GiftPanel {
             handler.closePanel();
             if (closeWindow) session.closeRequested = true;
         }).tone(KeyTone.DESTRUCTIVE));
-        NekoWorkbenchStyle.style(dialog);
+        if (sm.isClient()) NekoWorkbenchStyle.style(dialog);
         return dialog;
     }
 
@@ -556,7 +556,7 @@ final class GiftPanel {
                 handler.closePanel();
             }
         }).tone(KeyTone.PRIMARY));
-        NekoWorkbenchStyle.style(dialog);
+        if (sm.isClient()) NekoWorkbenchStyle.style(dialog);
         return dialog;
     }
 
@@ -610,7 +610,7 @@ final class GiftPanel {
             UtilityUiStyle.closeButton(dialog)
                 .right(6)
                 .top(6));
-        NekoWorkbenchStyle.style(dialog);
+        if (sm.isClient()) NekoWorkbenchStyle.style(dialog);
         return dialog;
     }
 
@@ -677,7 +677,7 @@ final class GiftPanel {
             UtilityUiStyle.closeButton(dialog)
                 .right(7)
                 .top(6));
-        NekoWorkbenchStyle.style(dialog);
+        if (sm.isClient()) NekoWorkbenchStyle.style(dialog);
         return UiBehaviors.fitInsideViewport(dialog, 3);
     }
 

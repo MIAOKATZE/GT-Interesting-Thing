@@ -87,9 +87,8 @@ public class NekoWorkbenchPanel extends ModularPanel {
                     text -> { if (nei != null) nei.setSearch(text); }))
             .autoUpdateOnChange(true)
             .setMaxLength(256)
-            .hintText(
-                IKey.lang("gtit.vending.ui.catalog_search")
-                    .get())
+            // Both sides build this field. MUI's LangKey.get() requires the client screen clock.
+            .hintText(NekoVendingTheme.text("catalog_search"))
             .setTextColor(NekoVendingTheme.INK)
             .background(NekoVendingTheme.INPUT)
             .left(0)

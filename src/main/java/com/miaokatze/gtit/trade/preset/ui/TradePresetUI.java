@@ -191,7 +191,7 @@ public final class TradePresetUI extends AbstractUIFactory<TradePresetUI.Data> {
                 }));
         panel.child(panel.place(receipt, l -> l.rect(7, l.height - 27, l.width - 14, 24)));
         panel.catalog(() -> data.snapshot.editorOpen);
-        NekoWorkbenchStyle.style(panel);
+        if (sync.isClient()) NekoWorkbenchStyle.style(panel);
         return panel;
     }
 

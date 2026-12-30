@@ -8,21 +8,53 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.launchwrapper.IClassTransformer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.PacketBuffer;
+import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.storage.WorldInfo;
 
+import com.cleanroommc.modularui.factory.GuiData;
+import com.cleanroommc.modularui.factory.SimpleGuiFactory;
+import com.cleanroommc.modularui.screen.ModularPanel;
+import com.cleanroommc.modularui.screen.UISettings;
+import com.cleanroommc.modularui.value.sync.ModularSyncManager;
+import com.cleanroommc.modularui.value.sync.PanelSyncManager;
+import com.cleanroommc.modularui.widget.WidgetTree;
+import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.miaokatze.gtit.gift.GiftRegistry;
+import com.miaokatze.gtit.gift.ui.GiftGuiFactory;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 import com.miaokatze.gtit.trade.preset.TradePresetManager;
 
 import io.netty.buffer.Unpooled;
 
-/** Regression coverage for the per-save reminder and minimal key request boundary. */
+/** Dedicated-server workbench construction, per-save reminders and the minimal key request. */
 public final class TradePresetAccessTest {
 
+    public static final class DedicatedServer implements IClassTransformer {
+
+        @Override
+        public byte[] transform(String name, String mapped, byte[] bytes) {
+            if ("com.cleanroommc.modularui.screen.ClientScreenHandler".equals(name)
+                || "com.miaokatze.gtit.client.gui.NekoVendingTooltip".equals(name)) {
+                throw new IllegalStateException("Client screens are absent on dedicated servers");
+            }
+            return bytes;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
-        if (!MinecraftTestBootstrap.enter(TradePresetAccessTest.class, args)) return;
+        if (!MinecraftTestBootstrap.enter(TradePresetAccessTest.class, args, DedicatedServer.class.getName())) return;
+        MinecraftTestBootstrap.loadGtitLanguage("en_US");
+        serverBuildsWorkbenchPanels();
         Map<String, Runnable> cases = new LinkedHashMap<>();
         UUID alice = UUID.fromString("00000000-0000-0000-0000-000000000001");
         UUID bob = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -107,5 +139,38 @@ public final class TradePresetAccessTest {
             }
         });
         TestRunner.run(TradePresetAccessTest.class, cases);
+    }
+
+    private static void serverBuildsWorkbenchPanels() {
+        cpw.mods.fml.server.FMLServerHandler.instance();
+        EntityPlayerMP player = ReflectTestHelper.allocate(EntityPlayerMP.class);
+        player.inventory = new InventoryPlayer(player);
+        player.worldObj = ReflectTestHelper.allocate(WorldServer.class);
+        ReflectTestHelper.set(World.class, player.worldObj, "worldInfo", new WorldInfo(new NBTTagCompound()));
+        TradePresetUI factory = (TradePresetUI) ReflectTestHelper.get(TradePresetUI.class, null, "FACTORY");
+        for (boolean editing : new boolean[] { false, true }) {
+            TradePresetManager.Snapshot snapshot = new TradePresetManager.Snapshot();
+            snapshot.editorOpen = editing;
+            TradePresetUI.Data data = new TradePresetUI.Data(player, snapshot, "");
+            PanelSyncManager sync = new PanelSyncManager(new ModularSyncManager(false), true);
+            checkCatalog(factory.createPanel(data, sync, new UISettings()));
+        }
+        SimpleGuiFactory gifts = (SimpleGuiFactory) ReflectTestHelper.get(GiftGuiFactory.class, null, "MANAGEMENT");
+        PanelSyncManager sync = new PanelSyncManager(new ModularSyncManager(false), true);
+        Object previous = ReflectTestHelper.get(GiftRegistry.INSTANCE, "state");
+        try {
+            ReflectTestHelper.set(GiftRegistry.INSTANCE, "state", new GiftRegistry.Snapshot());
+            checkCatalog(gifts.createPanel(new GuiData(player), sync, new UISettings()));
+        } finally {
+            ReflectTestHelper.set(GiftRegistry.INSTANCE, "state", previous);
+        }
+    }
+
+    private static void checkCatalog(ModularPanel panel) {
+        TextFieldWidget search = WidgetTree.findFirstWithName(panel, "nekoCatalogSearch", TextFieldWidget.class);
+        SimpleAssert.eq(
+            StatCollector.translateToLocal("gtit.vending.ui.catalog_search"),
+            search.getHintText(),
+            "The mirrored catalog keeps its localized search hint");
     }
 }

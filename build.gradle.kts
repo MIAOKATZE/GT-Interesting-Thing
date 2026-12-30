@@ -523,7 +523,7 @@ mapOf(
             doFirst { scratchDir.get().asFile.mkdirs() }
         }
         classpath += configurations.detachedConfiguration(dependencies.create("it.unimi.dsi:fastutil:8.5.18"))
-        if (taskName == "runRemoteVendingTerminalTest" || taskName == "runTradeRefreshWorkTest" || taskName == "runStatusCodecSyncTest") {
+        if (taskName == "runRemoteVendingTerminalTest" || taskName == "runTradeRefreshWorkTest" || taskName == "runStatusCodecSyncTest" || taskName == "runTradePresetAccessTest") {
             classpath += configurations.getByName("nativeTerminalScreenTestRuntime")
         }
         if (taskName == "runRemoteVendingTerminalTest" || taskName == "runVendingConcurrencyTest") {
