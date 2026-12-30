@@ -210,6 +210,33 @@ class LattePackPropertyTest {
         assertSame(shield, pack.extract(LattePack.OFFHAND, 1, false));
     }
 
+    @Test
+    void replacingAFrameWithEighteenOccupiedSlotsStillWorksAndBothBagsSurviveASave() {
+        LattePack pack = new LattePack(null);
+        int firstHidden = LattePack.CARGO + 18;
+        ItemStack frame = new ItemStack(new LatteSupply(Kind.FRAME)).setStackDisplayName("original");
+        ItemStack smaller = new ItemStack(new LatteSupply(Kind.PACK)).setStackDisplayName("replacement");
+        pack.set(LattePack.BAG, frame);
+        for (int i = LattePack.CARGO; i <= firstHidden; i++) pack.set(i, new ItemStack(new Item(), 64));
+        assertFalse(pack.accepts(LattePack.BAG, smaller));
+        pack.set(firstHidden, null);
+        assertTrue(pack.accepts(LattePack.BAG, smaller));
+        assertTrue(pack.canSwap(LattePack.BAG, smaller));
+        pack.set(LattePack.BAG, smaller);
+        int revision = pack.revision();
+        LattePack saved = pack.includingCursor(LattePack.BAG, frame);
+        assertTrue(ItemStack.areItemStacksEqual(frame, saved.getStackInSlot(LattePack.BAG)));
+        assertTrue(ItemStack.areItemStacksEqual(smaller, saved.getStackInSlot(firstHidden)));
+        assertEquals(27, saved.capacity());
+        assertEquals(18, pack.capacity());
+        assertSame(smaller, pack.getStackInSlot(LattePack.BAG));
+        assertNull(pack.getStackInSlot(firstHidden));
+        assertEquals(revision, pack.revision());
+        assertNull(pack.putBack(LattePack.BAG, frame));
+        for (int i = 0; i < LattePack.SIZE; i++)
+            assertTrue(ItemStack.areItemStacksEqual(saved.getStackInSlot(i), pack.getStackInSlot(i)));
+    }
+
     @Property(tries = 63)
     void partialShiftFromLegacySlotsDebitsExactlyWhatFit(@ForAll @IntRange(min = 2, max = 64) int count) {
         LatteLedger ledger = new LatteLedger("test");

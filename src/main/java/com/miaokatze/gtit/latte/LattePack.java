@@ -269,6 +269,19 @@ public final class LattePack {
         int stored = deposit(rest, false);
         if (stored >= rest.stackSize) return null;
         rest.stackSize -= stored;
+        // A legal 27 -> 18 swap can fill every remaining slot. Undo it only in the save copy,
+        // or on close if neither inventory can hold the frame. The reopened row was empty at swap time.
+        if (slot == BAG && rest.stackSize == 1
+            && LatteSupply.kind(rest) == Kind.FRAME
+            && LatteSupply.kind(getStackInSlot(BAG)) == Kind.PACK
+            && fits(Kind.PACK)) {
+            ItemStack smaller = getStackInSlot(BAG);
+            if (smaller.stackSize == 1 && cargo(smaller)) {
+                set(BAG, rest);
+                set(CARGO + capacity(Kind.PACK), smaller);
+                return null;
+            }
+        }
         return rest;
     }
 
