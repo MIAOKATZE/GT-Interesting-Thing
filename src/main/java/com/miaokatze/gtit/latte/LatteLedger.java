@@ -86,6 +86,11 @@ public final class LatteLedger extends WorldSavedData {
         return available() ? bonds.get(owner) : null;
     }
 
+    void restorePosts() {
+        if (available()) bonds.values()
+            .forEach(LatteGuard::watch);
+    }
+
     Bond adopt(UUID owner) {
         if (!available()) return null;
         Bond bond = new Bond(owner, this);
@@ -95,7 +100,10 @@ public final class LatteLedger extends WorldSavedData {
     }
 
     void rollback(Bond pending) {
-        if (available() && bonds.remove(pending.owner, pending)) markDirty();
+        if (available() && bonds.remove(pending.owner, pending)) {
+            LatteGuard.dismiss(pending);
+            markDirty();
+        }
     }
 
     @Override
@@ -159,7 +167,10 @@ public final class LatteLedger extends WorldSavedData {
         boolean pickup;
         int counterTicks;
         boolean stay;
-        // A new order without a Forge lease lasts only while its chunk remains active in this session.
+        // AutoStay reuses the position fields, but can never turn into a manual order on login.
+        boolean autoStay;
+        String ownerName = "";
+        // Legacy transient instructions only. A manual order remains durable even without a Forge lease.
         boolean temporarySeat;
         float seatYaw;
         boolean mounted = true;
@@ -187,6 +198,24 @@ public final class LatteLedger extends WorldSavedData {
 
         void changed() {
             ledger.markDirty();
+        }
+
+        void online(String name) {
+            if (!autoStay && ownerName.equals(name)) return;
+            ownerName = name;
+            autoStay = false;
+            changed();
+        }
+
+        boolean manualPost() {
+            return !temporarySeat && (stay || returnAt > 0);
+        }
+
+        void park(int dim, double px, double py, double pz, float yaw) {
+            if (manualPost()) return;
+            autoStay = true;
+            seatYaw = heading(yaw);
+            place(dim, px, py, pz);
         }
 
         /** A real wound restarts the quiet interval even if the owner disconnects before the next AI tick. */
@@ -251,6 +280,8 @@ public final class LatteLedger extends WorldSavedData {
             tag.setInteger("TargetX", growth.targetX);
             tag.setInteger("TargetZ", growth.targetZ);
             tag.setBoolean("Stay", stay && !temporarySeat);
+            if (autoStay && !manualPost()) tag.setBoolean("AutoStay", true);
+            if (!ownerName.isEmpty()) tag.setString("OwnerName", ownerName);
             tag.setFloat("SeatYaw", heading(seatYaw));
             tag.setBoolean("Mounted", mounted);
             tag.setBoolean("Camera", camera);
@@ -330,6 +361,8 @@ public final class LatteLedger extends WorldSavedData {
             rescue = tag.getLong("Rescue");
             returnAt = stay || growth.trial.busy() || !tag.hasKey("ReturnAt", 4) ? 0
                 : Math.max(0, tag.getLong("ReturnAt"));
+            autoStay = !manualPost() && tag.getBoolean("AutoStay");
+            ownerName = tag.getString("OwnerName");
             meal = tag.getLong("Meal");
             affection = tag.getLong("Pet");
             exercise = tag.getLong("Exercise");

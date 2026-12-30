@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Little Latte can already wield a sword. Put one in her §6melee slot§r and give her a §3Padded Buckler§r for her off hand. A frontal block halves the damage.\n\nShe can pick a sword or axe from her bag on her own. If you want her to use a pick, hand it to her yourself.",
+      "desc:8": "Put a sword in Little Latte's §6melee slot§r and a §3Padded Buckler§r in her off hand. She §2never loses health§r, but a heavy hit can still send her back to your side.\n\nA frontal block §2halves the impact§r of a physical hit. §3Armor§r helps her hold her ground, too. She'll pick a sword or axe from her bag. Hand her a pick yourself if you want her to use one.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

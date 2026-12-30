@@ -6,6 +6,8 @@ package com.miaokatze.gtit.latte;
 import static com.miaokatze.gtit.latte.LatteService.say;
 
 import java.lang.ref.WeakReference;
+import java.util.HashSet;
+import java.util.Set;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityCreeper;
@@ -35,6 +37,8 @@ import com.miaokatze.gtit.main.GTInterestingThing;
 final class LatteSession {
 
     private static final int COMPANY_RANGE = 12;
+    // Only connected sessions that missed a Forge lease. Woken by a release or a natural chunk load.
+    private static final Set<LatteSession> WAITING = new HashSet<>();
 
     final EntityPlayerMP owner;
     final Bond bond;
@@ -50,7 +54,7 @@ final class LatteSession {
     private ForgeChunkManager.Ticket ticket;
     private ChunkCoordIntPair forced;
     private boolean triedTicket;
-    private long nextOtherHint;
+    private boolean spawning, closed;
     private long repeatUseUntil = -1;
     private long hintedMeal;
     final LatteFishing fishing = new LatteFishing();
@@ -68,7 +72,6 @@ final class LatteSession {
     private long nextCatchUp;
     private boolean pendingLanding, wasGrounded;
     private double retryX, retryY, retryZ;
-    private float waitingHealth;
     private int lastWalked = -1;
     // Quarter-centimetres preserve the maple bonus between samples without rounding short walks away.
     private int walkRemainder;
@@ -178,15 +181,27 @@ final class LatteSession {
         fatalAttacker = null;
     }
 
-    /** A full ticket pool may have freed up since login. Retry on the owner's order, never on a timer. */
-    void pinSeat() {
-        if (ticket == null && body != null) {
-            if (ForgeChunkManager.ticketCountAvailableFor(GTInterestingThing.instance, body.worldObj) <= 0) {
-                say(owner, "ticket");
-                return;
-            }
-            triedTicket = false;
+    /** Chunk load callbacks can run before the chunk is usable. Wake only the matching seats on the next tick. */
+    static void loaded(World world, int cx, int cz) {
+        if (WAITING.isEmpty()) return;
+        for (LatteSession s : WAITING) {
+            if (s.body == null && s.bond.stay
+                && s.bond.dimension == world.provider.dimensionId
+                && MathHelper.floor_double(s.bond.x) >> 4 == cx
+                && MathHelper.floor_double(s.bond.z) >> 4 == cz) s.nextCatchUp = 0;
         }
+    }
+
+    private static void released(World world) {
+        for (LatteSession s : WAITING) {
+            if (s.body != null) {
+                if (s.body.worldObj == world) s.triedTicket = false;
+            } else if (s.bond.stay && s.bond.dimension == world.provider.dimensionId) s.nextCatchUp = 0;
+        }
+    }
+
+    void pinSeat() {
+        if (ticket == null) triedTicket = false;
         pin();
     }
 
@@ -194,9 +209,11 @@ final class LatteSession {
         if (body == null) return;
         if (!triedTicket) {
             triedTicket = true;
-            ticket = ForgeChunkManager
-                .requestTicket(GTInterestingThing.instance, body.worldObj, ForgeChunkManager.Type.NORMAL);
-            if (ticket == null) say(owner, "ticket");
+            if (ForgeChunkManager.ticketCountAvailableFor(GTInterestingThing.instance, body.worldObj) > 0)
+                ticket = ForgeChunkManager
+                    .requestTicket(GTInterestingThing.instance, body.worldObj, ForgeChunkManager.Type.NORMAL);
+            if (ticket != null) WAITING.remove(this);
+            else if (WAITING.add(this)) say(owner, "ticket");
         }
         enteredChunk(MathHelper.floor_double(body.posX) >> 4, MathHelper.floor_double(body.posZ) >> 4);
     }
@@ -210,6 +227,7 @@ final class LatteSession {
     }
 
     private void remove() {
+        WAITING.remove(this);
         lastWalked = -1;
         fishing.clear();
         resting = false;
@@ -217,7 +235,10 @@ final class LatteSession {
         trust.reset();
         weapons.retire();
         if (body != null) body.retire();
-        if (ticket != null) ForgeChunkManager.releaseTicket(ticket);
+        if (ticket != null) {
+            ForgeChunkManager.releaseTicket(ticket);
+            released(ticket.world);
+        }
         body = null;
         ticket = null;
         forced = null;
@@ -238,19 +259,25 @@ final class LatteSession {
     }
 
     void close() {
+        if (closed) return;
+        closed = true;
         // /stop closes sessions before vanilla's final player save. It need not deliver a logout event first.
-        LatteService.closeHandbook(owner);
-        leaveArena();
-        if (bond.temporarySeat) {
-            cancelReturn();
-            bond.temporarySeat = bond.stay = false;
-        } else if (returning() && presence.pending()) postponeReturn(now());
-        abandonDelivery();
-        bond.changed();
-        remove();
+        try {
+            LatteService.closeHandbook(owner);
+        } finally {
+            leaveArena();
+            if (bond.temporarySeat) {
+                cancelReturn();
+                bond.temporarySeat = bond.stay = false;
+            } else if (returning() && presence.pending()) postponeReturn(now());
+            abandonDelivery();
+            bond.changed();
+            remove();
+        }
     }
 
     void restore() {
+        if (closed || spawning) return;
         abandonDelivery();
         if (bond.temporarySeat && returning()) {
             cancelReturn();
@@ -277,7 +304,9 @@ final class LatteSession {
     /** A saved instruction survives a temporary shortage. Never wake an unloaded seat just to lose it again. */
     private boolean sleepingSeat() {
         World home = DimensionManager.getWorld(bond.dimension);
-        return home != null && (ticket == null || body == null || body.worldObj != home)
+        if (home == null) return DimensionManager.isDimensionRegistered(bond.dimension)
+            && ForgeChunkManager.getMaxTicketLengthFor(GTInterestingThing.MODID) <= 0;
+        return (ticket == null || body == null || body.worldObj != home)
             && !home.blockExists(
                 MathHelper.floor_double(bond.x),
                 MathHelper.floor_double(bond.y),
@@ -289,7 +318,11 @@ final class LatteSession {
         if (sleepingSeat()) {
             if (bond.temporarySeat) return false;
             bond.stay = true;
+            boolean announce = !WAITING.contains(this);
             park();
+            WAITING.add(this);
+            nextCatchUp = Long.MAX_VALUE;
+            if (announce) say(owner, "ticket");
             return true;
         }
         World home = LatteLanding.home(bond, body);
@@ -320,10 +353,11 @@ final class LatteSession {
     }
 
     private boolean recall(boolean emergency) {
+        if (closed || spawning) return false;
         if (!returning()) bond.temporarySeat = false;
         bond.stay = false;
         bond.changed();
-        Vec3 spot = LatteLanding.beside(owner, body, growth.form(), emergency);
+        Vec3 spot = owner.isEntityAlive() ? LatteLanding.beside(owner, body, growth.form(), emergency) : null;
         if (spot != null && appear(owner.worldObj, spot.xCoord, spot.yCoord, spot.zCoord)) {
             if (!emergency || !missing(body) && body.worldObj == owner.worldObj
                 && body.getDistanceSq(spot.xCoord, spot.yCoord, spot.zCoord) == 0
@@ -345,7 +379,6 @@ final class LatteSession {
     }
 
     private void park() {
-        if (body != null) waitingHealth = body.getHealth();
         remove();
         pendingLanding = false;
         nextCatchUp = now() + 60;
@@ -372,6 +405,7 @@ final class LatteSession {
     }
 
     private boolean appear(World world, double x, double y, double z, int boxAxis) {
+        if (closed || spawning) return false;
         boolean create = missing(body) || body.worldObj != world;
         boolean distant = !create && world instanceof WorldServer server && needsNewId(server, x, y, z);
         if (create || distant) {
@@ -381,8 +415,6 @@ final class LatteSession {
             if (create) remove();
             body = new LatteActor(world);
             body.bind(this, false);
-            if (old != null) body.setHealth(Math.min(body.getMaxHealth(), old.getHealth()));
-            else if (waitingHealth > 0) body.setHealth(Math.min(body.getMaxHealth(), waitingHealth));
             if (distant) body.continueFrom(old);
             body.setLocationAndAngles(x, y, z, bond.stay ? bond.seatYaw : owner.rotationYaw + 180, 0);
             if (boxAxis >= 0) {
@@ -391,16 +423,22 @@ final class LatteSession {
                 body.emerge(boxAxis);
                 body.rotationYawHead = body.renderYawOffset = body.rotationYaw;
             }
+            LatteActor candidate = body;
             boolean spawned = false;
+            spawning = true;
             try {
                 pin();
-                spawned = world.spawnEntityInWorld(body);
+                spawned = world.spawnEntityInWorld(candidate) && body == candidate && !missing(candidate);
                 if (!spawned) return false;
             } finally {
+                spawning = false;
                 // A throwing join listener must release the same ticket and body as a cancelled spawn.
                 if (!spawned) {
-                    if (distant) {
-                        body.retire();
+                    if (candidate != body) {
+                        candidate.retire();
+                        if (distant) old.retire();
+                    } else if (distant) {
+                        candidate.retire();
                         body = old;
                         pin();
                         nextCatchUp = now() + 60;
@@ -423,7 +461,6 @@ final class LatteSession {
         if (bond.stay) body.rotationYaw = bond.seatYaw;
         body.motionX = body.motionY = body.motionZ = body.fallDistance = 0;
         presence.arrived();
-        waitingHealth = 0;
         pendingLanding = false;
         nextCatchUp = 0;
         return true;
@@ -454,8 +491,34 @@ final class LatteSession {
     }
 
     void recover(LatteActor actor) {
-        if (actor == body) recall();
-        else battle.resetTabby();
+        if (closed || spawning) return;
+        if (actor != body) {
+            if (actor.style() == LatteActor.TABBY) battle.resetTabby();
+            return;
+        }
+        // Keep an already granted totem delivery, but never take her back to a dangerous seat.
+        temporaryHome = null;
+        bond.returnAt = 0;
+        if (rescueBy >= 0 && owner.isEntityAlive()) {
+            if (!deliver(now(), Cue.ARRIVAL) && body != null) park();
+        } else recall(true);
+        send(Cue.SYNC);
+    }
+
+    boolean leavingPost() {
+        return bond.stay;
+    }
+
+    void dislodge(LatteActor actor) {
+        if (actor != body || !leavingPost()) return;
+        recover(actor);
+        if (body == null || body == actor || actor.hurtTime <= 0) return;
+        // The owner's client never saw the hit on the old entity in a different dimension or tracking area.
+        body.hurtTime = actor.hurtTime;
+        body.maxHurtTime = actor.maxHurtTime;
+        body.hurtResistantTime = actor.hurtResistantTime;
+        body.worldObj.setEntityState(body, (byte) 2);
+        act(LattePose.HURT, 10, Cue.SYNC);
     }
 
     void send(Cue cue) {
@@ -524,13 +587,7 @@ final class LatteSession {
     }
 
     void interact(EntityPlayerMP player) {
-        if (owner != player) {
-            if (now() >= nextOtherHint) {
-                say(player, "other");
-                nextOtherHint = now() + 100;
-            }
-            return;
-        }
+        if (owner != player) return;
         // Held use repeats every four ticks. Do not turn the same press into a gift, a pat or a new screen.
         long time = now();
         boolean repeating = time <= repeatUseUntil;
@@ -843,7 +900,7 @@ final class LatteSession {
 
     /** A retry may create a new actor, so this runs even if the original one has already been parked. */
     private boolean waitingForDelivery(long time) {
-        if (!returning() || bond.stay || growth.trial.busy() || time > rescueBy) {
+        if (bond.stay || growth.trial.busy() || time > rescueBy) {
             abandonDelivery();
             return false;
         }
@@ -892,11 +949,6 @@ final class LatteSession {
 
     boolean hit(LatteActor actor, DamageSource source, float damage) {
         if (actor != body) return battle.hit(actor, source, damage);
-        if (LatteWeapons.foreignPlayerHit(owner, source)) return false;
-        if (source.getEntity() == owner || LatteWeapons.shooter(source.getSourceOfDamage()) == owner) {
-            actor.combat(LatteActor.Beat.STARTLE, null);
-            return false;
-        }
         EntityLivingBase attacker = LatteService.assailant(source);
         if (attacker instanceof IMob && LatteWeapons.opponent(this, attacker)) {
             defend(attacker);
@@ -907,26 +959,27 @@ final class LatteSession {
     }
 
     void tick() {
+        if (closed) return;
         long time = now();
         boolean intercept = presence.pending() && resolveInjury(time);
         if (rescueBy >= 0 && waitingForDelivery(time)) return;
         if (body == null) {
-            if (retryDue(time)) {
-                if (bond.stay && sleepingSeat()) nextCatchUp = time + 60;
-                else restore();
-            }
+            if (retryDue(time)) restore();
             return;
+        }
+        if (!triedTicket && !missing(body)) {
+            pin();
+            if (ticketed()) send(Cue.SYNC);
         }
         if (body.pose() == LattePose.EMERGE) greet(time);
         if (arrivedAt >= 0) advanceArrival(time);
         if (returning() && (bond.stay || growth.trial.busy())) cancelReturn();
         weapons.tick(this, time);
-        combat.recovered(time);
         if (intercept || combat.due(time)
             || (time & 3) == 0
             || guardRetry >= 0 && time >= guardRetry
             || time == poseEnd && body.pose() == LattePose.RESCUE) {
-            if (missing(body) || (!bond.stay && body.worldObj != owner.worldObj)) {
+            if (missing(body) || !body.addedToChunk || (!bond.stay && body.worldObj != owner.worldObj)) {
                 restore();
                 return;
             }

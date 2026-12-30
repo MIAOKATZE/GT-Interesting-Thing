@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Even Little Latte can come to your rescue with no charms at all. She must §3return to her post§r and finish the cooldown before she can do it again.\n\nA §3Homeward Star§r raises your health on rescue from 30% to §2half§r. A §3Heartguard Knot§r buys two more seconds of resistance. Stop by and see her when you get home.",
+      "desc:8": "Want Latte by the door when you log back in? Take her there and choose §6Stay§r. Otherwise she'll wait where she is and §2follow you again§r when you return.\n\nShe §cstops loading her chunk§r while you're offline. If it stays loaded, she'll fight nearby monsters, then come back to her spot.\n\nAfter a §3totem rescue§r, she needs to be back at her post and the §5120-second cooldown§r must be over before she can save you again. A §3Homeward Star§r raises your health on rescue from 30% to half. A §3Heartguard Knot§r buys two more seconds of resistance.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

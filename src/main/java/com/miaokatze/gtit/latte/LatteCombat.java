@@ -20,9 +20,9 @@ final class LatteCombat {
     private EntityLivingBase focus, alternative;
     private long lastHit, lockUntil, otherHit, progressAt, nextMove, nextStrike, nextShot;
     private int reason, otherReason;
-    private long outside = -1, blocked = -1, retreatUntil, restUntil;
+    private long outside = -1, blocked = -1, retreatUntil, restUntil, comfortUntil;
     private double closest;
-    private boolean close, winded, stepRight;
+    private boolean close, stepRight;
 
     LatteCombat(LatteSession s) {
         this.s = s;
@@ -150,8 +150,8 @@ final class LatteCombat {
     /** A different owner or an isolated encounter must start without a pending action. */
     void reset() {
         clear();
-        nextStrike = nextShot = nextMove = retreatUntil = restUntil = lockUntil = 0;
-        winded = stepRight = false;
+        nextStrike = nextShot = nextMove = retreatUntil = restUntil = comfortUntil = lockUntil = 0;
+        stepRight = false;
     }
 
     void clear() {
@@ -190,20 +190,26 @@ final class LatteCombat {
         return s.threat != null && (close && time == nextStrike || time == retreatUntil || s.weapons.due(time));
     }
 
-    void injured(float damage, long time) {
-        if (s.threat == null || s.body.getHealth() <= 5
-            || s.body.getHealth() - damage > 5
-            || time < restUntil
-            || winded) return;
-        winded = true;
-        retreatUntil = time + retreat(s.growth.guard);
+    void comfort(long time) {
+        comfortUntil = time + 600;
+    }
+
+    /** Only the impact remaining after shield and armor can interrupt a fight. Health never enters the decision. */
+    void injured(float impact, long time) {
+        if (s.threat == null || !(impact >= 8) || time < restUntil) return;
+        if (time < comfortUntil && s.bond.charm(LatteCharm.Kind.CLOVER)) {
+            comfortUntil = 0;
+            return;
+        }
+        int ticks = retreat(s.growth.guard);
+        retreatUntil = time + (s.bond.charm(LatteCharm.Kind.SCARF) ? (ticks + 1) / 2 : ticks);
         restUntil = time + 200;
         nextMove = time;
         s.weapons.cancelAim();
     }
 
-    void recovered(long time) {
-        if (winded && time >= restUntil && s.body.getHealth() >= 12) winded = false;
+    boolean retreating(long time) {
+        return time < retreatUntil;
     }
 
     private static boolean primed(EntityLivingBase e) {
@@ -221,7 +227,7 @@ final class LatteCombat {
             closest = gap;
             progressAt = time;
         }
-        if (time < retreatUntil || sq < 25 && primed(enemy)) {
+        if (retreating(time) || sq < 25 && primed(enemy)) {
             s.weapons.cancelAim();
             body.combat(Beat.RETREAT, s.weapons.carry(s, enemy, time, close || sq <= 9));
             returnToOwner(time, true);

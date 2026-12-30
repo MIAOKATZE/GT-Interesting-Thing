@@ -1955,7 +1955,11 @@
         "common": [
           {
             "type": "line",
-            "text": "Pet Latte to restore §b6 health§r to her once every 30 seconds."
+            "text": "Pet Latte to prevent her next retreat within §b30 s§r."
+          },
+          {
+            "type": "line",
+            "text": "Once every 30 seconds."
           },
           {
             "type": "line",
@@ -1974,7 +1978,11 @@
         "quick": [
           {
             "type": "line",
-            "text": "Pet Latte to restore §b6 health§r to her once every 30 seconds."
+            "text": "Pet Latte to prevent her next retreat within §b30 s§r."
+          },
+          {
+            "type": "line",
+            "text": "Once every 30 seconds."
           },
           {
             "type": "line",
@@ -1994,7 +2002,7 @@
         "common": [
           {
             "type": "line",
-            "text": "Latte takes §b50% less§r fire and fall damage."
+            "text": "Latte retreats for §b50% less time§r after a heavy hit."
           },
           {
             "type": "line",
@@ -2013,7 +2021,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "Latte takes §b50% less§r fire and fall damage."
+            "text": "Latte retreats for §b50% less time§r after a heavy hit."
           },
           {
             "type": "line",
@@ -2740,7 +2748,7 @@
         "common": [
           {
             "type": "line",
-            "text": "Latte's off hand only. Blocks §b50%§r of frontal physical damage."
+            "text": "Latte’s offhand. §b50%§r less impact from frontal physical hits."
           },
           {
             "type": "line",
@@ -2748,7 +2756,7 @@
           },
           {
             "type": "line",
-            "text": "Equip it in Latte's off-hand slot in her handbook."
+            "text": "She retreats at 8 or more points of impact after armor."
           },
           {
             "type": "line",
@@ -2759,7 +2767,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "Latte's off hand only. Blocks §b50%§r of frontal physical damage."
+            "text": "Latte’s offhand. §b50%§r less impact from frontal physical hits."
           },
           {
             "type": "line",

@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Out of the mine and short a pair of ears? Check whether you asked her to §3Stay§r back home.\n\nTry it on §3level ground§r. Walk a few steps away, open §3the Latte tab§r and hit §6Recall§r. She'll come back and switch to §2Follow§r. On factory days I often let her mind the house.",
+      "desc:8": "Halfway down the mine and missing a pair of ears? Find §3solid ground§r and choose §6Recall§r on the §3Latte§r tab.\n\nWhile you're online, a mob hit at home makes her leave her post and §2return to you§r. She'll also come back if she falls into §clava or the void§r, gets stuck inside a block or runs out of air underwater. Ask her to §6Stay§r again at a safe spot.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -18,13 +18,19 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.EntityEvent;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerUseItemEvent;
+import net.minecraftforge.event.world.ChunkEvent;
+import net.minecraftforge.event.world.ExplosionEvent;
+import net.minecraftforge.event.world.WorldEvent;
 
 import com.github.bsideup.jabel.Desugar;
 import com.miaokatze.gtit.latte.LatteChannel.Action;
@@ -41,7 +47,7 @@ import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
 
-/** Server-thread entry points. Only online owners have live actors and Forge tickets. */
+/** Only online owners have a player session and a Forge ticket. */
 public final class LatteService {
 
     private static final Map<UUID, LatteSession> ONLINE = new HashMap<>();
@@ -92,8 +98,9 @@ public final class LatteService {
     }
 
     public static void close() {
-        for (LatteSession s : ONLINE.values()) s.close();
+        for (LatteSession s : ONLINE.values()) disconnect(s);
         ONLINE.clear();
+        LatteGuard.clear();
         IMPACTS.clear();
     }
 
@@ -121,6 +128,7 @@ public final class LatteService {
         int meta = world.getBlockMetadata(x, y, z);
         Bond b = ledger.adopt(p.getUniqueID());
         if (b == null) return;
+        b.online(p.getCommandSenderName());
         LatteSession session = null;
         boolean attempted = false;
         boolean committed = false;
@@ -171,8 +179,10 @@ public final class LatteService {
     }
 
     private static void attach(EntityPlayerMP p, Bond b) {
+        LatteGuard.dismiss(b.owner);
         LatteSession old = ONLINE.remove(b.owner);
         if (old != null) old.close();
+        b.online(p.getCommandSenderName());
         LatteSession session = new LatteSession(p, b);
         ONLINE.put(b.owner, session);
         session.restore();
@@ -186,6 +196,10 @@ public final class LatteService {
     static LatteSession active(EntityPlayerMP p) {
         LatteSession s = ONLINE.get(p.getUniqueID());
         return s != null && s.owner == p ? s : null;
+    }
+
+    static boolean online(UUID owner) {
+        return ONLINE.containsKey(owner);
     }
 
     static LatteSession session(EntityPlayer owner) {
@@ -235,9 +249,71 @@ public final class LatteService {
     static void detach(EntityPlayerMP p) {
         LatteSession s = active(p);
         if (s != null) {
-            s.close();
-            ONLINE.remove(p.getUniqueID(), s);
+            try {
+                disconnect(s);
+            } finally {
+                if (ONLINE.remove(p.getUniqueID(), s)) LatteGuard.watch(s.bond);
+            }
         }
+    }
+
+    private static void disconnect(LatteSession s) {
+        // Capture before releasing the online actor. A manual post and a totem return own their original coordinates.
+        Entity at = LatteSession.missing(s.body) ? s.owner : s.body;
+        s.bond.park(at.dimension, at.posX, at.posY, at.posZ, at.rotationYaw);
+        s.close();
+    }
+
+    @SubscribeEvent
+    public void loading(WorldEvent.Load event) {
+        if (event.world instanceof WorldServer world && world.provider.dimensionId == 0) LatteLedger.get(world)
+            .restorePosts();
+    }
+
+    @SubscribeEvent
+    public void loaded(ChunkEvent.Load event) {
+        if (!(event.world instanceof WorldServer world)) return;
+        int cx = event.getChunk().xPosition, cz = event.getChunk().zPosition;
+        LatteSession.loaded(world, cx, cz);
+        LatteGuard.loaded(world, cx, cz);
+    }
+
+    @SubscribeEvent
+    public void unloaded(ChunkEvent.Unload event) {
+        if (event.world instanceof WorldServer world)
+            LatteGuard.unloaded(world, event.getChunk().xPosition, event.getChunk().zPosition);
+    }
+
+    @SubscribeEvent
+    public void unloading(WorldEvent.Unload event) {
+        if (event.world instanceof WorldServer world) LatteGuard.unloaded(world);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void preventAttack(AttackEntityEvent event) {
+        if (event.target instanceof LatteActor actor && actor.style() != LatteActor.TABBY) event.setCanceled(true);
+    }
+
+    // Vanilla pushes explosion victims even when the entity rejects the damage.
+    @SubscribeEvent
+    public void blast(ExplosionEvent.Detonate event) {
+        if (event.world.isRemote) return;
+        boolean player = event.explosion.getExplosivePlacedBy() instanceof EntityPlayer;
+        event.getAffectedEntities()
+            .removeIf(
+                entity -> entity instanceof LatteActor actor && actor.style() != LatteActor.TABBY
+                    && (player || actor.guard != null));
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void joining(EntityJoinWorldEvent event) {
+        if (event.world.isRemote || !(event.entity instanceof LatteActor actor) || actor.style() == LatteActor.TABBY)
+            return;
+        // Reject copies made from NBT, obsolete projections and stale queued world insertions.
+        if (actor.guard != null ? actor.guard.owns(actor) : actor.session != null && actor.session.body == actor)
+            return;
+        actor.retire();
+        event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -275,12 +351,10 @@ public final class LatteService {
 
     @SubscribeEvent
     public void enteredChunk(EntityEvent.EnteringChunk event) {
-        if (event.entity instanceof LatteActor actor && !actor.worldObj.isRemote
-            && !actor.isDead
-            && actor.session != null
-            && actor.session.body == actor) {
+        if (!(event.entity instanceof LatteActor actor) || actor.worldObj.isRemote || actor.isDead) return;
+        if (actor.guard != null) actor.guard.enteredChunk(event.newChunkX, event.newChunkZ);
+        else if (actor.session != null && actor.session.body == actor)
             actor.session.enteredChunk(event.newChunkX, event.newChunkZ);
-        }
     }
 
     @SubscribeEvent

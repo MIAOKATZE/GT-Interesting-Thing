@@ -67,7 +67,7 @@ public final class BqQuestInjector {
     private static final long[] FRONT_ROW_LINE_HIGH = { 0x4754535200000000L, 0x4754574E00000000L, 0x4754495400000000L };
 
     private static final String STAMP_FILE_NAME = "gtit-injected.json";
-    private static final int DEFINITION_REVISION = 2;
+    private static final int DEFINITION_REVISION = 3;
 
     private static ExpectedDefinitions pending;
     private static File pendingWorld;

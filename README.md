@@ -58,7 +58,10 @@ Check your backpack when you first join. Set **Latte’s Cat Box** on level grou
 
 - **Say hello.** Right-click Latte with an empty hand to pet her. A little “…” means she wants your attention. Use **Answer Latte** if your hands are full. Missing a cue won’t hurt her mood. She needs time with you to grow.
 - **Watch her grow.** Sneak and right-click her or press `L` to open the handbook. At 100 XP, give her a Kitty Biscuit. Reach 100 XP again and bring another biscuit and a Sentinel Badge to unlock Latte the Soldier.
-- **Head out together.** Pack her bag and choose a weapon under **Gear**. She’ll defend you while following. Leave her at home and travel at least 12 blocks away or into another dimension, and her totem can save you from a fatal fall, a falling block or a mob attack.
+- **Head out together.** Pack her bag and choose a weapon under **Gear**. She’ll defend you while following. Leave her at home and travel more than 12 blocks away or into another dimension, and her totem can save you from a fatal fall, a falling block or a mob attack.
+- **Ask her to stay.** While you’re online, Latte keeps her chunk loaded and lets you know if the server is out of tickets. She never loses health. If a mob hits her at her post, she comes back to you.
+- **Log out and back in.** Latte stays behind and stops loading chunks. When someone is nearby, she fights hostile mobs and returns to her post. When you log back in, she follows you unless you asked her to stay.
+- **Meet another player’s Latte.** Sneak and right-click to see her owner, form and current activity. Only her owner can open her bag or give orders.
 
 Start with the cat box in the first chapter of the quest book, then turn to [Latte’s chapter](#quests).
 

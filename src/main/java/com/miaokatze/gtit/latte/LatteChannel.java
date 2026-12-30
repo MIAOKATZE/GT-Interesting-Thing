@@ -3,12 +3,15 @@
 
 package com.miaokatze.gtit.latte;
 
+import java.util.Map;
 import java.util.Queue;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
 import com.miaokatze.gtit.latte.LatteGrowth.Trial;
@@ -24,7 +27,7 @@ import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import io.netty.buffer.ByteBuf;
 
-/** Owner-only views. Clients submit a verb or a cursor check, never coordinates, item NBT or stats. */
+/** Private owner views and separate public cards. Clients submit a verb or a cursor check, never item NBT or stats. */
 public final class LatteChannel {
 
     public enum Action {
@@ -127,6 +130,7 @@ public final class LatteChannel {
     }
 
     private static SimpleNetworkWrapper wire;
+    private static final Map<EntityPlayerMP, Long> LAST_VISIT = new WeakHashMap<>();
     private static final Queue<View> INBOX = new ConcurrentLinkedQueue<>();
     private static volatile View latest = new View();
 
@@ -148,6 +152,82 @@ public final class LatteChannel {
         wire.registerMessage(HandleView.class, View.class, 1, Side.CLIENT);
         wire.registerMessage(HandleOffer.class, Offer.class, 2, Side.SERVER);
         wire.registerMessage(HandleReceipt.class, Receipt.class, 3, Side.CLIENT);
+        wire.registerMessage(HandleVisit.class, Visit.class, 4, Side.CLIENT);
+    }
+
+    /** Vanilla already picked the actor. A guest never selects an owner by ID or binds to their container. */
+    static void visit(EntityPlayerMP guest, LatteActor actor) {
+        if (!guest.isSneaking() || !guest.isEntityAlive()
+            || guest instanceof FakePlayer
+            || guest.playerNetServerHandler == null
+            || !LatteHandbook.ready(guest)
+            || actor.worldObj != guest.worldObj
+            || guest.getDistanceSqToEntity(actor) > 36
+            || actor.style() == LatteActor.TABBY
+            || LatteSession.missing(actor)) return;
+        LatteSession session = actor.session;
+        boolean online = session != null;
+        if (online ? session.body != actor || LatteService.active(session.owner) != session
+            : actor.guard == null || !actor.guard.owns(actor)) return;
+        Bond bond = online ? session.bond : actor.guard.bond;
+        if (bond.owner.equals(guest.getUniqueID())) return;
+        long now = guest.worldObj.getTotalWorldTime();
+        Long last = LAST_VISIT.get(guest);
+        if (last != null && now >= last && now - last < 5) return;
+        LAST_VISIT.put(guest, now);
+        boolean fighting = online ? session.threat != null && session.threat.isEntityAlive() : actor.guard.fighting();
+        wire.sendTo(new Visit(actor.getEntityId(), bond, online, fighting), guest);
+    }
+
+    /** No owner View, inventory, UUID, coordinates, or private progression cross this boundary. */
+    public static final class Visit implements IMessage {
+
+        int entityId;
+        String owner;
+        Form form, appearance;
+        boolean online, stay, fighting;
+
+        public Visit() {}
+
+        Visit(int entityId, Bond bond, boolean online, boolean fighting) {
+            this.entityId = entityId;
+            owner = bond.ownerName;
+            form = bond.growth.form();
+            appearance = bond.growth.appearance();
+            this.online = online;
+            stay = !online || bond.stay;
+            this.fighting = fighting;
+        }
+
+        @Override
+        public void toBytes(ByteBuf b) {
+            b.writeInt(entityId);
+            ByteBufUtils.writeUTF8String(b, owner);
+            b.writeByte(form.ordinal());
+            b.writeByte(appearance.ordinal());
+            b.writeByte((online ? 1 : 0) | (stay ? 2 : 0) | (fighting ? 4 : 0));
+        }
+
+        @Override
+        public void fromBytes(ByteBuf b) {
+            entityId = b.readInt();
+            owner = ByteBufUtils.readUTF8String(b);
+            form = LatteGrowth.read(Form.values(), b.readUnsignedByte());
+            appearance = LatteGrowth.read(Form.values(), b.readUnsignedByte());
+            int flags = b.readUnsignedByte();
+            online = (flags & 1) != 0;
+            stay = (flags & 2) != 0;
+            fighting = (flags & 4) != 0;
+        }
+    }
+
+    public static final class HandleVisit implements IMessageHandler<Visit, IMessage> {
+
+        @Override
+        public IMessage onMessage(Visit msg, MessageContext ctx) {
+            if (ctx.side == Side.CLIENT) LatteVisitorScreen.open(msg, ctx.netHandler);
+            return null;
+        }
     }
 
     public static void discardPending() {

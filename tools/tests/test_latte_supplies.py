@@ -142,8 +142,15 @@ class LatteSupplyTests(unittest.TestCase):
                         if kind in NUTRITION:
                             restore = "点饥饿值" if language == "zh_CN" else "hunger points"
                             self.assertIn(f"{NUTRITION[kind]} {restore}", body)
+                        if kind == "clover":
+                            self.assertIn("30", body)
+                            self.assertIn("后退" if language == "zh_CN" else "retreat", body)
+                        if kind == "scarf":
+                            self.assertIn("50%", body)
+                            self.assertIn("退避" if language == "zh_CN" else "retreat", body)
                         if kind == "shield":
                             self.assertIn("50%", body)
+                            self.assertIn("冲击" if language == "zh_CN" else "impact", body)
                             self.assertIn("耐久" if language == "zh_CN" else "durability", body)
                         if kind == "sentinel":
                             self.assertIn("100", body)

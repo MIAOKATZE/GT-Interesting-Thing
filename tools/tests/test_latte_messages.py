@@ -51,6 +51,8 @@ def required_messages():
     yield "offline"
     yield "respond"
     yield "book.tab.8"
+    for key in ("info", "owner", "online", "offline", "form", "state", "fighting", "follow", "readonly"):
+        yield "book.visit." + key
     yield "book.hint.mount"
     yield "book.mount.drag"
     for key in ("gui", "mui", "hud", "mountedOnly", "keyboard"):

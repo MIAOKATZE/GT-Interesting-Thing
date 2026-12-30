@@ -23,6 +23,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.IntHashMap;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.storage.WorldInfo;
 
 import org.junit.jupiter.api.Test;
 
@@ -82,6 +83,55 @@ class LatteRescuePropertyTest {
         assertFalse(s.rescuePosition());
         assertFalse(s.canRescue(2401));
         assertEquals(2400, s.bond.rescue);
+    }
+
+    @Property(tries = 40)
+    void hitsBreakStayButOnlyDangerInterruptsAReturn(@ForAll boolean stay, @ForAll boolean danger,
+        @ForAll @IntRange(min = 1, max = 240) int ticks) {
+        LatteSession s = atDeath();
+        set(s.owner.worldObj, "worldInfo", allocate(WorldInfo.class));
+        s.bond.stay = stay;
+        s.bond.returnAt = stay ? 0 : ticks;
+        LatteActor original = s.body;
+        // A stale entity left behind during a teleport cannot evict the current one.
+        s.dislodge(allocate(LatteActor.class));
+        assertSame(original, s.body);
+        assertEquals(stay, s.leavingPost());
+        assertEquals(!stay, s.returning());
+        // No landing on a dead owner's position. An unsafe body is parked until respawn.
+        if (danger) s.recover(original);
+        else s.dislodge(original);
+        assertFalse(s.bond.stay);
+        assertEquals(!danger && !stay ? ticks : 0, s.bond.returnAt);
+        assertEquals(2400, s.bond.rescue);
+        if (danger || stay) {
+            assertNull(s.body);
+            assertTrue(original.isDead);
+            assertFalse(s.ticketed());
+            assertFalse(
+                s.bond.write()
+                    .hasKey("ReturnAt"));
+        } else assertSame(original, s.body);
+    }
+
+    @Test
+    void delayedCallbacksCannotReopenThePreviousSessionOrRewriteTheNewPost() {
+        LatteSession old = atDeath();
+        LatteActor retired = old.body;
+        old.close();
+        old.bond.place(17, -16.5, 64, -32);
+        old.bond.stay = true;
+        var before = old.bond.write();
+        old.restore();
+        old.tick();
+        old.recall();
+        old.dislodge(retired);
+        old.close();
+        assertFalse(old.appear(old.owner.worldObj, 5, 64, 5));
+        assertTrue(retired.isDead);
+        assertNull(old.body);
+        assertFalse(old.ticketed());
+        assertEquals(before, old.bond.write());
     }
 
     @Test

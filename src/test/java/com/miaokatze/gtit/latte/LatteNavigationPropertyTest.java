@@ -4,11 +4,13 @@
 package com.miaokatze.gtit.latte;
 
 import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.get;
 import static com.miaokatze.gtit.testutil.ReflectTestHelper.set;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
+import java.util.Set;
 import java.util.UUID;
 
 import net.jqwik.api.ForAll;
@@ -21,6 +23,7 @@ import net.minecraft.pathfinding.PathEntity;
 import net.minecraft.pathfinding.PathNavigate;
 import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.IChunkProvider;
 
@@ -182,8 +185,40 @@ class LatteNavigationPropertyTest {
         assertEquals((float) yaw, body.rotationYaw);
     }
 
+    @Property(tries = 48)
+    @SuppressWarnings("unchecked")
+    void aSleepingManualPostWakesOnlyOnItsOwnColumnAndNeverAfterLogout(@ForAll @IntRange(min = -512, max = 512) int x,
+        @ForAll @IntRange(min = -512, max = 512) int z) {
+        var bond = new LatteLedger("waiting").adopt(UUID.randomUUID());
+        bond.place(-7, x - .25, 64.5, z + .75);
+        bond.stay = true;
+        bond.read(bond.write());
+        assertTrue(bond.stay);
+        var world = allocate(WorldServer.class);
+        var provider = new WorldProviderSurface();
+        set(world, "provider", provider);
+        var session = new LatteSession(allocate(EntityPlayerMP.class), bond);
+        Set<LatteSession> waiting = (Set<LatteSession>) get(LatteSession.class, "WAITING");
+        int cx = Math.floorDiv(x - 1, 16), cz = Math.floorDiv(z, 16);
+        set(session, "nextCatchUp", Long.MAX_VALUE);
+        waiting.add(session);
+        try {
+            LatteSession.loaded(world, cx, cz);
+            provider.dimensionId = -7;
+            LatteSession.loaded(world, cx - 1, cz);
+            LatteSession.loaded(world, cx, cz + 1);
+            assertEquals(Long.MAX_VALUE, get(session, "nextCatchUp"));
+            LatteSession.loaded(world, cx, cz);
+            assertEquals(0L, get(session, "nextCatchUp"));
+        } finally {
+            session.close();
+        }
+        assertFalse(waiting.contains(session));
+        assertTrue(bond.stay);
+    }
+
     @Test
-    void aTemporaryWaitDoesNotWriteAnUnfundedSeatIntoTheSave() {
+    void legacyTemporarySeatsRemainEphemeral() {
         var bond = new LatteLedger("seat").adopt(UUID.randomUUID());
         bond.place(0, 2.5, 64.5, -3.5);
         bond.stay = bond.temporarySeat = true;

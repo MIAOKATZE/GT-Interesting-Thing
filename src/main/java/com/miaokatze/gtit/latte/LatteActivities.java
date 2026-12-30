@@ -116,7 +116,7 @@ final class LatteActivities {
                 if (time >= bond.affection) {
                     bond.affection = time + 600;
                     nextPet = time + 80;
-                    if (bond.charm(LatteCharm.Kind.CLOVER)) s.body.heal(6);
+                    if (bond.charm(LatteCharm.Kind.CLOVER)) s.combat.comfort(time);
                     heart();
                     bond.changed();
                     if (atTable) s.send(Cue.SYNC);
@@ -137,7 +137,8 @@ final class LatteActivities {
                 }
                 s.cancelReturn();
                 s.pinSeat();
-                if (!bond.stay || s.ticketed()) bond.temporarySeat = !s.ticketed();
+                // The owner's order survives logout even if Forge currently has no ticket to offer.
+                bond.temporarySeat = false;
                 s.body.faceEntity(player, 180, 30);
                 bond.seatYaw = Bond.heading(s.body.rotationYaw);
                 bond.stay = true;
@@ -226,7 +227,6 @@ final class LatteActivities {
         bond.meal = time + 1200;
         bond.changed();
         if (!player.capabilities.isCreativeMode) syncInventory();
-        s.body.heal(10);
         if (bond.charm(LatteCharm.Kind.HONEY)) player.getFoodStats()
             .addStats(2, 0);
         heart();

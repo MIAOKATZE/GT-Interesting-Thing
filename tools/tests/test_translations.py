@@ -58,10 +58,10 @@ class TranslationTests(unittest.TestCase):
 
         self.assertEqual(links("zh_CN"), links("en_US"))
 
-    def test_native_quest_fallbacks_match_english(self):
+    def native_quest_texts(self, chapter="*"):
         root = ASSETS / "bqquests"
-        paths = [*root.glob("QuestLines/*/QuestLine.json"), *root.glob("Quests/*/*.json")]
-        expected = {}
+        paths = [*root.glob(f"QuestLines/{chapter}/QuestLine.json"), *root.glob(f"Quests/{chapter}/*.json")]
+        self.assertTrue(paths, chapter)
         for path in paths:
             entry = json.loads(path.read_text("utf8"))
             kind = "questLine" if path.name == "QuestLine.json" else "quest"
@@ -70,7 +70,18 @@ class TranslationTests(unittest.TestCase):
             fields = entry["properties:10"]["betterquesting:10"]
             for field in ("name", "desc"):
                 key = f"betterquesting.{kind.lower()}.{token}.{field}"
-                expected[key] = fields[field + ":8"]
+                yield key, fields[field + ":8"]
+
+    def test_latte_quest_translations_take_no_format_arguments(self):
+        # QuestTranslation calls translateToLocalFormatted(key) without any arguments.
+        for locale in ("zh_CN", "en_US"):
+            messages = self.messages(locale)
+            for key, _ in self.native_quest_texts("GTITLattetheCat-*"):
+                with self.subTest(locale=locale, key=key):
+                    self.assertNotIn("%", re.sub(r"%[%n]", "", messages[key]))
+
+    def test_native_quest_fallbacks_match_english(self):
+        # NativeProps is literal text. The .lang representation escapes percent signs before newlines.
+        expected = {key: text.replace("%", "%%").replace("\n", "%n") for key, text in self.native_quest_texts()}
         english = self.messages("en_US")
-        self.assertEqual(expected, {k: v.replace("%n", "\n") for k, v in english.items()
-                                    if k.startswith("betterquesting.")})
+        self.assertEqual(expected, {k: v for k, v in english.items() if k.startswith("betterquesting.")})

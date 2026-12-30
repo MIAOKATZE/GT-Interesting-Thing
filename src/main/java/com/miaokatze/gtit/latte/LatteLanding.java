@@ -185,9 +185,9 @@ final class LatteLanding {
 
     /** The vanilla pathfinder also returns partial paths. They may approach, but cannot prove a clear lane. */
     static boolean walkTo(LatteActor body, Vec3 spot, double pace) {
-        if (spot == null || body == null || body.session == null) return false;
+        if (spot == null || body == null || body.session == null && body.guard == null) return false;
         int x = floor(spot.xCoord), y = floor(spot.yCoord + .5), z = floor(spot.zCoord);
-        if (!free(body.worldObj, x + .5, spot.yCoord, z + .5, body.session.growth.form(), body)) return false;
+        if (!free(body.worldObj, x + .5, spot.yCoord, z + .5, body.form(), body)) return false;
         PathNavigate nav = body.getNavigator();
         if (!nav.noPath() && reaches(nav.getPath(), x, y, z)) {
             nav.setSpeed(pace);
@@ -200,7 +200,7 @@ final class LatteLanding {
     /** Follow the owner's standing cell, but keep vanilla's exact entity target when pursuing an attacker. */
     static boolean approach(LatteActor body, EntityLivingBase target, double pace) {
         int x = floor(target.posX), y = floor(target.boundingBox.minY + .5), z = floor(target.posZ);
-        PathEntity path = pathTo(body, x, y, z, target == body.session.owner ? null : target);
+        PathEntity path = pathTo(body, x, y, z, body.session != null && target == body.session.owner ? null : target);
         return path != null && start(body.getNavigator(), path, pace);
     }
 

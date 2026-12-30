@@ -15,14 +15,18 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ISpecialArmor;
 
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
 
+import gregtech.mixin.interfaces.accessors.PotionAccessor;
+
 /**
- * An online projection of a bond. No equipment drops, vanilla breeding, despawn, portal cloning or chunk NBT.
+ * A temporary projection of a bond. No equipment drops, vanilla breeding, despawn, portal cloning or chunk NBT.
  * A combat bar belongs to the encounter, not to the immortal body.
  */
 public final class LatteActor extends EntityCreature {
@@ -36,6 +40,7 @@ public final class LatteActor extends EntityCreature {
         return form == Form.KITTEN ? 1.12F : 1.75F;
     }
 
+    private static final int VANILLA_HEALTH = 6;
     private static final int STYLE = 20;
     private static final int POSE = 21;
     private static final int BODY = 22;
@@ -51,6 +56,7 @@ public final class LatteActor extends EntityCreature {
     private static final Grip[] GRIPS = Grip.values();
 
     transient LatteSession session;
+    transient LatteGuard guard;
     private boolean retired;
     private int fitted = -1;
     private int lastVisual;
@@ -63,6 +69,7 @@ public final class LatteActor extends EntityCreature {
 
     public LatteActor(World world) {
         super(world);
+        isImmuneToFire = true;
         getNavigator().setCanSwim(true);
         getNavigator().setAvoidsWater(false);
         fit();
@@ -90,14 +97,29 @@ public final class LatteActor extends EntityCreature {
 
     void bind(LatteSession owner, boolean tabby) {
         session = owner;
-        dataWatcher.updateObject(OWNER, owner.bond.owner.toString());
+        identify(owner.bond, tabby);
+    }
+
+    void bind(LatteGuard guard) {
+        this.guard = guard;
+        identify(guard.bond, false);
+    }
+
+    private void identify(LatteLedger.Bond bond, boolean tabby) {
+        dataWatcher.updateObject(OWNER, bond.owner.toString());
         style(
             tabby ? TABBY
-                : owner.growth.appearance()
+                : bond.growth.appearance()
                     .ordinal(),
             tabby ? TABBY
-                : owner.growth.form()
+                : bond.growth.form()
                     .ordinal());
+    }
+
+    Form form() {
+        if (session != null) return session.growth.form();
+        if (guard != null) return guard.bond.growth.form();
+        return LatteGrowth.read(Form.values(), trainingStyle());
     }
 
     /** Only the render carrier changes. Gear, cooldowns, action age and the chunk lease belong to the session. */
@@ -473,33 +495,95 @@ public final class LatteActor extends EntityCreature {
     public void onLivingUpdate() {
         fit();
         if (!worldObj.isRemote) {
+            if (retired) return;
+            if (session == null && guard == null || session != null && session.body != this && style() != TABBY) {
+                retire();
+                return;
+            }
             if (aidEnd != 0 && ticksExisted - aidEnd >= 0) {
                 aidEnd = 0;
                 dataWatcher.updateObject(AID, 0);
             }
-            if (session == null) {
-                retire();
-                return;
-            }
             if (beat != Beat.NONE && ticksExisted - combatEnd >= 0) {
-                if (this == session.body && session.threat != null && !session.handingTotem(session.now()))
-                    session.combat.ready(session.now());
+                if (session != null && this == session.body
+                    && session.threat != null
+                    && !session.handingTotem(session.now())) session.combat.ready(session.now());
                 else combat(easeAfter ? Beat.EASE : Beat.NONE, null);
             }
             if (posY < 1 || !Double.isFinite(posY) || !Double.isFinite(posX) || !Double.isFinite(posZ)) {
-                session.recover(this);
+                escape();
+                return;
             }
-            if (ticksExisted % 20 == 0 && getHealth() < getMaxHealth()) setHealth(getHealth() + 2);
-            if (isInWater() || handleLavaMovement()) getJumpHelper().setJumping();
-            extinguish();
-            setAir(300);
+            if (guard != null && (!guard.tick(this) || retired)) return;
+            if (isInWater()) getJumpHelper().setJumping();
         }
         super.onLivingUpdate();
     }
 
     @Override
     public void setHealth(float hp) {
-        super.setHealth(Float.isFinite(hp) ? Math.max(1, hp) : 1);
+        float max = getMaxHealth();
+        if (Float.isFinite(max) && max > 0) super.setHealth(max);
+        else dataWatcher.updateObject(VANILLA_HEALTH, (float) SharedMonsterAttributes.maxHealth.getDefaultValue());
+    }
+
+    /** Some damage sources write the vanilla health watcher directly, bypassing setHealth. */
+    @Override
+    public void func_145781_i(int key) {
+        super.func_145781_i(key);
+        if (key != VANILLA_HEALTH || retired || worldObj == null || worldObj.isRemote) return;
+        float health = getHealth();
+        if (!(health > 0) || !Float.isFinite(health) || health != getMaxHealth()) setHealth(getMaxHealth());
+    }
+
+    @Override
+    public boolean isEntityInvulnerable() {
+        return style() != TABBY;
+    }
+
+    @Override
+    public boolean canAttackWithItem() {
+        return style() == TABBY;
+    }
+
+    @Override
+    public boolean isPotionApplicable(PotionEffect effect) {
+        if (effect == null) return false;
+        int id = effect.getPotionID();
+        return id >= 0 && id < Potion.potionTypes.length
+            && Potion.potionTypes[id] instanceof PotionAccessor potion
+            && !potion.gt5u$isBadEffect()
+            && super.isPotionApplicable(effect);
+    }
+
+    @Override
+    public void addPotionEffect(PotionEffect effect) {
+        super.addPotionEffect(effect);
+        // Health Boost can raise the maximum without touching the health watcher.
+        if (!worldObj.isRemote && getHealth() != getMaxHealth()) setHealth(getMaxHealth());
+    }
+
+    @Override
+    public void setFire(int seconds) {}
+
+    @Override
+    protected void setOnFireFromLava() {
+        escape();
+    }
+
+    /** Vanilla invokes this only while submerged and unable to breathe. Leave swimming and respiration intact. */
+    @Override
+    protected int decreaseAirSupply(int air) {
+        int next = super.decreaseAirSupply(air);
+        if (next > 0) return next;
+        escape();
+        return 300;
+    }
+
+    private void escape() {
+        if (worldObj.isRemote || retired) return;
+        if (guard != null) guard.rescue(this);
+        else if (session != null && (session.body == this || style() == TABBY)) session.recover(this);
     }
 
     @Override
@@ -512,7 +596,8 @@ public final class LatteActor extends EntityCreature {
         if (source.isUnblockable() || damage <= 0 || session.bond.charm(LatteCharm.Kind.PRESERVE)) return;
         LattePack pack = session.bond.pack;
         // EntityCreature has no vanilla armor inventory. Charge each piece after its defense was counted.
-        int wear = Math.max(1, (int) (damage / 4F));
+        // Unbreaking iterates once per point of durability, even for an extreme incoming hit.
+        int wear = Math.max(1, (int) (Math.min(damage, getMaxHealth()) / 4F));
         for (int slot = LattePack.BOOTS; slot <= LattePack.HEAD; slot++) {
             ItemStack stack = pack.getStackInSlot(slot);
             if (stack == null || !(stack.getItem() instanceof ItemArmor armor)) continue;
@@ -525,33 +610,37 @@ public final class LatteActor extends EntityCreature {
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float damage) {
-        if (worldObj.isRemote || retired || session == null || source == null || !(damage > 0)) return false;
-        if (LatteWeapons.friendlyShot(source)) return false;
-        if (source == DamageSource.outOfWorld || posY < 0) {
-            session.recover(this);
+        if (worldObj.isRemote || retired || source == null) return false;
+        if (source == DamageSource.outOfWorld || source == DamageSource.inWall
+            || source == DamageSource.lava
+            || source == DamageSource.drown
+            || posY < 0) {
+            escape();
             return false;
         }
-        boolean trialDamage = this != session.body;
-        if (hurtResistantTime > 0 || !session.hit(this, source, damage)) return false;
+        if (session == null || !(damage > 0) || LatteWeapons.friendlyShot(source)) return false;
+        boolean trialDamage = style() == TABBY;
+        if (!trialDamage && (session.body != this || source.isFireDamage() || LatteWeapons.playerHit(source)))
+            return false;
+        if (hurtResistantTime > 0 && (trialDamage || !session.leavingPost())) return false;
+        if (!session.hit(this, source, damage)) return false;
         hurtResistantTime = 7;
         hurtTime = maxHurtTime = 7;
         if (!trialDamage) {
             float amount = Float.isFinite(damage) ? damage : getMaxHealth();
-            if ((source.isFireDamage() || source == DamageSource.fall) && session.bond.charm(LatteCharm.Kind.SCARF))
-                amount *= .5F;
             if (LatteShield.block(this, source)) amount *= .5F;
             float taken = applyArmorCalculations(source, amount);
             wearArmor(source, amount);
             if (LatteService.assailant(source) != null) session.combat.injured(taken, session.now());
-            setHealth(getHealth() - taken);
         }
         worldObj.setEntityState(this, (byte) 2);
+        if (!trialDamage && session != null) session.dislodge(this);
         return true;
     }
 
     @Override
     protected void kill() {
-        if (!worldObj.isRemote && session != null) session.recover(this);
+        escape();
     }
 
     @Override
@@ -569,17 +658,26 @@ public final class LatteActor extends EntityCreature {
 
     @Override
     public void setDead() {
-        if (retired || session == null || worldObj.isRemote) super.setDead();
+        if (retired || session == null && guard == null || worldObj.isRemote) super.setDead();
+        // An external forced removal may still erase the entity from the world after this call returns.
+        else if (guard != null && guard.owns(this)) guard.checkRemoval();
     }
 
     void retire() {
         retired = true;
         session = null;
+        guard = null;
         super.setDead();
     }
 
     @Override
     protected boolean interact(EntityPlayer player) {
+        if (style() != TABBY && !owner().equals(
+            player.getUniqueID()
+                .toString())) {
+            if (player instanceof EntityPlayerMP human && human.isSneaking()) LatteChannel.visit(human, this);
+            return true;
+        }
         if (player.fishEntity != null && player.getHeldItem() != null
             && player.getHeldItem()
                 .getItem() instanceof net.minecraft.item.ItemFishingRod)

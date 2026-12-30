@@ -171,27 +171,28 @@ class LatteWeaponPropertyTest {
     }
 
     @Test
-    void onlyAnotherPlayersAttributedHitsAreBlockedBeforeTheyCanWearTheShield() {
+    void eitherPlayerAttributionBlocksTheHitBeforeItCanWearTheShield() {
         EntityPlayerMP owner = allocate(EntityPlayerMP.class);
         EntityPlayerMP other = allocate(EntityPlayerMP.class);
         EntityZombie mob = allocate(EntityZombie.class);
         EntityArrow arrow = allocate(EntityArrow.class);
-        assertTrue(foreignPlayerHit(owner, DamageSource.causePlayerDamage(other)));
-        assertFalse(foreignPlayerHit(owner, DamageSource.causePlayerDamage(owner)));
-        assertFalse(foreignPlayerHit(owner, DamageSource.causeMobDamage(mob)));
-        assertFalse(foreignPlayerHit(owner, DamageSource.fall));
-        assertFalse(foreignPlayerHit(owner, DamageSource.causeArrowDamage(arrow, null)));
-        assertTrue(foreignPlayerHit(owner, DamageSource.causeArrowDamage(arrow, other)));
+        assertTrue(playerHit(DamageSource.causePlayerDamage(other)));
+        assertTrue(playerHit(DamageSource.causePlayerDamage(owner)));
+        assertFalse(playerHit(DamageSource.causeMobDamage(mob)));
+        assertFalse(playerHit(DamageSource.fall));
+        assertFalse(playerHit(DamageSource.causeArrowDamage(arrow, null)));
+        assertTrue(playerHit(DamageSource.causeArrowDamage(arrow, other)));
         arrow.shootingEntity = other;
-        assertTrue(foreignPlayerHit(owner, DamageSource.causeArrowDamage(arrow, null)));
-        assertTrue(foreignPlayerHit(owner, DamageSource.causeArrowDamage(arrow, arrow)));
-        assertFalse(foreignPlayerHit(owner, DamageSource.causeArrowDamage(arrow, owner)));
-        assertFalse(foreignPlayerHit(owner, DamageSource.causeArrowDamage(arrow, mob)));
+        assertTrue(playerHit(DamageSource.causeArrowDamage(arrow, null)));
+        assertTrue(playerHit(DamageSource.causeArrowDamage(arrow, arrow)));
+        assertTrue(playerHit(DamageSource.causeArrowDamage(arrow, owner)));
+        assertTrue(playerHit(DamageSource.causeArrowDamage(arrow, mob)));
         arrow.shootingEntity = mob;
-        assertFalse(foreignPlayerHit(owner, DamageSource.causeArrowDamage(arrow, null)));
+        assertFalse(playerHit(DamageSource.causeArrowDamage(arrow, null)));
+        assertTrue(playerHit(DamageSource.causeArrowDamage(arrow, owner)));
         EntitySmallFireball fireball = allocate(EntitySmallFireball.class);
         fireball.shootingEntity = other;
-        assertTrue(foreignPlayerHit(owner, DamageSource.causeFireballDamage(fireball, null)));
+        assertTrue(playerHit(DamageSource.causeFireballDamage(fireball, null)));
     }
 
     public interface SharedApi {

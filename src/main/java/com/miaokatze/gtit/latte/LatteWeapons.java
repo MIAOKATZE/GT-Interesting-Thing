@@ -229,14 +229,17 @@ public final class LatteWeapons {
     }
 
     static boolean opponent(LatteSession s, EntityLivingBase mob) {
+        return opponent(s.body, mob) && !s.owner.isOnSameTeam(mob);
+    }
+
+    static boolean opponent(LatteActor body, EntityLivingBase mob) {
         if (mob == null || mob instanceof EntityPlayer
             || mob instanceof LatteActor
             || mob instanceof EntityVillager
             || !mob.isEntityAlive()
-            || s.body == null
-            || mob.worldObj != s.body.worldObj
-            || s.owner.isOnSameTeam(mob)
-            || s.body.isOnSameTeam(mob)
+            || body == null
+            || mob.worldObj != body.worldObj
+            || body.isOnSameTeam(mob)
             || mob instanceof EntityTameable animal && animal.isTamed()
             || mob instanceof EntityHorse horse && horse.isTame()
             || mob instanceof EntityIronGolem golem && golem.isPlayerCreated()) return false;
@@ -259,15 +262,11 @@ public final class LatteWeapons {
         if (!event.world.isRemote && LatteGuns.intercept(event.entity, SHOT)) event.setCanceled(true);
     }
 
-    /** Direct attribution wins. Only consult a projectile when the damage source omitted the shooter. */
-    static boolean foreignPlayerHit(EntityPlayer owner, DamageSource source) {
-        Entity attacker = source.getEntity();
-        if (attacker instanceof EntityPlayer) return attacker != owner;
-        if (!source.isProjectile()) return false;
-        Entity shot = source.getSourceOfDamage();
-        if (attacker != null && attacker != shot) return false;
-        attacker = shooter(shot);
-        return attacker instanceof EntityPlayer && attacker != owner;
+    /** A reflected or misattributed projectile must not let a player dislodge another player's guard. */
+    static boolean playerHit(DamageSource source) {
+        Entity direct = source.getSourceOfDamage();
+        return source.getEntity() instanceof EntityPlayer || direct instanceof EntityPlayer
+            || shooter(direct) instanceof EntityPlayer;
     }
 
     static Entity shooter(Entity shot) {

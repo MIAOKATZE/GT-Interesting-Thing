@@ -88,8 +88,16 @@ final class LatteHandbookPanel {
             .addPage(new LatteCursorPage(this).page())
             .addPage(new LatteMountPage(this).page());
         panel.body.child(pages);
-        for (int i = 0; i < ORDER.length; i++) tab(i, ORDER[i]);
-        ButtonWidget<?> exit = tap(panel.bar, "exit", 449, 3, 22, 21, this::freeHand, panel::closeIfOpen);
+        for (int i = 0; i < ORDER.length; i++) {
+            int index = ORDER[i];
+            tab(panel, i, index, SYMBOLS[i], "tab." + index, this::freeHand, () -> nav.setPage(index));
+        }
+        exit(panel, this::freeHand);
+        return panel;
+    }
+
+    static void exit(LatteCanvas panel, BooleanSupplier freeHand) {
+        ButtonWidget<?> exit = tap(panel.bar, "exit", 449, 3, 22, 21, freeHand, panel::closeIfOpen);
         exit.background((ctx, x, y, w, h, t) -> pixels(b -> {
             if (exit.isHovering()) cut(b, x, y, w, h, panel.style.light ? 0xFFF4B5A4 : 0xFF994158);
             for (int i = 0; i < 8; i++) {
@@ -98,8 +106,8 @@ final class LatteHandbookPanel {
             }
         }))
             .addTooltipLine(
-                IKey.dynamic(() -> freeHand() ? tr("exit") : StatCollector.translateToLocal("gtit.latte.cursor")));
-        return panel;
+                IKey.dynamic(
+                    () -> freeHand.getAsBoolean() ? tr("exit") : StatCollector.translateToLocal("gtit.latte.cursor")));
     }
 
     private boolean back() {
@@ -115,7 +123,8 @@ final class LatteHandbookPanel {
         return true;
     }
 
-    private void tab(int order, int index) {
+    static void tab(LatteCanvas panel, int order, int index, Glyph icon, String label, BooleanSupplier freeHand,
+        Runnable select) {
         ButtonWidget<?> tab = new ButtonWidget<>().name("latte-tab-" + index)
             .pos(13 + order * 62, 0)
             .size(60, TOP)
@@ -123,7 +132,7 @@ final class LatteHandbookPanel {
         tab.background((ctx, x, y, w, h, t) -> {
             boolean selected = index == panel.page || index == 0 && panel.page == 6
                 || index == 4 && panel.page == LatteCursorPage.PAGE;
-            boolean hot = tab.isHovering() && freeHand();
+            boolean hot = tab.isHovering() && freeHand.getAsBoolean();
             if (selected || hot) {
                 drawVerticalGradientRect(
                     x,
@@ -143,9 +152,9 @@ final class LatteHandbookPanel {
                     if (selected) star(b, x + w / 2, y + h - 2, panel.style.accent);
                 });
             }
-            SYMBOLS[order].at(x + 4, y + 5);
+            icon.at(x + 4, y + 5);
             text(
-                tr("tab." + index),
+                tr(label),
                 x + 21,
                 y + 1,
                 w - 23,
@@ -155,11 +164,11 @@ final class LatteHandbookPanel {
         })
             .onMousePressed(mouse -> {
                 if (mouse != 0) return false;
-                if (freeHand()) nav.setPage(index);
+                if (freeHand.getAsBoolean()) select.run();
                 return true;
             })
             .tooltipAutoUpdate(true)
-            .tooltipBuilder(t -> { if (!freeHand()) t.addLine(IKey.lang("gtit.latte.cursor")); });
+            .tooltipBuilder(t -> { if (!freeHand.getAsBoolean()) t.addLine(IKey.lang("gtit.latte.cursor")); });
         panel.bar.child(tab);
     }
 
@@ -217,6 +226,10 @@ final class LatteHandbookPanel {
     }
 
     ParentWidget<?> card(ParentWidget<?> p) {
+        return card(panel, p);
+    }
+
+    static ParentWidget<?> card(LatteCanvas panel, ParentWidget<?> p) {
         return surface(p, 235, 43, 224, 212, (ctx, x, y, w, h, t) -> panel.style.sheet(x, y, w, h));
     }
 

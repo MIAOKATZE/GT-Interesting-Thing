@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ask her to §6Stay§r, then move §5more than 12 blocks§r away or into another dimension. Keep her area loaded. Check Settings for §2Totem ready§r.\n\nShe can save you from a fatal fall, falling block or mob hit. Cooldown is 120 seconds. §cThe void and player attacks§r bypass it. Step back from that ledge!",
+      "desc:8": "Ask Latte to §6Stay§r at home. She keeps her chunk loaded while you're online. Check her handbook for a warning if the server has no loading slots left.\n\nMove §5more than 12 blocks§r away or visit another dimension. Look for §2Totem ready§r in Settings. She can save you from a fatal fall, falling block or mob hit.\n\nLatte's §2invincible§r, but even she can't save you from §cthe void or another player§r. Step back from that ledge!",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
