@@ -249,7 +249,7 @@ public final class OnlineTierEditor {
             new ButtonWidget<>().size(40, 16)
                 .left(158)
                 .bottom(8)
-                .overlay(IKey.str(EnumChatFormatting.GREEN + "新增"))
+                .overlay(IKey.str(EnumChatFormatting.GOLD + "新增"))
                 .onMouseTapped(mouse -> {
                     saveOnlineTierEdit("add");
                     requestClose.run();

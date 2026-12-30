@@ -6,8 +6,6 @@ package com.miaokatze.gtit.gui.vm;
 import java.util.List;
 import java.util.UUID;
 
-import net.minecraft.world.World;
-
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
@@ -35,7 +33,7 @@ public final class IoColumnPanel {
     private final MTENekoVendingMachineV2 multiblock;
     /** 基础 TE 引用（投币音效世界坐标） */
     private final IGregTechTileEntity baseMetaTileEntity;
-    /** 客户端 ME 传输队列缓存（宿主 parseMeTransferQueue 写入，粒子 Widget 消费，共享实例） */
+    /** 客户端 ME 传输队列缓存（宿主 parseMeTransferQueue 写入） */
     private final List<MeTransferEntry> clientMeTransferQueue;
 
     public IoColumnPanel(NekoVMGuiV2 gui, MTENekoVendingMachineV2 multiblock, IGregTechTileEntity baseMetaTileEntity,
@@ -57,16 +55,7 @@ public final class IoColumnPanel {
         multiblock.markTradeStateChanged();
         IntSyncValue balance = gui.coinAmountSyncs.get(currencyId);
         if (balance != null) balance.setValue(wallet.getCount(currencyId));
-        if (baseMetaTileEntity != null) {
-            World world = baseMetaTileEntity.getWorld();
-            if (world != null && !world.isRemote) world.playSoundEffect(
-                baseMetaTileEntity.getXCoord() + 0.5,
-                baseMetaTileEntity.getYCoord() + 0.5,
-                baseMetaTileEntity.getZCoord() + 0.5,
-                "vendingmachine:coin_insert",
-                1.0f,
-                1.0f);
-        }
+        MTENekoVendingMachineV2.playVendingSound(baseMetaTileEntity, "gtit:trade_success");
         return true;
     }
 

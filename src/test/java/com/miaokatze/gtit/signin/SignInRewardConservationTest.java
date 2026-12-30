@@ -7,6 +7,7 @@ import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 
 import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.UUID;
 
@@ -29,6 +30,7 @@ public final class SignInRewardConservationTest {
 
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(SignInRewardConservationTest.class, args)) return;
+        calendarLabelsMatchRewardTargets();
         // These focused fixtures bind a temporary save directory instead of starting a server.
         try {
             Field ready = ReflectTestHelper.field(DailySignInManager.class, "sessionUnavailable");
@@ -76,6 +78,42 @@ public final class SignInRewardConservationTest {
             walletDirectory.set(NekoWalletManager.INSTANCE, previousDirectory);
         }
 
+    }
+
+    private static void calendarLabelsMatchRewardTargets() {
+        // Include both century leap rules, all weekday offsets and six-row months.
+        for (int year = 1900; year <= 2100; year++) {
+            for (int month = 1; month <= 12; month++) {
+                LocalDate first = LocalDate.of(year, month, 1);
+                SignInCalendarGui.MonthInfo grid = SignInCalendarGui.MonthInfo.compute(first.toString());
+                int day = 0;
+                for (int cell = 0; cell < 42; cell++) {
+                    String date = grid.dates[cell];
+                    String label = grid.labels[cell];
+                    if (date.isEmpty()) {
+                        check(label.isEmpty(), "Empty cells have no date label");
+                        continue;
+                    }
+                    LocalDate expected = first.plusDays(day++);
+                    check(
+                        expected.toString()
+                            .equals(date),
+                        "Calendar dates must be ordered and contiguous");
+                    check(
+                        Integer.toString(day)
+                            .equals(label),
+                        "Label and reward target must agree");
+                    check(
+                        expected.getDayOfWeek()
+                            .getValue() == cell % 7 + 1,
+                        "Monday-first header alignment");
+                    check(AnniversaryEntry.isValidMonthDay(date.substring(5)), "Valid dates can be anniversaries");
+                }
+                check(day == first.lengthOfMonth(), "All days must be visible");
+            }
+        }
+        check(!AnniversaryEntry.isValidMonthDay("02-30"), "Reject invalid birthdays");
+        check(!AnniversaryEntry.isValidMonthDay("04-31"), "Reject invalid anniversary dates");
     }
 
     private static RewardItem item(int amount) {

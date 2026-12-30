@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
+import com.miaokatze.gtit.trade.TeamDataProvider;
 import com.miaokatze.gtit.util.PlayerLookup;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -23,9 +24,8 @@ import cpw.mods.fml.relauncher.Side;
  * 管理抽奖相关的客户端-服务端通信（FML SimpleNetworkWrapper 模式，
  * 与 {@code SignInNetworkManager} 同范式）：
  * <ul>
- * <li>{@link LotterySyncPacket}（id=0，S→C）：登录/打开抽奖页/抽奖完成后的全量数据推送
- * （卡池摘要 + 团队保底计数 + 团队钱包余额维度，余额客户端缓存自 O2-B01 起为
- * {@code trade.NekoClientBalances}）</li>
+ * <li>{@link LotterySyncPacket}（id=0，S→C）：登录或打开抽奖页时推送全量数据，换队和抽奖后仅推送保底
+ * （卡池摘要 + 团队保底计数）</li>
  * <li>{@link LotteryRequestPacket}（id=1，C→S）：客户端点击「抽 1 次 / 抽 10 次」发起请求
  * （携带卡池 ID、连抽数、触发机器坐标）</li>
  * <li>{@link LotteryResultPacket}（id=2，S→C）：本次抽取结果下发（停格索引/稀有度/保底标记，
@@ -89,8 +89,7 @@ public class LotteryNetworkManager {
     /**
      * 服务端：向指定玩家推送抽奖全量数据（纯状态刷新）
      * <p>
-     * 携带：卡池摘要列表 + 该玩家团队的保底计数快照
-     * + 卡池消耗币种的团队钱包余额。
+     * 携带：卡池摘要列表 + 该玩家团队的保底计数快照。余额统一由钱包通道下发。
      *
      * @param player 目标玩家
      */
@@ -99,40 +98,34 @@ public class LotteryNetworkManager {
         // B2-05 防网络放大：per-player 250ms 冷却（高频重放的请求只触发一次全量同步，
         // 请求本体数十字节而同步包为全部池×条目 NBT，放大数百倍）
         if (!tryAcquireSyncSlot(player.getUniqueID())) return;
-        UUID playerId = player.getUniqueID();
-        UUID teamKey = LotteryManager.resolveTeamKey(playerId);
+        sendState(player, true);
+    }
 
+    /** Changes of ownership must never be dropped by the full-config request throttle. */
+    public static void syncTeamChange(EntityPlayerMP player) {
+        if (initialized && channel != null && player != null) sendState(player, false);
+    }
+
+    private static void sendState(EntityPlayerMP player, boolean includePools) {
+        UUID team = LotteryManager.resolveTeamKey(player.getUniqueID());
         LotteryManager manager = LotteryManager.INSTANCE;
-        List<LotteryPool> pools = manager.getAllPools();
-        // 保底计数按团队维度取（v1.7.9 起不再携带中奖历史）
-        java.util.Map<String, Integer> pityCounters = manager.getPityCounters(teamKey);
+        LotterySyncPacket packet = new LotterySyncPacket(
+            includePools ? manager.getAllPools() : null,
+            manager.getPityCounters(team),
+            null);
+        packet.stamp(team);
+        channel.sendTo(packet, player);
+    }
 
-        // 团队钱包余额（各卡池消耗币种：v1.7.6 起从 costItems 实时识别猫猫币条目，
-        // 旧字段 nekoCurrencyId 一并兜底；NekoWalletManager 内部优先团队钱包，与扣费同源）
-        java.util.Map<String, Integer> balances = new java.util.HashMap<>();
-        com.miaokatze.gtit.trade.NekoWallet wallet = com.miaokatze.gtit.trade.NekoWalletManager.INSTANCE
-            .getWallet(playerId);
-        if (wallet != null) {
-            for (LotteryPool pool : pools) {
-                if (pool == null) continue;
-                // 旧字段兜底（兼容未迁移场景）
-                String legacyCid = pool.getNekoCurrencyId();
-                if (legacyCid != null && !legacyCid.isEmpty() && !balances.containsKey(legacyCid)) {
-                    balances.put(legacyCid, wallet.getCount(legacyCid));
-                }
-                // costItems 中的猫猫币条目
-                for (com.miaokatze.gtit.trade.v2.NekoBigItemStack cost : pool.getCostItems()) {
-                    if (cost == null || cost.getBaseStack() == null) continue;
-                    String cid = com.miaokatze.gtit.currency.NekoCurrencyRegistrar
-                        .getNekoCurrencyId(cost.getBaseStack());
-                    if (cid != null && !balances.containsKey(cid)) {
-                        balances.put(cid, wallet.getCount(cid));
-                    }
-                }
-            }
-        }
+    static void syncAfterDraw(UUID player) {
+        if (!initialized || channel == null) return;
+        var team = TeamDataProvider.getTeam(player);
+        if (team == null) syncTeamChange(PlayerLookup.getOnlinePlayerByUuid(player));
+        else TeamDataProvider.forEachOnlineMember(team, LotteryNetworkManager::syncTeamChange);
+    }
 
-        channel.sendTo(new LotterySyncPacket(pools, pityCounters, balances), player);
+    static void clearSlot(UUID player) {
+        lastFullSyncMs.remove(player);
     }
 
     // ==================== B2-05 全量同步冷却 ====================

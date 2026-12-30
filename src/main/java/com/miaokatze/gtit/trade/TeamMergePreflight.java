@@ -22,6 +22,9 @@ public final class TeamMergePreflight {
 
     private static void check(Team team) {
         ITeamData data = team.getData(NekoTeamData.ID);
-        if (data instanceof NekoTeamData ledger) ledger.requireUsable();
+        if (data instanceof NekoTeamData ledger) {
+            ledger.requireUsable();
+            if (ledger.transacting()) throw new IllegalStateException("Team transaction still active");
+        }
     }
 }

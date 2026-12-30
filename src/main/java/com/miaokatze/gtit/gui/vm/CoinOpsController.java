@@ -326,25 +326,8 @@ public final class CoinOpsController {
         return fillPlayerInventorySync;
     }
 
-    /**
-     * 播放交易成功音效
-     * <p>
-     * 在服务端机器位置播放本项目内置的 {@code gtit:trade_success} 音效（3 变体随机），
-     * 会自动广播给附近所有玩家。音效资源复制自 VM mod 的 coin_insert，内置到 gtit 命名空间以减小外部依赖。
-     * （跨域公开：宿主 processTradeRequest 消费，A01 蓝图 G5 音效三件随域下沉）
-     */
     public void playTradeSuccessSound() {
-        if (baseMetaTileEntity == null) return;
-        World world = baseMetaTileEntity.getWorld();
-        if (world == null || world.isRemote) return;
-
-        world.playSoundEffect(
-            baseMetaTileEntity.getXCoord() + 0.5,
-            baseMetaTileEntity.getYCoord() + 0.5,
-            baseMetaTileEntity.getZCoord() + 0.5,
-            "gtit:trade_success",
-            1.0f,
-            1.0f);
+        MTENekoVendingMachineV2.playVendingSound(baseMetaTileEntity, "gtit:trade_success");
     }
 
     /**
@@ -486,7 +469,7 @@ public final class CoinOpsController {
 
     private void finishWithdrawal(NekoWallet wallet, List<String> currencies, int withdrawn) {
         if (withdrawn > 0) {
-            playCoinDropSound();
+            MTENekoVendingMachineV2.playVendingSound(baseMetaTileEntity, "gtit:coin_drop");
             markTradeableStatusDirtyAndNotify.run();
         }
         boolean hasRemainder = false;
@@ -504,7 +487,7 @@ public final class CoinOpsController {
      * 弹出物品
      * <p>
      * 扫描内置输入槽（{@code inputItems}），将所有非空物品复制后优先写入出货槽
-     * （{@code outputItems}）以触发 {@code NekoFallingItemSlotFactory} 掉落动画；
+     * （{@code outputItems}）。
      * 出货槽空间不足时，剩余物品掉落到机器旁。最后清空输入槽并强制同步到客户端。
      * <p>
      * 与 V1 的 {@code ejectItems} 行为一致：弹出的是输入槽中的物品（猫猫币通常
@@ -526,9 +509,9 @@ public final class CoinOpsController {
             }
 
             if (!toDispense.isEmpty()) {
+                // outputIntoSlot plays the drop sound once the batch reaches the output slots.
                 multiblock.dispenseItemStacks(toDispense);
                 forceSyncInputSlots();
-                playItemDropSound();
             }
         } catch (Throwable t) {
             LOG.error("[NekoVMV2] doNekoEjectItems 异常!", t);
@@ -777,45 +760,5 @@ public final class CoinOpsController {
         entity.motionY = 0.2;
         entity.motionZ = world.rand.nextDouble() * 0.2 - 0.1;
         world.spawnEntityInWorld(entity);
-    }
-
-    /**
-     * 播放 coin_drop 音效
-     * <p>
-     * 在服务端机器位置播放 VM mod 的 {@code vendingmachine:coin_drop} 音效，
-     * 会自动广播给附近所有玩家。
-     */
-    private void playCoinDropSound() {
-        if (baseMetaTileEntity == null) return;
-        World world = baseMetaTileEntity.getWorld();
-        if (world == null || world.isRemote) return;
-
-        world.playSoundEffect(
-            baseMetaTileEntity.getXCoord() + 0.5,
-            baseMetaTileEntity.getYCoord() + 0.5,
-            baseMetaTileEntity.getZCoord() + 0.5,
-            "vendingmachine:coin_drop",
-            1.0f,
-            1.0f);
-    }
-
-    /**
-     * 播放 item_drop 音效
-     * <p>
-     * 在服务端机器位置播放 VM mod 的 {@code vendingmachine:item_drop} 音效，
-     * 会自动广播给附近所有玩家。
-     */
-    private void playItemDropSound() {
-        if (baseMetaTileEntity == null) return;
-        World world = baseMetaTileEntity.getWorld();
-        if (world == null || world.isRemote) return;
-
-        world.playSoundEffect(
-            baseMetaTileEntity.getXCoord() + 0.5,
-            baseMetaTileEntity.getYCoord() + 0.5,
-            baseMetaTileEntity.getZCoord() + 0.5,
-            "vendingmachine:item_drop",
-            1.0f,
-            1.0f);
     }
 }

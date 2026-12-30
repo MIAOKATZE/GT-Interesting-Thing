@@ -51,6 +51,7 @@ public class InfinityCellHandler implements ICellHandler {
                 && iih.getSupportedStackTypes()
                     .contains(type)) {
                 // 两种入口都经过这里。口袋探针按原盘 UUID 与宿主槽位判断，不依赖库存对象身份。
+                if (StorageManager.isBlocked(is)) return null;
                 PocketCellProbe.INSTANCE.observe(is, container, PocketCellProbe.SLOT_UNKNOWN);
                 return iih.getInventoryHandler(is, container, null, type);
             }

@@ -34,6 +34,7 @@ public final class LotteryPersistenceTest {
         } catch (AssertionError legacyBaseline) { /* Pre-fence baseline comparison. */ }
         int failed = 0;
         for (String name : new String[] { "worldSwitchSavesBeforeClearing", "corruptPityFailsClosed",
+            "mergePreservesPoolMaxima", "mergeRecoversAtBothWriteBoundaries", "teamSnapshotOvertakesLogin",
             "failedWorldSwitchNeverServesOldPity" }) {
             try {
                 LotteryPersistenceTest.class.getDeclaredMethod(name)
@@ -106,6 +107,109 @@ public final class LotteryPersistenceTest {
         check(
             java.util.Arrays.equals(original, Files.readAllBytes(file)),
             "Rejected load cannot rewrite original bytes");
+    }
+
+    private static void writePity(Path path, UUID id, int a, int b) throws Exception {
+        NBTTagCompound pools = new NBTTagCompound();
+        pools.setInteger("a", a);
+        pools.setInteger("b", b);
+        NBTTagCompound record = new NBTTagCompound();
+        record.setTag("pity", pools);
+        CompressedStreamTools.write(
+            record,
+            path.resolve(id + ".dat")
+                .toFile());
+    }
+
+    private static void mergePreservesPoolMaxima() throws Exception {
+        LotteryManager manager = LotteryManager.INSTANCE;
+        UUID winner = UUID.randomUUID(), source = UUID.randomUUID();
+        Path dir = Files.createTempDirectory("gtit-pity-merge-");
+        set(manager, "saveDir", dir.toFile());
+        writePity(dir, winner, 8, 1);
+        writePity(dir, source, 3, 7);
+        manager.requireMergeable(winner, source);
+        check(manager.getPityCounter(winner, "b") == 1, "Preflight never grants progress");
+        manager.mergePity(winner, source);
+        check(manager.getPityCounter(winner, "a") == 8, "Surviving team's higher pool retained");
+        check(manager.getPityCounter(winner, "b") == 7, "Source team's higher pool inherited");
+        check(
+            manager.getPityCounters(source)
+                .isEmpty(),
+            "Retired team no longer owns progress");
+        manager.discardPity(winner);
+        manager.mergePity(winner, source);
+        check(
+            manager.getPityCounters(winner)
+                .isEmpty(),
+            "Replayed merge cannot restore already spent pity");
+        check(!Files.exists(dir.resolve("merge.pending")), "Completed merge removes its marker");
+
+        UUID damaged = UUID.randomUUID();
+        Path bad = dir.resolve(damaged + ".dat");
+        byte[] invalid = { 3, 6, 7 };
+        Files.write(bad, invalid);
+        try {
+            manager.requireMergeable(winner, damaged);
+            throw new AssertionError("damaged source accepted");
+        } catch (IllegalStateException expected) {
+            check(java.util.Arrays.equals(invalid, Files.readAllBytes(bad)), "Damaged ledger is preserved");
+        }
+    }
+
+    private static void mergeRecoversAtBothWriteBoundaries() throws Exception {
+        LotteryManager manager = LotteryManager.INSTANCE;
+        for (int stage = 0; stage <= 2; stage++) {
+            UUID winner = UUID.randomUUID(), source = UUID.randomUUID();
+            Path root = Files.createTempDirectory("gtit-pity-recovery-");
+            Path dir = Files.createDirectory(root.resolve("gtit_lottery"));
+            writePity(dir, winner, 8, stage == 0 ? 1 : 7);
+            writePity(dir, source, stage == 2 ? 0 : 3, stage == 2 ? 0 : 7);
+            NBTTagCompound marker = new NBTTagCompound();
+            marker.setString("source", source.toString());
+            marker.setString("target", winner.toString());
+            CompressedStreamTools.write(
+                marker,
+                dir.resolve("merge.pending")
+                    .toFile());
+            try (RewardDeliveryTestPlayer actor = new RewardDeliveryTestPlayer(UUID.randomUUID(), false)) {
+                actor.setWorldDirectory(root);
+                manager.init(actor.world);
+                check(manager.getPityCounter(winner, "a") == 8, "Restart preserves target");
+                check(manager.getPityCounter(winner, "b") == 7, "Restart retains inherited progress");
+                check(
+                    manager.getPityCounters(source)
+                        .isEmpty(),
+                    "Restart retires source");
+                check(!Files.exists(dir.resolve("merge.pending")), "Restart concludes merge");
+                manager.init(actor.world);
+                check(manager.getPityCounter(winner, "b") == 7, "Reopened target remains durable");
+                check(
+                    manager.getPityCounters(source)
+                        .isEmpty(),
+                    "Reopened source remains empty");
+            }
+        }
+    }
+
+    private static void teamSnapshotOvertakesLogin() {
+        LotteryClientData.resetSession();
+        LotterySyncPacket login = new LotterySyncPacket(
+            java.util.Collections.emptyList(),
+            java.util.Collections.singletonMap("a", 8),
+            null);
+        login.stamp(UUID.randomUUID());
+        UUID current = UUID.randomUUID();
+        LotterySyncPacket change = new LotterySyncPacket(null, java.util.Collections.emptyMap(), null);
+        change.stamp(current);
+        LotteryClientData.applySnapshot(change);
+        LotteryClientData.applySnapshot(login);
+        check(
+            LotteryClientData.currentTeam()
+                .equals(current.toString()),
+            "Old team packet rejected");
+        check(LotteryClientData.getPityCounter("a") == 0, "New team's empty pity snapshot wins");
+        LotteryClientData.resetSession();
     }
 
     private static void failedWorldSwitchNeverServesOldPity() throws Exception {

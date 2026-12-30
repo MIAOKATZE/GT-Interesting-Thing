@@ -42,6 +42,7 @@ public final class ClientConnectionCacheTest {
                 else if (List.class.isAssignableFrom(fieldType))
                     old = new ArrayList<>(Collections.singletonList("old"));
                 else if (Set.class.isAssignableFrom(fieldType)) old = new HashSet<>(Collections.singleton("old"));
+                else if (fieldType == java.lang.ref.WeakReference.class) old = new java.lang.ref.WeakReference<>("old");
                 else if (fieldType == SignInReward.class) old = new SignInReward("neko", 99, Collections.emptyList());
                 else throw new AssertionError("Uncovered cache field: " + field);
                 field.set(null, old);
@@ -71,7 +72,7 @@ public final class ClientConnectionCacheTest {
         MailClientData.resetSession();
         SignInClientData.resetSession();
         LotteryClientData.resetSession();
-        NekoClientBalances.updateBalances(Collections.emptyMap());
+        NekoClientBalances.resetSession();
         verifyCleared(defaults);
         System.out.println("ClientConnectionCacheTest: all " + defaults.size() + " mutable client cache fields reset");
     }

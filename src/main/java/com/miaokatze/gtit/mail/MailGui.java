@@ -9,6 +9,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
@@ -21,111 +23,46 @@ import com.cleanroommc.modularui.drawable.ItemDrawable;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
+import com.cleanroommc.modularui.widget.sizer.Unit;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoComposeTextEditor;
 import com.miaokatze.gtit.client.gui.NekoGuiTextures;
+import com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
-/**
- * 邮件 GUI（v1.7.6 G2② 类型分页 + 写邮件系统）
- * <p>
- * 作为 {@code NekoVMGuiV2} 主内容 {@code PagedWidget} 的「邮件」页嵌入（页索引 3）。
- * 页面结构（v1.7.6 重构）：
- * <ul>
- * <li>顶部公共标题行（「猫猫邮件」+ 未读数）</li>
- * <li>内层 {@code PagedWidget}（绑定 {@code NekoVMGuiV2#mailPageController}，5 个 sub-page）：
- * <ol>
- * <li>全部（{@link #FILTER_ALL}，不过滤）</li>
- * <li>系统（{@link Mail#TYPE_SYSTEM}）</li>
- * <li>玩家（{@link Mail#TYPE_PLAYER}）</li>
- * <li>管理员（{@link Mail#TYPE_ADMIN}）</li>
- * <li>写邮件（compose 视图，无列表）</li>
- * </ol>
- * 左侧 sub-tab 标签列由 {@code NekoVMGuiV2#createSubTabColumn} 提供（与本 PagedWidget 同控制器）。</li>
- * </ul>
- * 列表视图（前 4 页共用模板，仅过滤类型不同）：邮件列表（每页 {@value #ENTRY_COUNT} 条）+
- * 翻页行 + 详情区（标题/发件人时间/正文 {@value #CONTENT_LINES} 行/附件槽/领取删除按钮）。
- * <p>
- * <b>布局约束</b>：背包行顶部在主内容区 Y≈231（G1 用户裁决），本页全部交互内容
- * 收进 Y≤{@value #CONTENT_BOTTOM}（内层 PagedWidget 高 {@value #INNER_HEIGHT}），
- * 避免被背包行遮挡拦截点击。
- * <p>
- * <b>双端安全</b>：本类整条调用链仅客户端构建（{@code NekoVMGuiV2} 仅客户端创建主内容
- * PagedWidget）；写邮件页的 {@link NekoComposeTextEditor} 为纯客户端组件。
- * 邮件操作（已读/领取/删除/互寄）完全由 {@link MailManager} 服务端权威执行，
- * 本页仅通过 {@link MailNetworkManager} 发起请求。
- */
+/** Client-side inbox and composer. Mail actions are validated by MailManager. */
 public class MailGui {
 
     // ==================== 布局常量 ====================
 
-    /** 页面宽度（主内容区 = PANEL_WIDTH - 8） */
-    private static final int PAGE_WIDTH = 170;
-    /** 页面高度（主内容区 = PANEL_HEIGHT - 8） */
-    private static final int PAGE_HEIGHT = 312;
+    /** 邮件内容区宽度 */
+    public static final int PAGE_WIDTH = 248;
+    /** 邮件内容区高度 */
+    public static final int PAGE_HEIGHT = 232;
 
-    /** 交互内容底部上限（背包行顶部 Y≈231，留 2px 余量） */
-    private static final int CONTENT_BOTTOM = 229;
-    /** 内层 PagedWidget Y（标题行之下） */
-    private static final int INNER_Y = 16;
-    /** 内层 PagedWidget 高度（底部不超过 CONTENT_BOTTOM） */
-    private static final int INNER_HEIGHT = CONTENT_BOTTOM - INNER_Y;
-
-    // ---- 列表视图（内层页面局部坐标，170 x INNER_HEIGHT） ----
+    private static final int INNER_Y = 20;
+    private static final int INNER_HEIGHT = MailPageLayout.HEIGHT;
 
     /** 条目宽（页面左右各留 2px） */
-    private static final int ENTRY_W = 166;
+    private static final int ENTRY_W = PAGE_WIDTH - 4;
     /** 条目 X */
     private static final int ENTRY_X = 2;
-    /** 条目高（与 entry_*.png 素材一致） */
-    private static final int ENTRY_H = 27;
-    /** 条目间距 */
-    private static final int ENTRY_GAP = 2;
-    /** 每页条目数（v1.7.6 压缩为 3 条，为详情区腾出空间） */
-    private static final int ENTRY_COUNT = 3;
-
-    /** 翻页行 Y（列表区之下） */
-    private static final int PAGER_Y = ENTRY_COUNT * (ENTRY_H + ENTRY_GAP) + 2;
-    /** 翻页按钮宽 */
+    private static final int ENTRY_H = MailPageLayout.ENTRY_HEIGHT;
     private static final int PAGER_BTN_W = 20;
-    /** 翻页按钮高 */
-    private static final int PAGER_BTN_H = 12;
-
-    /** 详情区 X（页面左右各留 2px） */
-    private static final int DETAIL_X = 2;
-    /** 详情区 Y（翻页行之下） */
-    private static final int DETAIL_Y = PAGER_Y + PAGER_BTN_H + 2;
-    /** 详情区宽 */
-    private static final int DETAIL_W = 166;
-    /** 详情区高（铺满内层页面余下空间：103→213 共 110px） */
-    private static final int DETAIL_H = INNER_HEIGHT - DETAIL_Y;
-
-    /** 详情正文行数 */
-    private static final int CONTENT_LINES = 4;
-    /** 详情正文行高 */
-    private static final int CONTENT_LINE_H = 9;
-    /** 详情正文起始 Y（详情区内） */
-    private static final int CONTENT_Y = 25;
+    private static final int PAGER_BTN_H = MailPageLayout.PAGER_HEIGHT;
+    private static final int DETAIL_W = ENTRY_W;
 
     /** 附件槽边长（与 slot.png 素材一致） */
     private static final int SLOT_SIZE = 18;
     /** 附件槽间距 */
     private static final int SLOT_GAP = 2;
-    /** 附件槽行 Y（详情区内） */
-    private static final int SLOT_Y = 64;
-
-    /** 领取按钮宽（与 btn_claim.png 素材一致） */
-    private static final int CLAIM_W = 48;
-    /** 领取按钮高（v1.7.8 由 16 修正为素材原始 20——原 48x16 拉伸绘制导致底图模糊） */
+    private static final int CLAIM_W = 43;
     private static final int CLAIM_H = 20;
-    /** 按钮行 Y（详情区内） */
-    private static final int BTN_ROW_Y = 86;
-
     // ---- 写邮件视图（内层页面局部坐标） ----
 
     /** 输入框高 */
@@ -133,11 +70,11 @@ public class MailGui {
     /** 输入框 X（标签列右侧） */
     private static final int FIELD_X = 44;
     /** 输入框宽 */
-    private static final int FIELD_W = 122;
+    private static final int FIELD_W = PAGE_WIDTH - FIELD_X - 4;
     /** 正文编辑器 Y */
-    private static final int EDITOR_Y = 46;
+    private static final int EDITOR_Y = 50;
     /** 正文编辑器高 */
-    private static final int EDITOR_H = 110;
+    private static final int EDITOR_H = 106;
     /** 发送/清空按钮行 Y */
     private static final int COMPOSE_BTN_Y = 182;
 
@@ -146,25 +83,16 @@ public class MailGui {
 
     // ==================== 颜色常量（ARGB） ====================
 
-    /** 选中条目高亮框色（半透明金） */
-    private static final int COLOR_SELECTED_FRAME = 0xff9ba47e;
+    /** 选中条目高亮框色 */
+    private static final int COLOR_SELECTED_FRAME = 0xffb78240;
     /** 详情底纹填充色（米白，替代 v1.7.2 的 paper.png 底图——高度压缩后底图不再适用） */
     private static final int COLOR_PAPER_FILL = 0xFFF5EBD7;
     /** 详情底纹边框色（棕） */
     private static final int COLOR_PAPER_FRAME = 0xFF8B6F47;
-    /** 详情正文颜色（米白底上的深紫灰） */
-    private static final int COLOR_CONTENT = 0xFF4A3F55;
+    /** 详情正文颜色（米白底上的深棕色） */
+    private static final int COLOR_CONTENT = 0xff493420;
     /** 详情次要信息颜色（发件人/时间） */
-    private static final int COLOR_META = 0xFF777788;
-
-    /** 列表标题色：未读（纯白，保持醒目） */
-    private static final int COLOR_ENTRY_TITLE_UNREAD = NekoVendingTheme.INK;
-    /** 列表标题色：已读（提亮灰——原 GRAY 0xFFAAAAAA 过暗，提亮一档仍与未读 WHITE 可辨） */
-    private static final int COLOR_ENTRY_TITLE_READ = NekoVendingTheme.MUTED;
-    /** 列表次行色（发件人/日期；原 0xFF666677 过暗，提亮一档保持"暗淡可辨"） */
-    private static final int COLOR_ENTRY_META = NekoVendingTheme.MUTED;
-    /** 领取按钮亮色描边（1px 外圈，压住金色圆角底图轮廓） */
-    private static final int COLOR_CLAIM_FRAME = 0xffb8a36f;
+    private static final int COLOR_META = 0xff725238;
 
     /** 列表过滤：全部（不过滤） */
     private static final String FILTER_ALL = null;
@@ -180,8 +108,6 @@ public class MailGui {
     private static String composeTitle = "";
     /** 草稿：正文（编辑器变化监听器回写，GUI 重建后据此恢复） */
     private static String composeContent = "";
-    /** 当前正文编辑器实例（发送/清空按钮操作；随 GUI 重建替换） */
-    private static NekoComposeTextEditor composeEditor;
     /** 上次发送时间戳（客户端发送冷却） */
     private static long lastComposeSendMs;
 
@@ -196,7 +122,7 @@ public class MailGui {
      *                      null 时写邮件发送按钮禁用）
      * @param subController 邮件 sub-page 分页控制器（{@code NekoVMGuiV2#mailPageController}，
      *                      左侧 sub-tab 标签列与本 PagedWidget 共用）
-     * @return 邮件页根 Widget（170x312，绝对布局）
+     * @return 邮件页根 Widget
      */
     public static IWidget createMailPage(IGregTechTileEntity machine, PagedWidget.Controller subController) {
         ParentWidget<?> page = new ParentWidget<>().size(PAGE_WIDTH, PAGE_HEIGHT);
@@ -229,77 +155,65 @@ public class MailGui {
 
     // ==================== 标题 ====================
 
-    /** 标题行：「猫猫邮件」（金色居中）+ 未读数（右侧灰色，无未读时不显示） */
+    /** 未读数在标题右侧，无未读时隐藏。 */
     private static IWidget createTitle() {
-        ParentWidget<?> bar = new ParentWidget<>().pos(0, 2)
+        ParentWidget<?> bar = new ParentWidget<>().pos(0, 3)
             .size(PAGE_WIDTH, 12);
         bar.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GOLD + NekoVendingTheme.text("mail.title")))
-                .pos(0, 0)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.title"))).pos(0, 0)
                 .size(PAGE_WIDTH, 12)
                 .textAlign(Alignment.Center)
                 .shadow(false));
         bar.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> MailClientData.getUnreadCount() > 0 ? EnumChatFormatting.YELLOW
-                        + NekoVendingTheme.text("mail.unread", MailClientData.getUnreadCount()) : "")).pos(0, 2)
+                    () -> MailClientData.getUnreadCount() > 0
+                        ? NekoVendingTheme.text("mail.unread", MailClientData.getUnreadCount())
+                        : "")).pos(0, 2)
                             .size(PAGE_WIDTH - 4, 9)
                             .textAlign(Alignment.CenterRight)
-                            .scale(0.75f)
+                            .scale(0.85f)
+                            .color(COLOR_META)
                             .shadow(false));
         return bar;
     }
 
     // ==================== 列表视图（页 0-3 共用模板） ====================
 
-    /**
-     * 列表视图：邮件列表 + 翻页行 + 详情区
-     *
-     * @param filterType 过滤类型（{@link #FILTER_ALL}=不过滤；否则只显示该类型邮件）
-     */
-    private static IWidget createMailListView(final String filterType) {
+    private static IWidget createMailListView(String filterType) {
+        Inbox inbox = new Inbox(filterType);
         ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
-
-        view.child(createMailList(filterType)); // 邮件列表（3 条/页）
-        view.child(createPager(filterType)); // 翻页行
-        view.child(createDetailArea(filterType)); // 详情区（正文 + 附件 + 按钮）
-
+        view.child(createMailList(inbox));
+        view.child(createPager(inbox));
+        view.child(createDetailArea(inbox));
+        view.onUpdateListener(w -> { if (inbox.refresh()) w.scheduleResize(); });
         return view;
     }
 
-    /**
-     * 邮件列表：每页 {@value #ENTRY_COUNT} 条，条目结构（按添加顺序绘制）：
-     * 条目底按钮（未读/已读纹理 + 点击选中）→ 邮件图标 → 标题 → 发件人/日期 →
-     * 未读点 → 选中金框。无邮件的槽位整体隐藏；过滤后为空时显示空列表提示。
-     */
-    private static IWidget createMailList(final String filterType) {
-        ParentWidget<?> list = new ParentWidget<>().pos(0, 0)
-            .size(PAGE_WIDTH, ENTRY_COUNT * (ENTRY_H + ENTRY_GAP));
-
-        // 空列表提示（仅过滤后无邮件时显示）
+    private static IWidget createMailList(Inbox inbox) {
+        ParentWidget<?> list = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
         list.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.empty")))
-                .pos(0, 30)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.empty"))).center()
                 .size(PAGE_WIDTH, 12)
                 .textAlign(Alignment.Center)
+                .color(COLOR_META)
                 .shadow(false)
-                .setEnabledIf(w -> filteredMails(filterType).isEmpty()));
+                .setEnabledIf(w -> inbox.layout.rows == 0));
 
-        for (int i = 0; i < ENTRY_COUNT; i++) {
+        for (int i = 0; i < MailPageLayout.ENTRIES; i++) {
             final int index = i;
-            int y = index * (ENTRY_H + ENTRY_GAP);
+            int y = index * MailPageLayout.PITCH;
 
             // 条目底按钮（点击选中 + 未读时发已读请求）
             list.child(
                 new ButtonWidget<>().pos(ENTRY_X, y)
                     .size(ENTRY_W, ENTRY_H)
-                    .background(NekoVendingTheme.row(() -> entrySelected(filterType, index)))
-                    .hoverBackground(NekoVendingTheme.row(() -> entrySelected(filterType, index), true))
-                    .tooltipBuilder(t -> entryTooltip(t, filterType, index))
+                    .background(NekoVendingTheme.row(() -> entrySelected(inbox, index)))
+                    .hoverBackground(NekoVendingTheme.row(() -> entrySelected(inbox, index), true))
+                    .tooltipBuilder(t -> entryTooltip(t, inbox, index))
                     .tooltipAutoUpdate(true)
                     .onMouseTapped(mouse -> {
-                        Mail mail = entryMail(filterType, index);
+                        Mail mail = entryMail(inbox, index);
                         if (mouse == 0 && mail != null) {
                             MailClientData.setSelectedMailId(mail.getId());
                             if (!mail.isRead()) {
@@ -309,32 +223,31 @@ public class MailGui {
                         }
                         return false;
                     })
-                    .setEnabledIf(w -> entryMail(filterType, index) != null));
+                    .setEnabledIf(w -> entryMail(inbox, index) != null));
 
             // 邮件图标（未读=闭合信封，已读=开封信封）
             list.child(
-                new IDrawable.DrawableWidget(new DynamicDrawable(() -> entryIcon(filterType, index)))
-                    .pos(ENTRY_X + 4, y + 5)
+                new IDrawable.DrawableWidget(new DynamicDrawable(() -> entryIcon(inbox, index))).pos(ENTRY_X + 4, y + 5)
                     .size(16, 16)
-                    .setEnabledIf(w -> entryMail(filterType, index) != null));
+                    .setEnabledIf(w -> entryMail(inbox, index) != null));
 
-            // 标题（第一行，未读纯白、已读提亮灰——颜色由动态 supplier 提供）
+            // 标题
             list.child(
-                new TextWidget<>(IKey.dynamic(() -> entryTitle(filterType, index))).pos(ENTRY_X + 24, y + 4)
+                new TextWidget<>(IKey.dynamic(() -> entryTitle(inbox, index))).pos(ENTRY_X + 24, y + 3)
                     .size(ENTRY_W - 44, 10)
-                    .scale(0.8f)
-                    .color(() -> entryTitleColor(filterType, index))
+                    .scale(0.9f)
+                    .color(() -> entryTitleColor(inbox, index))
                     .shadow(false)
-                    .setEnabledIf(w -> entryMail(filterType, index) != null));
+                    .setEnabledIf(w -> entryMail(inbox, index) != null));
 
             // 发件人 + 日期（第二行，提亮灰小字）
             list.child(
-                new TextWidget<>(IKey.dynamic(() -> entryMeta(filterType, index))).pos(ENTRY_X + 24, y + 16)
+                new TextWidget<>(IKey.dynamic(() -> entryMeta(inbox, index))).pos(ENTRY_X + 24, y + 14)
                     .size(ENTRY_W - 44, 9)
-                    .scale(0.7f)
-                    .color(COLOR_ENTRY_META)
+                    .scale(0.8f)
+                    .color(NekoVendingTheme.MUTED)
                     .shadow(false)
-                    .setEnabledIf(w -> entryMail(filterType, index) != null));
+                    .setEnabledIf(w -> entryMail(inbox, index) != null));
 
             // 未读亮点（右侧，仅未读显示）
             list.child(new IDrawable.DrawableWidget((context, dx, dy, w, h, theme) -> {
@@ -343,13 +256,13 @@ public class MailGui {
             }).pos(ENTRY_X + ENTRY_W - 14, y + 9)
                 .size(8, 8)
                 .setEnabledIf(w -> {
-                    Mail mail = entryMail(filterType, index);
+                    Mail mail = entryMail(inbox, index);
                     return mail != null && !mail.isRead();
                 }));
 
             // 选中高亮框（仅选中条目显示）
             list.child(new IDrawable.DrawableWidget((context, dx, dy, w, h, theme) -> {
-                Mail mail = entryMail(filterType, index);
+                Mail mail = entryMail(inbox, index);
                 if (mail == null || !mail.getId()
                     .equals(MailClientData.getSelectedMailId())) return;
                 drawFrame(dx, dy, w, h, COLOR_SELECTED_FRAME);
@@ -360,8 +273,8 @@ public class MailGui {
     }
 
     /** 条目 tooltip：标题 + 类型 + 发件人 + 时间 + 附件提示 */
-    private static void entryTooltip(com.cleanroommc.modularui.screen.RichTooltip t, String filterType, int index) {
-        Mail mail = entryMail(filterType, index);
+    private static void entryTooltip(com.cleanroommc.modularui.screen.RichTooltip t, Inbox inbox, int index) {
+        Mail mail = entryMail(inbox, index);
         if (mail == null) return;
         t.addLine(IKey.str(EnumChatFormatting.GOLD + mail.getTitle()));
         t.addLine(
@@ -379,117 +292,123 @@ public class MailGui {
 
     // ==================== 翻页行 ====================
 
-    /** 翻页行：上一页 / 页码 / 下一页（居中排列；页码按过滤后总数计算） */
-    private static IWidget createPager(final String filterType) {
-        ParentWidget<?> row = new ParentWidget<>().pos(0, PAGER_Y)
-            .size(PAGE_WIDTH, PAGER_BTN_H);
-        int totalW = PAGER_BTN_W * 2 + 30;
-        int x = (PAGE_WIDTH - totalW) / 2;
-
+    private static IWidget createPager(Inbox inbox) {
+        ParentWidget<?> row = new ParentWidget<>().top(() -> inbox.layout.pagerY, Unit.Measure.PIXEL)
+            .size(PAGE_WIDTH, PAGER_BTN_H)
+            .setEnabledIf(w -> inbox.layout.lastPage > 0);
+        for (int delta : new int[] { -1, 1 }) {
+            row.child(NekoVendingTheme.button(() -> delta < 0 ? "<" : ">", () -> {
+                MailClientData.setListPage(inbox.layout.page + delta);
+                MailClientData.setSelectedMailId("");
+            }, () -> false, () -> delta < 0 ? inbox.layout.page > 0 : inbox.layout.page < inbox.layout.lastPage)
+                .pos(PAGE_WIDTH / 2 + (delta < 0 ? -40 : 20), 0)
+                .size(PAGER_BTN_W, PAGER_BTN_H));
+        }
         row.child(
-            new ButtonWidget<>().pos(x, 0)
-                .size(PAGER_BTN_W, PAGER_BTN_H)
-                .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
-                .overlay(IKey.str("<"))
-                .onMouseTapped(mouse -> {
-                    if (mouse == 0 && MailClientData.getListPage() > 0) {
-                        MailClientData.setListPage(MailClientData.getListPage() - 1);
-                        return true;
-                    }
-                    return false;
-                }));
-        row.child(
-            new TextWidget<>(
-                IKey.dynamic(
-                    () -> EnumChatFormatting.GRAY + String.valueOf(MailClientData.getListPage() + 1)
-                        + "/"
-                        + (maxPage(filterType) + 1))).pos(x + PAGER_BTN_W + 2, 2)
-                            .size(26, 9)
-                            .textAlign(Alignment.Center)
-                            .scale(0.75f)
-                            .shadow(false));
-        row.child(
-            new ButtonWidget<>().pos(x + PAGER_BTN_W + 30, 0)
-                .size(PAGER_BTN_W, PAGER_BTN_H)
-                .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
-                .overlay(IKey.str(">"))
-                .onMouseTapped(mouse -> {
-                    if (mouse == 0 && MailClientData.getListPage() < maxPage(filterType)) {
-                        MailClientData.setListPage(MailClientData.getListPage() + 1);
-                        return true;
-                    }
-                    return false;
-                }));
+            new TextWidget<>(IKey.dynamic(() -> (inbox.layout.page + 1) + "/" + (inbox.layout.lastPage + 1)))
+                .pos(PAGE_WIDTH / 2 - 17, 1)
+                .size(34, 10)
+                .textAlign(Alignment.Center)
+                .scale(0.85f)
+                .color(COLOR_META)
+                .shadow(false));
         return row;
     }
 
-    // ==================== 详情区 ====================
+    private static IWidget createDetailArea(Inbox inbox) {
+        ParentWidget<?> detail = new ParentWidget<>().left(2)
+            .top(() -> inbox.layout.detailY, Unit.Measure.PIXEL)
+            .width(DETAIL_W)
+            .bottom(0)
+            .setEnabledIf(w -> inbox.layout.rows > 0);
 
-    /**
-     * 详情区：米白底纹（绘制矩形替代 v1.7.2 的 paper.png——高度压缩为 110px 后底图不再适用）
-     * + 选中邮件的完整内容。
-     * <p>
-     * 未选中邮件时仅显示提示文本；选中后展示标题、发件人/时间/类型、正文
-     * （预建 {@value #CONTENT_LINES} 行动态取行，无需重建 widget）、
-     * 附件槽与领取/删除按钮。
-     */
-    private static IWidget createDetailArea(final String filterType) {
-        ParentWidget<?> detail = new ParentWidget<>().pos(DETAIL_X, DETAIL_Y)
-            .size(DETAIL_W, DETAIL_H);
-
-        // 米白底纹 + 棕色边框（自绘矩形）
-        detail.child(new IDrawable.DrawableWidget((context, dx, dy, w, h, theme) -> {
+        detail.background((context, dx, dy, w, h, theme) -> {
             GuiDraw.drawRect(dx, dy, w, h, COLOR_PAPER_FILL);
             drawFrame(dx, dy, w, h, COLOR_PAPER_FRAME);
-        }).pos(0, 0)
-            .size(DETAIL_W, DETAIL_H));
+            if (selectedMail(inbox) != null) GuiDraw.drawRect(dx + 8, dy + 23, w - 16, 1, 0xffd9c49d);
+        });
 
         // 未选中提示（仅无选中邮件时显示）
         detail.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.select_hint")))
-                .pos(0, 48)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.select_hint"))).center()
                 .size(DETAIL_W, 12)
                 .textAlign(Alignment.Center)
                 .shadow(false)
-                .setEnabledIf(w -> selectedMail() == null));
+                .setEnabledIf(w -> selectedMail(inbox) == null));
 
-        // 详情标题（居中，深紫灰）
+        // 详情标题（居中，深棕色）
         detail.child(new TextWidget<>(IKey.dynamic(() -> {
-            Mail mail = selectedMail();
-            return mail == null ? "" : EnumChatFormatting.DARK_PURPLE + mail.getTitle();
+            Mail mail = selectedMail(inbox);
+            return mail == null ? "" : NekoTradeItemDisplayWidget.fit(mail.getTitle(), DETAIL_W - 12, 1f);
         })).pos(4, 3)
             .size(DETAIL_W - 8, 10)
+            .tooltipBuilder(t -> {
+                Mail mail = selectedMail(inbox);
+                if (mail != null
+                    && Minecraft.getMinecraft().fontRenderer.getStringWidth(mail.getTitle()) > DETAIL_W - 12) {
+                    t.addLine(IKey.str(EnumChatFormatting.GOLD + mail.getTitle()));
+                }
+            })
+            .tooltipAutoUpdate(true)
             .textAlign(Alignment.Center)
             .shadow(false)
-            .setEnabledIf(w -> selectedMail() != null));
+            .setEnabledIf(w -> selectedMail(inbox) != null));
 
         // 发件人 + 时间 + 类型
         detail.child(new TextWidget<>(IKey.dynamic(() -> {
-            Mail mail = selectedMail();
+            Mail mail = selectedMail(inbox);
             if (mail == null) return "";
-            return NekoVendingTheme.text(
-                "mail.detail_meta",
-                mail.getSender(),
-                TIME_FORMAT.format(new Date(mail.getTimestamp())),
-                typeDisplayName(mail.getType()));
+            return NekoTradeItemDisplayWidget.fit(
+                NekoVendingTheme.text(
+                    "mail.detail_meta",
+                    mail.getSender(),
+                    TIME_FORMAT.format(new Date(mail.getTimestamp())),
+                    typeDisplayName(mail.getType())),
+                DETAIL_W - 12,
+                .8f);
         })).pos(4, 14)
             .size(DETAIL_W - 8, 8)
             .textAlign(Alignment.Center)
-            .scale(0.7f)
+            .scale(0.8f)
             .color(COLOR_META)
             .shadow(false)
-            .setEnabledIf(w -> selectedMail() != null));
+            .setEnabledIf(w -> selectedMail(inbox) != null));
 
-        // 正文（预建行，动态取 split 结果；越界行显示空串）
-        for (int i = 0; i < CONTENT_LINES; i++) {
+        LetterBody body = new LetterBody(inbox);
+        for (int i = 0; i < MailPageLayout.MAX_LINES; i++) {
             final int line = i;
             detail.child(
-                new TextWidget<>(IKey.dynamic(() -> contentLine(line))).pos(8, CONTENT_Y + i * CONTENT_LINE_H)
-                    .size(DETAIL_W - 16, CONTENT_LINE_H)
-                    .scale(0.75f)
+                new TextWidget<>(IKey.dynamic(() -> body.line(line)))
+                    .pos(8, MailPageLayout.BODY_TOP + i * MailPageLayout.LINE_HEIGHT)
+                    .size(DETAIL_W - 16, MailPageLayout.LINE_HEIGHT)
+                    .scale(LetterBody.SCALE)
                     .color(COLOR_CONTENT)
                     .shadow(false)
-                    .setEnabledIf(w -> selectedMail() != null));
+                    .setEnabledIf(w -> line < inbox.layout.lines && selectedMail(inbox) != null));
+        }
+
+        ParentWidget<?> footer = new ParentWidget<>().bottom(0)
+            .size(DETAIL_W, MailPageLayout.FOOTER_HEIGHT);
+        footer.background((ctx, x, y, w, h, theme) -> GuiDraw.drawRect(x + 8, y, w - 16, 1, 0xffd9c49d));
+        detail.child(footer);
+        footer.child(
+            new TextWidget<>(IKey.dynamic(body::pageLabel)).pos(22, 12)
+                .size(28, 10)
+                .textAlign(Alignment.Center)
+                .scale(.8f)
+                .color(COLOR_META)
+                .shadow(false));
+        for (int delta : new int[] { -1, 1 }) {
+            footer.child(
+                NekoVendingTheme
+                    .button(
+                        () -> delta < 0 ? "<" : ">",
+                        () -> body.page += delta,
+                        () -> false,
+                        () -> body.canTurn(delta))
+                    .pos(delta < 0 ? 5 : 49, 8)
+                    .size(18, 18)
+                    .setEnabledIf(w -> body.hasPages()));
         }
 
         // 附件槽（最多 MAX_ATTACHMENTS 格；槽底 + 物品图标叠加）
@@ -498,27 +417,26 @@ public class MailGui {
         for (int i = 0; i < MailManager.MAX_ATTACHMENTS; i++) {
             final int index = i;
             int x = slotX + i * (SLOT_SIZE + SLOT_GAP);
-            detail.child(
-                NekoGuiTextures.MAIL_SLOT.asWidget()
-                    .pos(x, SLOT_Y)
+            footer.child(
+                new IDrawable.DrawableWidget(NekoVendingTheme.SLOT).pos(x, 8)
                     .size(SLOT_SIZE, SLOT_SIZE)
-                    .setEnabledIf(w -> selectedMail() != null));
-            detail.child(
-                new IDrawable.DrawableWidget(new DynamicDrawable(() -> attachmentItem(index))).pos(x + 1, SLOT_Y + 1)
+                    .setEnabledIf(w -> selectedMail(inbox) != null && attachmentStack(index) != null));
+            footer.child(
+                new IDrawable.DrawableWidget(new DynamicDrawable(() -> attachmentItem(index))).pos(x + 1, 9)
                     .size(16, 16)
                     .tooltipBuilder(t -> attachmentTooltip(t, index))
                     .tooltipAutoUpdate(true)
-                    .setEnabledIf(w -> attachmentStack(index) != null));
+                    .setEnabledIf(w -> selectedMail(inbox) != null && attachmentStack(index) != null));
         }
 
         // 领取附件按钮（仅有待领取附件时可用）
-        detail.child(
-            new ButtonWidget<>().pos((DETAIL_W - CLAIM_W) / 2 - 12, BTN_ROW_Y)
+        footer.child(
+            new ButtonWidget<>().pos(DETAIL_W - CLAIM_W - 25, 7)
                 .size(CLAIM_W, CLAIM_H)
-                .background(NekoVendingTheme.face(() -> false, MailGui::claimAvailable, false))
-                .hoverBackground(NekoVendingTheme.face(() -> false, MailGui::claimAvailable, true))
+                .background(NekoVendingTheme.face(MailGui::claimAvailable, MailGui::claimAvailable, false))
+                .hoverBackground(NekoVendingTheme.face(MailGui::claimAvailable, MailGui::claimAvailable, true))
                 .overlay(IKey.dynamic(() -> {
-                    Mail mail = selectedMail();
+                    Mail mail = selectedMail(inbox);
                     return mail == null || mail.getAttachments()
                         .isEmpty() ? NekoVendingTheme.text("mail.no_attach")
                             : mail.hasUnclaimedAttachments() ? NekoVendingTheme.text("mail.claim")
@@ -527,57 +445,46 @@ public class MailGui {
                     .color(() -> claimAvailable() ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
                     .shadow(false))
                 .tooltipBuilder(t -> {
-                    Mail mail = selectedMail();
+                    Mail mail = selectedMail(inbox);
                     if (mail != null && mail.hasUnclaimedAttachments()) {
                         t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("mail.claim_all_tip")));
                     }
                 })
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
-                    Mail mail = selectedMail();
+                    Mail mail = selectedMail(inbox);
                     if (mouse == 0 && mail != null && mail.hasUnclaimedAttachments()) {
                         MailNetworkManager.sendActionToServer(MailActionPacket.ACTION_CLAIM, mail.getId());
                         return true;
                     }
                     return false;
                 })
-                .setEnabledIf(w -> selectedMail() != null));
-
-        // 领取按钮亮色描边（复用 drawFrame 画 1px 外圈；选中金框同款先例，
-        // 与按钮同启停——仅有待领取附件时显示）
-        detail.child(
-            new IDrawable.DrawableWidget(
-                (context, dx, dy, w, h, theme) -> { drawFrame(dx, dy, w, h, COLOR_CLAIM_FRAME); })
-                    .pos((DETAIL_W - CLAIM_W) / 2 - 13, BTN_ROW_Y - 1)
-                    .size(CLAIM_W + 2, CLAIM_H + 2)
-                    .setEnabledIf(w -> {
-                        Mail mail = selectedMail();
-                        return mail != null && mail.hasUnclaimedAttachments();
-                    }));
+                .setEnabledIf(w -> selectedMail(inbox) != null));
 
         // 删除按钮（选中邮件即显示；有未领取附件时服务端会拒绝并提示）
-        detail.child(
-            new ButtonWidget<>().pos((DETAIL_W - CLAIM_W) / 2 + CLAIM_W - 2, BTN_ROW_Y + 1)
-                .size(14, 14)
-                .background(NekoGuiTextures.MAIL_TRASH)
-                .disableHoverBackground()
+        footer.child(
+            new ButtonWidget<>().pos(DETAIL_W - 21, 9)
+                .size(16, 16)
+                .background(IDrawable.EMPTY)
+                .hoverBackground(NekoVendingTheme.HOVER)
+                .overlay(NekoGuiTextures.MAIL_TRASH)
                 .tooltipBuilder(t -> {
                     t.addLine(IKey.str(EnumChatFormatting.RED + NekoVendingTheme.text("mail.delete_tip")));
-                    Mail mail = selectedMail();
+                    Mail mail = selectedMail(inbox);
                     if (mail != null && mail.hasUnclaimedAttachments()) {
                         t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("mail.claim_first_tip")));
                     }
                 })
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
-                    Mail mail = selectedMail();
-                    if (mouse == 0 && mail != null) {
+                    Mail mail = selectedMail(inbox);
+                    if (mouse == 0 && mail != null && !mail.hasUnclaimedAttachments()) {
                         MailNetworkManager.sendActionToServer(MailActionPacket.ACTION_DELETE, mail.getId());
                         return true;
                     }
                     return false;
                 })
-                .setEnabledIf(w -> selectedMail() != null));
+                .setEnabledIf(w -> selectedMail(inbox) != null));
 
         return detail;
     }
@@ -602,6 +509,7 @@ public class MailGui {
                 .shadow(false));
         TextFieldWidget recipientField = new TextFieldWidget()
             .value(new StringValue.Dynamic(() -> composeRecipient, val -> composeRecipient = val))
+            .autoUpdateOnChange(true)
             .setMaxLength(MailActionPacket.MAX_RECIPIENT_LENGTH);
         recipientField.pos(FIELD_X, 0)
             .size(FIELD_W, FIELD_H);
@@ -622,6 +530,7 @@ public class MailGui {
                 .shadow(false));
         TextFieldWidget titleField = new TextFieldWidget()
             .value(new StringValue.Dynamic(() -> composeTitle, val -> composeTitle = val))
+            .autoUpdateOnChange(true)
             .setMaxLength(MailActionPacket.MAX_TITLE_LENGTH);
         titleField.pos(FIELD_X, 18)
             .size(FIELD_W, FIELD_H);
@@ -640,41 +549,43 @@ public class MailGui {
             new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.body_label"))).pos(4, 38)
                 .size(38, 10)
                 .shadow(false));
-        composeEditor = new NekoComposeTextEditor();
+        view.child(
+            new TextWidget<>(IKey.dynamic(() -> composeContent.length() + "/" + MailActionPacket.MAX_CONTENT_LENGTH))
+                .pos(PAGE_WIDTH - 64, 38)
+                .size(60, 10)
+                .scale(.85f)
+                .textAlign(Alignment.CenterRight)
+                .color(
+                    () -> composeContent.length() > MailActionPacket.MAX_CONTENT_LENGTH ? NekoVendingTheme.DANGER
+                        : COLOR_META)
+                .shadow(false));
+        NekoComposeTextEditor composeEditor = new NekoComposeTextEditor();
         composeEditor.pos(4, EDITOR_Y)
-            .size(162, EDITOR_H);
+            .size(PAGE_WIDTH - 8, EDITOR_H);
         // 恢复上次草稿 + 注册变化监听（实时回写草稿字段，GUI 重建后可恢复）
         composeEditor.setComposeText(composeContent);
         composeEditor.setChangeListener(text -> composeContent = text);
         composeEditor.hintText(NekoVendingTheme.text("mail.body_hint"));
-        composeEditor.tooltipBuilder(
-            t -> t.addLine(
-                IKey.str(
-                    EnumChatFormatting.GRAY
-                        + NekoVendingTheme.text("signin.max_chars", MailActionPacket.MAX_CONTENT_LENGTH))));
-        composeEditor.tooltipAutoUpdate(true);
         view.child(composeEditor);
 
         // ---- 附件说明 ----
         view.child(
             new TextWidget<>(
-                IKey.dynamic(
-                    () -> EnumChatFormatting.GRAY
-                        + NekoVendingTheme.text("mail.attach_note_1", MailManager.MAX_ATTACHMENTS)))
-                            .pos(4, EDITOR_Y + EDITOR_H + 4)
-                            .size(166, 8)
-                            .scale(0.7f)
-                            .shadow(false));
+                IKey.dynamic(() -> NekoVendingTheme.text("mail.attach_note_1", MailManager.MAX_ATTACHMENTS)))
+                    .pos(4, EDITOR_Y + EDITOR_H + 4)
+                    .size(PAGE_WIDTH - 8, 8)
+                    .scale(0.8f)
+                    .shadow(false));
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.attach_note_2")))
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("mail.attach_note_2")))
                 .pos(4, EDITOR_Y + EDITOR_H + 13)
-                .size(166, 8)
-                .scale(0.7f)
+                .size(PAGE_WIDTH - 8, 8)
+                .scale(0.8f)
                 .shadow(false));
 
         // ---- 发送按钮 ----
         view.child(
-            new ButtonWidget<>().pos(33, COMPOSE_BTN_Y)
+            new ButtonWidget<>().pos(PAGE_WIDTH / 2 - 52, COMPOSE_BTN_Y)
                 .size(48, 20)
                 .background(NekoVendingTheme.face(() -> false, () -> composeSendAvailable(machine), false))
                 .hoverBackground(NekoVendingTheme.face(() -> false, () -> composeSendAvailable(machine), true))
@@ -686,13 +597,18 @@ public class MailGui {
                         .color(() -> composeSendAvailable(machine) ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
                         .shadow(false))
                 .tooltipBuilder(t -> {
-                    t.addLine(IKey.str(EnumChatFormatting.GREEN + NekoVendingTheme.text("mail.send_tip_1")));
+                    t.addLine(IKey.str(EnumChatFormatting.GOLD + NekoVendingTheme.text("mail.send_tip_1")));
                     t.addLine(
                         IKey.str(
                             EnumChatFormatting.GRAY
                                 + NekoVendingTheme.text("mail.send_tip_2", MailManager.MAX_ATTACHMENTS)));
                     if (machine == null) {
                         t.addLine(IKey.str(EnumChatFormatting.RED + NekoVendingTheme.text("mail.no_machine")));
+                    } else if (composeContent.length() > MailActionPacket.MAX_CONTENT_LENGTH) {
+                        t.addLine(
+                            IKey.str(
+                                EnumChatFormatting.RED
+                                    + NekoVendingTheme.text("signin.max_chars", MailActionPacket.MAX_CONTENT_LENGTH)));
                     } else if (composeRecipient.trim()
                         .isEmpty()) {
                             t.addLine(
@@ -700,15 +616,18 @@ public class MailGui {
                         }
                 })
                 .tooltipAutoUpdate(true)
-                .onMouseTapped(mouse -> trySendCompose(machine, mouse))
-                .setEnabledIf(w -> machine != null));
+                .onMouseTapped(mouse -> trySendCompose(machine, mouse)));
 
         // ---- 清空按钮 ----
         view.child(
-            new ButtonWidget<>().pos(89, COMPOSE_BTN_Y)
+            new ButtonWidget<>().pos(PAGE_WIDTH / 2 + 4, COMPOSE_BTN_Y)
                 .size(48, 20)
-                .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
-                .overlay(IKey.dynamic(() -> EnumChatFormatting.WHITE + NekoVendingTheme.text("mail.clear")))
+                .background(NekoVendingTheme.BUTTON)
+                .hoverBackground(NekoVendingTheme.HOVER)
+                .overlay(
+                    IKey.dynamic(() -> NekoVendingTheme.text("mail.clear"))
+                        .color(NekoVendingTheme.INK)
+                        .shadow(false))
                 .tooltipBuilder(
                     t -> t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("mail.clear_tip"))))
                 .tooltipAutoUpdate(true)
@@ -716,10 +635,7 @@ public class MailGui {
                     if (mouse != 0) return false;
                     composeRecipient = "";
                     composeTitle = "";
-                    composeContent = "";
-                    if (composeEditor != null) {
-                        composeEditor.clearText();
-                    }
+                    composeEditor.clearText();
                     return true;
                 }));
 
@@ -735,7 +651,7 @@ public class MailGui {
     private static boolean trySendCompose(IGregTechTileEntity machine, int mouse) {
         if (mouse != 0 || machine == null) return false;
         // 本地校验：收件人必填（其余由服务端权威校验并聊天反馈）
-        if (composeRecipient.trim()
+        if (composeContent.length() > MailActionPacket.MAX_CONTENT_LENGTH || composeRecipient.trim()
             .isEmpty()) {
             return true;
         }
@@ -750,7 +666,7 @@ public class MailGui {
         MailNetworkManager.sendComposeToServer(
             composeRecipient,
             composeTitle,
-            composeEditor != null ? composeEditor.getComposeText() : composeContent,
+            composeContent,
             machine.getXCoord(),
             machine.getYCoord(),
             machine.getZCoord(),
@@ -764,45 +680,55 @@ public class MailGui {
 
     // ==================== 数据辅助（动态 Supplier 调用） ====================
 
-    /**
-     * 过滤后的邮件列表（{@link #FILTER_ALL} 返回全部；否则只含指定类型）
-     * <p>
-     * 每次求值新建小列表（邮箱上限 {@value MailManager#MAX_MAILS} 封，开销可忽略），
-     * 供条目/翻页/空列表提示等动态绑定使用。
-     */
-    private static List<Mail> filteredMails(String filterType) {
-        List<Mail> mails = MailClientData.getMails();
-        if (filterType == null) return mails;
-        List<Mail> filtered = new ArrayList<>();
-        for (Mail mail : mails) {
-            if (mail != null && filterType.equals(mail.getType())) {
-                filtered.add(mail);
-            }
+    /** Rebuild a category only when a new immutable mailbox arrives. Resize only when row count or pager changes. */
+    private static final class Inbox {
+
+        private final String filter;
+        private final List<Mail> mails = new ArrayList<>();
+        private List<Mail> snapshot;
+        private int requested;
+        private MailPageLayout layout;
+
+        private Inbox(String filter) {
+            this.filter = filter;
+            refresh();
         }
-        return filtered;
+
+        private boolean refresh() {
+            List<Mail> current = MailClientData.getMails();
+            int page = MailClientData.getListPage();
+            if (snapshot == current && requested == page) return false;
+            if (snapshot != current) {
+                snapshot = current;
+                mails.clear();
+                for (Mail mail : current) {
+                    if (mail != null && (filter == null || filter.equals(mail.getType()))) mails.add(mail);
+                }
+            }
+            requested = page;
+            MailPageLayout previous = layout;
+            layout = new MailPageLayout(mails.size(), page);
+            return previous == null || previous.detailY != layout.detailY;
+        }
     }
 
-    /**
-     * 当前页第 index 条的邮件（按过滤后列表 + 当前页码偏移取；越界返回 null）
-     * <p>
-     * 每次求值先对页码做 clamp（邮件删除导致页数收缩时防越界）。
-     */
-    private static Mail entryMail(String filterType, int index) {
-        List<Mail> mails = filteredMails(filterType);
-        int page = Math.min(MailClientData.getListPage(), maxPage(filterType));
-        int i = page * ENTRY_COUNT + index;
-        return i >= 0 && i < mails.size() ? mails.get(i) : null;
-    }
-
-    /** 最大页码（0 起，按过滤后总数；无邮件时为 0） */
-    private static int maxPage(String filterType) {
-        int size = filteredMails(filterType).size();
-        return size == 0 ? 0 : (size - 1) / ENTRY_COUNT;
+    private static Mail entryMail(Inbox inbox, int index) {
+        return index < inbox.layout.rows ? inbox.mails.get(inbox.layout.page * MailPageLayout.ENTRIES + index) : null;
     }
 
     /** 当前选中的邮件（选中 ID 在列表中不存在时返回 null） */
     private static Mail selectedMail() {
         return MailClientData.findMail(MailClientData.getSelectedMailId());
+    }
+
+    private static Mail selectedMail(Inbox inbox) {
+        String id = MailClientData.getSelectedMailId();
+        for (int row = 0; row < inbox.layout.rows; row++) {
+            Mail mail = entryMail(inbox, row);
+            if (mail.getId()
+                .equals(id)) return mail;
+        }
+        return null;
     }
 
     private static boolean claimAvailable() {
@@ -811,8 +737,10 @@ public class MailGui {
     }
 
     private static boolean composeSendAvailable(IGregTechTileEntity machine) {
-        return machine != null && !composeRecipient.trim()
-            .isEmpty() && System.currentTimeMillis() - lastComposeSendMs >= COMPOSE_COOLDOWN_MS;
+        return machine != null && composeContent.length() <= MailActionPacket.MAX_CONTENT_LENGTH
+            && !composeRecipient.trim()
+                .isEmpty()
+            && System.currentTimeMillis() - lastComposeSendMs >= COMPOSE_COOLDOWN_MS;
     }
 
     /** 类型显示名（详情/悬浮提示用） */
@@ -822,46 +750,95 @@ public class MailGui {
         return NekoVendingTheme.text("mail.type_system");
     }
 
-    private static boolean entrySelected(String filterType, int index) {
-        Mail mail = entryMail(filterType, index);
+    private static boolean entrySelected(Inbox inbox, int index) {
+        Mail mail = entryMail(inbox, index);
         return mail != null && mail.getId()
             .equals(MailClientData.getSelectedMailId());
     }
 
     /** 条目图标：未读=闭合信封，已读=开封信封 */
-    private static IDrawable entryIcon(String filterType, int index) {
-        Mail mail = entryMail(filterType, index);
+    private static IDrawable entryIcon(Inbox inbox, int index) {
+        Mail mail = entryMail(inbox, index);
         if (mail == null) return IDrawable.EMPTY;
         return mail.isRead() ? NekoGuiTextures.MAIL_ICON_READ : NekoGuiTextures.MAIL_ICON_UNREAD;
     }
 
     /** 条目标题文本（纯文本，颜色由 {@link #entryTitleColor} 动态提供） */
-    private static String entryTitle(String filterType, int index) {
-        Mail mail = entryMail(filterType, index);
-        return mail == null ? "" : mail.getTitle();
+    private static String entryTitle(Inbox inbox, int index) {
+        Mail mail = entryMail(inbox, index);
+        return mail == null ? "" : NekoTradeItemDisplayWidget.fit(mail.getTitle(), ENTRY_W - 44, .9f);
     }
 
-    /** 条目标题颜色（ARGB）：未读纯白 / 已读提亮灰（v1.7.8 列表提亮） */
-    private static int entryTitleColor(String filterType, int index) {
-        Mail mail = entryMail(filterType, index);
-        if (mail == null) return COLOR_ENTRY_TITLE_READ;
-        return mail.isRead() ? COLOR_ENTRY_TITLE_READ : COLOR_ENTRY_TITLE_UNREAD;
+    /** 条目标题颜色 */
+    private static int entryTitleColor(Inbox inbox, int index) {
+        Mail mail = entryMail(inbox, index);
+        if (mail == null) return NekoVendingTheme.MUTED;
+        return mail.isRead() ? NekoVendingTheme.MUTED : NekoVendingTheme.INK;
     }
 
     /** 条目次行文本：发件人 + 日期 */
-    private static String entryMeta(String filterType, int index) {
-        Mail mail = entryMail(filterType, index);
+    private static String entryMeta(Inbox inbox, int index) {
+        Mail mail = entryMail(inbox, index);
         if (mail == null) return "";
-        return mail.getSender() + " · " + TIME_FORMAT.format(new Date(mail.getTimestamp()));
+        return NekoTradeItemDisplayWidget
+            .fit(mail.getSender() + " · " + TIME_FORMAT.format(new Date(mail.getTimestamp())), ENTRY_W - 44, .8f);
     }
 
-    /** 详情正文第 line 行（正文按 \n 拆行，越界返回空串） */
-    private static String contentLine(int line) {
-        Mail mail = selectedMail();
-        if (mail == null) return "";
-        String[] lines = mail.getContent()
-            .split("\n");
-        return line >= 0 && line < lines.length ? lines[line] : "";
+    /** Wrap once per selected letter/font. Long messages use the margins beside the attachments. */
+    private static final class LetterBody {
+
+        private static final float SCALE = .8f;
+        private final Inbox inbox;
+        private Mail letter;
+        private FontRenderer font;
+        private List<String> lines = java.util.Collections.emptyList();
+        private int page;
+        private int capacity;
+
+        LetterBody(Inbox inbox) {
+            this.inbox = inbox;
+        }
+
+        private void refresh() {
+            Mail selected = selectedMail(inbox);
+            FontRenderer current = Minecraft.getMinecraft().fontRenderer;
+            if (capacity != inbox.layout.lines) {
+                if (capacity > 0) page = inbox.layout.pageForLine(page * capacity);
+                capacity = inbox.layout.lines;
+            }
+            if (letter == selected && font == current) return;
+            boolean same = selected != null && letter != null
+                && selected.getId()
+                    .equals(letter.getId())
+                && selected.getContent()
+                    .equals(letter.getContent());
+            letter = selected;
+            if (same && font == current) return;
+            font = current;
+            page = 0;
+            lines = letter == null ? java.util.Collections.emptyList()
+                : font.listFormattedStringToWidth(letter.getContent(), (int) ((DETAIL_W - 18) / SCALE));
+        }
+
+        String line(int row) {
+            refresh();
+            int index = page * capacity + row;
+            return row < capacity && index < lines.size() ? lines.get(index) : "";
+        }
+
+        String pageLabel() {
+            return hasPages() ? (page + 1) + "/" + (1 + inbox.layout.pageForLine(lines.size() - 1)) : "";
+        }
+
+        boolean hasPages() {
+            refresh();
+            return lines.size() > capacity;
+        }
+
+        boolean canTurn(int delta) {
+            refresh();
+            return page + delta >= 0 && (page + delta) * capacity < lines.size();
+        }
     }
 
     /** 附件槽第 index 格的物品堆（无选中邮件/越界/空槽返回 null） */

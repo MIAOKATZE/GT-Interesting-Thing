@@ -28,6 +28,7 @@ REQUIRED_LEGAL_FILES = (
     "LICENSE-CC-BY-NC-ND.txt",
     "LICENSE-MCAL.md",
     "legal/asset-scope.json",
+    "LICENSES/VendingMachine-MIT.txt",
     "README/latte/COPYRIGHT.txt",
     "README/quests/COPYRIGHT.txt",
 )

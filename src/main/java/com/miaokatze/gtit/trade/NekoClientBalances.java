@@ -16,7 +16,7 @@ import java.util.Map;
  * 写入方（均为 S→C，客户端主线程）：
  * <ul>
  * <li>{@code WalletBalancePacket}（余额轻量推送：脏标记节流冲刷/登录全量补推）</li>
- * <li>{@code LotterySyncPacket}（抽奖全量同步附带余额维度——服务端构建时复用钱包数据）</li>
+ * <li>会话结束时由 {@code TerminalClientSession} 清空。抽奖包不再写入余额。</li>
  * </ul>
  * 读取方：抽奖页余额显示（{@code LotteryGui}）等客户端 GUI。
  * <p>
@@ -27,6 +27,32 @@ public final class NekoClientBalances {
 
     /** 余额表（currencyId → 数量；volatile 引用供 GUI 线程无锁读取，写侧整表替换） */
     private static volatile Map<String, Integer> balances = new LinkedHashMap<>();
+
+    private static java.lang.ref.WeakReference<Object> session;
+    private static long revision;
+    private static volatile String owner = "";
+
+    public static String owner() {
+        return owner;
+    }
+
+    static synchronized void receive(Object connection, String id, long sequence, Map<String, Integer> values) {
+        if (session == null || session.get() != connection) {
+            session = new java.lang.ref.WeakReference<>(connection);
+            revision = 0;
+        }
+        if (sequence < revision || sequence == revision && revision != 0) return;
+        revision = sequence;
+        owner = id;
+        updateBalances(values);
+    }
+
+    public static synchronized void resetSession() {
+        session = null;
+        revision = 0;
+        owner = "";
+        balances = new LinkedHashMap<>();
+    }
 
     private NekoClientBalances() {}
 

@@ -54,6 +54,7 @@ public class LotteryRequestPacket implements IMessage {
     private static final double MAX_MACHINE_DISTANCE_SQ = 64.0D;
 
     private String poolId = "";
+    private String team = "";
     private int count = 1;
     /** 触发机器坐标（出货槽定位） */
     private int machineX;
@@ -73,6 +74,7 @@ public class LotteryRequestPacket implements IMessage {
         this.machineY = y;
         this.machineZ = z;
         this.machineDim = dim;
+        this.team = LotteryClientData.currentTeam();
     }
 
     @Override
@@ -83,6 +85,7 @@ public class LotteryRequestPacket implements IMessage {
         this.machineY = buf.readInt();
         this.machineZ = buf.readInt();
         this.machineDim = buf.readInt();
+        this.team = buf.isReadable() ? ByteBufUtils.readUTF8String(buf) : "";
     }
 
     @Override
@@ -93,6 +96,7 @@ public class LotteryRequestPacket implements IMessage {
         buf.writeInt(this.machineY);
         buf.writeInt(this.machineZ);
         buf.writeInt(this.machineDim);
+        ByteBufUtils.writeUTF8String(buf, team);
     }
 
     public String getPoolId() {
@@ -133,6 +137,14 @@ public class LotteryRequestPacket implements IMessage {
             // 连抽数钳制（防恶意包）
             int count = Math.max(1, Math.min(MAX_COUNT, request.count));
 
+            // Reject a click from the previous team's window before checking or charging the new team.
+            if (!request.team.equals(
+                LotteryManager.resolveTeamKey(playerId)
+                    .toString())) {
+                sendFailure(player, poolId, LotteryClientData.RESULT_ERROR, "抽奖失败，请稍后再试");
+                return;
+            }
+
             // 1. 卡池校验
             LotteryPool pool = LotteryManager.INSTANCE.getPool(poolId);
             if (pool == null || !pool.validate()) {
@@ -168,15 +180,8 @@ public class LotteryRequestPacket implements IMessage {
                 return;
             }
 
-            // 5. 回发抽取结果（客户端启动轮盘动画）。
-            // v1.7.8 起不再立即全量同步：保底/历史/余额刷新移入 LotteryManager.scheduleDelayedSync
-            // 末尾（延迟出货完成后），避免动画旋转期间同步包提前剧透。
-            // v1.7.36：在动画触发后立即发一次全量同步——客户端余额显示走
-            // LotteryClientData 静态缓存，须在同步包到达后才刷新；延迟出货期间玩家切看
-            // 抽奖页不应再看到「抽完但余额未减」，此处即时刷新为正确值。延迟出货末尾的
-            // 那次 sendSyncToClient 作为冗余刷新保留无害。
+            // Pity was already broadcast to all online members when the draw committed.
             LotteryNetworkManager.sendResultToClient(player, poolId, results, LotteryClientData.RESULT_SUCCESS);
-            LotteryNetworkManager.sendSyncToClient(player);
         }
 
         /**
@@ -190,8 +195,7 @@ public class LotteryRequestPacket implements IMessage {
          * <li>GUI 会话绑定：请求者当前打开的 MUI2 容器必须是这台机器的 GUI
          * （{@link AuthorizedVendingMachine#resolve}）</li>
          * </ol>
-         * 任一失败返回 null（调用方整包拒绝）。延迟出货路径（{@code LotteryManager.scheduleDelayedSync}）
-         * 仍用无校验静态版——出货时玩家可能已关 GUI/离线，此处验证过的坐标快照即可信。
+         * 任一失败返回 null（调用方整包拒绝）。
          *
          * @return 机器实例；未找到或校验失败返回 null
          */

@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import net.minecraft.nbt.NBTTagCompound;
@@ -46,8 +47,10 @@ final class InfinityDiskSnapshots {
         for (final Map.Entry<UUID, Update> change : updates.entrySet()) {
             final UUID uuid = change.getKey();
             final Update update = change.getValue();
+            final Map<String, Map<Object, NBTTagCompound>> base = committed.getOrDefault(uuid, Collections.emptyMap());
+            if (!update.replace && unchanged(base, update.channels)) continue;
             final Map<String, Map<Object, NBTTagCompound>> disk = update.replace ? update.channels
-                : merge(committed.getOrDefault(uuid, Collections.emptyMap()), update.channels);
+                : merge(base, update.channels);
             next.put(uuid, disk);
             final NBTTagCompound record = new NBTTagCompound();
             for (final Map.Entry<String, Map<Object, NBTTagCompound>> channel : disk.entrySet()) {
@@ -61,12 +64,26 @@ final class InfinityDiskSnapshots {
             }
             records.put(uuid, record);
         }
+        if (records.isEmpty()) return;
         files.save(records, writesExact);
         // A failed publication must leave the base used for the next attempt unchanged.
         next.forEach((uuid, disk) -> {
             if (disk.isEmpty()) committed.remove(uuid);
             else committed.put(uuid, disk);
         });
+    }
+
+    // Compare only the touched keys. A balanced deposit/withdrawal need not rebuild the entire disk.
+    private static boolean unchanged(Map<String, Map<Object, NBTTagCompound>> base,
+        Map<String, Map<Object, NBTTagCompound>> changes) {
+        for (var channel : changes.entrySet()) {
+            var previous = base.getOrDefault(channel.getKey(), Collections.emptyMap());
+            for (var change : channel.getValue()
+                .entrySet()) {
+                if (!Objects.equals(previous.get(change.getKey()), change.getValue())) return false;
+            }
+        }
+        return true;
     }
 
     private static Map<String, Map<Object, NBTTagCompound>> merge(Map<String, Map<Object, NBTTagCompound>> base,

@@ -37,8 +37,7 @@ public class NekoNotificationScheduler {
 
     @SubscribeEvent
     public void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.player instanceof EntityPlayerMP)
-            NekoHistoryManager.INSTANCE.membershipChanged(event.player.getUniqueID());
+        if (event.player instanceof EntityPlayerMP) NekoHistoryManager.INSTANCE.login(event.player.getUniqueID());
     }
 
     @SubscribeEvent

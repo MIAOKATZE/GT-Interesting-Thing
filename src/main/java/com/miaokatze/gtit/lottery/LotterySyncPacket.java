@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.NBTTagCompound;
@@ -32,6 +34,13 @@ import io.netty.buffer.ByteBuf;
  * 客户端写入 {@link LotteryClientData} 缓存供 {@link LotteryGui} 渲染。
  */
 public class LotterySyncPacket implements IMessage {
+
+    private static final AtomicLong NEXT = new AtomicLong();
+
+    void stamp(UUID team) {
+        dataTag.setString("team", team.toString());
+        dataTag.setLong("revision", NEXT.incrementAndGet());
+    }
 
     /** 卡池摘要/保底计数/余额的 NBT 根 */
     private NBTTagCompound dataTag = new NBTTagCompound();
@@ -97,7 +106,7 @@ public class LotterySyncPacket implements IMessage {
                 poolList.appendTag(poolTag);
             }
         }
-        root.setTag("pools", poolList);
+        if (pools != null) root.setTag("pools", poolList);
 
         // --- 保底计数 ---
         NBTTagCompound pityTag = new NBTTagCompound();
@@ -121,7 +130,7 @@ public class LotterySyncPacket implements IMessage {
                 }
             }
         }
-        root.setTag("balances", balanceTag);
+        if (balances != null) root.setTag("balances", balanceTag);
 
         this.dataTag = root;
     }
@@ -230,7 +239,6 @@ public class LotterySyncPacket implements IMessage {
 
         @SideOnly(Side.CLIENT)
         private void handleClient(final LotterySyncPacket message, MessageContext context) {
-            // O2-B01：余额维度写入 trade 域客户端缓存（卡池摘要/保底计数仍写 LotteryClientData）
             Object connection = context.netHandler;
             Minecraft mc = Minecraft.getMinecraft();
             mc.func_152344_a(() -> {
@@ -238,8 +246,7 @@ public class LotterySyncPacket implements IMessage {
                     || mc.theWorld == null
                     || mc.thePlayer == null) return;
 
-                LotteryClientData.updatePools(message.parsePools(), message.parsePityCounters());
-                com.miaokatze.gtit.trade.NekoClientBalances.updateBalances(message.parseBalances());
+                LotteryClientData.applySnapshot(message);
             });
         }
     }

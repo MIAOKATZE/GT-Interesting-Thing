@@ -132,7 +132,7 @@ public final class NekoVendingTooltip {
                     screenWidth,
                     screen.getContext()
                         .getAbsMouseX()));
-        int available = Math.min(screenWidth, Math.max(mouse, screenWidth - mouse) + 12);
+        int available = Math.max(mouse, screenWidth - mouse);
         return Math.max(Math.min(124, screenWidth - 8), Math.min(expanded ? 310 : 272, available - 28));
     }
 
@@ -260,6 +260,6 @@ public final class NekoVendingTooltip {
         }
         event.setBackground(0xf71d2e26);
         event.setBorderStart(0xff9b865c);
-        event.setBorderEnd(0xff727957);
+        event.setBorderEnd(0xff896037);
     }
 }

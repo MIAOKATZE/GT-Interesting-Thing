@@ -22,6 +22,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.cleanroommc.modularui.utils.item.ItemStackHandler;
+import com.cubefury.vendingmachine.api.enums.Textures;
 import com.cubefury.vendingmachine.blocks.MTEVendingUplinkHatch;
 import com.gtnewhorizon.structurelib.StructureLibAPI;
 import com.gtnewhorizon.structurelib.alignment.IAlignmentProvider;
@@ -58,11 +59,11 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 /**
  * 猫猫售货机 V2 - 独立化版本
  * <p>
- * 继承 GT5U 的 MTEEnhancedMultiBlockBase，完全脱离 VendingMachine mod。
+ * 继承 GT5U 的 MTEEnhancedMultiBlockBase，复用 VendingMachine 的控制器正面材质和 ME 上行链路。
  * 交易逻辑委托给 {@link NekoTradeExecutor}。
  * <p>
  * 多方块结构：5宽 x 4高 x 2深，控制器在正面底边中央。
- * 正面中央 3宽 x 2高的六个外壳面共享电视屏幕覆盖层。
+ * 除控制器外，正面 19 个外壳面共享电视屏幕覆盖层。
  * <p>
  * 本版本复刻 V1 的槽机制：使用内置的 {@link ItemStackHandler} 分别作为输入槽
  * ({@link #inputItems}) 和输出槽 ({@link #outputItems})，并可选连接一个
@@ -109,16 +110,15 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
     private static final ITexture[] FACING_BOTTOM = new ITexture[] {
         TextureFactory.of(TextureManager.NEKO_VENDING_CASING_BOTTOM) };
 
-    /** 正面材质（非激活状态） */
-    private static final ITexture[] FACING_FRONT = new ITexture[] {
-        TextureFactory.of(TextureManager.NEKO_VENDING_CONTROLLER_OFF) };
+    // VM 的纹理类初始化时需要已注册的机壳方块，等渲染正面时再取。
+    private static final class ControllerFace {
 
-    /** 正面材质（激活状态，含发光层） */
-    private static final ITexture[] FACING_ACTIVE = new ITexture[] {
-        TextureFactory.of(TextureManager.NEKO_VENDING_CONTROLLER_ON), TextureFactory.builder()
-            .addIcon(TextureManager.NEKO_VENDING_CONTROLLER_GLOW)
+        private static final ITexture[] OFF = { TextureFactory.of(Textures.VM_MACHINE_FRONT_OFF) };
+        private static final ITexture[] ON = { TextureFactory.of(Textures.VM_MACHINE_FRONT_ON), TextureFactory.builder()
+            .addIcon(Textures.VM_MACHINE_FRONT_ON_GLOW)
             .glow()
             .build() };
+    }
 
     // === 覆盖层偏移 ===
 
@@ -844,7 +844,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * 将物品列表加入输出缓冲队列
      * <p>
      * 复刻 V1 的 dispenseItemStacks：物品先入队，由 onPostTick 逐 tick 投放到 outputItems。
-     * 每次投放写入第一个空槽（不合并），确保 NekoFallingItemSlotFactory 的掉落动画必然触发。
+     * 每次投放写入第一个空槽（不合并）。
      *
      * @param itemStacks 要弹入的物品列表
      */
@@ -1009,6 +1009,14 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         return this.outputBuffer.size();
     }
 
+    /** 由服务端在机器中心播放，避免操作玩家在客户端重复收听。 */
+    public static void playVendingSound(IGregTechTileEntity tile, String sound) {
+        if (tile == null) return;
+        net.minecraft.world.World world = tile.getWorld();
+        if (world == null || world.isRemote) return;
+        world.playSoundEffect(tile.getXCoord() + 0.5, tile.getYCoord() + 0.5, tile.getZCoord() + 0.5, sound, 1f, 1f);
+    }
+
     /**
      * 将物品写入指定输出槽
      * <p>
@@ -1027,20 +1035,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
             restoringOutput = false;
         }
         outputLedger.delivered(stack, slotIndex);
-        // v1.7.11：物品落槽时播放 item_drop 音效（复刻 1.6.* VM 原版行为）
-        IGregTechTileEntity bMTE = getBaseMetaTileEntity();
-        if (playSound && bMTE != null) {
-            net.minecraft.world.World world = bMTE.getWorld();
-            if (world != null && !world.isRemote) {
-                world.playSoundEffect(
-                    bMTE.getXCoord() + 0.5,
-                    bMTE.getYCoord() + 0.5,
-                    bMTE.getZCoord() + 0.5,
-                    "vendingmachine:item_drop",
-                    1.0f,
-                    1.0f);
-            }
-        }
+        if (playSound) playVendingSound(getBaseMetaTileEntity(), "gtit:item_drop");
         // v1.6.28: ME 模式下投放时创建 MeTransferEntry（从 insertItem 移至此处）
         // 记录 slotIndex 供粒子定位和 3 秒后清槽注入 ME
         // B2-09：入队点统一守门 MAX_ME_QUEUE_SIZE——交易路径由 hasSpaceFor/getAvailableSlotCount
@@ -1162,10 +1157,10 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * 物品栏渲染覆盖
      * <p>
      * 默认实现会调用 getTexture(igte, side, WEST, -1, true, false)，
-     * 由于 aActive=true 且 side==facing(WEST)，会返回 FACING_ACTIVE（含发光层）。
+     * 由于 aActive=true 且 side==facing(WEST)，会返回 ControllerFace.ON（含发光层）。
      * 发光层在物品栏渲染上下文中可能因 OpenGL 状态不匹配导致正面材质不可见。
      * <p>
-     * 此覆盖方法直接使用 FACING_FRONT（无发光层）渲染正面，FACING_SIDE 渲染其他面，
+     * 此覆盖方法直接使用 ControllerFace.OFF（无发光层）渲染正面，FACING_SIDE 渲染其他面，
      * 确保物品栏中正确显示猫猫机正面材质。
      *
      * @param ctx 库存渲染上下文
@@ -1179,7 +1174,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         ctx.renderPositiveYFacing(FACING_TOP); // UP
         ctx.renderNegativeZFacing(FACING_SIDE); // NORTH
         ctx.renderPositiveZFacing(FACING_SIDE); // SOUTH
-        ctx.renderNegativeXFacing(FACING_FRONT); // WEST（物品栏中的正面）
+        ctx.renderNegativeXFacing(ControllerFace.OFF); // WEST（物品栏中的正面）
         ctx.renderPositiveXFacing(FACING_SIDE); // EAST
         return true;
     }
@@ -1281,9 +1276,9 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * <p>
      * 朝向面（side==facing）根据激活状态选择正面材质：
      * <ul>
-     * <li>baseMetaTileEntity==null：返回 FACING_FRONT（用于 NEI 渲染等）</li>
-     * <li>激活状态：返回 FACING_ACTIVE（含发光层）</li>
-     * <li>非激活状态：返回 FACING_FRONT</li>
+     * <li>baseMetaTileEntity==null：返回 ControllerFace.OFF（用于 NEI 渲染等）</li>
+     * <li>激活状态：返回 ControllerFace.ON（含发光层）</li>
+     * <li>非激活状态：返回 ControllerFace.OFF</li>
      * </ul>
      * 非朝向面返回 FACING_SIDE（外壳材质）。
      *
@@ -1300,9 +1295,9 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         int aColorIndex, boolean aActive, boolean aRedstone) {
         if (side == facing) {
             if (aBaseMetaTileEntity == null) {
-                return FACING_FRONT;
+                return ControllerFace.OFF;
             }
-            return aActive ? FACING_ACTIVE : FACING_FRONT;
+            return aActive ? ControllerFace.ON : ControllerFace.OFF;
         }
         return new ITexture[] { gregtech.api.enums.Textures.BlockIcons
             .getCasingTextureForId(BlockRegistrar.nekoVendingCasing.getTextureIndex(0)) };
@@ -1916,7 +1911,7 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * 直接操作本机器的 {@link #outputItems}。
      * <p>
      * V2 完整版：hasSpaceFor 仅检查空槽（不合并），insertItem 加入缓冲队列，
-     * 由 onPostTick 逐 tick 投放，确保 NekoFallingItemSlotFactory 的掉落动画必然触发。
+     * 由 onPostTick 逐 tick 投放。
      * <p>
      * v1.6.28 改造：ME 模式和本地模式统一走 outputBuffer 队列分档投放。
      * ME 模式的 MeTransferEntry 在 outputIntoSlot 时创建（不再在 insertItem 中直接写入槽位）。

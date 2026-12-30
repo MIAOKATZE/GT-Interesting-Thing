@@ -114,6 +114,7 @@ public class MailHandler {
     public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.player instanceof EntityPlayerMP)) return;
         // 保存并从内存卸载，避免离线玩家数据常驻
+        MailNetworkManager.onDisconnect(event.player.getUniqueID());
         MailManager.INSTANCE.unloadMailData(event.player.getUniqueID());
     }
 

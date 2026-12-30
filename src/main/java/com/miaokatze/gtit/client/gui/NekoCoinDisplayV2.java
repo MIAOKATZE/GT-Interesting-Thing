@@ -92,12 +92,9 @@ public class NekoCoinDisplayV2 extends Flow {
             .tooltipAutoUpdate(true)
             .background(new IDrawable[0]); // 无背景（隐藏物品槽默认背景）
 
-        if (coinStack == null) {
-            iconWidget.overlay(
-                (NekoCurrencyRegistrar.NEKO_ID.equals(currencyId) ? NekoGuiTextures.LOTTERY_COIN_NEKO
-                    : NekoGuiTextures.LOTTERY_COIN_SHIMMER).asIcon()
-                        .size(18));
-        }
+        if (coinStack == null) iconWidget.overlay(
+            NekoGuiTextures.COIN_FRAME.asIcon()
+                .size(16));
 
         this.coinAmount = new WalletReadout(this.coinSyncValue::getIntValue).pos(26, 12)
             .size(45, 12)
@@ -252,7 +249,7 @@ public class NekoCoinDisplayV2 extends Flow {
             oldCoinValue = balance;
         }
         float elapsed = Math.min(1f, (System.currentTimeMillis() - lastCoinChange) / (float) COIN_ANIM_TIME);
-        int accent = coinIncreased ? GtitUiSkin.INK.statusOnline : GtitUiSkin.INK.statusError;
+        int accent = coinIncreased ? NekoVendingTheme.GOLD : GtitUiSkin.INK.statusError;
         coinAmount.tint(Motion.lerpColor(accent, GtitUiSkin.INK.textPrimary, elapsed));
         super.draw(context, widgetTheme);
     }

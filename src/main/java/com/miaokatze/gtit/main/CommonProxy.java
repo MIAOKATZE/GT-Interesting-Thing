@@ -215,7 +215,9 @@ public class CommonProxy {
         try {
             FMLCommonHandler.instance()
                 .bus()
-                .register(new com.miaokatze.gtit.trade.NekoWalletHandler());
+                .register(
+                    new com.miaokatze.gtit.trade.NekoWalletHandler(
+                        com.miaokatze.gtit.lottery.LotteryNetworkManager::syncTeamChange));
             GTInterestingThing.LOG.info("[0/3] 猫猫币钱包事件监听器已注册");
         } catch (Throwable t) {
             GTInterestingThing.LOG.error("[0/3] 猫猫币钱包事件监听器注册失败", t);

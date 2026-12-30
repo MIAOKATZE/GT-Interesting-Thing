@@ -22,6 +22,7 @@ import org.apache.logging.log4j.Logger;
 
 import com.gtnewhorizon.gtnhlib.teams.Team;
 import com.miaokatze.gtit.trade.NekoTeamData;
+import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.trade.TeamDataProvider;
 import com.miaokatze.gtit.util.AtomicNbtFile;
 
@@ -46,6 +47,11 @@ public class NekoHistoryManager {
     private boolean acceptingHistories;
 
     public void membershipChanged(UUID player) {
+        login(player);
+        NekoWalletManager.INSTANCE.ownershipChanged(player);
+    }
+
+    void login(UUID player) {
         NotificationQueue queue = notifications;
         if (player != null && queue != null) queue.refresh.add(player);
     }

@@ -20,6 +20,7 @@ import net.minecraft.util.EnumChatFormatting;
 
 import org.apache.logging.log4j.LogManager;
 
+import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable;
@@ -43,8 +44,6 @@ import com.miaokatze.gtit.client.gui.NekoCoinDisplayV2;
 import com.miaokatze.gtit.client.gui.NekoDisplayType;
 import com.miaokatze.gtit.client.gui.NekoGuiTextures;
 import com.miaokatze.gtit.client.gui.NekoMainTabButton;
-import com.miaokatze.gtit.client.gui.NekoMusicTrack;
-import com.miaokatze.gtit.client.gui.NekoPageButtonV2;
 import com.miaokatze.gtit.client.gui.NekoSearchBar;
 import com.miaokatze.gtit.client.gui.NekoSortMode;
 import com.miaokatze.gtit.client.gui.NekoSubTabButton;
@@ -265,6 +264,7 @@ public final class TradePage {
             rememberNavigation();
             return;
         }
+        gui.onTradeSelected(null);
         tradeScope = scope;
         if (tradeScopeSync != null) tradeScopeSync.setValue(scope);
         lastPageRegistryVersion = -1;
@@ -360,6 +360,13 @@ public final class TradePage {
     /** 主标签控制器（宿主 createMainContentPagedWidget 消费） */
     public PagedWidget.Controller getMainTabController() {
         return mainTabController;
+    }
+
+    void selectMainTab(int index) {
+        mainTabController.setPage(index);
+        mainTabId = index;
+        if (mainTabSync != null) mainTabSync.setValue(index);
+        rememberNavigation();
     }
 
     /** 签到 sub-page 控制器（宿主 createMainContentPagedWidget 消费） */
@@ -543,34 +550,47 @@ public final class TradePage {
         Flow rail = Flow.row()
             .childPadding(4);
         String[] names = { "trade", "signin", "lottery", "mail" };
-        com.cleanroommc.modularui.drawable.UITexture[] icons = { NekoGuiTextures.MAIN_TAB_TRADE,
-            NekoGuiTextures.MAIN_TAB_SIGNIN, NekoGuiTextures.MAIN_TAB_LOTTERY, NekoGuiTextures.MAIN_TAB_MAIL };
+        IDrawable[] icons = { NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.NEKO_ID), NekoGuiTextures.MAIN_TAB_SIGNIN,
+            NekoGuiTextures.MAIN_TAB_LOTTERY, NekoGuiTextures.MAIN_TAB_MAIL };
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            rail.child(NekoVendingTheme.button(() -> vendingText(names[index]), () -> {
-                mainTabController.setPage(index);
-                mainTabId = index;
-                if (mainTabSync != null) mainTabSync.setValue(index);
-                rememberNavigation();
-            }, () -> mainTabController.getActivePageIndex() == index, () -> true)
-                .size(54, 24)
-                .overlay((context, x, y, width, height, theme) -> {
-                    Surface face = mainTabController.getActivePageIndex() == index ? Surface.TAB_ACTIVE
-                        : Surface.TAB_INACTIVE;
-                    GtitUiSkin.surface(face)
-                        .draw(context, x, y, width, height, theme);
-                    icons[index].draw(context, x + 4, y + 5, 13, 13, theme);
-                    UiBehaviors.drawFittedSingleLine(
-                        vendingText(names[index]),
-                        x + 18,
-                        y,
-                        width - 20,
-                        height,
-                        GtitUiSkin.INK.textPrimary,
-                        false,
-                        Alignment.CenterLeft,
-                        false);
-                }));
+            rail.child(
+                NekoVendingTheme
+                    .button(
+                        () -> vendingText(names[index]),
+                        () -> selectMainTab(index),
+                        () -> mainTabController.getActivePageIndex() == index,
+                        () -> true)
+                    .size(54, 24)
+                    .overlay((context, x, y, width, height, theme) -> {
+                        Surface face = mainTabController.getActivePageIndex() == index ? Surface.TAB_ACTIVE
+                            : Surface.TAB_INACTIVE;
+                        GtitUiSkin.surface(face)
+                            .draw(context, x, y, width, height, theme);
+                        String label = vendingText(names[index]);
+                        int gap = 3;
+                        int iconSize = index == MAIN_TAB_TRADE ? 20 : 16;
+                        int labelWidth = Math.min(
+                            width - iconSize - gap - 6,
+                            TextRenderer.getFontRenderer()
+                                .getStringWidth(label));
+                        int inset = (width - iconSize - gap - labelWidth) / 2;
+                        int iconX = x + inset, iconY = y + (height - iconSize) / 2;
+                        icons[index].draw(context, iconX, iconY, iconSize, iconSize, theme);
+                        if (index == MAIN_TAB_TRADE) {
+                            NekoGuiTextures.TRADE_ARROWS.draw(context, iconX + 13, iconY + 13, 7, 6, theme);
+                        }
+                        UiBehaviors.drawFittedSingleLine(
+                            label,
+                            x + inset + iconSize + gap,
+                            y,
+                            width - inset - iconSize - gap - 3,
+                            height,
+                            GtitUiSkin.INK.textPrimary,
+                            false,
+                            Alignment.CenterLeft,
+                            false);
+                    }));
         }
         return gui.place(rail, () -> gui.vendingLayout().mainRail)
             .excludeAreaInRecipeViewer();
@@ -579,12 +599,12 @@ public final class TradePage {
     /**
      * 创建左侧标签列
      * <p>
-     * 为交易分类创建 {@link NekoPageButtonV2} 标签按钮，使用物品图标作为标签页标识。
+     * 为交易分类创建 {@link NekoSubTabButton} 标签按钮，使用物品图标作为标签页标识。
      * <p>
      * v1.7.7 G2③：仅在主标签为贸易时显示（{@link #mainTabController} 当前页 == {@link #MAIN_TAB_TRADE}）。
      * <p>
      * v1.7.33 T3 标签翻页：本列每次只为本页标签 [tabPage*{@link #PAGE_SIZE},
-     * min(tabPage*PAGE_SIZE+PAGE_SIZE, size)) 创建按钮（全局索引传 {@link NekoPageButtonV2}，
+     * min(tabPage*PAGE_SIZE+PAGE_SIZE, size)) 创建按钮（全局索引传 {@link NekoSubTabButton}，
      * tabController 使用索引，导航偏好与 currentTabSync 使用稳定 tabId）；tradeCategories.size() ≥ {@link #PAGE_SIZE}
      * 时在第 11 槽正下方固定一行 ◀/▶ 翻页行（短页以透明占位保持行位固定）。
      * build 与翻页共用 {@link #rebuildTabColumnChildren()} 同一条子树填充路径
@@ -735,7 +755,7 @@ public final class TradePage {
         NekoSubTabButton newPageButton = new NekoSubTabButton(
             tradeCategories.size(),
             tabController,
-            IKey.str(EnumChatFormatting.GREEN + "+"));
+            IKey.str(EnumChatFormatting.GOLD + "+"));
         newPageButton.tab(NekoGuiTextures.TAB_LEFT, -1);
         newPageButton.size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
         styleNativeSubTab(newPageButton, IKey.str("+"), () -> NekoVendingTheme.text("new_tab"));
@@ -841,7 +861,16 @@ public final class TradePage {
             .overlay((context, x, y, width, height, theme) -> {
                 icon.draw(context, x + 4, y + 4, 16, 16, theme);
                 String text = NekoTradeItemDisplayWidget.fit(label.get(), width - 26, .8f);
-                GuiDraw.drawText(text, x + 24, y + 8, .8f, NekoVendingTheme.INK, false);
+                UiBehaviors.drawFittedSingleLine(
+                    text,
+                    x + 24,
+                    y,
+                    width - 27,
+                    height,
+                    NekoVendingTheme.INK,
+                    false,
+                    Alignment.CenterLeft,
+                    false);
             });
     }
 
@@ -855,6 +884,8 @@ public final class TradePage {
             // LotteryClientData.getPools()），池同步包晚于 GUI 打开到达时按钮随缓存更新自动出现，
             // 解决 G1 过渡态「列在 build 时一次性生成、同步晚到则空列」的问题。
             // 隐藏按钮由列尾 collapseDisabledChild 压缩占位；纯按钮无槽位，setEnabledIf 只挡绘制足够。
+            IDrawable coin = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.NEKO_ID);
+            IDrawable shimmer = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.SHIMMERING_NEKO_ID);
             for (int i = 0; i < MAX_POOL_TABS; i++) {
                 final int index = i;
                 // 图标动态求值：池自配图标（iconItem）优先 → 缺省按池货币回退币图标
@@ -865,12 +896,10 @@ public final class TradePage {
                         if (iconStack != null) {
                             return new ItemDrawable(iconStack);
                         }
-                        return NekoCurrencyRegistrar.SHIMMERING_NEKO_ID.equals(pool.currencyId)
-                            ? NekoGuiTextures.LOTTERY_COIN_SHIMMER
-                            : NekoGuiTextures.LOTTERY_COIN_NEKO;
+                        return NekoCurrencyRegistrar.SHIMMERING_NEKO_ID.equals(pool.currencyId) ? shimmer : coin;
                     }
                     // 隐藏态返回值（不绘制，仅占位防空指针）
-                    return NekoGuiTextures.LOTTERY_COIN_NEKO;
+                    return coin;
                 });
                 NekoSubTabButton poolButton = new NekoSubTabButton(index, lotteryPageController, icon);
                 styleNativeSubTab(poolButton, icon, () -> {
@@ -915,7 +944,7 @@ public final class TradePage {
             NekoSubTabButton newPoolButton = new NekoSubTabButton(
                 MAX_POOL_TABS,
                 lotteryPageController,
-                IKey.str(EnumChatFormatting.GREEN + "+"));
+                IKey.str(EnumChatFormatting.GOLD + "+"));
             styleNativeSubTab(newPoolButton, IKey.str("+"), () -> NekoVendingTheme.text("new_pool"));
             // 外部模式：永不选中；点击直接打开新建池编辑面板
             newPoolButton.externalMode(() -> false);
@@ -939,22 +968,21 @@ public final class TradePage {
             if (mainTab == MAIN_TAB_SIGNIN) {
                 // 签到「活跃」4 页（与 G2③ 页面顺序一致）：每月签到/连续签到/每日在线/纪念日
                 controller = signInPageController;
-                subTabs = new Object[][] { { 0, NekoGuiTextures.SIGNIN_CELL_SIGNED, "monthly_signin" },
+                subTabs = new Object[][] { { 0, NekoGuiTextures.POST_CALENDAR, "monthly_signin" },
                     { 1, NekoGuiTextures.SIGNIN_CHEST_30, "signin_streak" },
-                    { 2, NekoGuiTextures.SIGNIN_CELL_REWARD, "daily_playtime" },
-                    { 3, NekoGuiTextures.FAVOURITE_SPRITE, "anniversary" }, };
+                    { 2, NekoGuiTextures.POST_CLOCK, "daily_playtime" },
+                    { 3, NekoGuiTextures.POST_STAR, "anniversary" }, };
             } else {
                 // 邮件 5 页（与 G2② 页面顺序一致）：全部/系统/玩家/管理员 + 写邮件入口
                 controller = mailPageController;
-                subTabs = new Object[][] { { 0, NekoGuiTextures.MAIL_ICON_READ, "all_mail" },
-                    { 1, NekoGuiTextures.MAIL_ICON_UNREAD, "system_mail" },
-                    { 2, NekoGuiTextures.WALLET_PERSONAL, "player_mail" },
-                    { 3, NekoGuiTextures.MAIN_TAB_EDIT, "admin_mail" },
+                subTabs = new Object[][] { { 0, NekoGuiTextures.POST_ALL, "all_mail" },
+                    { 1, NekoGuiTextures.POST_SYSTEM, "system_mail" },
+                    { 2, NekoGuiTextures.POST_PLAYER, "player_mail" }, { 3, NekoGuiTextures.POST_ADMIN, "admin_mail" },
                     { 4, NekoGuiTextures.MAIL_WRITE, "compose_mail" }, };
             }
             for (Object[] tabDef : subTabs) {
                 final int index = (Integer) tabDef[0];
-                final com.cleanroommc.modularui.drawable.UITexture icon = (com.cleanroommc.modularui.drawable.UITexture) tabDef[1];
+                final IDrawable icon = (IDrawable) tabDef[1];
                 final IKey name = IKey.lang("gtit.vending.ui." + tabDef[2]);
                 NekoSubTabButton subTabButton = new NekoSubTabButton(index, controller, icon);
                 styleNativeSubTab(subTabButton, icon, name::get);
@@ -974,10 +1002,10 @@ public final class TradePage {
             // --- v1.7.6 G5：「祝福预设」入口按钮——仅邮件页 + 编辑模式显示（列尾）---
             // 外部模式：永不选中（入口按钮不切换 sub-page，点击直接弹出祝福预设编辑面板）
             if (mainTab == MAIN_TAB_MAIL) {
-                NekoSubTabButton blessingButton = new NekoSubTabButton(5, controller, NekoGuiTextures.MAIL_PAPER);
+                NekoSubTabButton blessingButton = new NekoSubTabButton(5, controller, NekoGuiTextures.POST_BLESSING);
                 styleNativeSubTab(
                     blessingButton,
-                    NekoGuiTextures.MAIL_PAPER,
+                    NekoGuiTextures.POST_BLESSING,
                     () -> NekoVendingTheme.text("greeting_presets"));
                 blessingButton.externalMode(() -> false);
                 blessingButton.onSelected(() -> gui.blessingEditor.beginEdit("birthday"));
@@ -1044,8 +1072,8 @@ public final class TradePage {
             .overlay(new DynamicDrawable(() -> {
                 NekoMusicEventHandler handler = NekoMusicEventHandler.getInstance();
                 boolean isEnabled = handler != null && !handler.isMutedByUser();
-                return (isEnabled ? NekoMusicTrack.LUNCH_BREAK.getTexture() : NekoMusicTrack.NONE.getTexture())
-                    .size(14);
+                return (isEnabled ? NekoGuiTextures.AUDIO_ON : NekoGuiTextures.AUDIO_OFF).asIcon()
+                    .size(12);
             }))
             .onMousePressed(btn -> {
                 if (btn != 0) return false;
@@ -1083,7 +1111,7 @@ public final class TradePage {
                 new DynamicDrawable(
                     () -> gui.getDisplayType()
                         .getTexture()
-                        .size(14)))
+                        .size(12)))
             .onMousePressed(btn -> {
                 if (btn != 0) return false;
                 // 切换显示模式：TILE ↔ LIST
@@ -1106,7 +1134,7 @@ public final class TradePage {
             .overlay(
                 new DynamicDrawable(
                     () -> (gui.showCoins ? NekoGuiTextures.SHOW_COINS : NekoGuiTextures.HIDE_COINS).asIcon()
-                        .size(14)))
+                        .size(12)))
             .onMousePressed(btn -> {
                 if (btn != 0) return false;
                 // 切换货币余额行的显示/隐藏
@@ -1125,7 +1153,7 @@ public final class TradePage {
                 new DynamicDrawable(
                     () -> gui.getSortMode()
                         .getTexture()
-                        .size(14)))
+                        .size(12)))
             .onMousePressed(btn -> {
                 if (btn != 0) return false;
                 // 切换排序模式：SMART ↔ ALPHABET
@@ -1285,7 +1313,7 @@ public final class TradePage {
                     }
                     return "";
                 })
-                    .color(NekoVendingTheme.GREEN)
+                    .color(NekoVendingTheme.GOLD)
                     .asWidget()
                     .height(10)
                     .left(0)
@@ -1350,7 +1378,7 @@ public final class TradePage {
      * 每页包含一个 {@link ListWidget}，内含预分配的 TILE 和 LIST 模式 Widget。
      * <p>
      * 通过 {@link PagedWidget.Controller} 控制页面切换，
-     * 与 {@link NekoPageButtonV2} 标签按钮联动。
+     * 与 {@link NekoSubTabButton} 标签按钮联动。
      *
      * @return 交易列表 Widget
      */
@@ -1363,6 +1391,7 @@ public final class TradePage {
         paged.heightRel(1f);
         paged.initialPage(currentTabId);
         paged.onPageChange(page -> {
+            if (currentTabId != page) gui.onTradeSelected(null);
             currentTabId = page;
             selectedTabId = tradeCategories.get(page)
                 .getTabId();
@@ -1444,7 +1473,6 @@ public final class TradePage {
                 widget.margin(2);
                 widget.widthRelOffset(1f / NekoTradeCardLayout.columns(gui.vendingLayout().business.width), -4)
                     .height(NekoTradeCardLayout.TILE_HEIGHT);
-                widget.nativePresentation(true);
                 widget.setEnabledIf(
                     w -> gui.getDisplayType() == NekoDisplayType.TILE && widget.getDisplay() != null
                         && (gui.isEditModeActive() || gui.isMachineActive()));
@@ -1470,7 +1498,6 @@ public final class TradePage {
                 NekoTradeRow row = new NekoTradeRow();
                 widget.widthRelOffset(1f, -4)
                     .height(NekoTradeCardLayout.LIST_HEIGHT);
-                widget.nativePresentation(true);
                 row.height(NekoTradeCardLayout.LIST_ROW_HEIGHT);
                 row.widthRelOffset(1f, -4);
                 row.marginLeft(2);

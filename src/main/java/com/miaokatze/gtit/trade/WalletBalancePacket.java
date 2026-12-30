@@ -5,6 +5,8 @@ package com.miaokatze.gtit.trade;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.NBTTagCompound;
@@ -31,6 +33,14 @@ import io.netty.buffer.ByteBuf;
  * 客户端写入 {@link NekoClientBalances}（仅覆盖 balances 维度）。
  */
 public class WalletBalancePacket implements IMessage {
+
+    private static final AtomicLong NEXT = new AtomicLong();
+
+    WalletBalancePacket(Map<String, Integer> balances, UUID owner) {
+        this(balances);
+        dataTag.setString("owner", owner.toString());
+        dataTag.setLong("revision", NEXT.incrementAndGet());
+    }
 
     /** 余额表的 NBT 根 */
     private NBTTagCompound dataTag = new NBTTagCompound();
@@ -100,7 +110,11 @@ public class WalletBalancePacket implements IMessage {
                 if (connection == null || mc.getNetHandler() != connection
                     || mc.theWorld == null
                     || mc.thePlayer == null) return;
-                NekoClientBalances.updateBalances(message.parseBalances());
+                if (message.dataTag != null) NekoClientBalances.receive(
+                    connection,
+                    message.dataTag.getString("owner"),
+                    message.dataTag.getLong("revision"),
+                    message.parseBalances());
             });
         }
     }

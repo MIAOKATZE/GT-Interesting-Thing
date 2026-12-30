@@ -643,12 +643,17 @@ public final class HistoryPersistenceTest {
                 .getTradeCount(),
             "copy persists");
         history.mergeFrom(other);
+        SimpleAssert.eq(1L, history.getTradeCount(), "the copied prefix is already present");
+        other.recordTrade(0);
+        history.mergeFrom(other);
         manager.saveDirty();
         SimpleAssert.eq(
             2L,
             manager(directory).getHistory(player, group)
                 .getTradeCount(),
             "merge persists");
+        other.reset();
+        other.recordTrade(0);
         history.loadFromNBT(other.writeToNBT());
         manager.saveDirty();
         SimpleAssert.eq(
@@ -816,12 +821,12 @@ public final class HistoryPersistenceTest {
                 "actual member-transfer accumulation cannot reopen one-time gate at movement " + i);
         }
         SimpleAssert.eq(
-            Long.MAX_VALUE,
+            1L,
             a.getTradeHistory(group)
                 .getTradeCount(),
-            "repeated team copies saturate");
+            "repeated movement preserves the one original purchase");
         SimpleAssert.eq(
-            Long.MAX_VALUE,
+            1L,
             b.getTradeHistory(group)
                 .getTradeCount(),
             "both team records remain denied");
@@ -829,8 +834,8 @@ public final class HistoryPersistenceTest {
 
     private static void historyCountersNeverWrap() {
         NekoTradeHistory history = new NekoTradeHistory();
-        history.recordTrade(0);
-        NBTTagCompound tag = history.writeToNBT();
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setLong("lastTradeTime", 10);
         tag.setLong("tradeCount", Long.MAX_VALUE);
         tag.setLong("cooldownTradeCount", Long.MAX_VALUE);
         history.loadFromNBT(tag);

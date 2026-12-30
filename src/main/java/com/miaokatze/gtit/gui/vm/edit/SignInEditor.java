@@ -337,7 +337,7 @@ public final class SignInEditor {
             .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
             .overlay(
                 IKey.dynamic(
-                    () -> editSignInIncrementEnabled ? EnumChatFormatting.GREEN + "启用" : EnumChatFormatting.RED + "停用"))
+                    () -> editSignInIncrementEnabled ? EnumChatFormatting.GOLD + "启用" : EnumChatFormatting.RED + "停用"))
             .tooltipBuilder(t -> {
                 t.addLine(IKey.str("点击切换每日默认奖励是否随连续天数递增"));
                 t.addLine(IKey.str(EnumChatFormatting.GRAY + "递增仅作用工作日/周末默认货币量（逐日覆盖天不递增）"));
@@ -508,7 +508,7 @@ public final class SignInEditor {
         ButtonWidget<?> addBtn = new ButtonWidget<>().size(40, 16)
             .left(158)
             .bottom(8)
-            .overlay(IKey.str(EnumChatFormatting.GREEN + "新增"))
+            .overlay(IKey.str(EnumChatFormatting.GOLD + "新增"))
             .tooltipBuilder(t -> t.addLine(IKey.str(EnumChatFormatting.GRAY + "以当前天数/奖励追加为新阶梯")))
             .tooltipAutoUpdate(true)
             .onMouseTapped(mouse -> {

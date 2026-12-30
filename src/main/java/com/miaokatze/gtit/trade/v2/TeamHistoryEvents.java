@@ -17,6 +17,8 @@ public final class TeamHistoryEvents {
 
     @SubscribeEvent
     public void merge(TeamEvents.TeamMergeEvent event) {
+        event.surviving.getMembers()
+            .forEach(NekoHistoryManager.INSTANCE::membershipChanged);
         event.consumed.getMembers()
             .forEach(NekoHistoryManager.INSTANCE::membershipChanged);
     }

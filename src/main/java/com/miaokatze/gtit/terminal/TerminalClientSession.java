@@ -65,7 +65,7 @@ public final class TerminalClientSession {
                 com.miaokatze.gtit.mail.MailClientData.resetSession();
                 com.miaokatze.gtit.signin.SignInClientData.resetSession();
                 com.miaokatze.gtit.lottery.LotteryClientData.resetSession();
-                com.miaokatze.gtit.trade.NekoClientBalances.updateBalances(java.util.Collections.emptyMap());
+                com.miaokatze.gtit.trade.NekoClientBalances.resetSession();
                 TerminalMailPage.resetSession();
                 TerminalSignInPage.resetSession();
                 TerminalTradePage.resetSession();

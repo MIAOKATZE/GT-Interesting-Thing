@@ -16,6 +16,14 @@
       }
     ]
   },
+  "coin_drop": {
+    "category": "block",
+    "sounds": ["gtit:coin_drop_1", "gtit:coin_drop_2", "gtit:coin_drop_3"]
+  },
+  "item_drop": {
+    "category": "block",
+    "sounds": ["gtit:item_drop"]
+  },
   "trade_success": {
     "category": "block",
     "sounds": [

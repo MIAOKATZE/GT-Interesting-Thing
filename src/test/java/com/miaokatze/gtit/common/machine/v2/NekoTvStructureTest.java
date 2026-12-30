@@ -268,16 +268,9 @@ public final class NekoTvStructureTest {
         Class<?> original = type.getSuperclass();
         for (Method method : type.getDeclaredMethods()) {
             check(
-                !java.util.Arrays
-                    .asList(
-                        "isActive",
-                        "getProxy",
-                        "getTexturesActive",
-                        "getTexturesInactive",
-                        "saveNBTData",
-                        "loadNBTData")
+                !java.util.Arrays.asList("isActive", "getProxy", "saveNBTData", "loadNBTData")
                     .contains(method.getName()),
-                "original ME behavior, overlays and NBT remain inherited");
+                "original ME behavior and NBT remain inherited");
         }
         int casingIndex = BlockRegistrar.nekoVendingCasing.getTextureIndex(0);
         gregtech.api.util.GTUtility.addTexturePage((byte) (casingIndex >> 7));
@@ -288,6 +281,18 @@ public final class NekoTvStructureTest {
             type.getDeclaredMethod("getCasingTexture")
                 .invoke(first) == wood,
             "dedicated uplink uses the wooden casing slot");
+        for (boolean active : new boolean[] { true, false }) {
+            var layers = (gregtech.api.interfaces.ITexture[]) type
+                .getDeclaredMethod(
+                    active ? "getTexturesActive" : "getTexturesInactive",
+                    gregtech.api.interfaces.ITexture.class)
+                .invoke(first, wood);
+            check(
+                layers.length == 2 && layers[0] == wood
+                    && layers[1] != null
+                    && layers[1] == (active ? TextureManager.NEKO_UPLINK_ON : TextureManager.NEKO_UPLINK_OFF),
+                "dedicated uplink keeps wood beneath its own state overlay");
+        }
         NBTTagCompound stored = new NBTTagCompound();
         NBTTagList pending = new NBTTagList();
         // Non-empty AEItemStack decoding requires the full AE registry lifecycle, outside this isolated suite.

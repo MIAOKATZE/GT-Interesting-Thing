@@ -72,10 +72,16 @@ public final class LotteryClientData {
     /** 已被动画消费的结果时间戳（防止同一结果重复触发动画） */
     private static volatile long consumedResultTimeMs = 0L;
 
+    private static volatile String team = "";
+    private static long pityRevision;
+    private static long poolRevision;
+
     private LotteryClientData() {}
 
     /** Connection boundary: old pools, pity and unconsumed animations must not appear on the next server. */
     public static synchronized void resetSession() {
+        team = "";
+        pityRevision = poolRevision = 0;
         pools = new LinkedHashMap<>();
         pityCounters = new LinkedHashMap<>();
         selectedPoolId = "";
@@ -195,10 +201,29 @@ public final class LotteryClientData {
 
     // ==================== 写入（网络包处理器调用） ====================
 
+    static String currentTeam() {
+        return team;
+    }
+
+    // A lightweight team update can overtake the login packet. Keep its pity but still accept the pool list.
+    static synchronized void applySnapshot(LotterySyncPacket packet) {
+        NBTTagCompound tag = packet.getDataTag();
+        if (tag == null) return;
+        long revision = tag.getLong("revision");
+        boolean config = tag.hasKey("pools", 9) && revision >= poolRevision;
+        boolean pity = tag.hasKey("pity", 10) && revision >= pityRevision;
+        if (config) poolRevision = revision;
+        if (pity) {
+            pityRevision = revision;
+            team = tag.getString("team");
+        }
+        updatePools(config ? packet.parsePools() : null, pity ? packet.parsePityCounters() : null);
+    }
+
     /**
      * 全量刷新卡池摘要/保底计数（{@link LotterySyncPacket} 到达时调用；
      * 余额维度自 O2-B01 起由 trade 域 {@code NekoClientBalances} 承载，
-     * 同步包处理器另行写入该缓存）
+     * 由钱包通道统一写入）
      *
      * @param newPools 卡池摘要（可为 null 表示不变）
      * @param newPity  保底计数

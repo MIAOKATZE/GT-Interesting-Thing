@@ -58,6 +58,7 @@ public class WalletNetworkManager {
      */
     public static void sendBalanceToClient(EntityPlayerMP player, Map<String, Integer> balances) {
         if (!initialized || channel == null || player == null) return;
-        channel.sendTo(new WalletBalancePacket(balances), player);
+        channel
+            .sendTo(new WalletBalancePacket(balances, TeamDataProvider.resolveTeamKey(player.getUniqueID())), player);
     }
 }

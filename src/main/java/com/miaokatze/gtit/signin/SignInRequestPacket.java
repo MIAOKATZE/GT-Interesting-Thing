@@ -9,6 +9,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 
+import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.signin.DailySignInManager.SignInResult;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
 
@@ -150,13 +151,18 @@ public class SignInRequestPacket implements IMessage {
                 case SUCCESS -> {
                     resultCode = SignInClientData.RESULT_SUCCESS;
                     StringBuilder sb = new StringBuilder();
-                    sb.append(EnumChatFormatting.GREEN)
-                        .append("签到成功！")
-                        .append(EnumChatFormatting.YELLOW)
-                        .append(" +")
-                        .append(result.getBaseReward())
-                        .append(" 猫猫币")
-                        .append(EnumChatFormatting.GRAY)
+                    sb.append(EnumChatFormatting.GOLD)
+                        .append("签到成功！");
+                    String currency = DailySignInConfig.getEffectiveDayReward(DailySignInManager.getToday())
+                        .getCurrencyId();
+                    if (result.getBaseReward() > 0 && !currency.isEmpty()) {
+                        sb.append(EnumChatFormatting.YELLOW)
+                            .append(" +")
+                            .append(result.getBaseReward())
+                            .append(' ')
+                            .append(NekoCurrencyRegistrar.getDisplayName(currency));
+                    }
+                    sb.append(EnumChatFormatting.GRAY)
                         .append("（连续 ")
                         .append(result.getConsecutiveDays())
                         .append(" 天）");
@@ -207,7 +213,7 @@ public class SignInRequestPacket implements IMessage {
             int result = manager.claimOnlineReward(playerId, tierIndex);
             switch (result) {
                 case DailySignInManager.CLAIM_ONLINE_SUCCESS -> player
-                    .addChatMessage(new ChatComponentText(EnumChatFormatting.GREEN + "在线奖励领取成功！"));
+                    .addChatMessage(new ChatComponentText(EnumChatFormatting.GOLD + "在线奖励领取成功！"));
                 case DailySignInManager.CLAIM_ONLINE_NOT_REACHED -> player
                     .addChatMessage(new ChatComponentText(EnumChatFormatting.YELLOW + "在线时长还未达到该档位"));
                 case DailySignInManager.CLAIM_ONLINE_ALREADY_CLAIMED -> player
@@ -230,7 +236,7 @@ public class SignInRequestPacket implements IMessage {
                     player.addChatMessage(new ChatComponentText(EnumChatFormatting.GRAY + "已清除生日设置"));
                 } else {
                     player.addChatMessage(
-                        new ChatComponentText(EnumChatFormatting.GREEN + "生日已设置为 " + normalized + "，当天会有惊喜哦"));
+                        new ChatComponentText(EnumChatFormatting.GOLD + "生日已设置为 " + normalized + "，当天会有惊喜哦"));
                 }
             } else {
                 player.addChatMessage(new ChatComponentText(EnumChatFormatting.RED + "生日格式不正确（应为 月-日，如 07-23）"));
@@ -248,11 +254,7 @@ public class SignInRequestPacket implements IMessage {
             switch (result) {
                 case 0 -> player.addChatMessage(
                     new ChatComponentText(
-                        EnumChatFormatting.GREEN + "已添加纪念日「"
-                            + message.payload1.trim()
-                            + "」（"
-                            + message.payload2
-                            + "）"));
+                        EnumChatFormatting.GOLD + "已添加纪念日「" + message.payload1.trim() + "」（" + message.payload2 + "）"));
                 case 2 -> player.addChatMessage(
                     new ChatComponentText(
                         EnumChatFormatting.YELLOW + "纪念日数量已达上限（" + DailySignInManager.MAX_ANNIVERSARIES + " 条）"));

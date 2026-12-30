@@ -72,6 +72,8 @@ You may share them with the documentation or illustrate guides, reviews, wikis a
 
 ## Attribution and other rights
 
+The Neko vending machine adapts the tab strip, input background, toolbar icons and cooldown overlay, along with portions of the search field, trade panel and item dispensing code from [VendingMachine](https://github.com/GTNewHorizons/VendingMachine), Copyright (c) 2025 cubefury. The [MIT license and copyright notice](LICENSES/VendingMachine-MIT.txt) accompany the source and binary distributions.
+
 Retain project identification, source links and genuine author, modification and third-party notices. Keep scope and provenance records consistent across source and binary distributions. Identify unofficial builds and avoid implying endorsement. File names, directory locations and Git authorship alone do not establish ownership.
 
 Third-party and unverified material, Minecraft, dependencies, public domain works and CC0 contributions retain their respective status. Each separate permission covers only the recipients, material and uses it specifies. Applicable license texts govern any conflict with these summaries, including termination and reinstatement. Statutory rights and exceptions remain intact.

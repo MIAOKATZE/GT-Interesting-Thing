@@ -22,6 +22,7 @@ import org.apache.logging.log4j.Logger;
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
+import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.factory.PosGuiData;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
@@ -46,7 +47,6 @@ import com.miaokatze.gtit.client.gui.NekoConfirmationDialog;
 import com.miaokatze.gtit.client.gui.NekoDefaultTradeSyncDialog;
 import com.miaokatze.gtit.client.gui.NekoDisplayType;
 import com.miaokatze.gtit.client.gui.NekoGuiTextures;
-import com.miaokatze.gtit.client.gui.NekoPageButtonV2;
 import com.miaokatze.gtit.client.gui.NekoPagedWidget;
 import com.miaokatze.gtit.client.gui.NekoSearchBar;
 import com.miaokatze.gtit.client.gui.NekoSortMode;
@@ -77,10 +77,13 @@ import com.miaokatze.gtit.gui.vm.edit.TradeEditor;
 import com.miaokatze.gtit.lottery.LotteryClientData;
 import com.miaokatze.gtit.lottery.LotteryEntry;
 import com.miaokatze.gtit.lottery.LotteryGui;
+import com.miaokatze.gtit.mail.MailClientData;
 import com.miaokatze.gtit.mail.MailGui;
 import com.miaokatze.gtit.signin.SignInCalendarGui;
+import com.miaokatze.gtit.signin.SignInClientData;
 import com.miaokatze.gtit.trade.NekoWallet;
 import com.miaokatze.gtit.trade.NekoWalletManager;
+import com.miaokatze.gtit.trade.TeamDataProvider;
 import com.miaokatze.gtit.trade.api.BundledTradeGroups;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
@@ -105,7 +108,6 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
  * <li>交易列表使用 {@link PagedWidget} + 预分配 300 个 {@link NekoTradeItemDisplayWidget}</li>
  * <li>搜索栏使用 {@link NekoSearchBar}，通过 SearchListener 回调解耦</li>
  * <li>硬币显示使用 {@link NekoCoinDisplayV2}，含 serp 缓动动画</li>
- * <li>标签页使用 {@link NekoPageButtonV2}，含高亮覆盖层和悬停动画</li>
  * <li>BGM 使用 {@link NekoMusicEventHandler}，支持淡入淡出和音量控制</li>
  * <li>音量控制使用 {@link NekoVolumeControlGui}，绑定 {@link NekoMusicConfig#music_volume}</li>
  * </ul>
@@ -121,7 +123,6 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
  * @see NekoTradeItemDisplayWidget
  * @see NekoSearchBar
  * @see NekoCoinDisplayV2
- * @see NekoPageButtonV2
  */
 public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     implements NekoTradeMainPanel.PanelCallback, NekoTradeItemDisplayWidget.TradeActionCallback {
@@ -268,7 +269,9 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
 
     // ==================== A01 蓝图 G5 域控制器（纯服务端域，不涉 Widget 树） ====================
 
-    /** Trade rows are synchronized independently of the wallet and the output scene. */
+    /** Server-side owner when the window opened. Reject stale queued wallet actions. */
+    private UUID walletOwner;
+
     private final StatusCodec statusCodec = new StatusCodec(multiblock, () -> {
         if (this.mainPanel != null) {
             this.mainPanel.notifyCurrencyUpdate();
@@ -446,6 +449,8 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     public ModularPanel build(PosGuiData guiData, PanelSyncManager syncManager, UISettings uiSettings) {
         this.guiData = guiData;
         this.syncManagerRef = syncManager;
+        if (!syncManager.isClient() && guiData.getPlayer() instanceof EntityPlayerMP player)
+            walletOwner = TeamDataProvider.resolveTeamKey(player.getUniqueID());
 
         // 注册所有同步值（包含 GT5U 标准 + 猫猫机自定义）
         registerSyncValues(syncManager);
@@ -524,7 +529,6 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         // --- 玩家背包栏（v1.7.5 从贸易列拆出，双端挂 panel）---
         // 双端创建：服务端必须注册背包槽，否则容器缺槽、shift 转移失效（与 VM 原版 createInventoryRow 一致）。
         // v1.7.6 G1：四页恒显示（三页物品交互需要背包，用户已确认）——移除原「仅贸易页」的 setEnabledIf；
-        // 三页底部内容暂时被背包行遮挡属已裁决的过渡态（G2 重写三页布局时根除，不发布中间态）。
         ParentWidget<?> bag = new ParentWidget<>().background(NekoVendingTheme.PANEL);
         bag.child(
             IKey.lang("gtit.vending.ui.inventory")
@@ -535,9 +539,15 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             SlotGroupWidget.playerInventory(false)
                 .pos(6, 14));
         panel.child(place(bag, () -> layout.inventory).excludeAreaInRecipeViewer());
-        panel.child(place(createTradeDetail(), () -> layout.detail).excludeAreaInRecipeViewer());
+        panel.child(
+            place(createTradeDetail(), () -> layout.detail).setEnabledIf(w -> trading())
+                .excludeAreaInRecipeViewer());
+        panel.child(
+            place(createPageDetail(), () -> layout.detail).setEnabledIf(w -> !trading())
+                .excludeAreaInRecipeViewer());
         panel.child(
             place(createTradeActions(), () -> isRemoteVending() ? layout.detailActions : layout.purchaseDock)
+                .setEnabledIf(w -> trading())
                 .excludeAreaInRecipeViewer());
         panel.child(place(createHeader(), () -> layout.header).excludeAreaInRecipeViewer());
         panel.child(place(createFooter(), () -> layout.footer).excludeAreaInRecipeViewer());
@@ -1007,11 +1017,23 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
      * All callers defer the entire business operation. Admission may reject without touching items,
      * wallets or outputs. Tick END runs after machine ticks, including their setActive restoration.
      */
+    private Runnable forCurrentWallet(Runnable action) {
+        UUID owner = walletOwner;
+        return () -> {
+            EntityPlayer player = guiData.getPlayer();
+            if (owner != null && !owner.equals(TeamDataProvider.resolveTeamKey(player.getUniqueID()))) {
+                player.closeScreen();
+                return;
+            }
+            action.run();
+        };
+    }
+
     public void scheduleServerAction(Runnable action) {
         VendingServerActions.schedulePlayerRequest(
             guiData != null && guiData.getPlayer() instanceof EntityPlayerMP ? (EntityPlayerMP) guiData.getPlayer()
                 : null,
-            VendingGuiSession.guard(guiData, syncManagerRef, baseMetaTileEntity, multiblock, action));
+            VendingGuiSession.guard(guiData, syncManagerRef, baseMetaTileEntity, multiblock, forCurrentWallet(action)));
     }
 
     /** Completion only releases the volatile scene request latch, including pre-admission rejection. */
@@ -1019,7 +1041,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         VendingServerActions.schedulePlayerRequest(
             guiData != null && guiData.getPlayer() instanceof EntityPlayerMP ? (EntityPlayerMP) guiData.getPlayer()
                 : null,
-            VendingGuiSession.guard(guiData, syncManagerRef, baseMetaTileEntity, multiblock, action),
+            VendingGuiSession.guard(guiData, syncManagerRef, baseMetaTileEntity, multiblock, forCurrentWallet(action)),
             completion);
     }
 
@@ -1205,13 +1227,17 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
      */
     @Override
     public void onTradeRequested(NekoTradeItemDisplay display) {
+        requestTrade(display, false);
+    }
+
+    private void requestTrade(NekoTradeItemDisplay display, boolean ten) {
         if (display == null) return;
         String request = display.getGroupId()
             .toString() + ":"
             + display.getTradeIndex()
             + ":"
             + display.getDefinitionFingerprint();
-        tradeRequestSync.setValue(request);
+        tradeRequestSync.setValue(ten ? request + ":10" : request);
     }
 
     /**
@@ -1734,7 +1760,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 .size(164, 20));
         header.child(
             IKey.lang("gtit.vending.ui.editing")
-                .color(NekoVendingTheme.GREEN)
+                .color(NekoVendingTheme.GOLD)
                 .asWidget()
                 .right(14)
                 .top(11)
@@ -1746,13 +1772,87 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     private ParentWidget<?> createFooter() {
         return new StatusFooterDock(GtitUiSkin.SKIN, "gtit-vending-receipt").tone(() -> receiptTone(DockTone.READY))
             .message(
-                () -> tradeResultMessage.isEmpty() ? uiText("trade_hint")
-                    : EnumChatFormatting.getTextWithoutFormattingCodes(tradeResultMessage));
+                () -> !trading() ? pageHint()
+                    : isEditModeActive() ? uiText("edit_hint")
+                        : tradeResultMessage.isEmpty() ? uiText("trade_hint")
+                            : EnumChatFormatting.getTextWithoutFormattingCodes(tradeResultMessage));
+    }
+
+    private int activePage() {
+        var tabs = tradePage.getMainTabController();
+        return tabs == null ? TradePage.MAIN_TAB_TRADE : tabs.getActivePageIndex();
+    }
+
+    private boolean trading() {
+        return activePage() == TradePage.MAIN_TAB_TRADE;
+    }
+
+    private String pageHint() {
+        switch (activePage()) {
+            case TradePage.MAIN_TAB_SIGNIN:
+                if (isEditModeActive()) return uiText("signin.edit_disabled");
+                return uiText(SignInClientData.hasSignedToday() ? "signin.signed_tooltip" : "signin.sign_tooltip");
+            case TradePage.MAIN_TAB_LOTTERY:
+                return net.minecraft.util.StatCollector.translateToLocal(
+                    isEditModeActive() ? "gtit.lottery.ui.edit_slot_hint" : "gtit.lottery.ui.draw_hint");
+            default:
+                return uiText("mail_hint");
+        }
+    }
+
+    private ParentWidget<?> createPageDetail() {
+        var grid = new InspectorPropertyGrid(GtitUiSkin.SKIN, "gtit-vending-page-details")
+            .title(() -> uiText(pageField(0)))
+            .widthRel(1f)
+            .heightRelOffset(1f, -29);
+        for (int i = 1; i <= 3; i++) {
+            int row = i;
+            grid.addRow(() -> uiText(pageField(row)), () -> pageValue(row));
+        }
+        return new ParentWidget<>().child(grid)
+            .child(
+                NekoVendingTheme
+                    .button(() -> uiText("back_trade"), () -> tradePage.selectMainTab(TradePage.MAIN_TAB_TRADE))
+                    .bottom(2)
+                    .horizontalCenter()
+                    .size(104, 24));
+    }
+
+    private static final String[][] PAGE_FIELDS = { { "signin", "days_streak", "days_total", "minutes_today" },
+        { "lottery", "pool_name", "prize_count", "pity_count" },
+        { "mail", "inbox_size", "unread_count", "unclaimed_count" } };
+
+    private String pageField(int row) {
+        return PAGE_FIELDS[Math.max(0, activePage() - 1)][row];
+    }
+
+    private String pageValue(int row) {
+        switch (activePage()) {
+            case TradePage.MAIN_TAB_SIGNIN:
+                return Integer.toString(
+                    row == 1 ? SignInClientData.getConsecutiveDays()
+                        : row == 2 ? SignInClientData.getTotalDays() : SignInClientData.getOnlineSecondsToday() / 60);
+            case TradePage.MAIN_TAB_LOTTERY:
+                var pool = LotteryClientData.getSelectedPool();
+                if (pool == null) return "—";
+                if (row == 1) return pool.name;
+                if (row == 2) return Integer.toString(pool.entries.size());
+                return pool.pityEnabled && pool.hardPityThreshold > 0
+                    ? LotteryClientData.getPityCounter(pool.id) + " / " + pool.hardPityThreshold
+                    : "—";
+            default:
+                if (row == 1) return Integer.toString(
+                    MailClientData.getMails()
+                        .size());
+                if (row == 2) return Integer.toString(MailClientData.getUnreadCount());
+                return Integer.toString(MailClientData.getUnclaimedCount());
+        }
     }
 
     private DockTone receiptTone(DockTone fallback) {
+        if (!trading()) return DockTone.READY;
         if (tradeResultMessage.startsWith(EnumChatFormatting.RED.toString())) return DockTone.ERROR;
-        if (tradeResultMessage.startsWith(EnumChatFormatting.GREEN.toString())) return DockTone.SUCCESS;
+        if (tradeResultMessage.startsWith(EnumChatFormatting.GOLD.toString())) return DockTone.READY;
         return fallback;
     }
 
@@ -1764,7 +1864,10 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .widthRel(1f);
         boolean remote = isRemoteVending();
         if (!remote) summary.addRow(() -> uiText("remaining"), this::tradeLimit);
-        summary.heightRelOffset(1f, remote ? 0 : -30)
+        else summary.addRow(
+            () -> uiText("offer_state"),
+            () -> selectedTrade == null ? "—" : NekoTradeItemDisplayWidget.nativeStatus(selectedTrade));
+        summary.heightRelOffset(1f, -30)
             .tooltipBuilder(
                 t -> { if (selectedTrade != null) NekoTradeItemDisplayWidget.describeTrade(t, selectedTrade); })
             .tooltipAutoUpdate(true);
@@ -1795,13 +1898,17 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     }
 
     private ParentWidget<?> createTradeActions() {
-        Supplier<String> caption = () -> uiText(isEditModeActive() ? "edit_action" : "trade_action");
-        BooleanSupplier enabled = () -> selectedTrade != null && (isEditModeActive() || selectedTrade.isTradeable());
+        Supplier<String> caption = () -> {
+            if (isEditModeActive()) return uiText("edit_action");
+            return uiText(Interactable.hasShiftDown() ? "trade_ten" : "trade_once");
+        };
+        BooleanSupplier enabled = () -> selectedTrade != null
+            && (isEditModeActive() || (isMachineActive() && NekoTradeItemDisplayWidget.canTrade(selectedTrade)));
         ButtonWidget<?> purchase = NekoVendingTheme.button(caption, () -> {
             if (selectedTrade == null) return;
             if (isEditModeActive()) onEditRequested(selectedTrade);
-            else onTradeRequested(selectedTrade);
-        }, () -> selectedTrade != null && selectedTrade.isTradeable(), enabled);
+            else requestTrade(selectedTrade, Interactable.hasShiftDown());
+        }, enabled, enabled);
         if (isRemoteVending()) return createRemoteTradeActions(purchase);
 
         int buttonWidth = 100;
@@ -1811,7 +1918,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .size(buttonWidth, 22)
             .overlay(
                 IKey.dynamic(caption)
-                    .scale(1.2f)
+                    .scale(1f)
                     .color(() -> enabled.getAsBoolean() ? NekoVendingTheme.INK : GtitUiSkin.INK.textDisabled)
                     .shadow(!GtitUiSkin.INK.light));
         return new StatusFooterDock(GtitUiSkin.SKIN, "gtit-vending-offer-status")
@@ -1832,7 +1939,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 if (height > 20) NekoVendingTheme.PANEL.draw(context, x, y, width, height, theme);
             });
         actions.child(
-            IKey.dynamic(() -> selectedTrade == null ? "" : NekoTradeItemDisplayWidget.nativeStatus(selectedTrade))
+            IKey.dynamic(this::offerStatus)
                 .color(NekoVendingTheme.INK)
                 .asWidget()
                 .left(6)
@@ -1856,8 +1963,12 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     private String offerStatus() {
         if (!tradeResultMessage.isEmpty()) return EnumChatFormatting.getTextWithoutFormattingCodes(tradeResultMessage);
         if (!isMachineActive() && !isEditModeActive()) return uiText("incomplete");
-        if (selectedTrade == null) return uiText("selected");
+        if (selectedTrade == null) return uiText("trade_select");
         if (isEditModeActive()) return uiText("editing");
+        if (NekoTradeItemDisplayWidget.canTrade(selectedTrade) && Interactable.hasShiftDown())
+            return uiText("batch_hint");
+        if (NekoTradeItemDisplayWidget.canTrade(selectedTrade))
+            return uiText("receive") + "  " + tradeChoices(selectedTrade, true);
         return EnumChatFormatting.getTextWithoutFormattingCodes(NekoTradeItemDisplayWidget.nativeStatus(selectedTrade));
     }
 
@@ -1874,6 +1985,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
 
     @Override
     public void onTradeSelected(NekoTradeItemDisplay display) {
+        if (!sameTrade(selectedTrade, display)) tradeResultMessage = "";
         selectedTrade = display;
         for (List<NekoTradeItemDisplayWidget> widgets : displayedTradesList.values())
             for (NekoTradeItemDisplayWidget widget : widgets)
@@ -1909,7 +2021,8 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                         IKey.dynamic(
                             () -> original.get()
                                 .replace("§f", "")
-                                .replace("§a", "§2")
+                                .replace("§a", "§6")
+                                .replace("§2", "§6")
                                 .replace("§e", "§6"))
                             .color(NekoVendingTheme.INK)
                             .shadow(false));
@@ -1978,16 +2091,21 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
 
     /** Preserve the complete original business widgets; only their presentation is fitted into the workspace. */
     private IWidget legacyPage(IWidget content) {
+        return fitPage(content, 170, 232, 4);
+    }
+
+    private IWidget fitPage(IWidget content, int width, int height, int inset) {
         styleLegacyBusiness(content);
-        // Original pages reserve 312px, but their complete interactive content ends at229.
-        // Trim only that empty root hit area so it cannot mask the shared player inventory.
         content.resizer()
-            .height(232);
+            .height(height);
         return new ParentWidget<>().sizeRel(1f)
             .background(NekoVendingTheme.PANEL)
             .child(new TransformWidget(content).transform(stack -> {
-                float scale = Math.min(layout.business.width / 174f, layout.business.height / 232f);
-                stack.translate((layout.business.width - 170 * scale) / 2f, 1);
+                float scale = Math
+                    .min((layout.business.width - 2f * inset) / width, (layout.business.height - 2f * inset) / height);
+                stack.translate(
+                    (layout.business.width - width * scale) / 2f,
+                    (layout.business.height - height * scale) / 2f);
                 stack.scale(scale, scale);
             }));
     }
@@ -2018,7 +2136,12 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
 
         // 页 3：邮件（v1.7.6 G2② 重构：类型分页 + 写邮件；传入机器定位=写邮件附件输入槽来源，
         // mailPageController 绑定内层 5 sub-page，左侧 sub-tab 标签列同控制器接管切换）
-        mainPaged.addPage(legacyPage(MailGui.createMailPage(baseMetaTileEntity, tradePage.getMailPageController())));
+        mainPaged.addPage(
+            fitPage(
+                MailGui.createMailPage(baseMetaTileEntity, tradePage.getMailPageController()),
+                MailGui.PAGE_WIDTH,
+                MailGui.PAGE_HEIGHT,
+                10));
 
         return mainPaged;
     }
@@ -2086,10 +2209,10 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     /**
      * 处理交易请求
      * <p>
-     * 解析 "groupId:tradeIndex" 格式的请求字符串，
+     * 校验交易标识、定义指纹和可选的十次兑换标记，
      * 调用机器的 processTrade 方法执行交易。
      *
-     * @param request  请求字符串 "groupId:tradeIndex"
+     * @param request  groupId:tradeIndex:fingerprint[:10]
      * @param playerId 玩家 UUID
      */
     private void processTradeRequest(String request, UUID playerId) {
@@ -2098,15 +2221,16 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         // 且 multiblock.processTrade() 是服务端专属操作。
         if (isClient()) return;
         // UUID + bounded index + fixed SHA-256 token; reject oversized/missing-token requests.
-        if (request == null || request.length() > 112) return;
+        if (request == null || request.length() > 115) return;
         try {
             if (playerId == null) {
                 tradeResultMessage = "无法确定玩家身份";
                 return;
             }
 
-            String[] parts = request.split(":");
-            if (parts.length != 3) {
+            String[] parts = request.split(":", -1);
+            boolean ten = parts.length == 4 && "10".equals(parts[3]);
+            if (parts.length != 3 && !ten) {
                 tradeResultMessage = "交易请求格式错误";
                 return;
             }
@@ -2126,29 +2250,26 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 if (tradeResultSync != null) tradeResultSync.notifyUpdate();
                 return;
             }
-            NekoTradeResult result = multiblock.processTrade(playerId, groupId, tradeIndex);
-
-            if (result.isSuccess()) {
-                // v1.7.10：猫猫币产物恢复落入输出槽（1.6.* 观感），不再直入钱包，
-                // 产物经掉落动画可见，原 v1.7.8 A1 钱包入账提示不再需要
-                tradeResultMessage = EnumChatFormatting.GREEN + "交易成功!";
-                coinOps.playTradeSuccessSound();
-                // v1.7.12：移除此处的 forceSyncOutputSlots——交易成功时物品尚未落槽（仍在 outputBuffer），
-                // 同步空槽无意义。物品落槽依赖 ModularContainer.detectAndSendChanges 原生同步
-                // （ItemSlotSH.checkUpdate 检测到变化后发 SYNC_ITEM，客户端 changeListener 触发下落动画）。
-                if (tradeResultSync != null) {
-                    tradeResultSync.notifyUpdate();
-                }
-                // 交易成功后物品可能进入 ME 传输队列，通知客户端刷新粒子动画
-                if (meTransferQueueSync != null) {
-                    meTransferQueueSync.notifyUpdate();
-                }
-            } else {
+            // One authenticated definition and one receipt. The normal settlement path rechecks
+            // stock, team limits, cooldown and output space before each paid unit.
+            int requested = ten ? 10 : 1;
+            int completed = 0;
+            NekoTradeResult result;
+            do {
+                result = multiblock.processTrade(playerId, groupId, tradeIndex);
+                if (!result.isSuccess()) break;
+                completed++;
+            } while (completed < requested);
+            if (completed == 0) {
                 tradeResultMessage = EnumChatFormatting.RED + getTradeResultMessage(result);
-                if (tradeResultSync != null) {
-                    tradeResultSync.notifyUpdate();
-                }
+            } else {
+                tradeResultMessage = EnumChatFormatting.GOLD
+                    + NekoVendingTheme.text("trade_done", completed, requested);
+                if (!result.isSuccess()) tradeResultMessage += " · " + getTradeResultMessage(result);
+                coinOps.playTradeSuccessSound();
+                if (meTransferQueueSync != null) meTransferQueueSync.notifyUpdate();
             }
+            if (tradeResultSync != null) tradeResultSync.notifyUpdate();
             try {
                 statusCodec.notifyTradeStatusChanged(playerId, groupId, tradeIndex);
             } catch (RuntimeException e) {
@@ -2166,10 +2287,10 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     /**
      * 处理收藏切换请求
      * <p>
-     * 解析 "groupId:tradeIndex" 格式的请求字符串，
+     * 校验交易标识、定义指纹和可选的十次兑换标记，
      * 调用 {@link NekoFavouritesTracker#toggleFavourite} 切换收藏状态。
      *
-     * @param request  请求字符串 "groupId:tradeIndex"
+     * @param request  groupId:tradeIndex:fingerprint[:10]
      * @param playerId 玩家 UUID
      */
     private void processFavouriteToggle(String request, UUID playerId) {

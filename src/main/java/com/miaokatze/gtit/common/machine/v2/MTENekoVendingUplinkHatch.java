@@ -43,6 +43,16 @@ public final class MTENekoVendingUplinkHatch extends MTEVendingUplinkHatch {
     }
 
     @Override
+    public ITexture[] getTexturesActive(ITexture casing) {
+        return new ITexture[] { casing, TextureManager.NEKO_UPLINK_ON };
+    }
+
+    @Override
+    public ITexture[] getTexturesInactive(ITexture casing) {
+        return new ITexture[] { casing, TextureManager.NEKO_UPLINK_OFF };
+    }
+
+    @Override
     @SideOnly(Side.CLIENT)
     public ITexture[][] getInventoryTextures() {
         if (nekoInventoryTextures == null) {

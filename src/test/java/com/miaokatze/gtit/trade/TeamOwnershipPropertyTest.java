@@ -6,6 +6,7 @@ package com.miaokatze.gtit.trade;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.math.BigInteger;
+import java.util.BitSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -91,7 +92,9 @@ public final class TeamOwnershipPropertyTest {
 
         final int[] owner = { 0, 1, 2 };
         final long[] funds = { Integer.MAX_VALUE, 13, 29 };
-        final long[] trades = { 0, 1, 2 };
+        // Individual event IDs make the oracle independent of production's aggregated source counters.
+        final BitSet[] trades = { new BitSet(), new BitSet(), new BitSet() };
+        int nextPurchase;
         final NekoTeamData[] data = new NekoTeamData[3];
         final NekoWallet[] wallets = new NekoWallet[3];
         final NekoTradeHistory[] histories = new NekoTradeHistory[3];
@@ -102,7 +105,10 @@ public final class TeamOwnershipPropertyTest {
                 wallets[i] = data[i].getWallet();
                 wallets[i].addCount(COIN, (int) funds[i]);
                 histories[i] = data[i].getTradeHistory(GROUP);
-                for (int j = 0; j < trades[i]; j++) histories[i].recordTrade(0);
+                for (int j = 0; j < i; j++) {
+                    trades[i].set(nextPurchase++);
+                    histories[i].recordTrade(0);
+                }
             }
         }
 
@@ -114,8 +120,9 @@ public final class TeamOwnershipPropertyTest {
                     data[to].mergeData(null, null, data[from]);
                     if (source == from && source != target) {
                         funds[target] += funds[source];
-                        trades[target] += trades[source];
-                        funds[source] = trades[source] = 0;
+                        trades[target].or(trades[source]);
+                        funds[source] = 0;
+                        trades[source].clear();
                         for (int i = 0; i < 3; i++) {
                             if (owner[i] == source) owner[i] = target;
                         }
@@ -123,7 +130,7 @@ public final class TeamOwnershipPropertyTest {
                     break;
                 case MOVE_MEMBER:
                     data[to].transferData(null, null, MEMBER, data[from], null);
-                    if (source != target) trades[target] += trades[source];
+                    if (source != target) trades[target].or(trades[source]);
                     break;
                 case REFUND:
                     wallets[to].addCount(COIN, 7);
@@ -131,7 +138,7 @@ public final class TeamOwnershipPropertyTest {
                     break;
                 case COMPLETE:
                     histories[to].recordTrade(0);
-                    trades[target]++;
+                    trades[target].set(nextPurchase++);
                     break;
                 default:
                     throw new AssertionError(action);
@@ -147,10 +154,10 @@ public final class TeamOwnershipPropertyTest {
                 data[i].getWallet()
                     .getExactCount(COIN),
                 "fresh wallet " + i);
-            assertHistory(histories[i], trades[owner[i]]);
-            assertHistory(data[i].getTradeHistory(GROUP), trades[owner[i]]);
+            assertHistory(histories[i], trades[owner[i]].cardinality());
+            assertHistory(data[i].getTradeHistory(GROUP), trades[owner[i]].cardinality());
             assertEquals(
-                trades[i],
+                trades[i].cardinality(),
                 histories[i].writeToNBT()
                     .getLong("tradeCount"),
                 "raw record " + i);
@@ -176,7 +183,7 @@ public final class TeamOwnershipPropertyTest {
                 disk.getWallet()
                     .getExactCount(COIN),
                 "saved wallet " + i);
-            assertHistory(disk.getTradeHistory(GROUP), trades[i]);
+            assertHistory(disk.getTradeHistory(GROUP), trades[i].cardinality());
         }
 
         void assertHistory(NekoTradeHistory history, long expected) {

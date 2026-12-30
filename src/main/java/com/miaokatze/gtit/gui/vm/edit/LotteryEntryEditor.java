@@ -215,7 +215,7 @@ public final class LotteryEntryEditor {
         editPanel.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> editLotteryCurrency.isEmpty() ? EnumChatFormatting.DARK_GREEN + "物品奖品"
+                    () -> editLotteryCurrency.isEmpty() ? EnumChatFormatting.GOLD + "物品奖品"
                         : EnumChatFormatting.GOLD + "已忽略（货币奖品）")).left(labelWidth + 22)
                             .top(fieldY + 2));
 

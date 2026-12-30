@@ -31,6 +31,12 @@ import cpw.mods.fml.common.gameevent.TickEvent;
  */
 public class NekoWalletHandler {
 
+    private final java.util.function.Consumer<EntityPlayerMP> ownershipRefresh;
+
+    public NekoWalletHandler(java.util.function.Consumer<EntityPlayerMP> ownershipRefresh) {
+        this.ownershipRefresh = ownershipRefresh;
+    }
+
     /** 统一 logger（O2-B02 去中心化：与主类同用 "gtit" logger 名，日志过滤口径不变） */
     private static final Logger LOG = LogManager.getLogger("gtit");
 
@@ -83,6 +89,7 @@ public class NekoWalletHandler {
         // 余额推送节流冲刷（内部按 ~100ms 间隔合帧，无脏标记时零开销）
         try {
             NekoWalletManager.INSTANCE.flushBalanceNotifications();
+            NekoWalletManager.INSTANCE.flushOwnershipChanges(ownershipRefresh);
         } catch (Throwable t) {
             LOG.error("冲刷钱包余额推送失败", t);
         }

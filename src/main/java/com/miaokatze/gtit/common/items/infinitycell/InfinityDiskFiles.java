@@ -10,10 +10,8 @@ import java.io.InputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 
@@ -39,7 +37,6 @@ final class InfinityDiskFiles {
 
     private final Path directory;
     private final Path manifest;
-    private final Set<Path> garbage = new HashSet<>();
     private Map<UUID, UUID> published = new LinkedHashMap<>();
     private int format = LONG_FORMAT;
 
@@ -99,17 +96,22 @@ final class InfinityDiskFiles {
                 try {
                     final UUID disk = parseId(name.substring(0, 36));
                     final UUID revision = parseId(name.substring(37, 73));
-                    if (!revision.equals(published.get(disk))) garbage.add(file);
+                    if (!revision.equals(published.get(disk))) discard(file);
                 } catch (IOException ignored) {}
             }
         } catch (IOException | SecurityException e) {
             LOG.warn("Could not list old infinity cell disk revisions in {}", directory, e);
         }
-        removeGarbage();
     }
 
-    void save(Map<UUID, NBTTagCompound> changed, boolean writesExact) throws IOException {
+    synchronized void save(Map<UUID, NBTTagCompound> changed, boolean writesExact) throws IOException {
+        final Map<UUID, UUID> previous = published;
         publish(stage(changed), writesExact);
+        // Only the successful writer owns the superseded files. Aborted stages are reclaimed on clean load.
+        for (UUID disk : changed.keySet()) {
+            UUID old = previous.get(disk);
+            if (old != null && !old.equals(published.get(disk))) discard(revisionFile(disk, old));
+        }
     }
 
     Map<UUID, UUID> stage(Map<UUID, NBTTagCompound> changed) throws IOException {
@@ -118,8 +120,7 @@ final class InfinityDiskFiles {
         final UUID revision = UUID.randomUUID();
         for (final Map.Entry<UUID, NBTTagCompound> entry : changed.entrySet()) {
             final UUID disk = entry.getKey();
-            final UUID previous = next.remove(disk);
-            if (previous != null) garbage.add(revisionFile(disk, previous));
+            next.remove(disk);
             if (entry.getValue()
                 .hasNoTags()) continue;
             final Path file = revisionFile(disk, revision);
@@ -127,7 +128,6 @@ final class InfinityDiskFiles {
             record.setString(InfinityCellConstants.DISKUUID, disk.toString());
             record.setTag(CHANNELS, entry.getValue());
             AtomicNbtFile.writeCompressedAndSync(record, file.toFile(), InfinityDiskFiles::read);
-            garbage.add(file);
             next.put(disk, revision);
         }
         return next;
@@ -135,7 +135,14 @@ final class InfinityDiskFiles {
 
     private void publish(Map<UUID, UUID> next, boolean writesExact) throws IOException {
         final NBTTagCompound entries = new NBTTagCompound();
-        next.forEach((disk, revision) -> entries.setString(disk.toString(), revision.toString()));
+        for (Map.Entry<UUID, UUID> entry : next.entrySet()) {
+            UUID disk = entry.getKey();
+            UUID revision = entry.getValue();
+            // Newly written records were also decoded before their atomic move. Never point at a missing file.
+            Path path = revisionFile(disk, revision);
+            if (!Files.isRegularFile(path)) throw new IOException("Missing infinity cell revision " + path);
+            entries.setString(disk.toString(), revision.toString());
+        }
         final NBTTagCompound document = new NBTTagCompound();
         final int nextFormat = writesExact || allowsExactAmounts() ? EXACT_FORMAT : LONG_FORMAT;
         document.setInteger(FORMAT_KEY, nextFormat);
@@ -143,28 +150,21 @@ final class InfinityDiskFiles {
         AtomicNbtFile.writeCompressedAndSync(document, manifest.toFile(), InfinityDiskFiles::read);
         published = next;
         format = nextFormat;
-        removeGarbage();
     }
 
-    private void removeGarbage() {
-        // An aborted stage may have put a still-live revision in the set.
-        published.forEach((disk, revision) -> garbage.remove(revisionFile(disk, revision)));
-        garbage.removeIf(file -> {
-            try {
-                Files.deleteIfExists(file);
-                return true;
-            } catch (IOException | SecurityException e) {
-                LOG.warn("Could not delete old infinity cell disk revision {}", file, e);
-                return false;
-            }
-        });
+    private static void discard(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException | SecurityException e) {
+            LOG.warn("Could not delete old infinity cell disk revision {}", file, e);
+        }
     }
 
     private Path revisionFile(UUID disk, UUID revision) {
         return directory.resolve(disk + "." + revision + ".dat");
     }
 
-    private static UUID parseId(String value) throws IOException {
+    static UUID parseId(String value) throws IOException {
         try {
             final UUID id = UUID.fromString(value);
             if (id.toString()

@@ -16,7 +16,7 @@ import com.cleanroommc.modularui.widgets.PagedWidget;
 /**
  * v1.7.6 G1 sub-page 标签页按钮（签到/抽奖/邮件三页左侧第二列标签栏）
  * <p>
- * 视觉风格与 {@link NekoMainTabButton}（主标签）/ {@link NekoPageButtonV2}（贸易分类标签）一致：
+ * 视觉风格与 {@link NekoMainTabButton}（主标签）一致：
  * 16x16 图标 + 不对称 margin 悬停右移动画。
  * <p>
  * <b>与 NekoMainTabButton 的差异</b>：
@@ -41,7 +41,6 @@ import com.cleanroommc.modularui.widgets.PagedWidget;
  * 无需为每池建一页 PagedWidget）。未调用 externalMode 的按钮行为不变（G1 守卫逻辑）。
  *
  * @see NekoMainTabButton
- * @see NekoPageButtonV2
  */
 public class NekoSubTabButton extends PageButton {
 
@@ -156,7 +155,7 @@ public class NekoSubTabButton extends PageButton {
     }
 
     /**
-     * 绘制：悬停时调整图标 margin，产生轻微右移动画（与 NekoMainTabButton/NekoPageButtonV2 一致）
+     * 绘制：悬停时调整图标 margin，产生轻微右移动画（与 NekoMainTabButton 一致）
      */
     @Override
     public void draw(ModularGuiContext context, WidgetThemeEntry<?> widgetTheme) {

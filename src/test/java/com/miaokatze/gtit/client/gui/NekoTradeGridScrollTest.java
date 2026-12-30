@@ -124,38 +124,41 @@ public final class NekoTradeGridScrollTest {
     }
 
     public static void main(String[] args) throws Exception {
+        int row = NekoTradeCardLayout.TILE_HEIGHT + 4;
+        int full = 15 * row;
         Fixture original = new Fixture(false, 2);
         original.show(30);
-        check(original.grid.getArea().height == 50, "original Flow retains the short measured height");
+        check(original.grid.getArea().height == row, "original Flow retains the short measured height");
         check(
             original.list.getScrollData()
-                .getScrollSize() == 50 && !original.scrollable(),
+                .getScrollSize() == row && !original.scrollable(),
             "original scrollbar stays hidden");
         check(
             original.grid.getChildren()
                 .get(29)
                 .getArea().ry > 200,
             "original cards already extend outside the viewport");
-        System.out.println("Original Flow reproduced: last card below viewport, height/range=50, scrollbar inactive");
+        System.out
+            .println("Original Flow reproduced: last card below viewport, height/range=one row, scrollbar inactive");
         original.dispose();
 
         for (int opening = 0; opening < 3; opening++) {
             Fixture fixed = new Fixture(true, opening == 1 ? 30 : 2);
             fixed.show(30);
-            check(fixed.grid.getArea().height == 750, "full grid measured on opening " + opening);
+            check(fixed.grid.getArea().height == full, "full grid measured on opening " + opening);
             check(
                 fixed.list.getScrollData()
-                    .getScrollSize() == 750 && fixed.scrollable(),
+                    .getScrollSize() == full && fixed.scrollable(),
                 "overflow activates scrollbar");
             fixed.list.getScrollData()
                 .scrollTo(fixed.list.getScrollArea(), 9999);
-            check(fixed.list.getScrollY() == 550, "native scroll reaches the last row");
+            check(fixed.list.getScrollY() == full - 200, "native scroll reaches the last row");
             fixed.show(0);
             check(!fixed.scrollable(), "inactive structure/empty trades removes overflow");
             fixed.show(30);
             check(
                 fixed.scrollable() && fixed.list.getScrollData()
-                    .getScrollSize() == 750,
+                    .getScrollSize() == full,
                 "reactivation restores scroll range");
             fixed.dispose();
         }

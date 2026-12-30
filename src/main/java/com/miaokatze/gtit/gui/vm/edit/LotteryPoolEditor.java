@@ -338,7 +338,7 @@ public final class LotteryPoolEditor {
             .hoverBackground(NekoVendingTheme.HOVER)
             .overlay(
                 IKey.dynamic(
-                    () -> editPoolPityEnabled ? EnumChatFormatting.DARK_GREEN + "启用" : EnumChatFormatting.RED + "停用"))
+                    () -> editPoolPityEnabled ? EnumChatFormatting.GOLD + "启用" : EnumChatFormatting.RED + "停用"))
             .tooltipBuilder(t -> {
                 NekoVendingTheme.tooltip(t);
                 t.addLine(IKey.str("点击切换保底机制启用/停用"));

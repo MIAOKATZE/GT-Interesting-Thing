@@ -23,17 +23,6 @@ public final class NekoWidgetThemes {
 
     private static final IThemeApi themeApi = IThemeApi.get();
 
-    /** 侧边面板背景主题（使用 SIDE_PANEL_BACKGROUND 纹理） */
-    // ID 加 neko_ 前缀：避免与 VM mod 的 WidgetThemes 注册的同名 ID 冲突，
-    // 否则 ThemeAPI.registerWidgetTheme 会因 ID 重复抛 IllegalStateException，
-    // 导致 ExceptionInInitializerError 崩溃。
-    public static final WidgetThemeKey<WidgetTheme> BACKGROUND_SIDEPANEL = themeApi
-        .widgetThemeKeyBuilder("neko_background_side_panel", WidgetTheme.class)
-        .defaultTheme(
-            new WidgetTheme(0, 0, NekoGuiTextures.SIDE_PANEL_BACKGROUND, Color.WHITE.main, 0xFF404040, false, 0))
-        .defaultHoverTheme(null)
-        .register();
-
     /** 搜索栏背景主题（使用 TEXT_FIELD_BACKGROUND 纹理） */
     public static final WidgetThemeKey<TextFieldTheme> BACKGROUND_SEARCH_BAR = themeApi
         .widgetThemeKeyBuilder("neko_background_search_bar", TextFieldTheme.class)

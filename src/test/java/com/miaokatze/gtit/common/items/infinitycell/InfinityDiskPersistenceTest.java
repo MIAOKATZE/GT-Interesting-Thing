@@ -55,6 +55,9 @@ public final class InfinityDiskPersistenceTest {
         NetworkStockMergeTest.run();
         final Path directory = Files.createTempDirectory(Paths.get("."), "snapshot-");
         verifyIncrementalCommit(directory);
+        verifyOverlappingShutdown(Files.createDirectory(directory.resolve("overlap")));
+        verifyInterruptedWorld(Files.createDirectory(directory.resolve("interrupted-world")));
+        verifyCommitCuts(Files.createDirectory(directory.resolve("commit-cuts")));
         verifyExactCommit(Files.createDirectory(directory.resolve("exact-count")));
         verifyBackgroundCommit(Files.createDirectory(directory.resolve("background")));
         verifyNamedIdentity(Files.createDirectory(directory.resolve("identity")));
@@ -66,6 +69,126 @@ public final class InfinityDiskPersistenceTest {
             benchmarkSize == null ? 4096 : Integer.parseInt(benchmarkSize));
         System.out.println(
             "InfinityDiskPersistenceTest: partitioned storage, dirty UUIDs, interrupted commit and retry passed");
+    }
+
+    private static void verifyOverlappingShutdown(Path root) throws Exception {
+        final Path dir = seed(root);
+        final ExecutorService callers = Executors.newFixedThreadPool(3);
+        try {
+            for (int i = 1; i <= 12; i++) {
+                final StorageManager manager = StorageManager.open(dir);
+                itemInventory(A).injectItems(iron(1), Actionable.MODULATE, null);
+                final CountDownLatch start = new CountDownLatch(1);
+                final var save = callers.submit(() -> {
+                    start.await();
+                    manager.requestSave();
+                    return null;
+                });
+                final var flush = callers.submit(() -> {
+                    start.await();
+                    manager.saveDisks();
+                    return null;
+                });
+                final var close = callers.submit(() -> {
+                    start.await();
+                    StorageManager.closeWorld();
+                    return null;
+                });
+                start.countDown();
+                save.get(10, TimeUnit.SECONDS);
+                flush.get(10, TimeUnit.SECONDS);
+                close.get(10, TimeUnit.SECONDS);
+                verifyContents(StorageManager.open(dir), 64 + i, 7);
+            }
+        } finally {
+            callers.shutdownNow();
+        }
+    }
+
+    private static void verifyInterruptedWorld(Path root) throws Exception {
+        final Path dir = seed(root);
+        final InfinitySaveFence first = new InfinitySaveFence(dir);
+        final long early = first.begin(Collections.singleton(A));
+        final long late = first.begin(Collections.singleton(B));
+        first.complete(early);
+        final InfinitySaveFence during = new InfinitySaveFence(dir);
+        SimpleAssert.that(during.blocked(A) && during.blocked(B), "old completion cannot unlock pending drives");
+        first.complete(late);
+        SimpleAssert.that(!new InfinitySaveFence(dir).interrupted(), "latest successful batch releases the marker");
+
+        final NBTTagCompound initial = revisions(dir.resolve("manifest.dat"));
+        first.begin(Collections.singleton(A));
+        final StorageManager reopened = StorageManager.open(dir);
+        SimpleAssert.eq(null, reopened.getStorage(A.toString(), StorageChannel.ITEMS), "uncertain items inaccessible");
+        SimpleAssert
+            .eq(null, reopened.getStorage(A.toString(), StorageChannel.FLUIDS), "uncertain fluids inaccessible");
+        SimpleAssert.that(StorageManager.hasUnresolvedContents(itemCarrier(A)), "IO port cannot eject as empty");
+        itemInventory(B).injectItems(iron(1), Actionable.MODULATE, null);
+        reopened.saveDisks();
+        final InfinitySaveFence next = new InfinitySaveFence(dir);
+        next.complete(next.begin(Collections.singleton(B)));
+        final StorageManager again = StorageManager.open(dir);
+        SimpleAssert.eq(null, again.getStorage(A.toString(), StorageChannel.ITEMS), "next save preserves quarantine");
+        SimpleAssert.eq(
+            revision(initial, A),
+            revision(revisions(dir.resolve("manifest.dat")), A),
+            "blocked disk remains byte-for-byte on its original revision");
+        SimpleAssert.eq(
+            8L,
+            again.getStorage(B.toString(), StorageChannel.ITEMS)
+                .getItems()
+                .findPrecise(iron(1))
+                .getStackSize(),
+            "unrelated drive remains writable");
+    }
+
+    private static void verifyCommitCuts(Path root) throws Exception {
+        final Path dir = seed(root);
+        final Path manifest = dir.resolve("manifest.dat");
+        final InfinityDiskFiles writer = new InfinityDiskFiles(dir);
+        writer.load();
+        final NBTTagCompound initial = revisions(manifest);
+        final Path previous = dir.resolve(A + "." + revision(initial, A) + ".dat");
+        final InfinitySaveFence fence = new InfinitySaveFence(dir);
+        final long batch = fence.begin(Collections.singleton(A));
+        final Map<UUID, NBTTagCompound> changes = Collections.singletonMap(A, disk(A, 67));
+        final UUID staged = writer.stage(changes)
+            .get(A);
+        final Path stagedFile = dir.resolve(A + "." + staged + ".dat");
+        SimpleAssert.eq(
+            null,
+            StorageManager.open(dir)
+                .getStorage(A.toString(), StorageChannel.ITEMS),
+            "before publish");
+        SimpleAssert.that(Files.exists(stagedFile) && Files.exists(previous), "interrupted load retains both records");
+
+        // A second stage and commit must never recycle the first writer's unpublished file.
+        writer.save(changes, false);
+        SimpleAssert.that(Files.exists(stagedFile), "only superseded published revisions are owned by this commit");
+        SimpleAssert.eq(
+            null,
+            StorageManager.open(dir)
+                .getStorage(A.toString(), StorageChannel.ITEMS),
+            "after publish");
+        SimpleAssert.that(Files.exists(stagedFile), "quarantine preserves unreferenced records");
+        fence.complete(batch);
+        final StorageManager clean = StorageManager.open(dir);
+        SimpleAssert.that(!Files.exists(stagedFile), "a verified clean load may reclaim abandoned revisions");
+        SimpleAssert.eq(
+            67L,
+            clean.getStorage(A.toString(), StorageChannel.ITEMS)
+                .getItems()
+                .findPrecise(iron(1))
+                .getStackSize(),
+            "published record is still readable");
+
+        Files.write(dir.resolve("save.pending"), new byte[] { 1, 2, 3 });
+        try {
+            StorageManager.open(dir);
+            throw new AssertionError("invalid marker must fail closed");
+        } catch (IOException expected) {
+            SimpleAssert.that(Files.exists(manifest), "unreadable marker does not reset storage");
+        }
     }
 
     private static void verifyExactCommit(Path root) throws Exception {
@@ -516,7 +639,24 @@ public final class InfinityDiskPersistenceTest {
         StorageManager manager = StorageManager.open(directory);
         verifyContents(manager, 64, 7);
         final NBTTagCompound initial = revisions(manifest);
+        itemInventory(A).injectItems(iron(1), Actionable.MODULATE, null);
+        itemInventory(A).extractItems(iron(1), Actionable.MODULATE, null);
+        manager.saveDisks();
+        SimpleAssert.eq(initial, revisions(manifest), "balanced traffic keeps the same disk revisions");
+
         itemInventory(A).injectItems(iron(3), Actionable.MODULATE, null);
+        final Path unchanged = directory.resolve(B + "." + revision(initial, B) + ".dat");
+        final Path held = root.resolve("held-disk");
+        Files.move(unchanged, held);
+        try {
+            manager.saveDisks();
+            throw new AssertionError("must not publish a manifest with a missing revision");
+        } catch (IOException expected) {
+            SimpleAssert.eq(initial, revisions(manifest), "missing revision leaves the previous index intact");
+            SimpleAssert.that(manager.isDirty(), "missing revision retains changes for retry");
+        } finally {
+            Files.move(held, unchanged);
+        }
         manager.saveDisks();
         final NBTTagCompound committed = revisions(manifest);
         SimpleAssert.that(!revision(initial, A).equals(revision(committed, A)), "changed disk receives a new revision");

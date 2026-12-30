@@ -513,6 +513,11 @@ public final class SignInClientData {
         return firstJoinDate;
     }
 
+    static AnniversaryEntry anniversaryAt(int index) {
+        List<AnniversaryEntry> entries = anniversaries;
+        return index >= 0 && index < entries.size() ? entries.get(index) : null;
+    }
+
     /** 自定义纪念日列表（防御性拷贝） */
     public static List<AnniversaryEntry> getAnniversaries() {
         return new ArrayList<>(anniversaries);

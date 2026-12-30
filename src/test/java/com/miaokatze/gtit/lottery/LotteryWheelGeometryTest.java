@@ -20,18 +20,23 @@ public final class LotteryWheelGeometryTest {
             for (int gui = 1; gui <= 4; gui++) {
                 // Reuse one layout to test changing screen, GUI scale and returning to an old size.
                 layout.resize(display[0] / gui, display[1] / gui);
-                int width = layout.business.width - 64;
-                int height = layout.business.height - 60 - 40;
-                check(width >= 132 && height >= 132, "native circular wheel fits every supported scale");
+                int width = layout.business.width - 2 * LotteryWheelLayout.SIDE_SPACE;
+                int height = layout.business.height - LotteryWheelLayout.FRAME_TOP - LotteryWheelLayout.FRAME_BOTTOM;
+                check(width >= 132 && height >= 148, "native circular wheel fits every supported scale");
                 final double scale = layout.scale;
-                final int originX = layout.business.x + 8;
-                final int originY = layout.business.y + 60;
+                final int originX = layout.business.x + LotteryWheelLayout.SIDE_SPACE;
+                final int originY = layout.business.y + LotteryWheelLayout.FRAME_TOP;
                 IntBinaryOperator tx = (x, y) -> (int) Math.floor((originX + x) * scale);
                 IntBinaryOperator ty = (x, y) -> (int) Math.floor((originY + y) * scale);
                 for (int count = 1; count <= 10; count++) {
                     for (int slot = 0; slot < count; slot++) {
                         int[] p = LotteryWheelLayout.slotTopLeft(slot, count, width, height);
-                        int radius = Math.min(width, height) / 2 - 18;
+                        int radius = LotteryWheelLayout.prizeRadius(width, height);
+                        double corner = Math
+                            .hypot(Math.abs(p[0] + 12 - width / 2) + 12, Math.abs(p[1] + 12 - height / 2) + 12);
+                        check(
+                            corner <= Math.min(width, height) / 2 - LotteryWheelLayout.RIM_INSET - 2,
+                            "prize frames clear the outer ring");
                         double distance = Math.hypot(p[0] + 12 - width / 2, p[1] + 12 - height / 2);
                         check(Math.abs(distance - radius) < 1, "prizes remain on the circular rim");
                         for (int other = 0; other < slot; other++) {

@@ -12,7 +12,17 @@ public final class LotteryWheelLayout {
     public static final int MAX_SLOTS = 10;
     public static final int SLOT_SIZE = 24;
 
+    static final int FRAME_TOP = 46;
+    static final int FRAME_BOTTOM = 40;
+    static final int SIDE_SPACE = 60;
+    static final int RIM_INSET = 6;
+
     private LotteryWheelLayout() {}
+
+    static int prizeRadius(int width, int height) {
+        // Leave space for the diagonal of the prize frame and the outer ring.
+        return Math.max(48, Math.min(width, height) / 2 - RIM_INSET - 22);
+    }
 
     public static int[] slotTopLeft(int index, int count, int width, int height) {
         if (count < 1 || count > MAX_SLOTS || index < 0 || index >= count) {
@@ -20,7 +30,7 @@ public final class LotteryWheelLayout {
         }
         if (Math.min(width, height) >= 132) {
             double angle = index * Math.PI * 2 / count - Math.PI / 2;
-            int radius = Math.min(width, height) / 2 - 18;
+            int radius = prizeRadius(width, height);
             return new int[] { width / 2 + (int) Math.round(Math.cos(angle) * radius) - SLOT_SIZE / 2,
                 height / 2 + (int) Math.round(Math.sin(angle) * radius) - SLOT_SIZE / 2 };
         }

@@ -55,8 +55,31 @@ public class NekoWalletManager {
     private final Set<UUID> dirtyPersonalWallets = Collections.newSetFromMap(new ConcurrentHashMap<>());
     /** 待推送余额的钱包键（"team:&lt;uuid&gt;" / "player:&lt;uuid&gt;"），由服务器 tick 每 ~100ms 冲刷一批 */
     private final Set<String> dirtyBalanceKeys = Collections.newSetFromMap(new ConcurrentHashMap<>());
-    /** 上次余额冲刷时间（System.currentTimeMillis，节流用） */
-    private long lastBalanceFlushMs = 0L;
+    /** 本刻归属发生变化的玩家，等成员表稳定后再同步。 */
+    private final Set<UUID> changedOwners = ConcurrentHashMap.newKeySet();
+
+    public void ownershipChanged(UUID player) {
+        if (acceptingWallets && player != null) changedOwners.add(player);
+    }
+
+    void flushOwnershipChanges(java.util.function.Consumer<EntityPlayerMP> refresh) {
+        if (!acceptingWallets || changedOwners.isEmpty()) return;
+        Map<UUID, EntityPlayerMP> online = buildOnlinePlayerCache();
+        for (UUID id : new ArrayList<>(changedOwners)) {
+            if (!changedOwners.remove(id)) continue;
+            EntityPlayerMP player = online.get(id);
+            if (player == null) continue;
+            try {
+                // Resolve once after GTNHLib has finished changing its membership tables. Empty clears stale coins.
+                WalletNetworkManager.sendBalanceToClient(player, snapshotBalances(getWallet(id)));
+                refresh.accept(player);
+            } catch (RuntimeException failure) {
+                LOG.error("Could not refresh team assets for {}", id, failure);
+            }
+        }
+    }
+
+    private long lastBalanceFlushMs = 0L; // 上次余额冲刷时间，毫秒
     /** 余额推送最小间隔（毫秒）：批量投币/连抽场景合帧，避免全队全量包风暴（优化建议 三.1） */
     private static final long BALANCE_FLUSH_INTERVAL_MS = 100L;
     /** 团队钱包余额键前缀 */
@@ -94,6 +117,7 @@ public class NekoWalletManager {
             personalWallets.clear();
             dirtyPersonalWallets.clear();
             dirtyBalanceKeys.clear();
+            changedOwners.clear();
             lastBalanceFlushMs = 0L;
             saveDir = target;
             acceptingWallets = true;
@@ -405,6 +429,7 @@ public class NekoWalletManager {
         personalWallets.clear();
         dirtyPersonalWallets.clear();
         dirtyBalanceKeys.clear();
+        changedOwners.clear();
         saveDir = null;
         lastBalanceFlushMs = 0L;
     }

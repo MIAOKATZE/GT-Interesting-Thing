@@ -23,6 +23,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.ChunkDataEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
 import org.apache.logging.log4j.LogManager;
@@ -42,12 +43,15 @@ public class StorageManager {
 
     private static final String DATA_NAME = "GTIT_InfinityCellStorage";
     private static final Logger LOG = LogManager.getLogger("gtit");
-    private static StorageManager instance;
+    private static volatile StorageManager instance;
 
     private final Map<UUID, Disk> disks = new ConcurrentHashMap<>();
     private final Map<UUID, DiskChanges> dirtyDisks = new LinkedHashMap<>();
     private final InfinityDiskFiles diskFiles;
     private final InfinityDiskSnapshots snapshots;
+    private InfinitySaveFence fence;
+    private long protection;
+    private volatile boolean unprotected;
     private World world;
     private ExecutorService writer;
     private PendingSave pendingSave;
@@ -60,6 +64,7 @@ public class StorageManager {
         final long generation;
         final Map<UUID, DiskChanges> changes;
         final Map<UUID, InfinityDiskSnapshots.Update> frozen;
+        long protection;
         Future<Void> result;
 
         PendingSave(long generation, Map<UUID, DiskChanges> changes, Map<UUID, InfinityDiskSnapshots.Update> frozen) {
@@ -109,7 +114,9 @@ public class StorageManager {
         }
     }
 
-    private boolean dirty;
+    private volatile boolean dirty;
+    private DataStorage lastStorage;
+    private IAEStack<?> lastStack;
 
     StorageManager() {
         this(null);
@@ -164,15 +171,37 @@ public class StorageManager {
     static StorageManager open(Path directory) throws IOException {
         final InfinityDiskFiles files = new InfinityDiskFiles(directory);
         final StorageManager manager = new StorageManager(files);
+        manager.fence = new InfinitySaveFence(directory);
         final Map<UUID, NBTTagCompound> committed = files.load();
         if (committed == null) {
             files.rejectMissingManifest();
         } else {
             manager.loadDisks(committed, files.allowsExactAmounts());
-            files.removeAbandonedRevisions();
+            if (!manager.fence.interrupted()) files.removeAbandonedRevisions();
         }
         instance = manager;
         return manager;
+    }
+
+    // A chunk may also be written on unload, outside WorldServer.saveAllChunks.
+    @SubscribeEvent
+    public void onChunkSave(ChunkDataEvent.Save event) {
+        if (unprotected && !event.world.isRemote) protect();
+    }
+
+    public static void beforeInventorySave() {
+        StorageManager manager = instance;
+        if (manager != null && manager.unprotected && manager.world != null) manager.protect();
+    }
+
+    private synchronized void protect() {
+        if (!unprotected || sealed || dirtyDisks.isEmpty()) return;
+        try {
+            protection = fence.begin(dirtyDisks.keySet());
+            unprotected = false;
+        } catch (IOException failure) {
+            throw new IllegalStateException("Could not protect pending infinity cell writes in " + diskFiles, failure);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -187,19 +216,18 @@ public class StorageManager {
 
     public static void flushPendingWorldSave() throws IOException {
         final StorageManager manager = instance;
-        if (manager != null && manager.world != null) manager.saveDisks();
+        if (manager != null && manager.world != null && manager.dirty) manager.saveDisks();
     }
 
     /** Called after the final world save and before the server finishes shutting down. */
     public static void finishWorldSaveOnStop() {
         final StorageManager manager = instance;
         if (manager != null && manager.world != null) {
-            manager.seal();
             manager.finishBeforeClose();
         }
     }
 
-    public static void closeWorld() {
+    public static synchronized void closeWorld() {
         final StorageManager manager = instance;
         try {
             if (manager != null && manager.world != null) MinecraftForge.EVENT_BUS.unregister(manager);
@@ -210,7 +238,7 @@ public class StorageManager {
         }
     }
 
-    void seal() {
+    synchronized void seal() {
         if (sealed) return;
         sealed = true;
         try {
@@ -223,13 +251,15 @@ public class StorageManager {
         }
     }
 
-    private void finishBeforeClose() {
+    private synchronized void finishBeforeClose() {
+        seal();
         boolean interrupted = Thread.interrupted();
         try {
             while (true) {
                 try {
                     // FML may already have restored the frozen registry by SERVER_STOPPED.
                     drainFrozenSaves();
+                    if (fence != null) fence.awaitCompletion();
                     if (!dirtyDisks.isEmpty()) {
                         LOG.error("Closing {} with {} uncaptured infinity cell disks", diskFiles, dirtyDisks.size());
                     }
@@ -252,7 +282,7 @@ public class StorageManager {
         writer = executor;
     }
 
-    void requestSave() throws IOException {
+    synchronized void requestSave() throws IOException {
         if (sealed) return;
         if (writer == null) {
             saveDisks();
@@ -266,7 +296,7 @@ public class StorageManager {
         if (pendingSave != null) submitPendingSave();
     }
 
-    void saveDisks() throws IOException {
+    synchronized void saveDisks() throws IOException {
         if (diskFiles == null) return;
         drainFrozenSaves();
         if (sealed) return;
@@ -297,8 +327,13 @@ public class StorageManager {
 
     private PendingSave freezeDirtyDisks() {
         if (dirtyDisks.isEmpty()) return null;
+        lastStorage = null;
+        lastStack = null;
         final Map<UUID, InfinityDiskSnapshots.Update> changed = captureDirtyDisks();
         final PendingSave batch = new PendingSave(++nextGeneration, new LinkedHashMap<>(dirtyDisks), changed);
+        batch.protection = protection;
+        protection = 0;
+        unprotected = false;
         dirtyDisks.clear();
         return batch;
     }
@@ -307,7 +342,7 @@ public class StorageManager {
         final PendingSave save = pendingSave;
         try {
             save.result = writer.submit(() -> {
-                snapshots.save(save.frozen);
+                commit(save);
                 return null;
             });
         } catch (RuntimeException e) {
@@ -315,12 +350,17 @@ public class StorageManager {
         }
     }
 
+    private void commit(PendingSave save) throws IOException {
+        snapshots.save(save.frozen);
+        if (save.protection != 0) fence.published(save.protection);
+    }
+
     private void finishPendingSave() throws IOException {
         final PendingSave save = pendingSave;
         if (save == null) return;
         try {
             if (writer == null) {
-                snapshots.save(save.frozen);
+                commit(save);
             } else {
                 if (save.result == null) submitPendingSave();
                 save.result.get();
@@ -376,6 +416,7 @@ public class StorageManager {
             uid = UUID.fromString(uuid);
         }
         final UUID diskId = uid;
+        if (fence != null && fence.blocked(uid)) return null;
         final String typeId = type.getId();
         if (Platform.isServer()) {
             final Disk disk = disks.computeIfAbsent(diskId, ignored -> new Disk(true));
@@ -472,7 +513,7 @@ public class StorageManager {
             }
             loaded.put(uuid, disk);
             snapshots.seed(uuid, baseline);
-            if (rewrite) dirtyDisks.computeIfAbsent(uuid, ignored -> new DiskChanges())
+            if (rewrite && !fence.blocked(uuid)) dirtyDisks.computeIfAbsent(uuid, this::track)
                 .replace();
         }
         disks.clear();
@@ -491,15 +532,24 @@ public class StorageManager {
         }
     }
 
-    public void postChanges(DataStorage storage) {
+    private DiskChanges track(UUID id) {
+        unprotected = true;
+        return new DiskChanges();
+    }
+
+    public synchronized void postChanges(DataStorage storage) {
+        lastStorage = null;
+        lastStack = null;
         if (storage != null && diskFiles != null) {
-            dirtyDisks.computeIfAbsent(storage.getRawUUID(), ignored -> new DiskChanges())
+            dirtyDisks.computeIfAbsent(storage.getRawUUID(), this::track)
                 .replace();
         }
         setDirty(true);
     }
 
-    void postChanges(DataStorage storage, IAEStack<?> stack) {
+    synchronized void postChanges(DataStorage storage, IAEStack<?> stack) {
+        // The pending delta holds the live stack until freeze, including repeated changes to its count.
+        if (stack != null && stack == lastStack && storage == lastStorage) return;
         if (storage != null && diskFiles != null) {
             final UUID uuid = storage.getRawUUID();
             final Disk disk = disks.get(uuid);
@@ -508,8 +558,10 @@ public class StorageManager {
                 postChanges(storage);
                 return;
             }
-            dirtyDisks.computeIfAbsent(uuid, ignored -> new DiskChanges())
+            dirtyDisks.computeIfAbsent(uuid, this::track)
                 .mark(storage, stack);
+            lastStorage = storage;
+            lastStack = stack;
         }
         setDirty(true);
     }
@@ -528,6 +580,17 @@ public class StorageManager {
             .sum();
     }
 
+    static boolean isBlocked(ItemStack item) {
+        final StorageManager manager = instance;
+        if (manager == null || manager.fence == null
+            || !manager.fence.interrupted()
+            || item == null
+            || !item.hasTagCompound()) return false;
+        final String id = item.getTagCompound()
+            .getString(InfinityCellConstants.DISKUUID);
+        return !id.isEmpty() && manager.fence.blocked(UUID.fromString(id));
+    }
+
     public static boolean hasUnresolvedContents(ItemStack item) {
         final StorageManager manager = instance;
         if (manager == null || item == null || !(item.getItem() instanceof IInfinityCellItem) || !item.hasTagCompound())
@@ -536,7 +599,9 @@ public class StorageManager {
             .getString(InfinityCellConstants.DISKUUID);
         if (id.isEmpty()) return false;
         try {
-            final Disk disk = manager.disks.get(UUID.fromString(id));
+            UUID uuid = UUID.fromString(id);
+            if (manager.fence != null && manager.fence.blocked(uuid)) return true;
+            final Disk disk = manager.disks.get(uuid);
             return disk != null && (disk.unresolved.values()
                 .stream()
                 .anyMatch(list -> list.tagCount() > 0)

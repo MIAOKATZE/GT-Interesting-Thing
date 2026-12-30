@@ -70,7 +70,7 @@ import com.miaokatze.miaoui.widget.MiaoSlots;
  * 把空态画成"整片无格/隐藏槽位底"；格数恒定这一层同时是 R32 双端同树的前提。
  * <p>
  * <b>TC 缺席 = 整栏灰显不隐藏</b>（R31）：隐藏会让面板宽度与 NEI 避让矩形出现双分支。
- * 灰显走 {@code setEnabledIf}（仓内先例 {@code client/gui/NekoFallingItemSlotFactory.java:191-193}），
+ * 灰显走 {@code setEnabledIf}，
  * <b>不得</b>靠可见性开关把整栏藏掉。
  * <p>
  * <b>12 格双用（R63b）</b>：分流在 {@link PocketSlots#classifyIncoming} 单点完成——普通物品 →

@@ -290,6 +290,18 @@ public final class VendingConcurrencyTest {
             check(
                 machine.inputItems.getStackInSlot(0).stackSize == 1 && machine.getOutputBufferSize() == 1,
                 "a freshly rebuilt display executes the new definition normally");
+            String order = group.getId() + ":0:" + fresh.getDefinitionFingerprint();
+            for (String modifier : new String[] { ":0", ":-1", ":11", ":10:10", ":", ":1" }) {
+                receive.invoke(gui, order + modifier, player);
+                check(machine.getOutputBufferSize() == 1, "invalid batch count cannot spend stock");
+            }
+            receive.invoke(gui, order + ":10", player);
+            check(machine.getOutputBufferSize() == 2, "a short batch stops at the first failed payment");
+            machine.inputItems.setStackInSlot(0, new ItemStack(Items.iron_ingot, 11));
+            receive.invoke(gui, order + ":10", player);
+            check(
+                machine.inputItems.getStackInSlot(0).stackSize == 1 && machine.getOutputBufferSize() == 12,
+                "a full batch consumes exactly ten and reserves each output");
         } finally {
             NekoTradeDatabase.INSTANCE.removeTradeGroup(group.getId());
         }

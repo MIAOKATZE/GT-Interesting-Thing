@@ -14,7 +14,11 @@
     "MixinBaseMetaTileEntityMuffle",
     "MixinEntityFishHook",
     "MixinTeamManagerMergePreflight",
+    "MixinTeamActionsDisband",
+    "MixinPowerfailTrackerMissingPlayer",
     "MixinCommandSaveAllWaitForInfinityCells",
+    "MixinWorldServerProtectInfinityCells",
+    "MixinServerConfigurationManagerProtectInfinityCells",
     "MixinMinecraftServerWaitForInfinityCells"
   ],
   "client": [

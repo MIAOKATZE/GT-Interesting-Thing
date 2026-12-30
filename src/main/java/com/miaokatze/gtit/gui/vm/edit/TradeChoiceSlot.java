@@ -44,7 +44,7 @@ public final class TradeChoiceSlot extends ItemDisplayWidget
             t.addLine("Alt+左键：开启/关闭多重叠加；开启后放入物品追加选项");
             t.addLine("中键：编辑最后选项矿词与数量（空矿词恢复精确物品）");
             t.addLine("右键：移除最后选项；Shift+右键：清空；滚轮：调整最后选项数量");
-            t.addLine(editor.isAppend(index) ? "§a多重叠加已开启" : "§7多重叠加未开启");
+            t.addLine(editor.isAppend(index) ? "§6多重叠加已开启" : "§7多重叠加未开启");
             NekoBigItemStack choice = editor.choice(index);
             if (choice != null) {
                 t.addLine(index < 16 ? "每笔完整满足一项；矿词可混合同词物品" : "每笔随机选择一项；矿词再随机选择一种物品");

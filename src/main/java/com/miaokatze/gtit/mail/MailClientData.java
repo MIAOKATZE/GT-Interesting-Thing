@@ -25,7 +25,7 @@ public final class MailClientData {
     private static volatile List<Mail> mails = new ArrayList<>();
 
     /** 未读邮件数量（由同步数据计算，供列表角标展示） */
-    private static volatile int unreadCount;
+    private static volatile int unreadCount, unclaimedCount;
 
     /** 当前选中的邮件 ID（GUI 详情面板展示目标；客户端本地状态，不随同步覆盖） */
     private static volatile String selectedMailId = "";
@@ -41,7 +41,7 @@ public final class MailClientData {
     /** Connection boundary only; closing and reopening a screen must preserve its selection. */
     public static synchronized void resetSession() {
         mails = Collections.emptyList();
-        unreadCount = 0;
+        unreadCount = unclaimedCount = 0;
         selectedMailId = "";
         listPage = 0;
         dataVersion++;
@@ -60,9 +60,12 @@ public final class MailClientData {
         if (data != null) {
             mails = Collections.unmodifiableList(new ArrayList<>(data.getMails()));
             unreadCount = data.getUnreadCount();
+            unclaimedCount = (int) mails.stream()
+                .filter(Mail::hasUnclaimedAttachments)
+                .count();
         } else {
             mails = new ArrayList<>();
-            unreadCount = 0;
+            unreadCount = unclaimedCount = 0;
         }
         dataVersion++;
         // 选中的邮件可能已被删除（服务端删除后同步），此处不主动清空，
@@ -92,8 +95,12 @@ public final class MailClientData {
     }
 
     /**
-     * 未读邮件数量
+     * 仍有附件待领的邮件数量
      */
+    public static int getUnclaimedCount() {
+        return unclaimedCount;
+    }
+
     public static int getUnreadCount() {
         return unreadCount;
     }

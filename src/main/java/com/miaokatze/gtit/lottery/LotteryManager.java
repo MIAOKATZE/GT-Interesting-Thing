@@ -4,6 +4,8 @@
 package com.miaokatze.gtit.lottery;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +13,6 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
@@ -25,12 +26,12 @@ import org.apache.logging.log4j.Logger;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.common.machine.v2.NekoOutputCapacity;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
-import com.miaokatze.gtit.signin.DailySignInManager;
 import com.miaokatze.gtit.trade.NekoWallet;
 import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.trade.TeamDataProvider;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
+import com.miaokatze.gtit.util.AtomicNbtFile;
 import com.miaokatze.gtit.util.RewardNbt;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -64,9 +65,13 @@ public class LotteryManager {
     private final ConcurrentHashMap<String, LotteryPool> pools;
     /** 保底计数（teamKey → (poolId → 连续未出高稀有次数)） */
     private final ConcurrentHashMap<UUID, Map<String, Integer>> pityCounters;
+    // Track acknowledged snapshots so an idle world, a logout, or a join never rewrites a clean team.
+    private final java.util.Set<UUID> cleanTeams = ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> unreadableTeams = ConcurrentHashMap.newKeySet();
     /** 存档目录（<world>/gtit_lottery） */
     private File saveDir;
+    private UUID pendingTarget;
+    private UUID pendingSource;
     private boolean sessionUnavailable = true;
     /** 权重随机数生成器 */
     private final Random random = new Random();
@@ -85,6 +90,7 @@ public class LotteryManager {
         saveAll();
         pityCounters.clear();
         unreadableTeams.clear();
+        cleanTeams.clear();
         saveDir = new File(
             world.getSaveHandler()
                 .getWorldDirectory(),
@@ -94,6 +100,12 @@ public class LotteryManager {
         }
         loadConfig();
         sessionUnavailable = false;
+        try {
+            resumeMerge();
+        } catch (RuntimeException failure) {
+            sessionUnavailable = true;
+            throw failure;
+        }
         LOG.info("抽奖数据存储目录: {}", saveDir.getAbsolutePath());
     }
 
@@ -146,8 +158,7 @@ public class LotteryManager {
      * <p>
      * <b>延迟出货</b>（v1.7.8 起）：奖品先存入机器，结果包驱动客户端轮盘动画；
      * 出货延迟「动画时长 + 150ms」由机器已付款队列元数据执行，
-     * 产物落输出槽时客户端 {@code NekoFallingItemSlotFactory} 自然播下落动画，
-     * 结果/余额立即同步，动画结束后另补一次同步；延迟任务不持有奖品。
+     * 结果和保底立即同步。延迟任务不持有奖品。
      *
      * @param playerId 抽取玩家
      * @param poolId   卡池 ID
@@ -207,7 +218,7 @@ public class LotteryManager {
                 : LotteryAnimationController.DURATION_SINGLE_MS;
             machine.commitLotteryOutputs(reservation, prizes, rearRoutes, animationMs + DISPATCH_DELAY_MARGIN_MS);
             saveTeamData(teamKey);
-            scheduleDelayedSync(playerId, animationMs + DISPATCH_DELAY_MARGIN_MS);
+            LotteryNetworkManager.syncAfterDraw(playerId);
         }
         return results;
     }
@@ -457,16 +468,6 @@ public class LotteryManager {
     /** 延迟出货在动画时长之外的安全余量（毫秒）：保证客户端轮盘停格后产物才落槽 */
     private static final long DISPATCH_DELAY_MARGIN_MS = 150L;
 
-    /** Only UI refresh is delayed. No paid item, machine lookup, or fallback payout lives in this task. */
-    private void scheduleDelayedSync(UUID playerId, long delayMs) {
-        EntityPlayerMP actor = DailySignInManager.getPlayerByUUID(playerId);
-        if (actor == null) return;
-        LotteryHandler.scheduleDelayedTask(delayMs, () -> {
-            EntityPlayerMP player = DailySignInManager.getPlayerByUUID(playerId);
-            if (player == actor) LotteryNetworkManager.sendSyncToClient(player);
-        });
-    }
-
     /**
      * 按维度 + 坐标定位猫猫售货机 V2
      * <p>
@@ -502,7 +503,7 @@ public class LotteryManager {
     public int getPityCounter(UUID teamKey, String poolId) {
         requireSession();
         if (teamKey == null || poolId == null) return 0;
-        if (unreadableTeams.contains(teamKey)) throw new IllegalStateException("Lottery team data is unreadable");
+        requireReadable(teamKey);
         loadTeamData(teamKey);
         Map<String, Integer> poolCounters = pityCounters.get(teamKey);
         if (poolCounters == null) return 0;
@@ -521,7 +522,7 @@ public class LotteryManager {
         requireSession();
         Map<String, Integer> snapshot = new java.util.HashMap<>();
         if (teamKey == null) return snapshot;
-        if (unreadableTeams.contains(teamKey)) throw new IllegalStateException("Lottery team data is unreadable");
+        requireReadable(teamKey);
         loadTeamData(teamKey);
         Map<String, Integer> poolCounters = pityCounters.get(teamKey);
         if (poolCounters != null) {
@@ -533,8 +534,100 @@ public class LotteryManager {
     /** 设置团队某池的保底计数 */
     private void setPityCounter(UUID teamKey, String poolId, int value) {
         if (teamKey == null || poolId == null) return;
+        cleanTeams.remove(teamKey);
         pityCounters.computeIfAbsent(teamKey, k -> new ConcurrentHashMap<>())
             .put(poolId, value);
+    }
+
+    private void requireReadable(UUID id) {
+        if (id.equals(pendingTarget) || id.equals(pendingSource))
+            throw new IllegalStateException("Lottery merge awaiting durable completion: " + id);
+        if (unreadableTeams.contains(id)) throw new IllegalStateException("Lottery team data is unreadable: " + id);
+    }
+
+    /** GTNHLib moves members first. Refuse a damaged ledger before it starts that move. */
+    public void requireMergeable(UUID surviving, UUID consumed) {
+        requireWritable(surviving, consumed);
+    }
+
+    public void requireWritable(UUID... ids) {
+        requireSession();
+        if (pendingTarget != null) throw new IllegalStateException("Unfinished lottery merge");
+        if (saveDir == null || !saveDir.isDirectory() || !saveDir.canWrite() || !Files.notExists(mergeFile().toPath()))
+            throw new IllegalStateException("Lottery storage unavailable");
+        for (UUID id : ids) {
+            requireReadable(id);
+            loadTeamData(id);
+            File file = new File(saveDir, id + ".dat");
+            if (!Files.notExists(file.toPath()) && (!file.isFile() || !file.canWrite()))
+                throw new IllegalStateException("Invalid lottery record " + file);
+        }
+    }
+
+    /** Only team absorption transfers pity. A departing member never receives a copy. */
+    public void mergePity(UUID surviving, UUID consumed) {
+        if (surviving.equals(consumed)) return;
+        requireMergeable(surviving, consumed);
+        if (pityCounters.get(consumed)
+            .isEmpty()) return;
+        pendingSource = consumed;
+        pendingTarget = surviving;
+        finishMerge();
+    }
+
+    /** After explicit disband confirmation the retired team owns no more progress. */
+    public void discardPity(UUID consumed) {
+        if (getPityCounters(consumed).isEmpty()) return;
+        pityCounters.get(consumed)
+            .clear();
+        saveTeamData(consumed);
+    }
+
+    private File mergeFile() {
+        return new File(saveDir, "merge.pending");
+    }
+
+    // A marker identifies the only two records in flight. Both are blocked until it is removed.
+    // A restart at any write boundary can safely repeat max(target, source), then clear the source.
+    private void resumeMerge() {
+        File marker = mergeFile();
+        if (Files.notExists(marker.toPath())) return;
+        try {
+            NBTTagCompound record = CompressedStreamTools.read(marker);
+            if (record == null) throw new IOException("Empty merge record");
+            UUID source = UUID.fromString(record.getString("source"));
+            UUID target = UUID.fromString(record.getString("target"));
+            if (target.equals(source)) throw new IOException("Self merge");
+            loadTeamData(source);
+            loadTeamData(target);
+            pendingSource = source;
+            pendingTarget = target;
+            finishMerge();
+        } catch (IOException | RuntimeException failure) {
+            throw new IllegalStateException("Cannot resume lottery merge in " + marker, failure);
+        }
+    }
+
+    private void finishMerge() {
+        try {
+            NBTTagCompound marker = new NBTTagCompound();
+            marker.setString("source", pendingSource.toString());
+            marker.setString("target", pendingTarget.toString());
+            AtomicNbtFile.write(marker, mergeFile());
+            Map<String, Integer> target = pityCounters.get(pendingTarget);
+            Map<String, Integer> source = pityCounters.get(pendingSource);
+            source.forEach((pool, count) -> target.merge(pool, count, Math::max));
+            saveTeamData(pendingTarget);
+            source.clear();
+            saveTeamData(pendingSource);
+            Files.delete(mergeFile().toPath());
+            pendingTarget = null;
+            pendingSource = null;
+        } catch (IOException | RuntimeException failure) {
+            throw new IllegalStateException(
+                "Cannot merge lottery pity " + pendingSource + " into " + pendingTarget,
+                failure);
+        }
     }
 
     // ==================== 持久化 ====================
@@ -552,6 +645,7 @@ public class LotteryManager {
         // A logout may resolve a newly joined team that was never used in this session. No cache means
         // nothing is owned to save; writing an empty record would destroy that team's existing pity.
         if (!pityCounters.containsKey(teamKey)) return;
+        cleanTeams.remove(teamKey);
         File file = new File(saveDir, teamKey.toString() + ".dat");
         try {
             NBTTagCompound nbt = new NBTTagCompound();
@@ -564,7 +658,8 @@ public class LotteryManager {
                 }
                 nbt.setTag("pity", pityTag);
             }
-            com.miaokatze.gtit.util.AtomicNbtFile.write(nbt, file);
+            AtomicNbtFile.write(nbt, file);
+            cleanTeams.add(teamKey);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to save lottery team data: " + teamKey, e);
         }
@@ -585,7 +680,7 @@ public class LotteryManager {
         File file = new File(saveDir, teamKey.toString() + ".dat");
         try {
             Map<String, Integer> decoded = new ConcurrentHashMap<>();
-            if (file.exists()) {
+            if (!Files.notExists(file.toPath())) {
                 NBTTagCompound nbt = CompressedStreamTools.read(file);
                 if (nbt == null) throw new IllegalStateException("Empty lottery team data");
                 RewardNbt.optionalType(nbt, "pity", 10);
@@ -600,6 +695,7 @@ public class LotteryManager {
             // Publish only a fully validated record, including the known-empty first-use case.
             pityCounters.put(teamKey, decoded);
             unreadableTeams.remove(teamKey);
+            cleanTeams.add(teamKey);
         } catch (Exception e) {
             unreadableTeams.add(teamKey);
             throw new IllegalStateException("Unable to load existing lottery team data: " + teamKey, e);
@@ -621,17 +717,16 @@ public class LotteryManager {
      */
     public void unloadPlayer(UUID playerId) {
         UUID teamKey = resolveTeamKey(playerId);
-        if (teamKey != null) {
-            saveTeamData(teamKey);
-        }
+        if (teamKey != null && !cleanTeams.contains(teamKey)) saveTeamData(teamKey);
     }
 
     /**
      * 保存所有已加载团队数据（周期保存/服务器关闭）
      */
     public void saveAll() {
+        if (pendingTarget != null) finishMerge();
         for (UUID teamKey : pityCounters.keySet()) {
-            saveTeamData(teamKey);
+            if (!cleanTeams.contains(teamKey)) saveTeamData(teamKey);
         }
     }
 
@@ -641,6 +736,7 @@ public class LotteryManager {
         saveAll();
         pityCounters.clear();
         unreadableTeams.clear();
+        cleanTeams.clear();
         pools.clear();
         saveDir = null;
     }

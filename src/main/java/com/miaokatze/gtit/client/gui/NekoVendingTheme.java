@@ -25,7 +25,7 @@ public final class NekoVendingTheme {
     public static final int MUTED = GtitUiSkin.INK.textMuted;
     public static final int GOLD = GtitUiSkin.INK.accent;
     public static final int CYAN = GtitUiSkin.INK.statusInfo;
-    public static final int TOOLTIP_INK = 0xffd1d4b7, TOOLTIP_TITLE = 0xfff1dfb0, TOOLTIP_MUTED = 0xff99ab94;
+    public static final int TOOLTIP_INK = 0xffecdaba, TOOLTIP_TITLE = 0xfff1dfb0, TOOLTIP_MUTED = 0xffcdad89;
     public static final int GREEN = GtitUiSkin.INK.statusOnline;
     public static final int DANGER = GtitUiSkin.INK.statusError;
     public static final int LIGHT = GtitUiSkin.SKIN.skin()

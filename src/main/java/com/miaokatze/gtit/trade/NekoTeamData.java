@@ -64,6 +64,14 @@ public class NekoTeamData implements ITeamData {
     /** Keep a rejected datum attached: GTNHLib otherwise drops it on the next team save. */
     private NBTTagCompound rejectedData;
 
+    // Called only before structural changes. Reentrant inventory callbacks cannot retire the paying team.
+    synchronized boolean transacting() {
+        return Thread.holdsLock(TRANSFER_LOCK) || Thread.holdsLock(wallet)
+            || tradeHistories.values()
+                .stream()
+                .anyMatch(Thread::holdsLock);
+    }
+
     public synchronized void requireUsable() {
         if (rejectedData != null) throw new IllegalStateException(
             "GTIT team data is damaged; repair the saved datum before using the team ledger");
@@ -87,7 +95,7 @@ public class NekoTeamData implements ITeamData {
         if (legacyHistoryReceipts.contains(playerId)) return false;
         for (Map.Entry<UUID, NekoTradeHistory> entry : records.entrySet()) {
             if (consume) entry.getValue()
-                .transferAllTo(getTradeHistory(entry.getKey()));
+                .transferAllTo(getTradeHistory(entry.getKey()), entry.getKey());
             else mergeTradeHistory(entry.getKey(), entry.getValue());
         }
         legacyHistoryReceipts.add(playerId);
@@ -132,7 +140,7 @@ public class NekoTeamData implements ITeamData {
         if (tradeGroupId == null || history == null) {
             return;
         }
-        getTradeHistory(tradeGroupId).mergeFrom(history);
+        getTradeHistory(tradeGroupId).mergeFrom(history, tradeGroupId);
     }
 
     public synchronized void resetAllTradeHistories() {
@@ -272,7 +280,7 @@ public class NekoTeamData implements ITeamData {
                     other.wallet.transferAllTo(target.wallet);
                     for (Map.Entry<UUID, NekoTradeHistory> entry : other.tradeHistories.entrySet()) {
                         entry.getValue()
-                            .transferAllTo(target.getTradeHistory(entry.getKey()));
+                            .transferAllTo(target.getTradeHistory(entry.getKey()), entry.getKey());
                     }
                     // The source was consumed; replaying the merge must not duplicate redemption history.
                     other.tradeHistories.clear();
@@ -314,6 +322,10 @@ public class NekoTeamData implements ITeamData {
                 }
             }
         }
+        // Persist the provenance assigned to legacy totals on the first split, on both sides.
+        if (prevTeam != null && TeamDataProvider.getTeamById(prevTeam.getTeamId()) == prevTeam)
+            TeamDataProvider.markTeamDirty(prevTeam);
+        TeamDataProvider.markTeamDirty(newTeam);
         // Some integrations call transferTeamData directly, before the move, with no Forge join event.
         if (newTeam != null) NekoHistoryManager.INSTANCE.membershipChanged(playerId);
     }

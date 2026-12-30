@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import java.util.UUID;
+
 import net.minecraft.nbt.NBTTagCompound;
 
 /**
@@ -24,10 +26,9 @@ public class NekoTradeHistory {
 
     /** 上次交易时间（系统毫秒），-1 表示从未交易 */
     private long lastTradeTime = -1;
-    /** 累计交易次数 */
-    private long tradeCount = 0;
-    /** 当前冷却周期内的交易次数 */
-    private long cooldownTradeCount = 0;
+    // Both counters share the same prefixes until the first cooldown expires.
+    private HistoryCounter lifetime = new HistoryCounter();
+    private HistoryCounter window = lifetime;
     // v1.6.28: 冷却完毕播报标记，true 表示有待发出的冷却完毕通知
     private boolean notificationQueued = false;
 
@@ -80,15 +81,15 @@ public class NekoTradeHistory {
         if (successor != null) return successor.canTrade(cooldown, maxTradesInCooldown, maxTrades);
         com.miaokatze.gtit.trade.NekoTradeEntry.validateCooldown(cooldown);
         // Lifetime success count is already shared/persisted by the personal or team history owner.
-        if (cooldown == -1 && tradeCount > 0) return false;
+        if (cooldown == -1 && lifetime.total() > 0) return false;
         // 检查总交易次数限制
-        if (maxTrades != -1 && tradeCount >= maxTrades) {
+        if (maxTrades != -1 && lifetime.total() >= maxTrades) {
             return false;
         }
         // 检查冷却期内的交易次数限制
         if (cooldown > 0 && lastTradeTime > 0) {
             long elapsed = (System.currentTimeMillis() - lastTradeTime) / 1000;
-            if (elapsed < cooldown && cooldownTradeCount >= maxTradesInCooldown) {
+            if (elapsed < cooldown && window.total() >= maxTradesInCooldown) {
                 return false;
             }
         }
@@ -123,16 +124,11 @@ public class NekoTradeHistory {
             return;
         }
         com.miaokatze.gtit.trade.NekoTradeEntry.validateCooldown(cooldown);
-        // 冷却已过，重置冷却期交易计数
-        if (cooldown > 0 && lastTradeTime > 0) {
-            long elapsed = (System.currentTimeMillis() - lastTradeTime) / 1000;
-            if (elapsed >= cooldown) {
-                cooldownTradeCount = 0;
-            }
-        }
-        lastTradeTime = System.currentTimeMillis();
-        tradeCount = saturatingAdd(tradeCount, 1);
-        cooldownTradeCount = saturatingAdd(cooldownTradeCount, 1);
+        long now = System.currentTimeMillis();
+        if (expired(cooldown, now)) window = new HistoryCounter();
+        lastTradeTime = now;
+        lifetime.increment();
+        if (window != lifetime) window.increment();
         changed(false);
     }
 
@@ -144,10 +140,9 @@ public class NekoTradeHistory {
             successor.reset();
             return;
         }
-        if (lastTradeTime == -1 && tradeCount == 0 && cooldownTradeCount == 0 && !notificationQueued) return;
+        if (lastTradeTime == -1 && lifetime.total() == 0 && !notificationQueued) return;
         lastTradeTime = -1;
-        tradeCount = 0;
-        cooldownTradeCount = 0;
+        lifetime = window = new HistoryCounter();
         boolean queued = notificationQueued;
         notificationQueued = false;
         changed(queued);
@@ -160,8 +155,8 @@ public class NekoTradeHistory {
         if (successor != null) return successor.copy();
         NekoTradeHistory result = new NekoTradeHistory();
         result.lastTradeTime = lastTradeTime;
-        result.tradeCount = tradeCount;
-        result.cooldownTradeCount = cooldownTradeCount;
+        result.lifetime = lifetime.fork();
+        result.window = window == lifetime ? result.lifetime : window.fork();
         result.notificationQueued = notificationQueued;
         return result;
     }
@@ -184,37 +179,38 @@ public class NekoTradeHistory {
                 successor.copyFrom(snapshot);
                 return;
             }
-            if (lastTradeTime == snapshot.lastTradeTime && tradeCount == snapshot.tradeCount
-                && cooldownTradeCount == snapshot.cooldownTradeCount
-                && notificationQueued == snapshot.notificationQueued) return;
             lastTradeTime = snapshot.lastTradeTime;
-            tradeCount = snapshot.tradeCount;
-            cooldownTradeCount = snapshot.cooldownTradeCount;
+            lifetime = snapshot.lifetime;
+            window = snapshot.window;
             boolean queued = notificationQueued;
             notificationQueued = snapshot.notificationQueued;
             changed(queued);
         }
     }
 
-    /**
-     * Merges another history into this one. Counts are added, the latest
-     * timestamp wins, and a queued notification is retained if either
-     * history has one.
-     */
     public void mergeFrom(NekoTradeHistory other) {
+        mergeFrom(other, null);
+    }
+
+    /** Inherit restrictions on member movement, leaving both ledgers independently writable. */
+    public void mergeFrom(NekoTradeHistory other, UUID groupId) {
         if (other == null) return;
         synchronized (MERGE_LOCK) {
             NekoTradeHistory source = other.root(), target = root();
             if (source == target) return;
             NekoTradeHistory snapshot = source.copy();
             synchronized (target) {
-                target.mergeSnapshot(snapshot);
+                target.mergeSnapshot(snapshot, groupId);
             }
         }
     }
 
     /** Consume once, forwarding late completions; call without either history monitor held. */
     public void transferAllTo(NekoTradeHistory destination) {
+        transferAllTo(destination, null);
+    }
+
+    public void transferAllTo(NekoTradeHistory destination, UUID groupId) {
         if (destination == null) throw new IllegalArgumentException("destination");
         synchronized (MERGE_LOCK) {
             synchronized (this) {
@@ -224,9 +220,9 @@ public class NekoTradeHistory {
             if (target == this) return;
             synchronized (this) {
                 synchronized (target) {
-                    target.mergeSnapshot(this);
+                    target.mergeSnapshot(this, groupId);
                     lastTradeTime = -1;
-                    tradeCount = cooldownTradeCount = 0;
+                    lifetime = window = new HistoryCounter();
                     notificationQueued = false;
                     successor = target;
                     changed(true);
@@ -237,16 +233,24 @@ public class NekoTradeHistory {
         }
     }
 
-    private void mergeSnapshot(NekoTradeHistory snapshot) {
-        tradeCount = saturatingAdd(tradeCount, snapshot.tradeCount);
-        cooldownTradeCount = saturatingAdd(cooldownTradeCount, snapshot.cooldownTradeCount);
-        lastTradeTime = Math.max(lastTradeTime, snapshot.lastTradeTime);
-        notificationQueued |= snapshot.notificationQueued;
-        changed(false);
+    private boolean expired(int cooldown, long now) {
+        return cooldown > 0 && lastTradeTime > 0 && now - lastTradeTime >= cooldown * 1000L;
     }
 
-    private static long saturatingAdd(long a, long b) {
-        return a > Long.MAX_VALUE - b ? Long.MAX_VALUE : a + b;
+    private void mergeSnapshot(NekoTradeHistory source, UUID groupId) {
+        // Evaluate each window before taking the later timestamp. Otherwise a recent purchase on
+        // one branch can revive expired restrictions from another. Preserve unknown groups.
+        NekoTradeGroup group = groupId == null ? null : NekoTradeDatabase.INSTANCE.getTradeGroup(groupId);
+        int cooldown = group == null ? 0 : group.getCooldown();
+        long now = System.currentTimeMillis();
+        boolean incoming = !source.expired(cooldown, now);
+        if (expired(cooldown, now)) window = new HistoryCounter();
+        else if (window == lifetime && (!incoming || source.window != source.lifetime)) window = lifetime.fork();
+        if (window != lifetime && incoming) window.merge(source.window);
+        lifetime.merge(source.lifetime);
+        lastTradeTime = Math.max(lastTradeTime, source.lastTradeTime);
+        notificationQueued |= source.notificationQueued;
+        changed(false);
     }
 
     /** Called only while MERGE_LOCK prevents successor installation. */
@@ -262,8 +266,10 @@ public class NekoTradeHistory {
     public synchronized NBTTagCompound writeToNBT() {
         NBTTagCompound nbt = new NBTTagCompound();
         nbt.setLong("lastTradeTime", lastTradeTime);
-        nbt.setLong("tradeCount", tradeCount);
-        nbt.setLong("cooldownTradeCount", cooldownTradeCount);
+        nbt.setLong("tradeCount", lifetime.total());
+        nbt.setLong("cooldownTradeCount", window.total());
+        lifetime.write(nbt, "tradeOrigins");
+        if (window != lifetime) window.write(nbt, "cooldownOrigins");
         // v1.6.28: 持久化冷却完毕通知标记
         nbt.setBoolean("notificationQueued", notificationQueued);
         return nbt;
@@ -291,12 +297,17 @@ public class NekoTradeHistory {
         if (nbt.hasKey("notificationQueued") && !nbt.hasKey("notificationQueued", 1)) {
             throw new IllegalArgumentException("Invalid history notification marker");
         }
-        if (lastTradeTime == time && tradeCount == count
-            && cooldownTradeCount == cooldownCount
-            && notificationQueued == nbt.getBoolean("notificationQueued")) return;
+        boolean distinctWindow = nbt.hasKey("cooldownOrigins");
+        if (distinctWindow && !nbt.hasKey("tradeOrigins")
+            || nbt.hasKey("tradeOrigins") && !distinctWindow && cooldownCount > 0 && cooldownCount != count) {
+            throw new IllegalArgumentException("Incomplete trade origins");
+        }
+        HistoryCounter loaded = HistoryCounter.read(nbt, "tradeOrigins", count);
+        HistoryCounter active = cooldownCount == count && !distinctWindow ? loaded
+            : HistoryCounter.read(nbt, "cooldownOrigins", cooldownCount);
         lastTradeTime = time;
-        tradeCount = count;
-        cooldownTradeCount = cooldownCount;
+        lifetime = loaded;
+        window = active;
         boolean queued = notificationQueued;
         notificationQueued = nbt.getBoolean("notificationQueued");
         changed(queued);
@@ -309,12 +320,12 @@ public class NekoTradeHistory {
 
     public synchronized long getTradeCount() {
         if (successor != null) return successor.getTradeCount();
-        return tradeCount;
+        return lifetime.total();
     }
 
     public synchronized long getCooldownTradeCount() {
         if (successor != null) return successor.getCooldownTradeCount();
-        return cooldownTradeCount;
+        return window.total();
     }
 
     /** v1.6.28: 是否有待发出的冷却完毕通知 */

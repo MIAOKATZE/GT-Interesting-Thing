@@ -73,7 +73,7 @@ final class VendingReceiptLayout {
         titleBand = Motion.lerpColor(paper, muted, .10f);
         rule = Motion.lerpColor(paper, muted, .31f);
         trim = Motion.lerpColor(paper, skin.outline, skin.light ? .60f : .78f);
-        good = skin.light ? 0xff26594b : Motion.lerpColor(skin.statusOnline, text, .25f);
+        good = skin.light ? 0xff3d486f : Motion.lerpColor(skin.statusInfo, text, .25f);
         bad = skin.light ? 0xff813c3a : Motion.lerpColor(skin.statusError, text, .35f);
         payment = skin.light ? 0xff66502d : Motion.lerpColor(skin.accent, text, .30f);
         slot = V8ControlSurfaces.texture(context, Surface.SLOT_READ_ONLY);

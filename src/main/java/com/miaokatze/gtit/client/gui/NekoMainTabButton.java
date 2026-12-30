@@ -12,25 +12,10 @@ import com.cleanroommc.modularui.theme.WidgetThemeEntry;
 import com.cleanroommc.modularui.widgets.PageButton;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 
-/**
- * 主标签页按钮（贸易/签到/抽奖/邮件）
- * <p>
- * 与 {@link NekoPageButtonV2}（贸易分类子标签）同源的视觉风格，
- * 但使用 v1.7.0 新生图素材（32x32 PNG 图标）替代 ItemStack 图标。
- * <p>
- * <b>与 NekoPageButtonV2 的差异</b>：
- * <ul>
- * <li>图标来源：UITexture（PNG 素材），而非 ItemStack</li>
- * <li>不支持高亮覆盖层（主标签无搜索高亮需求）</li>
- * <li>通过 {@link #lastMainTab} 记录最后选中的主标签，供 GUI 重开恢复</li>
- * </ul>
- *
- * @see NekoPageButtonV2
- * @see NekoGuiTextures#MAIN_TAB_TRADE
- */
+/** 贸易、签到、抽奖和邮件的主标签按钮。 */
 public class NekoMainTabButton extends PageButton {
 
-    /** 图标左边距（悬停时减 1，产生轻微右移动画，与 NekoPageButtonV2 一致） */
+    /** 图标左边距（悬停时减 1，产生轻微右移动画） */
     private static final int ICON_MARGIN_LEFT = 7;
     /** 图标右边距 */
     private static final int ICON_MARGIN_RIGHT = 5;
@@ -98,7 +83,6 @@ public class NekoMainTabButton extends PageButton {
     }
 
     /**
-     * 绘制：悬停时调整图标 margin，产生轻微右移动画（与 NekoPageButtonV2 一致）
      */
     @Override
     public void draw(ModularGuiContext context, WidgetThemeEntry<?> widgetTheme) {

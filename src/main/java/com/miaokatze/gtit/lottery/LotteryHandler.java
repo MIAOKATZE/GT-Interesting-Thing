@@ -89,15 +89,26 @@ public class LotteryHandler {
         UUID playerId = player.getUniqueID();
 
         // 预加载团队保底/历史数据，并推送全量同步给客户端（供抽奖页渲染）
-        LotteryManager.INSTANCE.loadPlayerTeamData(playerId);
-        LotteryNetworkManager.sendSyncToClient(player);
+        LotteryNetworkManager.clearSlot(playerId);
+        try {
+            LotteryManager.INSTANCE.loadPlayerTeamData(playerId);
+            LotteryNetworkManager.sendSyncToClient(player);
+        } catch (IllegalStateException failure) {
+            LOG.error("Cannot load lottery progress for {}", playerId, failure);
+        }
     }
 
     @SubscribeEvent
     public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.player instanceof EntityPlayerMP)) return;
         // 落盘团队数据（不清内存——团队共享，其他成员可能仍在线）
-        LotteryManager.INSTANCE.unloadPlayer(event.player.getUniqueID());
+        UUID playerId = event.player.getUniqueID();
+        LotteryNetworkManager.clearSlot(playerId);
+        try {
+            LotteryManager.INSTANCE.unloadPlayer(playerId);
+        } catch (IllegalStateException failure) {
+            LOG.error("Cannot save lottery progress for {}", playerId, failure);
+        }
     }
 
     @SubscribeEvent

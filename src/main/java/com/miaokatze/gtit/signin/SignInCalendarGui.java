@@ -3,8 +3,11 @@
 
 package com.miaokatze.gtit.signin;
 
-import java.util.Calendar;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -17,16 +20,22 @@ import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.drawable.UITexture;
+import com.cleanroommc.modularui.drawable.text.TextRenderer;
 import com.cleanroommc.modularui.screen.RichTooltip;
+import com.cleanroommc.modularui.screen.viewport.GuiContext;
+import com.cleanroommc.modularui.theme.WidgetTheme;
 import com.cleanroommc.modularui.utils.Alignment;
+import com.cleanroommc.modularui.utils.NumberFormat;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
+import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoGuiTextures;
+import com.miaokatze.gtit.client.gui.NekoSingleLineTextWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.util.NbtBase64Util;
@@ -158,7 +167,7 @@ public class SignInCalendarGui {
     private static final int CAL_Y = 35;
 
     /** 签到结果提示 Y（页内局部） */
-    private static final int RESULT_Y = 172;
+    private static final int RESULT_Y = 166;
     /** 签到结果提示显示时长（毫秒） */
     private static final long RESULT_DISPLAY_MS = 5000L;
 
@@ -177,39 +186,22 @@ public class SignInCalendarGui {
     private static final int PROGRESS_X = (PAGE_WIDTH - PROGRESS_W) / 2;
     /** 进度文本 Y */
     private static final int PROGRESS_LABEL_Y = 14;
-    /** 进度条 Y（v1.7.8 任务5：自 28 上移至 24，为下方累计签到区块腾位） */
-    private static final int PROGRESS_Y = 24;
+    /** 进度条 Y */
+    private static final int PROGRESS_Y = 28;
 
-    /** 连续阶梯预览区 Y（v1.7.8 任务5：自 44 上移至 34，为累计区块腾位） */
-    private static final int TIER_Y = 34;
-    /** v1.7.7 G5①：阶梯预览物品槽边长 */
+    private static final int TIER_Y = 36;
     private static final int TIER_SLOT_SIZE = 18;
-    /** v1.7.7 G5①：阶梯预览每行槽位数 */
+    private static final int TIER_LABEL_H = 8;
+    private static final int TIER_SLOT_GAP = 2;
     private static final int TIER_SLOTS_PER_ROW = 8;
-    /** v1.7.7 G5①：阶梯预览行数 */
     private static final int TIER_ROWS = 2;
-    /** v1.7.7 G5①：阶梯预览槽间距 */
-    private static final int TIER_SLOT_GAP = 1;
-    /** v1.7.7 G5①：阶梯预览总槽位数（8×2=16） */
     private static final int TIER_SLOT_COUNT = TIER_SLOTS_PER_ROW * TIER_ROWS;
-    /** v1.7.7 G5①：阶梯预览网格总宽 */
-    private static final int TIER_GRID_W = TIER_SLOTS_PER_ROW * TIER_SLOT_SIZE
-        + (TIER_SLOTS_PER_ROW - 1) * TIER_SLOT_GAP;
-    /** v1.7.7 G5①：阶梯预览网格左上角 X（水平居中） */
-    private static final int TIER_GRID_X = (PAGE_WIDTH - TIER_GRID_W) / 2;
-    /** v1.7.7 G5①：阶梯预览网格总高 */
-    private static final int TIER_GRID_H = TIER_ROWS * TIER_SLOT_SIZE + (TIER_ROWS - 1) * TIER_SLOT_GAP;
+    private static final int TIER_GRID_H = TIER_ROWS * (TIER_SLOT_SIZE + TIER_LABEL_H) + TIER_SLOT_GAP;
 
-    // ---- 页 1「累计签到」区块布局（v1.7.8 任务5：连续区块下方新增） ----
-
-    /** 累计签到标题 Y（连续网格底 34+37=71 之下） */
-    private static final int CUM_TITLE_Y = 76;
-    /** 累计进度文本 Y */
-    private static final int CUM_LABEL_Y = 88;
-    /** 累计阶梯预览区 Y */
-    private static final int CUM_TIER_Y = 98;
-    /** 规则说明文字起始 Y（累计网格底 98+37=135 之下；连续/累计各一行） */
-    private static final int NOTE_Y = CUM_TIER_Y + TIER_GRID_H + 4;
+    private static final int CUM_TITLE_Y = TIER_Y + TIER_GRID_H + 6;
+    private static final int CUM_LABEL_Y = CUM_TITLE_Y + 13;
+    private static final int CUM_TIER_Y = CUM_LABEL_Y + 12;
+    private static final int NOTE_Y = CUM_TIER_Y + TIER_GRID_H + 10;
 
     // ---- 页 3「每日在线」布局（内层页面局部坐标） ----
 
@@ -218,10 +210,10 @@ public class SignInCalendarGui {
     /** 档位行起始 Y */
     private static final int ONLINE_ROW_Y = 30;
     /** 档位行行高 */
-    private static final int ONLINE_ROW_H = 26;
+    private static final int ONLINE_ROW_H = 31;
     /** 档位最大显示行数（超出配置行数截断显示） */
     private static final int ONLINE_MAX_ROWS = 5;
-    /** 档位领取按钮宽（与 mail btn_claim.png 素材一致） */
+    /** 档位领取按钮宽 */
     private static final int ONLINE_CLAIM_W = 48;
     /** 档位领取按钮高 */
     private static final int ONLINE_CLAIM_H = 16;
@@ -235,7 +227,7 @@ public class SignInCalendarGui {
     /** 条目行行高 */
     private static final int ANNIV_ROW_H = 18;
     /** 添加区 Y */
-    private static final int ANNIV_ADD_Y = 156;
+    private static final int ANNIV_ADD_Y = 165;
     /** 输入框高 */
     private static final int FIELD_H = 14;
 
@@ -247,23 +239,24 @@ public class SignInCalendarGui {
     // ==================== 颜色常量（ARGB） ====================
 
     /** 日期数字-普通（浅色格底上的深灰） */
-    private static final int COLOR_DAY_NORMAL = 0xFF3F3F3F;
+    private static final int COLOR_DAY_NORMAL = NekoVendingTheme.INK;
     /** 日期数字-过去未签到（中灰，v1.7.6 G4 自 0xFF777777 调深：格底为浅色，过浅不可读） */
-    private static final int COLOR_DAY_MISSED = 0xFF555555;
+    private static final int COLOR_DAY_MISSED = 0xff674627;
     /** 日期数字-未来（浅灰，v1.7.6 G4 自 0xFF9A9A9A 调深；保持 NORMAL<MISSED<FUTURE 层次） */
-    private static final int COLOR_DAY_FUTURE = 0xFF707070;
+    private static final int COLOR_DAY_FUTURE = 0xff866d50;
     /** 日期数字-今天（深紫，与今日格高亮边框呼应） */
     private static final int COLOR_DAY_TODAY = NekoVendingTheme.INK;
     /** 日期数字-已签到（深棕，压在小猫爪印章上仍可读） */
-    private static final int COLOR_DAY_SIGNED = 0xFF4A2F0A;
+    private static final int COLOR_DAY_SIGNED = 0xff331d08;
     /** 进度条底色 */
     private static final int COLOR_PROGRESS_BG = 0xffc7b995;
     /** 进度条填充（金色） */
     private static final int COLOR_PROGRESS_FILL = NekoVendingTheme.GOLD;
 
+    private static final IDrawable STAMP = NekoGuiTextures.SIGNIN_PAW_STAMP.withColorOverride(0x50ffffff);
     private static final IDrawable CELL_NORMAL = NekoVendingTheme.surface(0xffeee5ce, 0xffc5b694);
-    private static final IDrawable CELL_SIGNED = NekoVendingTheme.surface(0xffe0e2c5, 0xff9ba47e);
-    private static final IDrawable CELL_TODAY = NekoVendingTheme.surface(0xfff4e2b2, 0xffb19151);
+    private static final IDrawable CELL_SIGNED = NekoVendingTheme.surface(0xffffeac1, 0xffc09963);
+    private static final IDrawable CELL_TODAY = NekoVendingTheme.surface(0xffffcc71, 0xff904718);
     private static final IDrawable CELL_REWARD = NekoVendingTheme.surface(0xfff8dfaa, NekoVendingTheme.GOLD);
 
     /** 星期表头（周一开头） */
@@ -272,17 +265,6 @@ public class SignInCalendarGui {
 
     /** 当月信息缓存（按 yyyy-MM 缓存，跨月自动重算） */
     private static MonthInfo monthInfoCache;
-
-    // ==================== 纪念日页草稿（客户端本地状态，GUI 重开按同步数据重置生日） ====================
-
-    /** 草稿：生日输入框（MM-dd；构建页面时按同步数据初始化） */
-    private static String birthdayDraft = "";
-    /** 草稿：新纪念日名称 */
-    private static String annivNameDraft = "";
-    /** 草稿：新纪念日日期（MM-dd） */
-    private static String annivDateDraft = "";
-    /** 草稿：新纪念日年份（可选，4 位数字） */
-    private static String annivYearDraft = "";
 
     private SignInCalendarGui() {}
 
@@ -327,7 +309,7 @@ public class SignInCalendarGui {
     /** 公共标题行：「每日活跃」（金色居中；编辑模式附加红色标识） */
     private static IWidget createContainerTitle(SignInEditCallback editCallback) {
         return new TextWidget<>(IKey.dynamic(() -> {
-            String text = EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.title");
+            String text = NekoVendingTheme.text("signin.title");
             if (editCallback != null && editCallback.isEditMode()) {
                 text += EnumChatFormatting.RED + NekoVendingTheme.text("signin.edit_tag");
             }
@@ -364,8 +346,9 @@ public class SignInCalendarGui {
     private static IWidget createMonthTitle() {
         return new TextWidget<>(IKey.dynamic(() -> {
             MonthInfo mi = getMonthInfo();
-            return EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.month_title", mi.year, mi.month);
+            return NekoVendingTheme.text("signin.month_title", mi.year, mi.month);
         })).pos(0, 0)
+            .color(0xff814519)
             .size(PAGE_WIDTH, 10)
             .textAlign(Alignment.Center)
             .shadow(false);
@@ -373,14 +356,12 @@ public class SignInCalendarGui {
 
     /** 状态行：累计签到 X 天 · 连续签到 Y 天 */
     private static IWidget createStatusInfo() {
-        return new TextWidget<>(
+        return new NekoSingleLineTextWidget(
             IKey.dynamic(
-                () -> EnumChatFormatting.AQUA
-                    + NekoVendingTheme.text("signin.status_total", SignInClientData.getTotalDays())
-                    + EnumChatFormatting.DARK_GRAY
-                    + " · "
-                    + EnumChatFormatting.GOLD
+                () -> NekoVendingTheme.text("signin.status_total", SignInClientData.getTotalDays()) + " · "
                     + NekoVendingTheme.text("signin.status_streak", SignInClientData.getConsecutiveDays()))).pos(0, 12)
+                        .color(0xff6c411d)
+                        .scale(0.9f)
                         .size(PAGE_WIDTH, 10)
                         .textAlign(Alignment.Center)
                         .shadow(false);
@@ -398,7 +379,7 @@ public class SignInCalendarGui {
                     .size(CELL_SIZE, 9)
                     .textAlign(Alignment.Center)
                     .scale(0.75f)
-                    .color(0xFF3F3F3F)
+                    .color(NekoVendingTheme.INK)
                     .shadow(false));
         }
         return header;
@@ -409,7 +390,7 @@ public class SignInCalendarGui {
      * <p>
      * 每格四层（按添加顺序绘制）：格底纹理（动态）→ 猫爪印章（已签到时叠加）→ 日期数字
      * → 交互热区（tooltip 奖励预览；v1.7.8 任务6 起编辑模式下点击打开逐日奖励编辑）。
-     * 日期分配依赖当月 1 号的星期偏移（{@link MonthInfo#firstOffset}），
+     * 日期分配依赖当月 1 号的星期偏移，
      * 不属于当月的格子渲染为空（无纹理、无数字、无热区）。
      */
     private static IWidget createCalendarGrid(SignInEditCallback editCallback) {
@@ -427,9 +408,8 @@ public class SignInCalendarGui {
                 new IDrawable.DrawableWidget(new DynamicDrawable(() -> cellTexture(index))).pos(x, y)
                     .size(CELL_SIZE, CELL_SIZE));
 
-            // 第 2 层：猫爪印章（仅已签到格显示，16x16 居中压底）
-            Widget<?> stamp = NekoGuiTextures.SIGNIN_PAW_STAMP.asWidget()
-                .pos(x + 2, y + 2)
+            // 第 2 层：猫爪印章（仅已签到格显示，淡印不遮挡日期）
+            Widget<?> stamp = new IDrawable.DrawableWidget(STAMP).pos(x + 2, y + 2)
                 .size(16, 16);
             stamp.setEnabledIf(w -> {
                 String date = cellDate(index);
@@ -438,16 +418,13 @@ public class SignInCalendarGui {
             grid.child(stamp);
 
             // 第 3 层：日期数字（颜色随格状态变化，顶层保证可读）
-            grid.child(new TextWidget<>(IKey.dynamic(() -> {
-                String date = cellDate(index);
-                // substring(8) 取 "dd"，转 int 去掉前导零（"09" → "9"）
-                return date.isEmpty() ? "" : String.valueOf(Integer.parseInt(date.substring(8)));
-            })).pos(x, y)
-                .size(CELL_SIZE, CELL_SIZE)
-                .textAlign(Alignment.Center)
-                .scale(0.8f)
-                .color(() -> cellTextColor(index))
-                .shadow(false));
+            grid.child(
+                new TextWidget<>(IKey.dynamic(() -> getMonthInfo().labels[index])).pos(x, y)
+                    .size(CELL_SIZE, CELL_SIZE)
+                    .textAlign(Alignment.Center)
+                    .scale(0.9f)
+                    .color(() -> cellTextColor(index))
+                    .shadow(false));
 
             // 第 4 层：交互热区（tooltip 展示当日奖励预览；编辑模式点击打开逐日编辑面板）
             ButtonWidget<?> cellHitbox = new ButtonWidget<>().pos(x, y)
@@ -505,7 +482,7 @@ public class SignInCalendarGui {
         if (overridden) {
             t.addLine(
                 IKey.str(
-                    EnumChatFormatting.AQUA + NekoVendingTheme.text("signin.reward_label", buildRewardText(reward))));
+                    EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.reward_label", buildRewardText(reward))));
         } else {
             t.addLine(
                 IKey.str(
@@ -532,24 +509,27 @@ public class SignInCalendarGui {
             }
             switch (result) {
                 case SignInClientData.RESULT_SUCCESS -> {
-                    String coin = NekoVendingTheme.coinName(NekoCurrencyRegistrar.NEKO_ID, "Neko Coin");
-                    String msg = EnumChatFormatting.GREEN
-                        + NekoVendingTheme.text("signin.result_success", SignInClientData.getLastResultReward(), coin);
+                    String currency = SignInClientData.getEffectiveDayReward(SignInClientData.getToday())
+                        .getCurrencyId();
+                    String coin = NekoVendingTheme.coinName(currency, NekoCurrencyRegistrar.getDisplayName(currency));
+                    String msg = SignInClientData.getLastResultReward() > 0 && !currency.isEmpty()
+                        ? NekoVendingTheme.text("signin.result_success", SignInClientData.getLastResultReward(), coin)
+                        : NekoVendingTheme.text("signin.signed_btn");
                     if (SignInClientData.getLastResultTierDays() > 0) {
-                        msg += EnumChatFormatting.GOLD
-                            + NekoVendingTheme.text("signin.result_tier", SignInClientData.getLastResultTierDays());
+                        msg += NekoVendingTheme.text("signin.result_tier", SignInClientData.getLastResultTierDays());
                     }
                     return msg;
                 }
                 case SignInClientData.RESULT_ALREADY_SIGNED -> {
-                    return EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.result_already");
+                    return NekoVendingTheme.text("signin.result_already");
                 }
                 default -> {
-                    return EnumChatFormatting.RED + NekoVendingTheme.text("signin.result_failed");
+                    return NekoVendingTheme.text("signin.result_failed");
                 }
             }
         })).pos(0, RESULT_Y)
-            .size(PAGE_WIDTH, 10)
+            .size(PAGE_WIDTH, BTN_Y - RESULT_Y)
+            .scale(0.75f)
             .textAlign(Alignment.Center)
             .shadow(false);
     }
@@ -591,16 +571,18 @@ public class SignInCalendarGui {
                     String today = SignInClientData.getToday();
                     // v1.7.8 任务6：每日货币量预览走新口径（覆盖天不递增；默认奖励按开关递增）
                     int reward = SignInClientData.calculateDayCurrency(today, nextConsec);
-                    t.addLine(IKey.str(EnumChatFormatting.GREEN + NekoVendingTheme.text("signin.sign_tooltip")));
-                    if (reward > 0) {
-                        String coin = NekoVendingTheme.coinName(NekoCurrencyRegistrar.NEKO_ID, "Neko Coin");
+                    t.addLine(IKey.str(EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.sign_tooltip")));
+                    SignInReward dayReward = SignInClientData.getEffectiveDayReward(today);
+                    String currency = dayReward.getCurrencyId();
+                    if (reward > 0 && !currency.isEmpty()) {
+                        String coin = NekoVendingTheme
+                            .coinName(currency, NekoCurrencyRegistrar.getDisplayName(currency));
                         t.addLine(
                             IKey.str(
                                 EnumChatFormatting.GRAY
                                     + NekoVendingTheme.text("signin.daily_reward_preview", reward, coin, nextConsec)));
                     }
                     // 当日物品奖励预览（覆盖/默认奖励中的物品列表）
-                    SignInReward dayReward = SignInClientData.getEffectiveDayReward(today);
                     addRewardItemLines(t, dayReward);
                     // 连续阶梯触发提示
                     SignInRewardTier tier = SignInClientData.getTriggeredTier(nextConsec);
@@ -652,7 +634,7 @@ public class SignInCalendarGui {
         ButtonWidget<?> button = new ButtonWidget<>().pos((PAGE_WIDTH - BTN_W) / 2 + BTN_W + 6, BTN_Y)
             .size(46, BTN_H)
             .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
-            .overlay(IKey.dynamic(() -> EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.global_btn")))
+            .overlay(IKey.dynamic(() -> NekoVendingTheme.text("signin.global_btn")))
             .tooltipBuilder(t -> {
                 t.addLine(IKey.str(EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.global_tip_title")));
                 t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.global_tip_desc")));
@@ -687,8 +669,7 @@ public class SignInCalendarGui {
         ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
 
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.streak_title")))
-                .pos(0, 0)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.streak_title"))).pos(0, 0)
                 .size(PAGE_WIDTH, 10)
                 .textAlign(Alignment.Center)
                 .shadow(false));
@@ -698,28 +679,27 @@ public class SignInCalendarGui {
 
         // ---- v1.7.8 任务5：累计签到区块（连续区块下方） ----
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.cum_title")))
-                .pos(0, CUM_TITLE_Y)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.cum_title"))).pos(0, CUM_TITLE_Y)
                 .size(PAGE_WIDTH, 10)
                 .textAlign(Alignment.Center)
                 .shadow(false));
         view.child(createCumulativeProgressLabel()); // 累计进度文本
         view.child(createTierGrid(editCallback, true)); // 累计阶梯预览（编辑模式可点击）
 
-        // 规则说明（静态；v1.7.6 G4 自 GRAY 调深为 0xFF555555，浅灰面板上 GRAY 过淡）
+        // 规则说明（静态；v1.7.6 G4 自 GRAY 调深为 0xff674627，浅灰面板上 GRAY 过淡）
         view.child(
             new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.tier_rule_1"))).pos(0, NOTE_Y)
                 .size(PAGE_WIDTH, 9)
                 .textAlign(Alignment.Center)
                 .scale(0.75f)
-                .color(0xFF555555)
+                .color(0xff674627)
                 .shadow(false));
         view.child(
             new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.tier_rule_2"))).pos(0, NOTE_Y + 10)
                 .size(PAGE_WIDTH, 9)
                 .textAlign(Alignment.Center)
                 .scale(0.75f)
-                .color(0xFF555555)
+                .color(0xff674627)
                 .shadow(false));
 
         return view;
@@ -731,46 +711,48 @@ public class SignInCalendarGui {
      * 配色与 {@link #createProgressLabel()} 一致（主体深灰 + 差距天数 GOLD 高亮）。
      */
     private static IWidget createCumulativeProgressLabel() {
-        return new TextWidget<>(IKey.dynamic(() -> {
+        return new NekoSingleLineTextWidget(IKey.dynamic(() -> {
             int total = SignInClientData.getTotalDays();
             // 读客户端缓存（服务端同步快照优先）
             SignInRewardTier next = SignInClientData.getNextCumulativeTier(total);
+            if (SignInClientData.getCumulativeTiers()
+                .isEmpty()) return NekoVendingTheme.text("signin.status_total", total);
             if (next == null) {
-                return EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.cum_all_done", total);
+                return NekoVendingTheme.text("signin.cum_all_done", total);
             }
-            String remain = EnumChatFormatting.GOLD + String.valueOf(next.getRequiredDays() - total)
-                + EnumChatFormatting.RESET;
+            String remain = String.valueOf(next.getRequiredDays() - total);
             return NekoVendingTheme.text("signin.cum_progress", total, next.getRequiredDays(), remain);
         })).pos(0, CUM_LABEL_Y)
             .size(PAGE_WIDTH, 10)
+            .scale(.8f)
             .textAlign(Alignment.Center)
-            .color(0xFF3F3F3F)
+            .color(NekoVendingTheme.INK)
             .shadow(false);
     }
 
     /**
      * 连续进度文本：当前连续天数与下一阶梯差距
      * <p>
-     * v1.7.6 G4：主体自 GRAY 调深（0xFF3F3F3F，浅灰面板上 GRAY 过淡不可读）；
+     * v1.7.6 G4：主体自 GRAY 调深（NekoVendingTheme.INK，浅灰面板上 GRAY 过淡不可读）；
      * 差距天数高亮自 YELLOW 改 GOLD（亮黄在浅底上过淡）。
      */
     private static IWidget createProgressLabel() {
-        return new TextWidget<>(IKey.dynamic(() -> {
+        return new NekoSingleLineTextWidget(IKey.dynamic(() -> {
             int consecutive = SignInClientData.getConsecutiveDays();
             // 读客户端缓存（服务端同步快照优先），不直接读本地配置
             SignInRewardTier next = SignInClientData.getNextTier(consecutive);
+            if (SignInClientData.getRewardTiers()
+                .isEmpty()) return NekoVendingTheme.text("signin.status_streak", consecutive);
             if (next == null) {
-                return EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.streak_all_done", consecutive);
+                return NekoVendingTheme.text("signin.streak_all_done", consecutive);
             }
-            // 主体不带格式码（走 widget color 深灰），仅差距天数内嵌 GOLD 高亮，§r 恢复主体色
-            // （1.7.10 原版 §r→0x404040，与主体色 0xFF3F3F3F 一致；否则尾部「 天」会继承 GOLD）
-            String remain = EnumChatFormatting.GOLD + String.valueOf(next.getRequiredDays() - consecutive)
-                + EnumChatFormatting.RESET;
+            String remain = String.valueOf(next.getRequiredDays() - consecutive);
             return NekoVendingTheme.text("signin.streak_progress", consecutive, next.getRequiredDays(), remain);
         })).pos(0, PROGRESS_LABEL_Y)
             .size(PAGE_WIDTH, 10)
+            .scale(.8f)
             .textAlign(Alignment.Center)
-            .color(0xFF3F3F3F)
+            .color(NekoVendingTheme.INK)
             .shadow(false);
     }
 
@@ -784,6 +766,8 @@ public class SignInCalendarGui {
             int consecutive = SignInClientData.getConsecutiveDays();
             // 读客户端缓存（服务端同步快照优先）
             SignInRewardTier next = SignInClientData.getNextTier(consecutive);
+            if (SignInClientData.getRewardTiers()
+                .isEmpty()) return;
             float progress = next == null ? 1f : Math.min(1f, consecutive / (float) next.getRequiredDays());
             GuiDraw.drawRect(x, y, w, h, COLOR_PROGRESS_BG);
             int fillW = Math.round((w - 2) * progress);
@@ -791,7 +775,7 @@ public class SignInCalendarGui {
                 GuiDraw.drawRect(x + 1, y + 1, fillW, h - 2, COLOR_PROGRESS_FILL);
             }
         }).pos(PROGRESS_X, PROGRESS_Y)
-            .size(PROGRESS_W, 8);
+            .size(PROGRESS_W, 5);
     }
 
     /**
@@ -799,7 +783,7 @@ public class SignInCalendarGui {
      * <p>
      * 每个槽位实时读取 {@link SignInClientData#getRewardTiers()}（连续）或
      * {@link SignInClientData#getCumulativeTiers()}（累计）动态渲染对应阶梯的第一个物品奖励；
-     * 无物品奖励的阶梯显示为空槽底（tooltip 列出全部奖励内容）。
+     * 纯货币档使用原物品图标，悬停列出全部奖励内容。
      * <p>
      * <b>编辑模式</b>：已有阶梯槽点击打开编辑面板；空槽点击打开新增面板（null 回调）。
      *
@@ -807,81 +791,99 @@ public class SignInCalendarGui {
      * @param cumulative   true=累计阶梯网格（{@link #CUM_TIER_Y}）；false=连续阶梯网格（{@link #TIER_Y}）
      */
     private static IWidget createTierGrid(SignInEditCallback editCallback, boolean cumulative) {
-        ParentWidget<?> box = new ParentWidget<>().pos(0, cumulative ? CUM_TIER_Y : TIER_Y)
-            .size(PAGE_WIDTH, TIER_GRID_H);
-
+        // 图标、日期和热区一起居中，配置同步或切换编辑态时由 MUI 重排。
+        Flow grid = Flow.row()
+            .pos(0, cumulative ? CUM_TIER_Y : TIER_Y)
+            .size(PAGE_WIDTH, TIER_GRID_H)
+            .mainAxisAlignment(Alignment.MainAxis.CENTER)
+            .childPadding(TIER_SLOT_GAP)
+            .wrap()
+            .crossAxisChildPadding(TIER_SLOT_GAP)
+            .collapseDisabledChild();
+        IDrawable coin = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.NEKO_ID);
+        IDrawable shimmer = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.SHIMMERING_NEKO_ID);
         for (int i = 0; i < TIER_SLOT_COUNT; i++) {
-            final int slotIndex = i;
-            int col = slotIndex % TIER_SLOTS_PER_ROW;
-            int row = slotIndex / TIER_SLOTS_PER_ROW;
-            int x = TIER_GRID_X + col * (TIER_SLOT_SIZE + TIER_SLOT_GAP);
-            int y = row * (TIER_SLOT_SIZE + TIER_SLOT_GAP);
-
-            box.child(createTierSlot(x, y, slotIndex, editCallback, cumulative));
+            grid.child(createTierSlot(i, editCallback, cumulative, coin, shimmer));
         }
-        return box;
+        return grid;
     }
 
-    /**
-     * 单个阶梯预览槽（v1.7.8 任务5 泛化：连续/累计共用 + 统一奖励模型）
-     * <p>
-     * 动态读取对应索引的阶梯，绘制槽位底框 + 首个物品图标 + 数量文字；
-     * 编辑模式下点击已有阶梯打开编辑面板，点击空槽打开新增面板。
-     *
-     * @param x            槽位在页内局部 X
-     * @param y            槽位在页内局部 Y
-     * @param slotIndex    槽位索引（对应 tiers 列表索引）
-     * @param editCallback 编辑模式回调
-     * @param cumulative   true=累计阶梯槽；false=连续阶梯槽
-     * @return 槽位 Widget
-     */
-    private static IWidget createTierSlot(int x, int y, final int slotIndex, SignInEditCallback editCallback,
-        boolean cumulative) {
-        ParentWidget<?> slot = new ParentWidget<>().pos(x, y)
-            .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE);
+    private static IWidget createTierSlot(int slotIndex, SignInEditCallback editCallback, boolean cumulative,
+        IDrawable coin, IDrawable shimmer) {
+        ParentWidget<?> slot = new ParentWidget<>().size(TIER_SLOT_SIZE, TIER_SLOT_SIZE + TIER_LABEL_H);
+        // 只在档位替换时解析注册名、NBT，缓存生命周期与当前槽位一致。
+        class TierPreview implements IDrawable {
 
-        // 槽位底框（动态：有阶梯且未领取 = 高亮边框，否则 = 普通暗框）
-        slot.child(new IDrawable.DrawableWidget((context, sx, sy, sw, sh, theme) -> {
-            SignInRewardTier tier = tierAt(slotIndex, cumulative);
-            boolean claimed = tier != null && isTierClaimed(tier.getRequiredDays(), cumulative);
-            // 外框
-            int borderColor = tier == null ? 0xFF555555 : (claimed ? 0xFF888888 : 0xFFFFC84A);
-            GuiDraw.drawRect(sx, sy, sw, sh, borderColor);
-            // 内底
-            GuiDraw.drawRect(sx + 1, sy + 1, sw - 2, sh - 2, 0xFF2A2A3A);
-        }).pos(0, 0)
-            .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE));
+            private SignInRewardTier previous;
+            private ItemStack stack;
+            private String amountLabel;
 
-        // 物品图标 + 数量（动态：随配置同步实时刷新；显示奖励中的首个物品）
-        slot.child(new IDrawable.DrawableWidget((context, sx, sy, sw, sh, theme) -> {
-            SignInRewardTier tier = tierAt(slotIndex, cumulative);
-            if (tier == null) return;
-            ItemStack stack = resolveFirstItemStack(tier.getReward());
-            if (stack == null) return;
-            float z = context.getCurrentDrawingZ();
-            GuiDraw.drawItem(stack, sx + 1, sy + 1, 16, 16, (int) z);
-            // 数量文字（>1 时显示）
-            if (stack.stackSize > 1) {
-                GuiDraw.drawText(String.valueOf(stack.stackSize), sx + 10, sy + 9, 0.75f, 0xFFFFFFFF, true);
+            @Override
+            public void draw(GuiContext context, int x, int y, int w, int h, WidgetTheme theme) {
+                SignInRewardTier tier = tierAt(slotIndex, cumulative);
+                if (tier != previous) {
+                    previous = tier;
+                    SignInReward reward = tier == null ? SignInReward.EMPTY : tier.getReward();
+                    stack = resolveFirstItemStack(reward);
+                    int amount = stack == null ? reward.getCurrencyAmount() : stack.stackSize;
+                    amountLabel = amount > 1 ? NumberFormat.AMOUNT_TEXT.format(amount) : null;
+                }
+                if (tier == null) {
+                    NekoVendingTheme.BUTTON.draw(context, x, y, w, h, theme);
+                    GuiDraw.drawText("+", x + 6, y + 5, 1f, NekoVendingTheme.INK, false);
+                    return;
+                }
+                boolean claimed = isTierClaimed(tier.getRequiredDays(), cumulative);
+                (claimed ? CELL_NORMAL : CELL_SIGNED).draw(context, x, y, w, h, theme);
+                SignInReward reward = tier.getReward();
+                if (stack != null) {
+                    GuiDraw.drawItem(stack, x + 1, y + 1, 16, 16, context.getCurrentDrawingZ());
+                } else if (reward.hasCurrency()) {
+                    IDrawable icon = NekoCurrencyRegistrar.SHIMMERING_NEKO_ID.equals(reward.getCurrencyId()) ? shimmer
+                        : coin;
+                    icon.draw(context, x + 1, y + 1, 16, 16, theme);
+                } else {
+                    GuiDraw.drawText("-", x + 6, y + 5, 1f, NekoVendingTheme.MUTED, false);
+                    return;
+                }
+                if (amountLabel != null) {
+                    int width = Math.max(
+                        1,
+                        TextRenderer.getFontRenderer()
+                            .getStringWidth(amountLabel));
+                    float scale = Math.min(.75f, (w - 2f) / width);
+                    int pixels = (int) Math.ceil(width * scale);
+                    GuiDraw.drawRect(x + w - pixels - 2, y + h - 8, pixels + 2, 8, 0xde3b3026);
+                    GuiDraw.drawText(amountLabel, x + w - pixels - 1, y + h - 7, scale, 0xffffffff, false);
+                }
             }
-        }).pos(0, 0)
-            .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE));
-
-        // 条件文字（所需天数，显示在槽位底部中央，小字）
-        slot.child(new TextWidget<>(IKey.dynamic(() -> {
+        }
+        slot.child(
+            new IDrawable.DrawableWidget(new TierPreview()).pos(0, 0)
+                .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE));
+        BooleanSupplier claimed = () -> {
+            SignInRewardTier tier = tierAt(slotIndex, cumulative);
+            return tier != null && isTierClaimed(tier.getRequiredDays(), cumulative);
+        };
+        slot.child(new NekoSingleLineTextWidget(IKey.dynamic(() -> {
             SignInRewardTier tier = tierAt(slotIndex, cumulative);
             return tier == null ? "" : String.valueOf(tier.getRequiredDays());
-        })).pos(0, TIER_SLOT_SIZE - 7)
-            .size(TIER_SLOT_SIZE, 7)
+        })).pos(0, TIER_SLOT_SIZE)
+            .size(TIER_SLOT_SIZE, TIER_LABEL_H)
             .textAlign(Alignment.Center)
-            .scale(0.65f)
-            .color(0xFFAAAAAA)
+            .scale(0.9f)
+            .background(
+                (context, x, y, w, h, theme) -> {
+                    if (claimed.getAsBoolean()) GuiDraw.drawRect(x + 1, y, w - 2, h, 0xff835228);
+                })
+            .color(() -> claimed.getAsBoolean() ? 0xfffff1d2 : 0xff69411f)
             .shadow(false));
 
         // 点击区域（编辑模式：已有阶梯→编辑面板，空槽→新增面板；非编辑模式仅 tooltip）
         ButtonWidget<?> hitbox = new ButtonWidget<>().pos(0, 0)
-            .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE)
+            .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE + TIER_LABEL_H)
             .background(IDrawable.EMPTY)
+            .hoverBackground((context, x, y, w, h, theme) -> GuiDraw.drawRect(x, y, w, h, 0x40ffbf54))
             .tooltipBuilder(t -> buildTierSlotTooltip(t, slotIndex, editCallback, cumulative))
             .tooltipAutoUpdate(true)
             .onMouseTapped(mouse -> {
@@ -898,6 +900,13 @@ public class SignInCalendarGui {
                 return false;
             });
         slot.child(hitbox);
+        slot.setEnabledIf(w -> {
+            int count = cumulative ? SignInClientData.getCumulativeTiers()
+                .size()
+                : SignInClientData.getRewardTiers()
+                    .size();
+            return slotIndex < count || (slotIndex == count && editCallback != null && editCallback.isEditMode());
+        });
         return slot;
     }
 
@@ -934,7 +943,7 @@ public class SignInCalendarGui {
         } else if (isTierClaimed(tier.getRequiredDays(), cumulative)) {
             t.addLine(
                 IKey.str(
-                    EnumChatFormatting.GREEN
+                    EnumChatFormatting.GOLD
                         + NekoVendingTheme.text(cumulative ? "signin.cum_claimed" : "signin.streak_claimed")));
         } else {
             t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.tier_auto_grant")));
@@ -1012,8 +1021,7 @@ public class SignInCalendarGui {
         ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
 
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.online_title")))
-                .pos(0, 0)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.online_title"))).pos(0, 0)
                 .size(PAGE_WIDTH, 10)
                 .textAlign(Alignment.Center)
                 .shadow(false));
@@ -1022,23 +1030,38 @@ public class SignInCalendarGui {
         view.child(
             new TextWidget<>(
                 IKey.dynamic(
-                    () -> EnumChatFormatting.AQUA + NekoVendingTheme
+                    () -> NekoVendingTheme
                         .text("signin.online_today", formatDuration(SignInClientData.getOnlineSecondsToday()))))
                             .pos(0, ONLINE_STATUS_Y)
                             .size(PAGE_WIDTH, 10)
                             .textAlign(Alignment.Center)
                             .shadow(false));
 
-        // 档位行（固定 ONLINE_MAX_ROWS 行，超出配置数量的行整体隐藏）
+        view.child(
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.no_tier_reward")))
+                .pos(0, INNER_HEIGHT / 2 - 5)
+                .size(PAGE_WIDTH, 10)
+                .textAlign(Alignment.Center)
+                .color(NekoVendingTheme.MUTED)
+                .shadow(false)
+                .setEnabledIf(
+                    w -> SignInClientData.getOnlineRewardTiers()
+                        .isEmpty()));
+
+        Flow rows = Flow.column()
+            .pos(0, ONLINE_ROW_Y)
+            .size(PAGE_WIDTH, ONLINE_MAX_ROWS * ONLINE_ROW_H)
+            .mainAxisAlignment(Alignment.MainAxis.CENTER)
+            .collapseDisabledChild();
         for (int i = 0; i < ONLINE_MAX_ROWS; i++) {
-            view.child(createOnlineTierRow(i, editCallback));
+            rows.child(createOnlineTierRow(i, editCallback));
         }
+        view.child(rows);
 
         // 规则说明（静态灰字）
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.online_rule")))
-                .pos(0, INNER_HEIGHT - 12)
-                .size(PAGE_WIDTH, 9)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.online_rule"))).pos(0, INNER_HEIGHT - 22)
+                .size(PAGE_WIDTH, 20)
                 .textAlign(Alignment.Center)
                 .scale(0.75f)
                 .shadow(false));
@@ -1055,45 +1078,49 @@ public class SignInCalendarGui {
      * @param editCallback 编辑模式回调；null 表示不支持编辑模式
      */
     private static IWidget createOnlineTierRow(final int index, SignInEditCallback editCallback) {
-        ParentWidget<?> row = new ParentWidget<>().pos(0, ONLINE_ROW_Y + index * ONLINE_ROW_H)
-            .size(PAGE_WIDTH, ONLINE_ROW_H);
+        ParentWidget<?> row = new ParentWidget<>().size(PAGE_WIDTH, ONLINE_ROW_H)
+            .setEnabledIf(w -> onlineTier(index) != null);
+        BooleanSupplier editing = () -> editCallback != null && editCallback.isEditMode();
+        BooleanSupplier active = () -> editing.getAsBoolean() || canClaimOnline(onlineTier(index));
 
         // 宝箱图标（按档位序选取小/中/大宝箱）
         row.child(
-            new IDrawable.DrawableWidget(new DynamicDrawable(() -> onlineChestFor(index))).pos(10, 0)
-                .size(20, 20)
-                .setEnabledIf(w -> onlineTier(index) != null));
+            new IDrawable.DrawableWidget(onlineChestFor(index)).pos(4, 2)
+                .size(24, 24));
 
         // 条件文本（在线 X 时间）
         row.child(new TextWidget<>(IKey.dynamic(() -> {
             OnlineTimeRewardTier tier = onlineTier(index);
             return tier == null ? ""
                 : NekoVendingTheme.text("signin.online_req", formatDuration(tier.getRequiredSeconds()));
-        })).pos(34, 2)
-            .size(80, 9)
+        })).pos(32, 1)
+            .size(82, 9)
             .scale(0.8f)
-            .color(0xFF3F3F3F)
-            .shadow(false)
-            .setEnabledIf(w -> onlineTier(index) != null));
+            .color(NekoVendingTheme.INK)
+            .shadow(false));
 
         // 奖励文本（+N 猫猫币 / +物品）
         row.child(new TextWidget<>(IKey.dynamic(() -> {
             OnlineTimeRewardTier tier = onlineTier(index);
             return tier == null ? "" : buildOnlineRewardText(tier);
-        })).pos(34, 12)
-            .size(100, 8)
+        })).pos(32, 11)
+            .size(82, 16)
             .scale(0.7f)
-            .color(0xFFB8860B)
-            .shadow(false)
-            .setEnabledIf(w -> onlineTier(index) != null));
+            .color(0xff824614)
+            .shadow(false));
 
         // 领取按钮（达成且未领取时可点击；文字随状态变化）
         row.child(
-            new ButtonWidget<>().pos(PAGE_WIDTH - ONLINE_CLAIM_W - 4, 2)
+            new ButtonWidget<>().pos(PAGE_WIDTH - ONLINE_CLAIM_W - 4, 6)
                 .size(ONLINE_CLAIM_W, ONLINE_CLAIM_H)
-                .background(NekoGuiTextures.MAIL_BTN_CLAIM)
-                .disableHoverBackground()
-                .overlay(IKey.dynamic(() -> onlineClaimButtonText(index)))
+                .background(NekoVendingTheme.face(() -> false, active, false))
+                .hoverBackground(NekoVendingTheme.face(() -> false, active, true))
+                .overlay(
+                    IKey.dynamic(
+                        () -> editing.getAsBoolean() ? NekoVendingTheme.text("signin.btn_edit")
+                            : onlineClaimButtonText(index))
+                        .color(() -> active.getAsBoolean() ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
+                        .shadow(false))
                 .tooltipBuilder(t -> buildOnlineTierTooltip(t, index, editCallback))
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
@@ -1107,20 +1134,21 @@ public class SignInCalendarGui {
                         return false;
                     }
                     // 非编辑模式：仅左键 + 达成 + 未领取时发请求；服务端兜底重复校验，双击安全
-                    if (mouse == 0 && tier != null
-                        && !SignInClientData.hasClaimedOnlineTier(tier.getRequiredSeconds())
-                        && SignInClientData.getOnlineSecondsToday() >= tier.getRequiredSeconds()) {
+                    if (mouse == 0 && canClaimOnline(tier)) {
                         SignInNetworkManager.sendClaimOnline(index);
                         return true;
                     }
                     return false;
-                })
-                .setEnabledIf(w -> onlineTier(index) != null));
+                }));
 
-        // 编辑模式整行点击热区（覆盖在领取按钮之外的行区域）
+        // 领取按钮外的区域也可查看完整奖励，仅在编辑态响应点击
         ButtonWidget<?> rowHitbox = new ButtonWidget<>().pos(0, 0)
             .size(PAGE_WIDTH - ONLINE_CLAIM_W - 4, ONLINE_ROW_H)
             .background(IDrawable.EMPTY)
+            .hoverBackground(
+                (context, x, y, w, h, theme) -> {
+                    if (editing.getAsBoolean()) GuiDraw.drawRect(x, y, w, h, 0x30ffbf54);
+                })
             .tooltipBuilder(t -> buildOnlineTierTooltip(t, index, editCallback))
             .tooltipAutoUpdate(true)
             .onMouseTapped(mouse -> {
@@ -1133,10 +1161,14 @@ public class SignInCalendarGui {
                 }
                 return false;
             });
-        rowHitbox.setEnabledIf(w -> editCallback != null && editCallback.isEditMode() && onlineTier(index) != null);
         row.child(rowHitbox);
 
         return row;
+    }
+
+    private static boolean canClaimOnline(OnlineTimeRewardTier tier) {
+        return tier != null && !SignInClientData.hasClaimedOnlineTier(tier.getRequiredSeconds())
+            && SignInClientData.getOnlineSecondsToday() >= tier.getRequiredSeconds();
     }
 
     /**
@@ -1154,12 +1186,20 @@ public class SignInCalendarGui {
                 EnumChatFormatting.GOLD
                     + NekoVendingTheme.text("signin.online_tier_header", formatDuration(tier.getRequiredSeconds()))));
         t.addLine(IKey.str(buildOnlineRewardText(tier)));
+        if (tier.hasItemReward()) {
+            RewardItem item = new RewardItem(
+                tier.getItemRewardId(),
+                tier.getItemRewardAmount(),
+                tier.getItemRewardMeta(),
+                tier.getItemNbt());
+            addRewardItemLine(t, item);
+        }
         if (editCallback != null && editCallback.isEditMode()) {
             t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.edit_online_hint")));
             return;
         }
         if (SignInClientData.hasClaimedOnlineTier(tier.getRequiredSeconds())) {
-            t.addLine(IKey.str(EnumChatFormatting.GREEN + NekoVendingTheme.text("signin.online_claimed_today")));
+            t.addLine(IKey.str(EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.online_claimed_today")));
         } else if (SignInClientData.getOnlineSecondsToday() >= tier.getRequiredSeconds()) {
             t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.online_click_claim")));
         } else {
@@ -1171,24 +1211,24 @@ public class SignInCalendarGui {
     private static String buildOnlineRewardText(OnlineTimeRewardTier tier) {
         String coin = NekoVendingTheme
             .coinName(tier.getCurrencyId(), NekoCurrencyRegistrar.getDisplayName(tier.getCurrencyId()));
-        String text = "+" + tier.getCurrencyAmount() + " " + coin;
+        String text = tier.getCurrencyAmount() > 0 ? "+" + tier.getCurrencyAmount() + " " + coin : "";
         if (tier.hasItemReward()) {
-            text += " " + NekoVendingTheme.text("signin.plus_item");
+            text += (text.isEmpty() ? "" : " ") + NekoVendingTheme.text("signin.plus_item");
         }
-        return text;
+        return text.isEmpty() ? NekoVendingTheme.text("signin.no_reward") : text;
     }
 
-    /** 领取按钮文字：已领取（灰）/ 领取（白）/ 未达成（暗灰） */
+    /** 领取按钮文字：已领取 / 领取 / 未达成 */
     private static String onlineClaimButtonText(int index) {
         OnlineTimeRewardTier tier = onlineTier(index);
         if (tier == null) return "";
         if (SignInClientData.hasClaimedOnlineTier(tier.getRequiredSeconds())) {
-            return EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.btn_claimed");
+            return NekoVendingTheme.text("signin.btn_claimed");
         }
         if (SignInClientData.getOnlineSecondsToday() >= tier.getRequiredSeconds()) {
-            return EnumChatFormatting.WHITE + NekoVendingTheme.text("signin.btn_claim");
+            return NekoVendingTheme.text("signin.btn_claim");
         }
-        return EnumChatFormatting.DARK_GRAY + NekoVendingTheme.text("signin.btn_locked");
+        return NekoVendingTheme.text("signin.btn_locked");
     }
 
     /** 按索引取在线档位（越界返回 null，供各行 setEnabledIf 折叠） */
@@ -1214,14 +1254,10 @@ public class SignInCalendarGui {
      * 避免旧草稿覆盖服务端权威值。
      */
     private static IWidget createAnniversaryPage() {
-        // 页面构建时按服务端同步数据初始化生日草稿（GUI 重开即与服务端一致）
-        birthdayDraft = SignInClientData.getBirthday();
-
         ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
 
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.anniv_title")))
-                .pos(0, 0)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.anniv_title"))).pos(0, 0)
                 .size(PAGE_WIDTH, 10)
                 .textAlign(Alignment.Center)
                 .shadow(false));
@@ -1229,9 +1265,8 @@ public class SignInCalendarGui {
         // 首次入服时间（只读，服务端首次登录自动记录）
         view.child(new TextWidget<>(IKey.dynamic(() -> {
             String firstJoin = SignInClientData.getFirstJoinDate();
-            String dateText = EnumChatFormatting.YELLOW
-                + (firstJoin.isEmpty() ? NekoVendingTheme.text("signin.unknown") : firstJoin);
-            return EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.first_join", dateText);
+            String dateText = (firstJoin.isEmpty() ? NekoVendingTheme.text("signin.unknown") : firstJoin);
+            return NekoVendingTheme.text("signin.first_join", dateText);
         })).pos(0, 14)
             .size(PAGE_WIDTH, 10)
             .textAlign(Alignment.Center)
@@ -1243,9 +1278,8 @@ public class SignInCalendarGui {
 
         // 格式说明（静态灰字）
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.anniv_rule")))
-                .pos(0, INNER_HEIGHT - 12)
-                .size(PAGE_WIDTH, 9)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.anniv_rule"))).pos(0, INNER_HEIGHT - 22)
+                .size(PAGE_WIDTH, 20)
                 .textAlign(Alignment.Center)
                 .scale(0.75f)
                 .shadow(false));
@@ -1259,16 +1293,20 @@ public class SignInCalendarGui {
             .size(PAGE_WIDTH, FIELD_H + 2);
 
         row.child(
-            new TextWidget<>(
-                IKey.dynamic(() -> EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.birthday_label"))).pos(4, 4)
-                    .size(52, 9)
-                    .scale(0.8f)
-                    .shadow(false));
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.birthday_label"))).pos(18, 3)
+                .size(42, 9)
+                .scale(0.8f)
+                .shadow(false));
 
+        // 第一次同步可能晚于页面构建。仅在尚未编辑时跟随服务端，草稿只属于当前窗口。
+        StringValue draft = new StringValue(null);
         TextFieldWidget birthdayField = new TextFieldWidget()
-            .value(new StringValue.Dynamic(() -> birthdayDraft, val -> birthdayDraft = val))
+            .value(
+                new StringValue.Dynamic(
+                    () -> draft.getValue() == null ? SignInClientData.getBirthday() : draft.getValue(),
+                    draft::setValue))
             .setMaxLength(MAX_BIRTHDAY_LENGTH);
-        birthdayField.pos(56, 0)
+        birthdayField.pos(62, 0)
             .size(44, FIELD_H);
         birthdayField.tooltipBuilder(t -> {
             t.addLine(IKey.str(NekoVendingTheme.text("signin.birthday_tip_1")));
@@ -1276,20 +1314,29 @@ public class SignInCalendarGui {
         });
         birthdayField.tooltipAutoUpdate(true);
         row.child(birthdayField);
+        BooleanSupplier valid = () -> AnniversaryEntry.isValidMonthDay(
+            birthdayField.getText()
+                .trim());
 
         row.child(
-            new ButtonWidget<>().pos(106, 0)
+            new ButtonWidget<>().pos(112, 0)
                 .size(40, FIELD_H)
-                .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
-                .overlay(IKey.dynamic(() -> EnumChatFormatting.WHITE + NekoVendingTheme.text("signin.save_btn")))
+                .background(NekoVendingTheme.face(() -> false, valid, false))
+                .hoverBackground(NekoVendingTheme.face(() -> false, valid, true))
+                .overlay(
+                    IKey.dynamic(() -> NekoVendingTheme.text("signin.save_btn"))
+                        .color(() -> valid.getAsBoolean() ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
+                        .shadow(false))
                 .tooltipBuilder(
                     t -> t
                         .addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.save_birthday_tip"))))
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
                     // 客户端预校验格式（服务端仍权威校验，双重防线）
-                    if (mouse == 0 && isValidMonthDay(birthdayDraft.trim())) {
-                        SignInNetworkManager.sendSetBirthday(birthdayDraft.trim());
+                    if (mouse == 0 && valid.getAsBoolean()) {
+                        SignInNetworkManager.sendSetBirthday(
+                            birthdayField.getText()
+                                .trim());
                         return true;
                     }
                     return false;
@@ -1309,30 +1356,34 @@ public class SignInCalendarGui {
             .size(PAGE_WIDTH, ANNIV_ROW_Y - 48 + ANNIV_MAX_ROWS * ANNIV_ROW_H);
 
         list.child(
-            new TextWidget<>(
-                IKey.dynamic(
-                    () -> EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.custom_anniv_label", ANNIV_MAX_ROWS)))
-                        .pos(4, 0)
-                        .size(PAGE_WIDTH - 8, 9)
-                        .scale(0.8f)
-                        .shadow(false));
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.custom_anniv_label", ANNIV_MAX_ROWS)))
+                .pos(4, 0)
+                .size(PAGE_WIDTH - 8, 9)
+                .scale(0.8f)
+                .shadow(false));
 
         for (int i = 0; i < ANNIV_MAX_ROWS; i++) {
             final int index = i;
             int y = (ANNIV_ROW_Y - 48) + index * ANNIV_ROW_H;
 
-            // 条目文本：名称 · 日期（有年份带年份）
-            list.child(new TextWidget<>(IKey.dynamic(() -> {
-                AnniversaryEntry entry = anniversaryAt(index);
-                if (entry == null) return "";
-                String date = entry.getYear() > 0 ? entry.getYear() + "-" + entry.getMonthDay() : entry.getMonthDay();
-                return EnumChatFormatting.AQUA + entry
-                    .getName() + EnumChatFormatting.DARK_GRAY + " · " + EnumChatFormatting.GOLD + date;
-            })).pos(8, y + 3)
-                .size(140, 9)
+            // 名称过长时悬停查看全文，日期独立右对齐，不挤占删除热区。
+            list.child(new NekoSingleLineTextWidget(IKey.dynamic(() -> {
+                AnniversaryEntry entry = SignInClientData.anniversaryAt(index);
+                return entry == null ? "" : entry.getName();
+            })).pos(4, y + 3)
+                .size(88, 10)
                 .scale(0.8f)
-                .shadow(false)
-                .setEnabledIf(w -> anniversaryAt(index) != null));
+                .setEnabledIf(w -> SignInClientData.anniversaryAt(index) != null));
+            list.child(new TextWidget<>(IKey.dynamic(() -> {
+                AnniversaryEntry entry = SignInClientData.anniversaryAt(index);
+                if (entry == null) return "";
+                return entry.getYear() > 0 ? entry.getYear() + "-" + entry.getMonthDay() : entry.getMonthDay();
+            })).pos(94, y + 3)
+                .size(53, 10)
+                .textAlign(Alignment.CenterRight)
+                .scale(0.8f)
+                .color(NekoVendingTheme.MUTED)
+                .shadow(false));
 
             // 删除按钮（垃圾桶图标，点击发服务端删除请求）
             list.child(
@@ -1345,27 +1396,41 @@ public class SignInCalendarGui {
                             IKey.str(EnumChatFormatting.RED + NekoVendingTheme.text("signin.delete_anniv_tip"))))
                     .tooltipAutoUpdate(true)
                     .onMouseTapped(mouse -> {
-                        if (mouse == 0 && anniversaryAt(index) != null) {
+                        if (mouse == 0 && SignInClientData.anniversaryAt(index) != null) {
                             SignInNetworkManager.sendRemoveAnniversary(index);
                             return true;
                         }
                         return false;
                     })
-                    .setEnabledIf(w -> anniversaryAt(index) != null));
+                    .setEnabledIf(w -> SignInClientData.anniversaryAt(index) != null));
         }
         return list;
     }
 
+    private static IWidget fieldLabel(String key, int x, int width) {
+        return new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text(key))).pos(x, 0)
+            .size(width, 10)
+            .scale(0.8f)
+            .textAlign(Alignment.Center)
+            .color(NekoVendingTheme.MUTED)
+            .shadow(false);
+    }
+
     /** 添加行：名称输入 + 日期输入（MM-dd）+ 年份输入（可选）+ 添加按钮 */
     private static IWidget createAnniversaryAddRow() {
-        ParentWidget<?> row = new ParentWidget<>().pos(0, ANNIV_ADD_Y)
-            .size(PAGE_WIDTH, FIELD_H + 2);
+        ParentWidget<?> row = new ParentWidget<>().pos(0, ANNIV_ADD_Y - 12)
+            .size(PAGE_WIDTH, FIELD_H + 12);
+        row.child(fieldLabel("signin.field_name", 4, 62));
+        row.child(fieldLabel("signin.field_date", 70, 38));
+        row.child(fieldLabel("signin.field_year", 112, 30));
+        StringValue nameDraft = new StringValue("");
+        StringValue dateDraft = new StringValue("");
+        StringValue yearDraft = new StringValue("");
 
         // 名称输入
-        TextFieldWidget nameField = new TextFieldWidget()
-            .value(new StringValue.Dynamic(() -> annivNameDraft, val -> annivNameDraft = val))
+        TextFieldWidget nameField = new TextFieldWidget().value(nameDraft)
             .setMaxLength(MAX_ANNIV_NAME_LENGTH);
-        nameField.pos(4, 0)
+        nameField.pos(4, 12)
             .size(62, FIELD_H);
         nameField.tooltipBuilder(t -> {
             t.addLine(IKey.str(NekoVendingTheme.text("signin.anniv_name_tip")));
@@ -1376,20 +1441,18 @@ public class SignInCalendarGui {
         row.child(nameField);
 
         // 日期输入（MM-dd）
-        TextFieldWidget dateField = new TextFieldWidget()
-            .value(new StringValue.Dynamic(() -> annivDateDraft, val -> annivDateDraft = val))
+        TextFieldWidget dateField = new TextFieldWidget().value(dateDraft)
             .setMaxLength(MAX_BIRTHDAY_LENGTH);
-        dateField.pos(70, 0)
+        dateField.pos(70, 12)
             .size(38, FIELD_H);
         dateField.tooltipBuilder(t -> t.addLine(IKey.str(NekoVendingTheme.text("signin.anniv_date_tip"))));
         dateField.tooltipAutoUpdate(true);
         row.child(dateField);
 
         // 年份输入（可选，4 位数字）
-        TextFieldWidget yearField = new TextFieldWidget()
-            .value(new StringValue.Dynamic(() -> annivYearDraft, val -> annivYearDraft = val))
+        TextFieldWidget yearField = new TextFieldWidget().value(yearDraft)
             .setMaxLength(MAX_ANNIV_YEAR_LENGTH);
-        yearField.pos(112, 0)
+        yearField.pos(112, 12)
             .size(30, FIELD_H);
         yearField.tooltipBuilder(t -> {
             t.addLine(IKey.str(NekoVendingTheme.text("signin.anniv_year_tip_1")));
@@ -1399,40 +1462,48 @@ public class SignInCalendarGui {
         row.child(yearField);
 
         // 添加按钮（客户端预校验 + 服务端权威校验）
+        BooleanSupplier valid = () -> SignInClientData.anniversaryAt(ANNIV_MAX_ROWS - 1) == null && !nameField.getText()
+            .trim()
+            .isEmpty()
+            && AnniversaryEntry.isValidMonthDay(
+                dateField.getText()
+                    .trim())
+            && parseYear(
+                yearField.getText()
+                    .trim())
+                >= 0;
         row.child(
-            new ButtonWidget<>().pos(146, 0)
+            new ButtonWidget<>().pos(146, 12)
                 .size(20, FIELD_H)
-                .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
-                .overlay(IKey.str(EnumChatFormatting.GREEN + "+"))
+                .background(NekoVendingTheme.face(() -> false, valid, false))
+                .hoverBackground(NekoVendingTheme.face(() -> false, valid, true))
+                .overlay(
+                    IKey.str("+")
+                        .color(() -> valid.getAsBoolean() ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
+                        .shadow(false))
                 .tooltipBuilder(t -> {
-                    t.addLine(IKey.str(EnumChatFormatting.GREEN + NekoVendingTheme.text("signin.anniv_add_tip_1")));
+                    t.addLine(IKey.str(EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.anniv_add_tip_1")));
                     t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.anniv_add_tip_2")));
                 })
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
-                    if (mouse != 0) return false;
-                    String name = annivNameDraft.trim();
-                    String date = annivDateDraft.trim();
-                    int year = parseYear(annivYearDraft.trim());
-                    // 客户端预校验：名称非空 + 日期合法 + 年份合法（留空=0）
-                    if (name.isEmpty() || !isValidMonthDay(date) || year < 0) {
-                        return false;
-                    }
-                    SignInNetworkManager.sendAddAnniversary(name, date, year);
+                    if (mouse != 0 || !valid.getAsBoolean()) return false;
+                    SignInNetworkManager.sendAddAnniversary(
+                        nameField.getText()
+                            .trim(),
+                        dateField.getText()
+                            .trim(),
+                        parseYear(
+                            yearField.getText()
+                                .trim()));
                     // 清空草稿（服务端同步回推后列表刷新；失败时服务端聊天提示，草稿已清可重输）
-                    annivNameDraft = "";
-                    annivDateDraft = "";
-                    annivYearDraft = "";
+                    nameDraft.setStringValue("");
+                    dateDraft.setStringValue("");
+                    yearDraft.setStringValue("");
                     return true;
                 }));
 
         return row;
-    }
-
-    /** 按索引取纪念日（越界返回 null，供各行 setEnabledIf 折叠） */
-    private static AnniversaryEntry anniversaryAt(int index) {
-        List<AnniversaryEntry> entries = SignInClientData.getAnniversaries();
-        return index >= 0 && index < entries.size() ? entries.get(index) : null;
     }
 
     /** 解析年份输入（空串=0 不记年份；合法 4 位数字=年份；非法=-1 拒绝提交） */
@@ -1440,21 +1511,10 @@ public class SignInCalendarGui {
         if (text.isEmpty()) return 0;
         if (text.length() != 4) return -1;
         try {
-            return Integer.parseInt(text);
+            int year = Integer.parseInt(text);
+            return year >= AnniversaryEntry.MIN_YEAR && year <= AnniversaryEntry.MAX_YEAR ? year : -1;
         } catch (NumberFormatException e) {
             return -1;
-        }
-    }
-
-    /** MM-dd 格式客户端预校验（与服务端 {@link AnniversaryEntry} 校验口径一致） */
-    private static boolean isValidMonthDay(String text) {
-        if (text == null || text.length() != 5 || text.charAt(2) != '-') return false;
-        try {
-            int month = Integer.parseInt(text.substring(0, 2));
-            int day = Integer.parseInt(text.substring(3, 5));
-            return month >= 1 && month <= 12 && day >= 1 && day <= 31;
-        } catch (NumberFormatException e) {
-            return false;
         }
     }
 
@@ -1467,28 +1527,15 @@ public class SignInCalendarGui {
      * @return 日期字符串；格子不属于当月时返回空串
      */
     private static String cellDate(int index) {
-        MonthInfo mi = getMonthInfo();
-        int day = index - mi.firstOffset + 1;
-        if (day < 1 || day > mi.daysInMonth) return "";
-        return String.format("%04d-%02d-%02d", mi.year, mi.month, day);
+        return getMonthInfo().dates[index];
     }
 
-    /**
-     * 按格子状态选择底纹理
-     * <ul>
-     * <li>不属于当月的空格位 → {@link NekoGuiTextures#SIGNIN_CELL_NORMAL}（空槽底图：
-     * v1.7.6 G4 修复——空位原不渲染底图导致日历视觉上行列散乱（首行仅 5 格），
-     * 改为 42 格恒显底图，每行恒 7 格、首行按当月 1 号星期缩进）</li>
-     * <li>已签到 → {@link NekoGuiTextures#SIGNIN_CELL_SIGNED}</li>
-     * <li>今天未签到且签到后触发未领取阶梯 → {@link NekoGuiTextures#SIGNIN_CELL_REWARD}（礼物格）</li>
-     * <li>今天未签到 → {@link NekoGuiTextures#SIGNIN_CELL_TODAY}</li>
-     * <li>其他 → {@link NekoGuiTextures#SIGNIN_CELL_NORMAL}</li>
-     * </ul>
-     */
+    /** 当月外留空，当日和已签到格各有独立底色。 */
     private static IDrawable cellTexture(int index) {
         String date = cellDate(index);
         if (date.isEmpty()) return IDrawable.EMPTY;
-        if (SignInClientData.hasSigned(date)) return CELL_SIGNED;
+        if (SignInClientData.hasSigned(date))
+            return date.equals(SignInClientData.getToday()) ? CELL_TODAY : CELL_SIGNED;
         String today = SignInClientData.getToday();
         if (date.equals(today)) {
             int nextConsec = SignInClientData.getConsecutiveDays() + 1;
@@ -1523,9 +1570,8 @@ public class SignInCalendarGui {
      */
     private static MonthInfo getMonthInfo() {
         String today = SignInClientData.getToday();
-        String ym = today.length() >= 7 ? today.substring(0, 7) : today;
-        if (monthInfoCache == null || !monthInfoCache.yearMonth.equals(ym)) {
-            monthInfoCache = MonthInfo.compute(today, ym);
+        if (monthInfoCache == null || !today.startsWith(monthInfoCache.yearMonth)) {
+            monthInfoCache = MonthInfo.compute(today);
         }
         return monthInfoCache;
     }
@@ -1589,10 +1635,14 @@ public class SignInCalendarGui {
         if (reward == null) return;
         for (RewardItem item : reward.getItems()) {
             if (item == null || item.isEmpty()) continue;
-            ItemStack stack = resolveRewardItemStack(item);
-            String name = stack != null ? stack.getDisplayName() : item.getItemId();
-            t.addLine(IKey.str(EnumChatFormatting.GRAY + "+" + Math.max(1, item.getAmount()) + " × " + name));
+            addRewardItemLine(t, item);
         }
+    }
+
+    private static void addRewardItemLine(RichTooltip t, RewardItem item) {
+        ItemStack stack = resolveRewardItemStack(item);
+        String name = stack != null ? stack.getDisplayName() : item.getItemId();
+        t.addLine(IKey.str(EnumChatFormatting.GRAY + "+" + Math.max(1, item.getAmount()) + " × " + name));
     }
 
     /**
@@ -1617,46 +1667,46 @@ public class SignInCalendarGui {
      * 以「今天」（{@link SignInClientData#getToday()}，服务端口径）为基准计算，
      * 保证日历月份与服务端签到记录一致。
      */
-    private static final class MonthInfo {
+    static final class MonthInfo {
 
         /** 年月标识（yyyy-MM，缓存比对用） */
         final String yearMonth;
         final int year;
         final int month;
-        /** 当月天数 */
-        final int daysInMonth;
-        /** 当月 1 号的星期偏移（周一=0 … 周日=6） */
-        final int firstOffset;
+        final String[] dates = new String[CAL_CELL_COUNT];
+        final String[] labels = new String[CAL_CELL_COUNT];
 
         private MonthInfo(String yearMonth, int year, int month, int daysInMonth, int firstOffset) {
             this.yearMonth = yearMonth;
             this.year = year;
             this.month = month;
-            this.daysInMonth = daysInMonth;
-            this.firstOffset = firstOffset;
+            for (int i = 0; i < CAL_CELL_COUNT; i++) {
+                int day = i - firstOffset + 1;
+                boolean valid = day > 0 && day <= daysInMonth;
+                dates[i] = valid ? yearMonth + (day < 10 ? "-0" : "-") + day : "";
+                labels[i] = valid ? String.valueOf(day) : "";
+            }
         }
 
         /**
          * 由「今天」日期串计算当月信息；解析失败时回退到本地日期的当月
          */
-        static MonthInfo compute(String today, String yearMonth) {
-            Calendar cal = Calendar.getInstance();
+        static MonthInfo compute(String today) {
+            YearMonth value;
             try {
-                int year = Integer.parseInt(today.substring(0, 4));
-                int month = Integer.parseInt(today.substring(5, 7));
-                cal.clear();
-                cal.set(year, month - 1, 1);
-            } catch (Exception e) {
-                // 容错：日期串异常时按本地当月渲染（正常不会发生）
-                cal.setTimeInMillis(System.currentTimeMillis());
-                cal.set(Calendar.DAY_OF_MONTH, 1);
+                value = YearMonth.from(LocalDate.parse(today));
+            } catch (DateTimeParseException e) {
+                value = YearMonth.now();
             }
-            int year = cal.get(Calendar.YEAR);
-            int month = cal.get(Calendar.MONTH) + 1;
-            int days = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
-            // Calendar.DAY_OF_WEEK：周日=1…周六=7 → 转为周一=0…周日=6
-            int firstOffset = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7;
-            return new MonthInfo(yearMonth, year, month, days, firstOffset);
+            int offset = value.atDay(1)
+                .getDayOfWeek()
+                .getValue() - 1;
+            return new MonthInfo(
+                value.toString(),
+                value.getYear(),
+                value.getMonthValue(),
+                value.lengthOfMonth(),
+                offset);
         }
     }
 }

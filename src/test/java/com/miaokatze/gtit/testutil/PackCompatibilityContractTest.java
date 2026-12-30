@@ -51,6 +51,16 @@ public final class PackCompatibilityContractTest {
             "mergeTeams",
             "(Lcom/gtnewhorizon/gtnhlib/teams/Team;Lcom/gtnewhorizon/gtnhlib/teams/Team;)V",
             true);
+        method(
+            "com/gtnewhorizon/gtnhlib/teams/TeamActions",
+            "onDisband",
+            "(Lcom/gtnewhorizon/gtnhlib/teams/Team;ZLnet/minecraft/command/ICommandSender;)V",
+            true);
+        method(
+            "gregtech/common/data/GTPowerfailTracker",
+            "sendPlayerPowerfailStatus",
+            "(Lnet/minecraft/entity/player/EntityPlayerMP;)V",
+            false);
         String drive = "appeng/tile/storage/TileDrive";
         method(drive, "updateState", "()V", false);
         field(drive, "isCached", "Z");

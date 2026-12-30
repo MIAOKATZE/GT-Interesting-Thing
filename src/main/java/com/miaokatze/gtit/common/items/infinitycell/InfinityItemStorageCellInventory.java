@@ -71,6 +71,7 @@ public class InfinityItemStorageCellInventory implements ITCellInventory, Infini
             throw new AppEngException("StorageManager 未初始化（服务器未完全启动或客户端 tooltip 路径）");
         }
         this.storage = manager.getStorage(this.cellItem);
+        if (storage == null) throw new AppEngException("Infinity cell unavailable after interrupted save");
     }
 
     @Override

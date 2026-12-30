@@ -12,6 +12,7 @@ import net.minecraft.util.EnumChatFormatting;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
+import com.cleanroommc.modularui.drawable.BufferBuilder;
 import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.drawable.ItemDrawable;
@@ -88,12 +89,12 @@ public class LotteryGui {
     private static final int MAX_SLOTS = LotteryPool.MAX_ENTRIES;
     private static final long RESULT_DISPLAY_MS = 6000L;
     private static final int LIST_CELL = 18, LIST_GAP = 2, LIST_H = 98;
-    private static final int DRAW_BTN_W = 94, DRAW_BTN_H = 22, DRAW_BTN_GAP = 8;
+    private static final int DRAW_BTN_W = 94, DRAW_BTN_H = 20, DRAW_BTN_GAP = 8;
     private static final int DRAW_BTN_TEXT_BUDGET = 18;
     private static final int COLOR_LIT_FRAME = NekoVendingTheme.GOLD;
     private static final int COLOR_FINISH_FRAME = NekoVendingTheme.GOLD;
-    private static final int COLOR_PITY_BG = NekoVendingTheme.MUTED;
-    private static final int COLOR_PITY_FILL = NekoVendingTheme.GOLD;
+    private static final int COLOR_PITY_BG = 0xffcbb38c;
+    private static final int COLOR_PITY_FILL = 0xffa6611e;
 
     // ==================== 结果揭示状态（v1.7.8 客户端门控） ====================
 
@@ -205,8 +206,8 @@ public class LotteryGui {
             return text;
         })).left(8)
             .right(8)
-            .top(8)
-            .height(12)
+            .top(6)
+            .height(11)
             .color(NekoVendingTheme.INK)
             .textAlign(Alignment.Center)
             .shadow(false);
@@ -301,11 +302,15 @@ public class LotteryGui {
      * @param editCallback 编辑模式回调；null 时交互层不提供编辑点击
      */
     private static IWidget createWheelArea(LotteryEditCallback editCallback) {
-        ParentWidget<?> wheel = new ParentWidget<>().left(8)
-            .right(56)
-            .top(60)
-            .bottom(40)
+        ParentWidget<?> frame = new ParentWidget<>().left(8)
+            .right(8)
+            .top(LotteryWheelLayout.FRAME_TOP)
+            .bottom(LotteryWheelLayout.FRAME_BOTTOM)
             .background(NekoVendingTheme.INPUT);
+        // Keep equal gutters so the ten-draw result strip never shifts the dial.
+        ParentWidget<?> wheel = new ParentWidget<>().left(LotteryWheelLayout.SIDE_SPACE - 8)
+            .right(LotteryWheelLayout.SIDE_SPACE - 8)
+            .heightRel(1f);
 
         // 整区自绘层：槽底 + 物品 + 角标 + 点亮框 + 指针（同帧一次绘完）
         wheel.child(new IDrawable.DrawableWidget((context, dx, dy, w, h, theme) -> {
@@ -313,12 +318,13 @@ public class LotteryGui {
             int n = wheelSlotCount();
             if (n <= 0) return; // 空池不渲染
             drawPixelWheel(w, h, n);
+            NekoGuiTextures.SIGNIN_PAW_STAMP.draw(context, w / 2 - 7, h / 2 - 7, 14, 14, theme);
             // 1) 逐格：槽位底 → 物品图标 → 稀有度角标
             for (int i = 0; i < n; i++) {
                 int[] tl = LotteryWheelLayout.slotTopLeft(i, n, w, h);
                 slotTexture(i).draw(context, tl[0], tl[1], SLOT_SIZE, SLOT_SIZE, theme);
                 slotItem(i).draw(context, tl[0] + 4, tl[1] + 4, 16, 16, theme);
-                cornerTexture(i).draw(context, tl[0] + 16, tl[1], 8, 8, theme);
+                cornerTexture(i).draw(context, tl[0] + SLOT_SIZE - 6, tl[1] - 1, 7, 7, theme);
             }
             // 原控制器决定格序与停格；盘面仅将该状态画成圆周游标。
             LotteryAnimationController anim = LotteryAnimationController.getInstance();
@@ -331,13 +337,18 @@ public class LotteryGui {
             int needleX = litTl[0] + SLOT_SIZE / 2, needleY = litTl[1] + SLOT_SIZE / 2;
             if (Math.min(w, h) >= 132) {
                 double angle = anim.getNeedlePosition() * Math.PI * 2 / n - Math.PI / 2;
-                int radius = Math.min(w, h) / 2 - 18;
+                int radius = LotteryWheelLayout.prizeRadius(w, h);
                 needleX = w / 2 + (int) Math.round(Math.cos(angle) * radius);
                 needleY = h / 2 + (int) Math.round(Math.sin(angle) * radius);
             }
-            drawPixelLine(w / 2, h / 2, needleX, needleY, color, 15);
-            drawPixelDisc(w / 2, h / 2, 6, NekoVendingTheme.GOLD);
-            drawPixelDisc(w / 2, h / 2, 3, NekoVendingTheme.LIGHT);
+            int tipX = needleX, tipY = needleY, pointer = color;
+            Platform.setupDrawColor();
+            Platform.startDrawing(Platform.DrawMode.QUADS, Platform.VertexFormat.POS_COLOR, buffer -> {
+                drawPixelLine(buffer, w / 2, h / 2, tipX, tipY, pointer, 15);
+                drawPixelDisc(buffer, w / 2, h / 2, 6, NekoVendingTheme.GOLD);
+                drawPixelDisc(buffer, w / 2, h / 2, 3, NekoVendingTheme.LIGHT);
+            });
+            Platform.endDrawColor();
         }).sizeRel(1f));
 
         wheel.child(
@@ -375,7 +386,7 @@ public class LotteryGui {
             return true;
         });
         wheel.child(hitLayer);
-        return wheel;
+        return frame.child(wheel);
     }
 
     /** 当前选中池条目数（= 轮盘槽位数，钳制到 {@link #MAX_SLOTS}；空池返回 0） */
@@ -408,62 +419,89 @@ public class LotteryGui {
     /** GUI 像素圆盘，不使用模型、GL 旋转或额外画布缩放。 */
     private static void drawPixelWheel(int width, int height, int count) {
         int cx = width / 2, cy = height / 2;
-        int radius = Math.min(width, height) / 2 - 2;
-        drawPixelDisc(cx, cy + 2, radius, 0x285a4526);
-        drawPixelDisc(cx, cy, radius, 0xffb29c70);
-        drawPixelDisc(cx, cy, radius - 2, NekoVendingTheme.LIGHT);
-        drawPixelDisc(cx, cy, radius - 5, 0xffe5d4ad);
-        for (int i = 0; i < count; i++) {
-            double angle = (i + .5) * Math.PI * 2 / count - Math.PI / 2;
-            int x = cx + (int) Math.round(Math.cos(angle) * (radius - 6));
-            int y = cy + (int) Math.round(Math.sin(angle) * (radius - 6));
-            drawPixelLine(cx, cy, x, y, 0x609c875f, 0);
-        }
-        drawPixelDisc(cx, cy, 8, 0xffc6b38a);
-        drawPixelDisc(cx, cy, 5, NekoVendingTheme.LIGHT);
-    }
-
-    private static void drawPixelDisc(int cx, int cy, int radius, int color) {
+        int radius = Math.min(width, height) / 2 - LotteryWheelLayout.RIM_INSET;
         Platform.setupDrawColor();
         Platform.startDrawing(Platform.DrawMode.QUADS, Platform.VertexFormat.POS_COLOR, buffer -> {
-            for (int y = -radius; y <= radius; y++) {
-                int half = (int) Math.sqrt(radius * radius - y * y);
-                GuiDraw.drawRectRaw(buffer, cx - half, cy + y, cx + half + 1, cy + y + 1, color);
+            drawPixelDisc(buffer, cx, cy + 2, radius, 0x285a4526);
+            drawPixelDisc(buffer, cx, cy, radius, 0xff95602c);
+            drawPixelDisc(buffer, cx, cy, radius - 2, 0xffffe8b6);
+            drawPixelDisc(buffer, cx, cy, radius - 5, 0xffc49252);
+            drawPixelDisc(buffer, cx, cy, radius - 6, 0xfff3dfb6);
+            int r = radius - 7;
+            for (int i = 0; i < count; i++) {
+                double angle = i * 2 * Math.PI / count - Math.PI / 2;
+                if ((i & 1) != 0) {
+                    for (int k = 0; k < 8; k++) {
+                        double a = angle + (k / 4.0 - 1) * Math.PI / count;
+                        double b = angle + ((k + 1) / 4.0 - 1) * Math.PI / count;
+                        buffer.pos(cx, cy, 0)
+                            .color(229, 197, 144, 255)
+                            .endVertex();
+                        buffer.pos(cx + Math.cos(b) * r, cy + Math.sin(b) * r, 0)
+                            .color(229, 197, 144, 255)
+                            .endVertex();
+                        buffer.pos(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 0)
+                            .color(229, 197, 144, 255)
+                            .endVertex();
+                        buffer.pos(cx, cy, 0)
+                            .color(229, 197, 144, 255)
+                            .endVertex();
+                    }
+                }
+                for (int k = 0; k < 4; k++) {
+                    double a = angle + k * Math.PI / (2 * count);
+                    int x = cx + (int) Math.round(Math.cos(a) * (radius - 3));
+                    int y = cy + (int) Math.round(Math.sin(a) * (radius - 3));
+                    int d = k == 0 ? 1 : 0;
+                    GuiDraw.drawRectRaw(buffer, x - d, y - d, x + d + 1, y + d + 1, 0xffad7131);
+                }
             }
+            for (int i = 0; i < count; i++) {
+                double angle = (i + .5) * Math.PI * 2 / count - Math.PI / 2;
+                int x = cx + (int) Math.round(Math.cos(angle) * (radius - 6));
+                int y = cy + (int) Math.round(Math.sin(angle) * (radius - 6));
+                drawPixelLine(buffer, cx, cy, x, y, 0x609c875f, 0);
+            }
+            drawPixelDisc(buffer, cx, cy, 13, 0xffa16931);
+            drawPixelDisc(buffer, cx, cy, 12, 0xffffdc87);
+            drawPixelDisc(buffer, cx, cy, 10, 0xfff4be65);
+            drawPixelDisc(buffer, cx, cy, 8, 0xffffedbe);
         });
         Platform.endDrawColor();
+    }
+
+    private static void drawPixelDisc(BufferBuilder buffer, int cx, int cy, int radius, int color) {
+        for (int y = -radius; y <= radius; y++) {
+            int half = (int) Math.sqrt(radius * radius - y * y);
+            GuiDraw.drawRectRaw(buffer, cx - half, cy + y, cx + half + 1, cy + y + 1, color);
+        }
     }
 
     /** 只画到奖品前沿，游标不会盖住物品图标。 */
-    private static void drawPixelLine(int x0, int y0, int x1, int y1, int color, int endInset) {
+    private static void drawPixelLine(BufferBuilder buffer, int x0, int y0, int x1, int y1, int color, int endInset) {
         int steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
         int end = Math.max(0, steps - endInset);
-        Platform.setupDrawColor();
-        Platform.startDrawing(Platform.DrawMode.QUADS, Platform.VertexFormat.POS_COLOR, buffer -> {
-            for (int i = 0; i <= end; i++) {
-                int x = x0 + (int) Math.round((x1 - x0) * i / (double) Math.max(1, steps));
-                int y = y0 + (int) Math.round((y1 - y0) * i / (double) Math.max(1, steps));
-                GuiDraw.drawRectRaw(buffer, x, y, x + 1, y + 1, color);
-            }
-        });
-        Platform.endDrawColor();
+        for (int i = 0; i <= end; i++) {
+            int x = x0 + (int) Math.round((x1 - x0) * i / (double) Math.max(1, steps));
+            int y = y0 + (int) Math.round((y1 - y0) * i / (double) Math.max(1, steps));
+            GuiDraw.drawRectRaw(buffer, x, y, x + 1, y + 1, color);
+        }
     }
 
-    /**
-     * 槽位底纹理：按条目稀有度（COMMON/RARE→灰框，EPIC→金框，LEGENDARY→闪角框）。
-     * <p>
-     * v1.7.8 动态布局后槽位数恒等于条目数，条目缺失（理论不可达）时回退普通底图兜底。
-     */
+    private static final IDrawable PRIZE_NORMAL = NekoVendingTheme.surface(0xfffff1d3, 0xffaa895d);
+    private static final IDrawable PRIZE_EPIC = NekoVendingTheme.surface(0xffffe3ab, 0xffbc792d);
+    private static final IDrawable PRIZE_LEGENDARY = NekoVendingTheme.surface(0xffffce77, 0xff994314);
+
     private static IDrawable slotTexture(int index) {
         LotteryEntry entry = entryAt(index);
-        if (entry == null) return NekoGuiTextures.LOTTERY_SLOT_NORMAL; // 防御兜底
+        if (entry == null) return PRIZE_NORMAL;
         switch (entry.getRarity()) {
             case LEGENDARY:
-                return NekoGuiTextures.LOTTERY_SLOT_EPIC;
+                return PRIZE_LEGENDARY;
             case EPIC:
-                return NekoGuiTextures.LOTTERY_SLOT_RARE;
+                return PRIZE_EPIC;
             default:
-                return NekoGuiTextures.LOTTERY_SLOT_NORMAL;
+                return PRIZE_NORMAL;
         }
     }
 
@@ -641,7 +679,7 @@ public class LotteryGui {
             }
         })).left(8)
             .right(8)
-            .bottom(24)
+            .bottom(26)
             .height(12)
             .color(NekoVendingTheme.INK)
             .textAlign(Alignment.Center)
@@ -656,24 +694,24 @@ public class LotteryGui {
     private static String successSummary() {
         List<LotteryClientData.DrawResult> results = LotteryClientData.getLastResults();
         if (results.isEmpty()) return "";
-        if (!isResultRevealed()) return EnumChatFormatting.GOLD + tr("drawing");
+        if (!isResultRevealed()) return tr("drawing");
         if (results.size() > 1) {
             // 10 连：揭示后提示最高奖（列表区已展示全部）
             LotteryClientData.DrawResult best = bestResult(results);
-            return resultText(best, EnumChatFormatting.GOLD + tr("best_prize") + " ");
+            return resultText(best, tr("best_prize") + " ");
         }
         // 单抽：揭示后展示
         return resultText(results.get(0), "");
     }
 
-    /** 单条结果文本（稀有度色 + 条目名 ×数量，保底标注） */
+    /** 单条结果文本（稀有度 + 条目名 ×数量，保底标注） */
     private static String resultText(LotteryClientData.DrawResult result, String prefix) {
         if (result == null) return "";
         LotteryRarity rarity = result.rarity();
         String name = resultEntryName(result);
-        String text = prefix + rarity.getColor() + name + EnumChatFormatting.RESET + " ×" + result.amount;
+        String text = prefix + rarityName(rarity) + " · " + name + " ×" + result.amount;
         if (result.isPity) {
-            text += " " + EnumChatFormatting.LIGHT_PURPLE + tr("guaranteed_prize");
+            text += " " + tr("guaranteed_prize");
         }
         return text;
     }
@@ -717,8 +755,8 @@ public class LotteryGui {
      * （动画旋转期间列表整体为空，修 10 连剧透），展示窗口自揭示时刻起算。
      */
     private static IWidget createMultiResultList() {
-        ParentWidget<?> list = new ParentWidget<>().right(8)
-            .bottom(40)
+        ParentWidget<?> list = new ParentWidget<>().right(16)
+            .verticalCenter()
             .size(2 * (LIST_CELL + LIST_GAP) - LIST_GAP, LIST_H);
         int cols = 2;
         int startX = 0;
@@ -818,7 +856,7 @@ public class LotteryGui {
     // ==================== 保底进度 ====================
 
     /**
-     * 保底进度：文本（距保底 x/y）+ 进度条（紫填充）。
+     * 保底进度：文本（距保底 x/y）+ 进度条。
      * <p>
      * 保底未启用或阈值为 0 时显示「本池无保底」；计数读取
      * {@link LotteryClientData#getPityCounter}（团队共享，随同步包刷新）。
@@ -827,7 +865,7 @@ public class LotteryGui {
         ParentWidget<?> box = new ParentWidget<>().left(8)
             .right(8)
             .bottom(8)
-            .height(15);
+            .height(17);
 
         // 文本行
         box.child(new TextWidget<>(IKey.dynamic(() -> {
@@ -868,7 +906,7 @@ public class LotteryGui {
                 GuiDraw.drawRect(x + 1, y + 1, fillW, h - 2, COLOR_PITY_FILL);
             }
         }).horizontalCenter()
-            .top(10)
+            .top(12)
             .size(120, 5));
         return box;
     }
@@ -890,7 +928,7 @@ public class LotteryGui {
      */
     private static IWidget createDrawButtons(IGregTechTileEntity machine, LotteryEditCallback editCallback) {
         ParentWidget<?> row = new ParentWidget<>().horizontalCenter()
-            .top(28)
+            .top(21)
             .size(2 * DRAW_BTN_W + DRAW_BTN_GAP, DRAW_BTN_H);
         int startX = 0;
 
@@ -950,12 +988,12 @@ public class LotteryGui {
                     }
                 }
                 if (!anyCost) {
-                    t.addLine(IKey.str(EnumChatFormatting.GREEN + tr("free")));
+                    t.addLine(IKey.str(EnumChatFormatting.GOLD + tr("free")));
                 }
                 if (!currencyAffordable(pool, count)) {
                     t.addLine(IKey.str(EnumChatFormatting.RED + tr("insufficient_wallet")));
                 } else {
-                    t.addLine(IKey.str(EnumChatFormatting.GREEN + tr("draw_hint")));
+                    t.addLine(IKey.str(EnumChatFormatting.GOLD + tr("draw_hint")));
                 }
                 if (pool.pityEnabled && pool.hardPityThreshold > 0) {
                     int pity = LotteryClientData.getPityCounter(pool.id);

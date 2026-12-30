@@ -12,6 +12,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
@@ -26,7 +27,7 @@ from cat_scene import MODEL, STORY, render_frames, verify_story
 SOURCE = ROOT / 'src/main/resources/assets/gtit/textures/items/miao_coin.png'
 OUTPUT = ROOT / 'src/main/resources/assets/gtit/textures/blocks'
 CASING = OUTPUT / 'neko_vending_casing_side.png'
-CONTROLLER = OUTPUT / 'neko_vending_controller_on.png'
+VM_JAR = ROOT / 'libs/vendingmachine-0.4.107.jar'
 PREVIEW = ROOT / 'build/neko-tv-preview'
 WIDTH, HEIGHT = 160, 128
 TILES = [(col * 32, row * 32) for row in range(4) for col in range(5)
@@ -178,7 +179,8 @@ def main():
         for y in range(HEIGHT):
             for x in (0,1,158,159):
                 assert frame.getpixel((x,y)) == casing.getpixel((x%32,y%32)), (x,y)
-    controller = Image.open(CONTROLLER).convert('RGBA').resize((32,32), Image.Resampling.NEAREST)
+    with ZipFile(VM_JAR) as vm, vm.open('assets/vendingmachine/textures/blocks/vending_machine_front_on.png') as front:
+        controller = Image.open(front).convert('RGBA').resize((32, 32), Image.Resampling.NEAREST)
     display = []
     for frame in frames:
         image = frame.copy(); image.paste(controller, (64,96)); display.append(image)

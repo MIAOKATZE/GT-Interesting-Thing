@@ -189,7 +189,7 @@ public class MailActionPacket implements IMessage {
                     changed = granted > 0 || granted == -2;
                     if (granted > 0) {
                         player.addChatMessage(
-                            new ChatComponentText(EnumChatFormatting.GREEN + "已领取 " + granted + " 组邮件附件"));
+                            new ChatComponentText(EnumChatFormatting.GOLD + "已领取 " + granted + " 组邮件附件"));
                     } else if (granted == -2) {
                         player
                             .addChatMessage(new ChatComponentText(EnumChatFormatting.YELLOW + "附件尚未送达，已保留；请腾出背包空间后重试"));
@@ -251,7 +251,7 @@ public class MailActionPacket implements IMessage {
             int result = manager.sendPlayerMail(player, machine, recipient, title, content);
             switch (result) {
                 case MailManager.COMPOSE_SUCCESS -> player
-                    .addChatMessage(new ChatComponentText(EnumChatFormatting.GREEN + "邮件已寄出给 " + recipient));
+                    .addChatMessage(new ChatComponentText(EnumChatFormatting.GOLD + "邮件已寄出给 " + recipient));
                 case MailManager.COMPOSE_RECIPIENT_NOT_FOUND -> player.addChatMessage(
                     new ChatComponentText(EnumChatFormatting.RED + "收件人「" + recipient + "」不存在（从未登录过本服务器）"));
                 case MailManager.COMPOSE_MAILBOX_FULL -> player
