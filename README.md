@@ -37,7 +37,7 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.12`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.12) |
+| **Source version** | [`v2.2.13`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.13) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
