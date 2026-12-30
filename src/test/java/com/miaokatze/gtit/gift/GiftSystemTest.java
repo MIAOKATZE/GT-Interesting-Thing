@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -49,6 +50,7 @@ public final class GiftSystemTest {
         shellBindingMigration(root);
         malformedAndFailedWrites(root);
         itemAndEnergyTransactions();
+        partialWithdrawalAcrossStackLimits();
         wirelessPersistence(root);
         mixedDefaultPolicies();
         capacityBoundaries(root);
@@ -872,6 +874,58 @@ public final class GiftSystemTest {
         check(
             second != null && second.complete && second.cursor == 4 && second.inventory[0].getItem() == Items.paper,
             "Saved cursor resumes remaining suffix and consumes the package only after completion");
+    }
+
+    private static void partialWithdrawalAcrossStackLimits() {
+        GiftService.Grant grant = new GiftService.Grant();
+        grant.token = "limits";
+        grant.items.add(new GiftConfig.ItemEntry("minecraft:paper", 128, 0));
+        grant.items.add(new GiftConfig.ItemEntry("minecraft:paper", 7, 0));
+        grant.items.add(new GiftConfig.ItemEntry("minecraft:apple", 1, 0));
+        int original = Items.paper.getItemStackLimit();
+        try {
+            for (int initial : new int[] { 16, 64 }) {
+                for (boolean legacy : new boolean[] { false, true }) {
+                    Items.paper.setMaxStackSize(initial);
+                    NBTTagCompound receipt = new NBTTagCompound();
+                    int paper = 0;
+                    if (legacy) {
+                        receipt.setInteger("limits:delivered", 1);
+                        paper = initial;
+                    }
+                    List<ItemStack> rewards = GiftService.remainingRewards(grant, receipt);
+                    ItemStack[] inventory = { new ItemStack(Items.bread), null };
+                    GiftService.Withdrawal first = GiftService.planWithdrawal(inventory, 0, rewards, 0);
+                    check(first != null && !first.complete, "One empty slot leaves the package in place");
+                    paper += first.inventory[1].stackSize;
+                    GiftService.recordProgress(grant, receipt, rewards, first.cursor);
+                    check(receipt.getInteger("limits:deliveredItems") == paper, "Progress includes legacy stacks");
+                    check(receipt.getInteger("limits:delivered") == (legacy ? 2 : 1), "Keep the legacy stack count");
+                    Items.paper.setMaxStackSize(initial == 64 ? 16 : 64);
+                    rewards = GiftService.remainingRewards(grant, (NBTTagCompound) receipt.copy());
+                    ItemStack[] empty = new ItemStack[12];
+                    empty[0] = first.inventory[0];
+                    GiftService.Withdrawal last = GiftService.planWithdrawal(empty, 0, rewards, 0);
+                    check(last != null && last.complete, "Resumed package can finish");
+                    int apples = 0;
+                    for (ItemStack stack : last.inventory) {
+                        if (stack == null) continue;
+                        if (stack.getItem() == Items.paper) paper += stack.stackSize;
+                        if (stack.getItem() == Items.apple) apples += stack.stackSize;
+                    }
+                    check(paper == 135 && apples == 1, "Changed stack limits preserve each reward exactly once");
+                }
+            }
+            NBTTagCompound invalid = new NBTTagCompound();
+            invalid.setString("limits:delivered", "invalid");
+            expectFailure(() -> GiftService.remainingRewards(grant, invalid), "Corrupt legacy progress rejected");
+            invalid.setInteger("limits:deliveredItems", 137);
+            expectFailure(() -> GiftService.remainingRewards(grant, invalid), "Excess progress rejected");
+            invalid.setInteger("limits:deliveredItems", -1);
+            expectFailure(() -> GiftService.remainingRewards(grant, invalid), "Negative progress rejected");
+        } finally {
+            Items.paper.setMaxStackSize(original);
+        }
     }
 
     private static void validation() {

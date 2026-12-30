@@ -29,6 +29,7 @@ import org.apache.logging.log4j.Logger;
 
 import com.miaokatze.gtit.common.api.enums.GTITItemList;
 import com.miaokatze.gtit.config.GiftConfig.ItemEntry;
+import com.miaokatze.gtit.util.PlayerLookup;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -75,6 +76,22 @@ public final class GiftService {
         public boolean requested;
         public boolean legacy;
         private transient GiftWirelessEU wireless;
+        private transient Boolean available;
+
+        // The item registry is fixed for this session. Never reroll a task grant on a missing mod.
+        boolean canIssue() {
+            if (definition.trigger == GiftDefinition.Trigger.FIRST_LOGIN) return true;
+            if (available == null) {
+                try {
+                    materialize(items);
+                    available = true;
+                } catch (IllegalStateException e) {
+                    LOG.warn("Deferring gift {} for {}: {}", definition.id, owner, e.getMessage());
+                    available = false;
+                }
+            }
+            return available;
+        }
 
         void credit() {
             // Only the immutable grant is parsed once. Always consult the live GT map, including
@@ -121,28 +138,26 @@ public final class GiftService {
             boolean newWelcome = false;
             List<String> deferred = new ArrayList<>();
             for (GiftDefinition gift : GiftRegistry.INSTANCE.snapshot().definitions) {
-                boolean login = gift.trigger == GiftDefinition.Trigger.FIRST_LOGIN;
-                boolean retry = login && current.deferredLogin != null && current.deferredLogin.contains(gift.id);
+                // A BQ party can copy past progress to a new member. Only a saved grant proves eligibility.
+                if (gift.trigger != GiftDefinition.Trigger.FIRST_LOGIN) continue;
+                boolean retry = current.deferredLogin != null && current.deferredLogin.contains(gift.id);
                 if (!GiftRegistry.INSTANCE.isEnabled(gift)) {
-                    // Pausing an existing claim during maintenance must not silently revoke eligibility.
                     if (retry) deferred.add(gift.id);
                     continue;
                 }
-                if (login) {
-                    if (GiftDefaults.isWelcomeLogin(gift)) {
-                        // An older custom grant with this ID must never turn into an automatic login grant.
-                        if (current.grants.containsKey(gift.id)) continue;
-                        newWelcome = true;
-                    } else if ("starter".equals(gift.id)) {
-                        if (legacyReceived) continue;
-                    } else if (!firstLogin && !retry) continue;
-                } else if (!GiftBqBridge.isComplete(player.getUniqueID(), gift.questId)) continue;
+                if (GiftDefaults.isWelcomeLogin(gift)) {
+                    // An older custom grant with this ID must never turn into an automatic login grant.
+                    if (current.grants.containsKey(gift.id)) continue;
+                    newWelcome = true;
+                } else if ("starter".equals(gift.id)) {
+                    if (legacyReceived) continue;
+                } else if (!firstLogin && !retry) continue;
                 try {
-                    authorize(player.getUniqueID(), gift, login || gift.trigger == GiftDefinition.Trigger.BQ_COMPLETE);
+                    authorize(player.getUniqueID(), gift, true);
                 } catch (UnavailableReward e) {
                     // A removed item in one custom package cannot block unrelated grants. I/O errors still abort.
                     LOG.warn("Deferring gift {} for {}: {}", gift.id, player.getUniqueID(), e.getMessage());
-                    if (login) deferred.add(gift.id);
+                    deferred.add(gift.id);
                 }
             }
             current = ledger(player.getUniqueID());
@@ -162,24 +177,24 @@ public final class GiftService {
         }
     }
 
-    /** Called with the member snapshot taken when BQ posts COMPLETED, including offline members. */
+    /** Called with the member snapshot taken at the task completion site, including offline members. */
     public void onQuestCompleted(UUID playerId, Iterable<UUID> members, UUID quest) {
         if (!isReady()) return;
         for (GiftDefinition gift : GiftRegistry.INSTANCE.snapshot().definitions) {
             if (!GiftRegistry.INSTANCE.isEnabled(gift) || gift.trigger == GiftDefinition.Trigger.FIRST_LOGIN
                 || !quest.equals(com.miaokatze.gtit.trade.v2.NekoBqQuestIdParser.parse(gift.questId))) continue;
             for (UUID member : members) {
+                EntityPlayerMP online = PlayerLookup.getOnlinePlayerByUuid(member);
                 try {
                     authorize(member, gift, gift.trigger == GiftDefinition.Trigger.BQ_COMPLETE);
+                    if (online != null) deliverSafely(online);
                 } catch (RuntimeException e) {
                     LOG.error("Gift authorization failed for {} / {}", member, gift.id, e);
                 } finally {
-                    if (com.miaokatze.gtit.util.PlayerLookup.getOnlinePlayerByUuid(member) == null)
-                        ledgers.remove(member);
+                    if (online == null) ledgers.remove(member);
                 }
             }
         }
-        com.miaokatze.gtit.util.PlayerLookup.forEachOnlinePlayer(this::deliverSafely);
     }
 
     public Status status(EntityPlayerMP player, String id) {
@@ -196,8 +211,6 @@ public final class GiftService {
             return grant.requested ? Status.PENDING : Status.AVAILABLE;
         }
         if ("starter".equals(id) && persisted(player).getBoolean(LEGACY_FLAG)) return Status.ISSUED;
-        if (definition.trigger == GiftDefinition.Trigger.BQ_UNLOCK
-            && GiftBqBridge.isComplete(player.getUniqueID(), definition.questId)) return Status.AVAILABLE;
         return Status.LOCKED;
     }
 
@@ -259,13 +272,12 @@ public final class GiftService {
             }
             NBTTagCompound receipt = receipts(player);
             if (receipt.getBoolean(grant.token + ":opened")) return false;
-            List<ItemStack> rewards = materialize(grant.items);
+            List<ItemStack> rewards = remainingRewards(grant, receipt);
             ItemStack[] inventory = copyInventory(player);
             NBTTagCompound before = (NBTTagCompound) player.getEntityData()
                 .copy();
             int selected = player.inventory.currentItem;
-            int previousCursor = receipt.getInteger(grant.token + ":delivered");
-            Withdrawal withdrawal = planWithdrawal(inventory, selected, rewards, previousCursor);
+            Withdrawal withdrawal = planWithdrawal(inventory, selected, rewards, 0);
             if (withdrawal == null) {
                 player.addChatMessage(new ChatComponentTranslation("gtit.gift.inventory_full"));
                 return false;
@@ -275,7 +287,7 @@ public final class GiftService {
             try {
                 System
                     .arraycopy(withdrawal.inventory, 0, player.inventory.mainInventory, 0, withdrawal.inventory.length);
-                receipt.setInteger(grant.token + ":delivered", withdrawal.cursor);
+                recordProgress(grant, receipt, rewards, withdrawal.cursor);
                 receipt.setBoolean(grant.token + ":opened", withdrawal.complete);
                 attachReceipts(player, receipt);
                 GiftPlayerFiles.save(player);
@@ -318,7 +330,7 @@ public final class GiftService {
     @SubscribeEvent
     public void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !isReady() || ++ticks % 100 != 0) return;
-        com.miaokatze.gtit.util.PlayerLookup.forEachOnlinePlayer(this::deliverSafely);
+        PlayerLookup.forEachOnlinePlayer(this::deliverSafely);
     }
 
     private void deliverSafely(EntityPlayerMP player) {
@@ -343,7 +355,7 @@ public final class GiftService {
             }
             if (!grant.requested || grant.legacy || receipt.getBoolean(grant.token + ":issued")) continue;
             if (GiftDefaults.isWelcomeLogin(grant.definition)) welcome = grant;
-            else issue(player, grant, receipt, null);
+            else if (grant.canIssue()) issue(player, grant, receipt, null);
         }
         // Respect existing delivery priority, including a custom login grant added after the welcome definition.
         if (welcome != null && GiftRegistry.INSTANCE.welcomeEnabled()) issue(player, welcome, receipt, catBox());
@@ -413,7 +425,8 @@ public final class GiftService {
         List<ItemEntry> random = new ArrayList<>(gift.randomRewards);
         Collections.shuffle(random);
         grant.items.addAll(random.subList(0, Math.min(gift.randomCount, random.size())));
-        materialize(grant.items); // Missing items prevent authorization instead of deleting rewards.
+        // Task eligibility cannot be reconstructed on a later login. Keep the frozen grant if a mod is absent.
+        if (gift.trigger == GiftDefinition.Trigger.FIRST_LOGIN) materialize(grant.items);
         if (GiftDefaults.isWelcomeLogin(gift)) catBox();
         return grant;
     }
@@ -500,12 +513,48 @@ public final class GiftService {
         }
     }
 
+    // Stack limits can change between withdrawals. Skip units in the immutable reward order before splitting.
+    static List<ItemStack> remainingRewards(Grant grant, NBTTagCompound receipt) {
+        String units = grant.token + ":deliveredItems";
+        if (receipt.hasKey(units)) {
+            if (!receipt.hasKey(units, 3)) throw new IllegalStateException("Invalid saved gift progress");
+            return materialize(grant.items, receipt.getInteger(units));
+        }
+        // Legacy receipts only recorded a stack cursor. Upgrade it on the next successful withdrawal.
+        List<ItemStack> rewards = materialize(grant.items);
+        String stacks = grant.token + ":delivered";
+        if (receipt.hasKey(stacks) && !receipt.hasKey(stacks, 3))
+            throw new IllegalStateException("Invalid saved gift progress");
+        int cursor = receipt.getInteger(stacks);
+        if (cursor < 0 || cursor > rewards.size()) throw new IllegalStateException("Invalid saved gift progress");
+        return rewards.subList(cursor, rewards.size());
+    }
+
+    static void recordProgress(Grant grant, NBTTagCompound receipt, List<ItemStack> rewards, int cursor) {
+        int delivered = 0;
+        for (ItemEntry entry : grant.items) delivered += entry.amount;
+        for (int i = cursor; i < rewards.size(); i++) delivered -= rewards.get(i).stackSize;
+        receipt.setInteger(grant.token + ":deliveredItems", delivered);
+        String stacks = grant.token + ":delivered";
+        receipt.setInteger(stacks, receipt.getInteger(stacks) + cursor);
+    }
+
     private static List<ItemStack> materialize(List<ItemEntry> entries) {
+        return materialize(entries, 0);
+    }
+
+    private static List<ItemStack> materialize(List<ItemEntry> entries, int skip) {
+        if (skip < 0) throw new IllegalStateException("Invalid saved gift progress");
         List<ItemStack> result = new ArrayList<>();
         for (ItemEntry entry : entries) {
+            if (skip >= entry.amount) {
+                skip -= entry.amount;
+                continue;
+            }
             ItemStack stack = entry.toItemStack();
             if (stack == null) throw new UnavailableReward(entry.itemId);
-            int remaining = stack.stackSize;
+            int remaining = stack.stackSize - skip;
+            skip = 0;
             while (remaining > 0) {
                 if (result.size() >= 4096) throw new IllegalStateException("Gift exceeds 4096 reward stacks");
                 ItemStack part = stack.copy();
@@ -515,6 +564,7 @@ public final class GiftService {
                 remaining -= part.stackSize;
             }
         }
+        if (skip != 0) throw new IllegalStateException("Invalid saved gift progress");
         return result;
     }
 

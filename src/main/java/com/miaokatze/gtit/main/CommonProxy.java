@@ -565,7 +565,6 @@ public class CommonProxy {
                     .getConfigDir()
                     .toPath()
                     .resolve("gtit/gifts.json"));
-            com.miaokatze.gtit.gift.GiftBqBridge.register();
         } catch (Exception failure) {
             GTInterestingThing.LOG.error("礼包定义载入失败，保留文件并暂停礼包发放", failure);
         }
