@@ -1,4 +1,4 @@
-[English](./README.md) · 简体中文　|　[AGPL-3.0](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt) · [MCAL 1.0](LICENSE-MCAL.md)
+[English](./README.md) · 简体中文　|　[BSD-3-Clause + Additional Terms](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt) · [MCAL 1.0](LICENSE-MCAL.md)
 
 <p align="center">
   <a href="README/GTIT.png"><img src="README/GTIT.png" width="640" alt="GT-Interesting-Thing GTIT"></a>
@@ -276,7 +276,9 @@
 
 ## 许可证与致谢
 
-代码采用 [AGPLv3](LICENSE) 及[附加条款](AGPL-ADDITIONAL-TERMS.md)。指定的普通美术和音效采用 [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt)。[指定的拿铁系列素材](NOTICE.md#latte-assets-mcal-10)采用 [MCAL 1.0](LICENSE-MCAL.md)。
+自 v2.2.16 起，GTIT 项目代码采用 [BSD-3-Clause + Additional Terms](LICENSE)。七条条款共同适用，第六条规定了商业使用限制和模型训练等用途的例外。
+
+指定的普通美术和音效采用 [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt)。[指定的拿铁系列素材](NOTICE.md#latte-assets-mcal-10)采用 [MCAL 1.0](LICENSE-MCAL.md)。声明中列出的三首背景音乐和三个拿铁数据文件继续采用 [AGPL-3.0-only](LICENSES/AGPL-3.0-only.txt)。
 
 [署名与例外](NOTICE.md) · [素材清单](legal/asset-scope.json)
 

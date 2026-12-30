@@ -13,6 +13,17 @@ MCAL = SCOPE["coreAssetLicense"]
 
 
 class LatteLicenseTests(unittest.TestCase):
+    def test_code_license_keeps_the_six_asset_exceptions_separate(self):
+        self.assertEqual("LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms", SCOPE["defaultLicense"])
+        self.assertEqual("LICENSE", SCOPE["codeAdditionalTerms"])
+        tracks = {f"assets/gtit/sounds/neko_bgm_{i}.ogg" for i in range(1, 4)}
+        agpl = {r["pattern"] for r in SCOPE["rules"] if r["license"] == "AGPL-3.0-only"}
+        self.assertSetEqual(EXCEPTIONS | tracks, agpl)
+        for path in tracks:
+            self.assertTrue((ROOT / "src/main/resources" / path).is_file(), path)
+            rule = next(r for r in reversed(SCOPE["rules"]) if fnmatchcase(path, r["pattern"]))
+            self.assertEqual("AGPL-3.0-only", rule["license"])
+
     def test_directory_notice_identifies_license_and_exceptions(self):
         text = (ROOT / "README/latte/COPYRIGHT.txt").read_text("utf-8")
         for reference in ("MCAL 1.0", MCAL["text"], MCAL["adoptionNotice"], "legal/asset-scope.json",

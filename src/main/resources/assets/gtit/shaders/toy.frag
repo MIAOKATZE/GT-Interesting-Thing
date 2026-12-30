@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 #version 120
 
 // Swatch rows select a finish. Current lights and camera are shared with the gallery and desktop baker.

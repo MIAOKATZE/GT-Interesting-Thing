@@ -1,4 +1,4 @@
-English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt) · [MCAL 1.0](LICENSE-MCAL.md)
+English · [简体中文](./README.zh-CN.md)　|　[BSD-3-Clause + Additional Terms](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt) · [MCAL 1.0](LICENSE-MCAL.md)
 
 <p align="center">
   <a href="README/GTIT.png"><img src="README/GTIT.png" width="640" alt="GT-Interesting-Thing GTIT"></a>
@@ -276,7 +276,9 @@ Maintainers use regular JARs with the private suite in `MiaoTestLab/README.md`. 
 
 ## License &amp; Credits
 
-Code uses [AGPLv3](LICENSE) with [additional terms](AGPL-ADDITIONAL-TERMS.md). Designated artwork and sound effects use [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt). [Designated Latte assets](NOTICE.md#latte-assets-mcal-10) use [MCAL 1.0](LICENSE-MCAL.md).
+From v2.2.16, GTIT code uses [BSD-3-Clause + Additional Terms](LICENSE). All seven sections apply, including the commercial use restrictions and the model training exception in section 6.
+
+Designated artwork and sound effects use [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt). [Designated Latte assets](NOTICE.md#latte-assets-mcal-10) use [MCAL 1.0](LICENSE-MCAL.md). The three background tracks and the three Latte data files listed in the notice retain [AGPL-3.0-only](LICENSES/AGPL-3.0-only.txt).
 
 [Credits and exceptions](NOTICE.md) · [Asset scope](legal/asset-scope.json)
 
