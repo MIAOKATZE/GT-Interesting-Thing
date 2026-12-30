@@ -23,7 +23,7 @@ import sys
 
 REQUIRED_LEGAL_FILES = (
     "LICENSE",
-    "LICENSES/AGPL-3.0-only.txt",
+    "AGPL-ADDITIONAL-TERMS.md",
     "NOTICE.md",
     "LICENSE-CC-BY-NC-ND.txt",
     "LICENSE-MCAL.md",

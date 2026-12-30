@@ -5,8 +5,9 @@
   "effectiveFrom": "v2.1.11",
   "canonicalSource": "https://github.com/MIAOKATZE/GT-Interesting-Thing",
   "rightsHolder": "MIAOKATZE; other applicable rights holders retain their existing notices",
-  "defaultLicense": "LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms",
-  "codeAdditionalTerms": "LICENSE",
+  "codeEffectiveFrom": "v2.2.17",
+  "defaultLicense": "AGPL-3.0-only",
+  "codeAdditionalTerms": "AGPL-ADDITIONAL-TERMS.md",
   "coreAssetLicense": {
     "license": "LicenseRef-MCAL-1.0",
     "effectiveFrom": "v2.2.12",

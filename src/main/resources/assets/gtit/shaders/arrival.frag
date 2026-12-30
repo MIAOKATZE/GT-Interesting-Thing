@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+// SPDX-License-Identifier: AGPL-3.0-only
 #version 120
 // A gold ribbon splits into two wings. The turquoise edge follows the shockwave at ground contact.
 uniform float age, aspect, landing;

@@ -14,8 +14,8 @@ MCAL = SCOPE["coreAssetLicense"]
 
 class LatteLicenseTests(unittest.TestCase):
     def test_code_license_keeps_the_six_asset_exceptions_separate(self):
-        self.assertEqual("LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms", SCOPE["defaultLicense"])
-        self.assertEqual("LICENSE", SCOPE["codeAdditionalTerms"])
+        self.assertEqual("AGPL-3.0-only", SCOPE["defaultLicense"])
+        self.assertEqual("AGPL-ADDITIONAL-TERMS.md", SCOPE["codeAdditionalTerms"])
         tracks = {f"assets/gtit/sounds/neko_bgm_{i}.ogg" for i in range(1, 4)}
         agpl = {r["pattern"] for r in SCOPE["rules"] if r["license"] == "AGPL-3.0-only"}
         self.assertSetEqual(EXCEPTIONS | tracks, agpl)

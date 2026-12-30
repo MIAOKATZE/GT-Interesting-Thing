@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
-// See LICENSE in the project root for all seven terms.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 
 package com.miaokatze.gtit.client.latte;
 
@@ -70,7 +70,7 @@ final class LatteRig {
         return style == 0 ? relativeHeight(style) * 34.2 / 32.6 : 1;
     }
 
-    // MCAL 1.0 prohibits unauthorized reconstruction of standalone authoring assets
+    // This reader is AGPL. MCAL 1.0 prohibits unauthorized reconstruction of standalone authoring assets
     // from protected baked data. See NOTICE.md and LICENSE-MCAL.md for scope and exceptions.
     static LatteRig read(int style, InputStream input) throws IOException {
         DataInputStream in = new DataInputStream(input);

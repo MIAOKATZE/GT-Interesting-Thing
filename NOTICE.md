@@ -6,11 +6,11 @@ GTIT has licensed code and assets separately since v2.1.11. This notice covers o
 
 ## Code and functional material
 
-Starting with v2.2.16, GTIT uses [BSD-3-Clause + Additional Terms](LICENSE) (`LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms`) for project code and otherwise undesignated functional material that the rights holders place under this license. All seven sections apply together. Earlier releases retain their existing terms.
+The default code license returns to AGPL-3.0-only with the project’s additional terms in v2.2.17. For v2.2.16, see the BSD-3-Clause + Additional Terms shipped with that version.
 
-When redistributing the software publicly, identify GT-Interesting-Thing, MIAOKATZE and the source linked above. Preserve applicable credits and describe modifications. Section 6 restricts commercial use and includes an exception for training, fine-tuning and evaluating models with covered code.
+Project code and otherwise undesignated functional material use the [GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only). The [additional terms](AGPL-ADDITIONAL-TERMS.md) apply to designated code. Preserve the unmodified AGPL text. You may modify, distribute and commercially use the code under its terms. When using assets with the code, check their permissions separately.
 
-The independent asset licenses and third-party notices below remain unchanged. The three background tracks and three Latte data files identified below retain [AGPL-3.0-only](LICENSES/AGPL-3.0-only.txt).
+The project link above identifies the source for attribution. Distributors must also meet applicable AGPL Corresponding Source obligations. If you use a network address to provide source, recipients must be able to obtain the corresponding version there. Other methods permitted by the AGPL remain available.
 
 ## Independent assets (CC BY-NC-ND 4.0)
 
@@ -82,4 +82,4 @@ Third-party and unverified material, Minecraft, dependencies, public domain work
 
 ## Independent legal obligations
 
-Operators remain responsible for applicable taxes, business registrations, permits, consumer rights, privacy and protections for minors. Requirements depend on the jurisdiction and activity. The author provides no operating credentials or approvals.
+Operators remain responsible for applicable taxes, business registrations, permits, consumer rights, privacy and protections for minors. Requirements depend on the jurisdiction and activity. The author provides no operating credentials or approvals. Fees and donations alone do not establish an AGPL violation. This paragraph and section 6 of the code additional terms create no licensing conditions, approval procedures or termination grounds.
