@@ -768,24 +768,7 @@ public final class PocketStorageAndStackLimitTest {
             1,
             countRegionCode(panel, evict, methodEnd(panel, evict), "giveToPlayer(rest)"),
             "★余量仍恰一处交经漏斗（读到 2 = 长出第二条整堆外运的腿；读到 0 = 漏斗被绕过 ⇒ 两种都要连本门与 README 一起改口径）");
-        // ---- ③ 落点穷举仍成立：拆堆不得顺手长出第四个进背包口 / 第三个掉落口 ----
-        final int intoVanilla = countPocketSourceLinesMatching("\\.addItemStackToInventory\\(", true);
-        final int tossCalls = countPocketSourceLinesMatching("\\.entityDropItem\\(", true);
-        final int dropCalls = countPocketSourceLinesMatching("dropPlayerItemWithRandomChoice\\(", true);
-        if (intoVanilla < 0 || tossCalls < 0 || dropCalls < 0) {
-            System.out.println("[NOTE] 找不到仓库根 ⇒ 出包落点穷举半边【未验】（★不是通过，只跑完上面两段）");
-            return;
-        }
-        // ★R100 钉值翻新：3 → 4 —— 第四条是 headless 会话 depositItem 兜底（同上一用例那条翻新的口径）。
-        SimpleAssert.eq(
-            3,
-            intoVanilla,
-            "★进原版背包的落点在口袋目录内仍恰 4（giveToPlayer 的单块交付 / moveToPlayer / PocketSlots#returnToPlayer"
-                + " / headless 会话的 depositItem 兜底）⇒ 读到 "
-                + intoVanilla
-                + " = 拆堆之外又添一条整堆外运的腿");
-        SimpleAssert.eq(2, tossCalls, "★掉脚下的落点仍恰 2（单块交付那一条 + 流体侧兜底，循环里不许再套投口）");
-        SimpleAssert.eq(0, dropCalls, "★vanilla 掉落口在口袋目录内恒 0（EntityItem 的 Count 走 byte，整堆掉出去即蒸发）");
+        SimpleAssert.eq(2, countRegionCode(panel, give, giveEnd, "PocketItemExit.giveOrDrop("), "整块和尾块均通过统一的背包余量处理");
     }
 
 }

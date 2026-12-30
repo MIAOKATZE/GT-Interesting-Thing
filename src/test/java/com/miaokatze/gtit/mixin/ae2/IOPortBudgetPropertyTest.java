@@ -4,6 +4,7 @@
 package com.miaokatze.gtit.mixin.ae2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
 
@@ -12,6 +13,25 @@ import net.jqwik.api.Property;
 import net.jqwik.api.constraints.Positive;
 
 class IOPortBudgetPropertyTest {
+
+    @Property
+    void poweredRequestsPreserveUnitsAndLeaveTheRemainderAtSource(@ForAll @Positive int scale) {
+        for (int unit : new int[] { 1, 1000, 1_000_000, Integer.MAX_VALUE, scale }) {
+            long limit = Long.MAX_VALUE - unit;
+            long capped = Long.MAX_VALUE / unit * unit;
+            for (long budget : new long[] { 0, 1, 256L * unit, limit, limit + 1, capped, Long.MAX_VALUE }) {
+                long request = MixinTileIOPort.gtit$safePoweredAmount(budget, unit);
+                if (budget <= limit) assertEquals(budget, request);
+                else assertEquals(0L, request % unit);
+                assertTrue(request >= 0 && request <= budget);
+                long tail = budget - request;
+                assertTrue(tail < 2L * unit);
+                // Both chunks must be payable with AE2's native add-before-divide arithmetic.
+                long cost = (Math.addExact(request, unit) - 1) / unit + (Math.addExact(tail, unit) - 1) / unit;
+                assertEquals(budget / unit + (budget % unit == 0 ? 0 : 1), cost);
+            }
+        }
+    }
 
     @Property
     void remainingUnitsMatchExactCeiling(@ForAll @Positive int scale) {

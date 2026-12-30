@@ -8,12 +8,15 @@ import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 import java.lang.reflect.Field;
 import java.util.UUID;
 
+import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
@@ -28,6 +31,14 @@ public final class PocketRuntimeSessionTest {
     private static final class Player extends EntityPlayerMP {
 
         GameProfile profile;
+        int dropped;
+
+        @Override
+        public EntityItem entityDropItem(ItemStack stack, float height) {
+            check(stack.getItem() == Items.gold_ingot && stack.stackSize <= 64, "only natural overflow may drop");
+            dropped += stack.stackSize;
+            return null;
+        }
 
         private Player() {
             super(null, null, null, null);
@@ -170,6 +181,7 @@ public final class PocketRuntimeSessionTest {
         verifyPartialRefundReload();
         verifyRelocatedElementWrites();
         verifyRecoveryRecord();
+        verifyDeliveryBeforeDeparture();
         verifyLogoutAndReconnect();
         verifyReconnectWithoutLogout();
         verifyFailedSerializationOnLogout();
@@ -601,6 +613,50 @@ public final class PocketRuntimeSessionTest {
             next.storageStackAt(0).stackSize == 64 && !fixture.carrier.getTagCompound()
                 .hasKey(PocketTransferReservation.NBT_KEY),
             "a second reload returns only the remaining five items and clears the completed receipt");
+    }
+
+    private static void verifyDeliveryBeforeDeparture() throws Exception {
+        for (boolean creative : new boolean[] { false, true }) {
+            for (int space : new int[] { 0, 5, 12, 64 }) {
+                Fixture f = new Fixture();
+                UUID id = f.session.playerId();
+                f.player.capabilities = new PlayerCapabilities();
+                f.player.capabilities.isCreativeMode = creative;
+                ItemNekoDimensionPocket.setOpenFlag(f.carrier, true);
+                PocketSessions.register(f.session);
+                for (int slot = 0; slot < f.session.storageSlots(); slot++)
+                    f.session.setStorageStackAt(slot, new ItemStack(Items.iron_ingot, 64));
+                ItemStack[] main = f.player.inventory.mainInventory;
+                for (int slot = 2; slot < main.length; slot++) main[slot] = new ItemStack(Items.iron_ingot, 64);
+                if (space < 64) main[1] = new ItemStack(Items.gold_ingot, 64 - space);
+                ItemStack source = new ItemStack(Items.gold_ingot, 12);
+                int accepted = f.session.depositItem(source);
+                check(
+                    accepted == Math.min(space, 12) && source.stackSize == 12,
+                    "pocket fallback must report only items actually stored, without consuming the caller's stack");
+                source.stackSize -= accepted;
+                if (source.stackSize > 0) {
+                    check(f.session.depositItem(source) == 0, "retry against full inventory must consume nothing");
+                    check(PocketItemExit.giveOrDrop(f.player, source), "unconditional delivery drops only overflow");
+                }
+
+                if (space == 64) PocketSessions.flushBeforeStop();
+                else PocketLifecycleHandler.INSTANCE.onPlayerLoggedOut(new PlayerEvent.PlayerLoggedOutEvent(f.player));
+                InventoryPlayer restored = new InventoryPlayer(f.player);
+                restored.readFromNBT(f.player.inventory.writeToNBT(new NBTTagList()));
+                check(
+                    restored.mainInventory[1].stackSize + f.player.dropped == 64 - space + 12,
+                    "reloaded inventory and drops conserve the source quantity");
+                check(
+                    PocketSessions.peek(id) == null && !f.session.isOpen()
+                        && !ItemNekoDimensionPocket.isOpenFlag(restored.mainInventory[0]),
+                    "logout and stop close the session before the carrier is serialized");
+                check(
+                    PocketInventory.readFrom(restored.mainInventory[0].getTagCompound())
+                        .storageStack(0).stackSize == 64,
+                    "the last dirty pocket state survives departure");
+            }
+        }
     }
 
     private static void verifyLogoutAndReconnect() throws Exception {

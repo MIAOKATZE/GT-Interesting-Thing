@@ -75,8 +75,6 @@ public final class PocketBoundaryAndArchTest {
      * 钉三件事：① 契约形态（原版返回 true ⇔ 入参 {@code stackSize} 已被改写为 0）下
      * <b>成交数 == 请求数 − 余量</b>；② <b>永不超发</b>（成交数 &gt; 请求数就意味着同一件被算两次，
      * 也就是 R83 那版"逐 maxStackSize 切块 + 拿循环计数当成交数"的形状）；③ 生产面只有一次调用
-     * （源码机检半边：{@code moveToPlayer} 方法体内 {@code addItemStackToInventory} 命中数恰为 1，
-     * 出现第 2 处 ⇒ 说明有人又把循环加回来了）。
      */
     private static void moveToPlayerCountsByVanillaContract() {
         // ---- ① / ② 算术半边 ----
@@ -105,22 +103,6 @@ public final class PocketBoundaryAndArchTest {
                     NekoPocketPanel.movedByVanillaContract(true, want, rest) <= Math.max(0, want),
                     "true 支永不超发（超发 == 同一件入包两次）：want=" + want);
             }
-        }
-        // ---- ③ 接线半边（源码机检）----
-        final java.util.List<String> panel = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketRuntimeSession.java");
-        if (panel == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketPanel.java ⇒ 「moveToPlayer 只有一次入包调用」的接线半边【未验】（★不是通过）");
-        } else {
-            final int body = methodStart(panel, "public int moveToPlayer(ItemStack stack) {");
-            final int after = methodStart(panel, "public static int movedByVanillaContract(");
-            SimpleAssert.that(body >= 0 && after > body, "★必须能按符号定位 moveToPlayer 与它后面的纯函数（改名/挪动即红）");
-            final int calls = countCodeLinesIn(panel.subList(body, after), "addItemStackToInventory(");
-            SimpleAssert.eq(
-                1,
-                calls,
-                "★moveToPlayer 方法体内 addItemStackToInventory 必须恰 <b>1</b> 处（读到 " + calls
-                    + "）：0 = 入包面被摘掉，≥2 = R83 那个主线程死循环被加回来了");
         }
     }
 
@@ -597,17 +579,8 @@ public final class PocketBoundaryAndArchTest {
             0,
             dropCalls,
             "★口袋目录内 dropPlayerItemWithRandomChoice 必须恒 0（EntityItem 的 Count 走 vanilla byte，1024 落即坏）");
-        // ★R100 钉值翻新：3 → 4 —— 第四条是频率片新增的 headless 会话 depositItem 兜底
-        // （PocketChannelSessions#HeadlessSession，镜像 Panel#moveToPlayer 的「一次调用 + 按余量记账」纪律）。
-        SimpleAssert.eq(
-            3,
-            intoVanilla,
-            "★进原版背包的落点在口袋目录内恰 4（Panel#giveToPlayer / Panel#moveToPlayer / PocketSlots#returnToPlayer"
-                + " / PocketChannelSessions#HeadlessSession#depositItem，"
-                + "读到 "
-                + intoVanilla
-                + " ⇒ 长出第五条整堆外运的腿，或原有某条被拆堆口取代后少了一处）");
-        SimpleAssert.eq(2, tossCalls, "掉脚下的落点在口袋目录内恰 2（两条兜底：背包满则掉脚下，各一处）");
+        SimpleAssert.eq(1, intoVanilla, "生存背包入口仅在 PocketItemExit");
+        SimpleAssert.eq(1, tossCalls, "掉落兜底仅在 PocketItemExit");
         // ---- ③ 三个落点的<b>定义</b>逐一点名（数对了还要知道是谁）----
         SimpleAssert.eq(1, countCodeLinesIn(panel, "void giveToPlayer(ItemStack stack) {"), "giveToPlayer 定义恰 1");
         SimpleAssert.eq(

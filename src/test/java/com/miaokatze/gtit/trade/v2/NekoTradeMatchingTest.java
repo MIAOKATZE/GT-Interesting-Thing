@@ -80,6 +80,75 @@ public final class NekoTradeMatchingTest {
         }
     }
 
+    // An AE monitor may notify listeners synchronously before extractItems returns its receipt.
+    private static void mixedPaymentCallbacks() {
+        com.miaokatze.gtit.currency.NekoCurrencyRegistrar.nekoCoinItem = Items.emerald;
+        var wallet = com.miaokatze.gtit.trade.NekoWalletManager.INSTANCE.getWallet(TEST_PLAYER);
+        NekoTrade trade = new NekoTrade();
+        trade.getFromItems()
+            .add(new NekoBigItemStack(new ItemStack(Items.emerald, 3)));
+        trade.getFromItems()
+            .add(iron(2));
+        trade.getFromItems()
+            .add(gold(3));
+        trade.getToItems()
+            .add(new NekoBigItemStack(new ItemStack(Items.apple)));
+        NekoTradeGroup group = new NekoTradeGroup();
+        group.getTrades()
+            .add(trade);
+        NekoTradeDatabase.INSTANCE.addTradeGroup(group);
+        try {
+            for (int count = 0; count <= 64; count++) {
+                final int remaining = count;
+                for (boolean reject : new boolean[] { false, true }) {
+                    wallet.resetCount("neko");
+                    wallet.addCount("neko", 3);
+                    int[] paid = { 0 };
+                    Input input = new Input(new ItemStack(Items.iron_ingot, 2), null) {
+
+                        @Override
+                        public ItemStack extractExactFromME(ItemStack request) {
+                            paid[0] += request.stackSize;
+                            slots[0] = remaining == 0 ? null : new ItemStack(Items.iron_ingot, remaining);
+                            slots[1] = new ItemStack(Items.bread);
+                            return request.copy();
+                        }
+
+                        @Override
+                        public void refundME(ItemStack stack) {
+                            paid[0] -= stack.stackSize;
+                        }
+                    };
+                    input.me.add(new ItemStack(Items.gold_ingot, 3));
+                    Output out = new Output();
+                    if (reject) out.failAfter = 1;
+                    var history = NekoHistoryManager.INSTANCE.getHistory(TEST_PLAYER, group.getId());
+                    long before = history.getTradeCount();
+                    boolean success = NekoTradeExecutor.INSTANCE.executeTrade(TEST_PLAYER, group.getId(), 0, input, out)
+                        .isSuccess();
+                    boolean expected = remaining >= 2 && !reject;
+                    check(success == expected, "mixed settlement used stale input, remaining=" + remaining);
+                    check(
+                        input.slots[1] != null && input.slots[1].getItem() == Items.bread,
+                        "listener deposit preserved");
+                    check(
+                        (input.slots[0] == null ? 0 : input.slots[0].stackSize) == remaining - (expected ? 2 : 0),
+                        "local debit");
+                    check(
+                        paid[0] == (expected ? 3 : 0) && wallet.getCount("neko") == (expected ? 0 : 3),
+                        "ME and wallet net");
+                    check(
+                        out.items.size() == (expected ? 1 : 0) && history.getTradeCount() - before == out.items.size(),
+                        "history and output");
+                }
+            }
+            System.out.println("Mixed payments: 130 callback and output admission cases passed");
+        } finally {
+            wallet.resetCount("neko");
+            NekoTradeDatabase.INSTANCE.removeTradeGroup(group.getId());
+        }
+    }
+
     private static void executeAndCompensate() {
         NekoTrade trade = new NekoTrade();
         trade.getFromItems()
@@ -671,6 +740,7 @@ public final class NekoTradeMatchingTest {
             parserAndWallet();
             walletSnapshots();
             shortageDiagnosis();
+            mixedPaymentCallbacks();
             com.miaokatze.gtit.trade.NekoTradeJson.validateDepth("{\"trades\":[{\"alternatives\":[{\"amount\":1}]}]}");
             StringBuilder deep = new StringBuilder();
             for (int i = 0; i < 10000; i++) deep.append("{\"alternatives\":[");

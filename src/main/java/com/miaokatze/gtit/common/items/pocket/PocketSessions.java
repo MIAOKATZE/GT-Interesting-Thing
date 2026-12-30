@@ -119,12 +119,18 @@ public final class PocketSessions {
     }
 
     private static boolean tryFlush(UUID player, PocketSession session) {
+        return tryFlush(player, session, false);
+    }
+
+    private static boolean tryFlush(UUID player, PocketSession session, boolean departing) {
         try {
             PocketRuntimeSession runtime = session instanceof PocketRuntimeSession r ? r : null;
             long before = runtime == null ? 0
                 : runtime.inventory()
                     .publishedRevision();
-            session.persistFinal();
+            // Forge sends logout before player NBT, while vanilla may only close the container afterwards.
+            if (departing && runtime != null && runtime.isOpen()) runtime.close();
+            else session.persistFinal();
             if (LIVE.get(player) != session) return false;
             if (!hasUnsavedState(session)) {
                 DEFERRED.remove(player);
@@ -155,7 +161,7 @@ public final class PocketSessions {
     }
 
     private static boolean flushForDeparture(UUID uuid, PocketSession session) {
-        if (tryFlush(uuid, session)) return true;
+        if (tryFlush(uuid, session, true)) return true;
         if (session instanceof PocketRuntimeSession runtime && runtime.player() instanceof EntityPlayerMP player) {
             try {
                 runtime.suspendAfterLogout(player);

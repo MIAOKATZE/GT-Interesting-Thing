@@ -354,55 +354,63 @@ public class NekoTradeExecutor {
                 return NekoTradeResult.fail(NekoTradeResult.Status.INSUFFICIENT_ITEMS, "本次所需 ME 物品过多，无法安全提取");
             Map<String, Integer> walletDeducted = new LinkedHashMap<>();
             List<ItemStack> meExtracted = new ArrayList<>();
-            ItemStack[] originalInputs = inputSlots.getCopyOfInputs();
-            ItemStack[] inputs = inputSlots.getCopyOfInputs();
+            boolean needsLocal = false;
             for (int i = 0; i < plan.supplies.size(); i++) {
                 int count = plan.consumed[i];
                 if (count == 0) continue;
                 NekoTradeMatcher.Supply supply = plan.supplies.get(i);
-                boolean success = true;
+                if (supply.localIndex >= 0) {
+                    needsLocal = true;
+                    continue;
+                }
                 if (supply.currency != null) {
-                    success = wallet != null && wallet.tryDeduct(supply.currency, count);
-                    if (success) walletDeducted.put(supply.currency, count);
-                } else if (supply.localIndex >= 0) {
-                    ItemStack local = inputs[supply.localIndex];
-                    success = local != null && local.stackSize >= count
-                        && local.isItemEqual(supply.stack)
-                        && ItemStack.areItemStackTagsEqual(local, supply.stack);
-                    if (success) {
-                        local.stackSize -= count;
-                        if (local.stackSize == 0) inputs[supply.localIndex] = null;
+                    if (wallet != null && wallet.tryDeduct(supply.currency, count)) {
+                        walletDeducted.put(supply.currency, count);
+                        continue;
                     }
                 } else {
                     ItemStack request = supply.stack.copy();
                     request.stackSize = count;
                     ItemStack extracted = inputSlots.extractExactFromME(request);
                     if (extracted != null && extracted.stackSize > 0) meExtracted.add(extracted);
-                    success = extracted != null && extracted.stackSize == count
+                    if (extracted != null && extracted.stackSize == count
                         && request.isItemEqual(extracted)
-                        && ItemStack.areItemStackTagsEqual(request, extracted);
+                        && ItemStack.areItemStackTagsEqual(request, extracted)) continue;
                 }
-                if (!success) {
-                    rollbackWalletCurrency(wallet, walletDeducted);
-                    for (ItemStack stack : meExtracted) inputSlots.refundME(stack);
-                    String name = supply.currency != null
-                        ? com.miaokatze.gtit.currency.NekoCurrencyRegistrar.getDisplayName(supply.currency)
-                        : supply.stack.getDisplayName();
-                    return NekoTradeResult.fail(
-                        NekoTradeResult.Status.INSUFFICIENT_ITEMS,
-                        "未能取得：" + name + " × " + count + "，库存已变化或无法提取，请重试");
-                }
+                refund(wallet, walletDeducted, inputSlots, meExtracted);
+                return unavailable(supply, count);
             }
-            inputSlots.setInputs(inputs);
+
+            // AE notifies listeners before returning a receipt. Read local stock only after those callbacks.
+            ItemStack[] originalInputs = null;
+            if (needsLocal) {
+                originalInputs = inputSlots.getCopyOfInputs();
+                ItemStack[] inputs = originalInputs.clone();
+                for (int i = 0; i < plan.supplies.size(); i++) {
+                    int count = plan.consumed[i];
+                    NekoTradeMatcher.Supply supply = plan.supplies.get(i);
+                    int slot = supply.localIndex;
+                    if (slot < 0 || count == 0) continue;
+                    ItemStack local = slot < inputs.length ? inputs[slot] : null;
+                    if (local == null || local.stackSize < count
+                        || !local.isItemEqual(supply.stack)
+                        || !ItemStack.areItemStackTagsEqual(local, supply.stack)) {
+                        refund(wallet, walletDeducted, inputSlots, meExtracted);
+                        return unavailable(supply, count);
+                    }
+                    inputs[slot] = local.stackSize == count ? null : local.copy();
+                    if (inputs[slot] != null) inputs[slot].stackSize -= count;
+                }
+                inputSlots.setInputs(inputs);
+            }
             if (!outputs.isEmpty()) outputSlots.startBatch(outputs.size());
             int insertedCount = 0;
             for (ItemStack stack : outputs) {
                 if (!outputSlots.hasSpaceFor(stack)) {
-                    rollbackWalletCurrency(wallet, walletDeducted);
-                    inputSlots.setInputs(originalInputs);
                     if (insertedCount > 0) outputSlots.rollback(insertedCount);
-                    for (ItemStack extracted : meExtracted) inputSlots.refundME(extracted);
                     outputSlots.endBatch();
+                    if (originalInputs != null) inputSlots.setInputs(originalInputs);
+                    refund(wallet, walletDeducted, inputSlots, meExtracted);
                     return NekoTradeResult.fail(NekoTradeResult.Status.OUTPUT_FULL);
                 }
                 outputSlots.insertItem(stack);
@@ -515,16 +523,18 @@ public class NekoTradeExecutor {
         return remaining;
     }
 
-    /** Restore wallet credits; ME compensation is handled by the exact extraction ledger separately. */
-    private void rollbackWalletCurrency(NekoWallet wallet, Map<String, Integer> walletDeducted) {
-        if (wallet == null) {
-            return;
-        }
-        for (Map.Entry<String, Integer> entry : walletDeducted.entrySet()) {
-            if (entry.getValue() != null && entry.getValue() > 0) {
-                wallet.addCount(entry.getKey(), entry.getValue());
-            }
-        }
+    private static void refund(NekoWallet wallet, Map<String, Integer> deducted, InputSlotAccessor input,
+        List<ItemStack> extracted) {
+        if (wallet != null) deducted.forEach(wallet::addCount);
+        for (ItemStack stack : extracted) input.refundME(stack);
+    }
+
+    private static NekoTradeResult unavailable(NekoTradeMatcher.Supply supply, int count) {
+        String name = supply.currency != null
+            ? com.miaokatze.gtit.currency.NekoCurrencyRegistrar.getDisplayName(supply.currency)
+            : supply.stack.getDisplayName();
+        return NekoTradeResult
+            .fail(NekoTradeResult.Status.INSUFFICIENT_ITEMS, "未能取得：" + name + " × " + count + "，库存已变化或无法提取，请重试");
     }
 
     /** Server only: count all team members, not just online members. The GUI receives the synced limit. */

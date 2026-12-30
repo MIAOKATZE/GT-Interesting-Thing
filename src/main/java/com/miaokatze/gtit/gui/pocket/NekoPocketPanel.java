@@ -42,6 +42,7 @@ import com.miaokatze.gtit.common.items.pocket.PocketEssenceIntake;
 import com.miaokatze.gtit.common.items.pocket.PocketEssenceStore;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
+import com.miaokatze.gtit.common.items.pocket.PocketItemExit;
 import com.miaokatze.gtit.common.items.pocket.PocketMagnetFilter;
 import com.miaokatze.gtit.common.items.pocket.PocketRuntimeSession;
 import com.miaokatze.gtit.common.items.pocket.PocketSession;
@@ -1967,23 +1968,10 @@ public final class NekoPocketPanel implements PocketSession {
         // stackSize 当进度」的写法成功一圈就被清零 ⇒ 进度恒 0 ⇒ 服务器主线程死循环（同文件
         // {@link #moveToPlayer(ItemStack)} 的 javadoc 记的就是这一条）。每一轮必然递减 ⇒ 必收敛。
         while (stack.stackSize > natural) {
-            handNaturalChunkToPlayer(target, stack.splitStack(natural));
+            PocketItemExit.giveOrDrop(target, stack.splitStack(natural));
         }
         if (stack.stackSize > 0) {
-            handNaturalChunkToPlayer(target, stack);
-        }
-    }
-
-    /**
-     * 单块交付（★一件"进背包 → 装不下掉脚下"的非消耗退回，R40a 口径原样保留）。
-     * <p>
-     * ★拆成独立方法只为让上面那条循环里 <b>{@code addItemStackToInventory} 与 {@code entityDropItem}
-     * 各只出现一次</b>（门禁门 D 按落点穷举计数：口袋目录内进原版背包恰 3 处、掉脚下恰 2 处）；
-     * ★<b>不许</b>在这里再套一层"投完再投"的循环 —— 一格里能装的件数由原版自己摊，摊不下就是掉脚下。
-     */
-    private void handNaturalChunkToPlayer(EntityPlayer target, ItemStack chunk) {
-        if (!target.inventory.addItemStackToInventory(chunk)) {
-            target.entityDropItem(chunk, 0);
+            PocketItemExit.giveOrDrop(target, stack);
         }
     }
 

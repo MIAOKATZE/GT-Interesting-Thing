@@ -95,6 +95,30 @@ public class MixinTileIOPort {
         return original.call(left, unit);
     }
 
+    // A nonempty channel also reaches poweredInsert before the remaining-budget check. AE2
+    // simulates the whole budget even for one stored unit. Split only an unsafe request at a
+    // whole power unit so that the next transfer does not pay twice for a fractional unit.
+    @WrapOperation(
+        method = "transferContents",
+        at = @At(
+            value = "INVOKE",
+            target = "Lappeng/api/storage/data/IAEStack;setStackSize(J)Lappeng/api/storage/data/IAEStack;",
+            ordinal = 0),
+        require = 1,
+        remap = false)
+    private IAEStack<?> gtit$boundPoweredRequest(IAEStack<?> stack, long budget, Operation<IAEStack<?>> original) {
+        if (budget > Long.MAX_VALUE - Integer.MAX_VALUE) {
+            budget = gtit$safePoweredAmount(budget, stack.getAmountPerUnit());
+        }
+        return original.call(stack, budget);
+    }
+
+    @Unique
+    static long gtit$safePoweredAmount(long budget, int unit) {
+        if (unit <= 0 || budget <= Long.MAX_VALUE - unit) return budget;
+        return (Long.MAX_VALUE / unit - 1) * unit;
+    }
+
     @Unique
     private static final Logger gtit$LOG = LogManager.getLogger("gtit");
 

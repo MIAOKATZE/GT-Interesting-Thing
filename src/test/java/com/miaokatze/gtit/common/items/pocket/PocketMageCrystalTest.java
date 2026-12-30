@@ -328,15 +328,7 @@ public final class PocketMageCrystalTest {
             SimpleAssert.eq(1, countCodeLinesIn(exit, "addItemStackToInventory(stack)"), "★进背包恰一处（漏斗本体）");
             SimpleAssert.eq(1, countCodeLinesIn(exit, "entityDropItem(stack, 0)"), "★背包满则掉脚下恰一处（= 需求那句「背包满要有明确出口」的落点）");
         }
-        // 旧门 R96-S4 门 D 的两个数在 Java 侧再钉一遍：本片的上移不是新增
-        // ★R100 钉值翻新：3 → 4 —— 频率片在 channel 包新增了 headless 会话的 depositItem 兜底腿
-        // （PocketChannelSessions#HeadlessSession，与 Panel#moveToPlayer 同一条"一次调用、按余量记账"的
-        // 纪律），不是长出第五条整堆外运；entityDropItem 仍恰 2（headless 掉落口为零）。
-        SimpleAssert.eq(
-            3,
-            countPocketSourceCodeLines("addItemStackToInventory"),
-            "★口袋与 GUI 两目录内 addItemStackToInventory 仍恰 4（读到 5 = 长出第五条出包腿，NEI 与 byte 截断那两条坑多一处入口）");
-        SimpleAssert.eq(2, countPocketSourceCodeLines("entityDropItem"), "★同两目录内 entityDropItem 仍恰 2");
+        SimpleAssert.eq(1, countPocketSourceCodeLines("insertItemStacked"), "创造背包按实际可用容量转移");
         // ---- ⑨ ★R106-① 落点单源：CrystalSink 的会话变体是薄适配，不长出第二条落点算法 ----
         final java.util.List<String> sink = sourceLinesOrNull(R96_S9B_CRYSTAL_SINK);
         if (sink == null) {

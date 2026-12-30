@@ -4,6 +4,7 @@
 package com.miaokatze.gtit.common.items.infinitycell;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -59,6 +60,7 @@ public final class InfinityDiskPersistenceTest {
         verifyInterruptedWorld(Files.createDirectory(directory.resolve("interrupted-world")));
         verifyCommitCuts(Files.createDirectory(directory.resolve("commit-cuts")));
         verifyExactCommit(Files.createDirectory(directory.resolve("exact-count")));
+        verifyLargeTransfers(Files.createDirectory(directory.resolve("large-transfers")));
         verifyBackgroundCommit(Files.createDirectory(directory.resolve("background")));
         verifyNamedIdentity(Files.createDirectory(directory.resolve("identity")));
         verifySealedRetry(Files.createDirectory(directory.resolve("sealed")));
@@ -189,6 +191,52 @@ public final class InfinityDiskPersistenceTest {
         } catch (IOException expected) {
             SimpleAssert.that(Files.exists(manifest), "unreadable marker does not reset storage");
         }
+    }
+
+    private static void verifyLargeTransfers(Path root) throws Exception {
+        final Path directory = seed(root);
+        StorageManager manager = StorageManager.open(directory);
+        final IAEItemStack key = ironWithIdentity(113, 1);
+        final var source = itemInventory(A);
+        for (long amount : new long[] { 64, Long.MAX_VALUE - 64, Long.MAX_VALUE, 7 }) {
+            SimpleAssert.eq(
+                null,
+                source.injectItems(
+                    key.copy()
+                        .setStackSize(amount),
+                    Actionable.MODULATE,
+                    null),
+                "seed");
+        }
+        manager.saveDisks();
+        final BigInteger total = BigInteger.valueOf(Long.MAX_VALUE)
+            .shiftLeft(1)
+            .add(BigInteger.valueOf(7));
+        BigInteger moved = BigInteger.ZERO;
+        for (int step = 0; step <= 3; step++) {
+            manager = StorageManager.open(directory);
+            final var from = itemInventory(A);
+            final var to = itemInventory(B);
+            SimpleAssert.eq(total.subtract(moved), exactCount(from, key), "source after restart " + step);
+            SimpleAssert.eq(moved, exactCount(to, key), "destination after restart " + step);
+            if (step == 3) break;
+            final IAEItemStack request = key.copy()
+                .setStackSize(Long.MAX_VALUE);
+            final IAEItemStack remainder = to.injectItems(request, Actionable.SIMULATE, null);
+            final long capacity = Long.MAX_VALUE - (remainder == null ? 0L : remainder.getStackSize());
+            final IAEItemStack taken = from.extractItems(request.setStackSize(capacity), Actionable.MODULATE, null);
+            SimpleAssert.eq(null, to.injectItems(taken, Actionable.MODULATE, null), "accept simulated capacity");
+            moved = moved.add(BigInteger.valueOf(taken.getStackSize()));
+            manager.saveDisks();
+        }
+        SimpleAssert.eq(total, moved, "drained without losing the tail beyond two longs");
+    }
+
+    private static BigInteger exactCount(InfinityItemStorageCellInventory inventory, IAEItemStack key) {
+        final IAEItemStack visible = inventory.getAvailableItem(key, 0);
+        if (visible == null) return BigInteger.ZERO;
+        final InfinityExactAmount exact = inventory.storage.overflowAmount(visible);
+        return exact == null ? BigInteger.valueOf(visible.getStackSize()) : new BigInteger(exact.toDecimalString());
     }
 
     private static void verifyExactCommit(Path root) throws Exception {

@@ -501,11 +501,7 @@ public final class PocketRuntimeSession implements PocketSession {
     }
 
     public int moveToPlayer(ItemStack stack) {
-        EntityPlayer player = player();
-        if (player == null || stack == null || stack.stackSize <= 0) return 0;
-        int want = stack.stackSize;
-        boolean accepted = player.inventory.addItemStackToInventory(stack);
-        return movedByVanillaContract(accepted, want, stack.stackSize);
+        return PocketItemExit.giveIntoInventory(player(), stack);
     }
 
     public int depositToPlayerFirst(ItemStack stack) {

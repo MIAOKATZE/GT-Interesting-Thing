@@ -9,15 +9,16 @@ import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Items;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -28,14 +29,19 @@ import com.cleanroommc.modularui.utils.item.PlayerMainInvWrapper;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.cleanroommc.modularui.widgets.slot.SlotGroup;
+import com.miaokatze.gtit.common.items.pocket.ItemNekoDimensionPocket;
 import com.miaokatze.gtit.common.items.pocket.PocketCarrierIdentity;
 import com.miaokatze.gtit.common.items.pocket.PocketInventory;
+import com.miaokatze.gtit.common.items.pocket.PocketLifecycleHandler;
 import com.miaokatze.gtit.common.items.pocket.PocketRuntimeSession;
+import com.miaokatze.gtit.common.items.pocket.PocketSessions;
 import com.miaokatze.gtit.common.items.pocket.PocketUpgrades;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.gameevent.PlayerEvent;
 
 /** Native MUI cursor clicks and pocket persistence using a headless session fixture. */
 public final class PocketCursorDropTest {
@@ -58,6 +64,12 @@ public final class PocketCursorDropTest {
     private static final class Player extends EntityPlayerMP {
 
         ItemStack dropped;
+        GameProfile profile;
+
+        @Override
+        public GameProfile getGameProfile() {
+            return profile;
+        }
 
         private Player() {
             super(null, null, null, null);
@@ -140,7 +152,7 @@ public final class PocketCursorDropTest {
         final Sync sync = allocate(Sync.class);
         final NekoPocketPanel panel = allocate(NekoPocketPanel.class);
         final PocketInventory inventory = PocketInventory.readFrom(new NBTTagCompound());
-        final ItemStack carrier = new ItemStack(new Item(), 1);
+        final ItemStack carrier = new ItemStack(Items.stick);
         final Container container;
 
         Fixture() throws Exception {
@@ -291,6 +303,48 @@ public final class PocketCursorDropTest {
             "partial output-container pickup also persists without duplication");
     }
 
+    /** Native clicks followed immediately by logout, before either UI close or END-tick publication. */
+    private static void disconnectDuringPickup() throws Exception {
+        for (int count : new int[] { 3, 64, 65, 1024 }) {
+            for (boolean quickMove : new boolean[] { false, true }) {
+                Fixture f = new Fixture();
+                f.player.profile = new GameProfile(UUID.randomUUID(), "pickup");
+                f.seedStorage(count, count > 64);
+                ItemNekoDimensionPocket.setOpenFlag(f.carrier, true);
+                PocketRuntimeSession session = (PocketRuntimeSession) ReflectTestHelper
+                    .field(NekoPocketPanel.class, "runtime")
+                    .get(f.panel);
+                PocketSessions.register(session);
+                if (quickMove) {
+                    f.container.slotClick(0, 0, 1, f.player);
+                } else {
+                    f.container.slotClick(0, 1, 0, f.player);
+                    f.container.slotClick(1, 0, 0, f.player);
+                }
+                PocketLifecycleHandler.INSTANCE.onPlayerLoggedOut(new PlayerEvent.PlayerLoggedOutEvent(f.player));
+                NBTTagList save = f.player.inventory.writeToNBT(new NBTTagList());
+                f.container.onModularContainerClosed();
+                Player rejoined = allocate(Player.class);
+                rejoined.profile = f.player.profile;
+                rejoined.inventory = new InventoryPlayer(rejoined);
+                rejoined.inventory.readFromNBT(save);
+                PocketLifecycleHandler.INSTANCE.onPlayerLoggedIn(new PlayerEvent.PlayerLoggedInEvent(rejoined));
+                ItemStack carrier = rejoined.inventory.mainInventory[0];
+                ItemStack stored = PocketInventory.readFrom(carrier.getTagCompound())
+                    .storageStack(0);
+                int taken = quickMove ? Math.min(count, 64) : (Math.min(count, 64) + 1) / 2;
+                check(
+                    !ItemNekoDimensionPocket.isOpenFlag(carrier)
+                        && PocketSessions.peek(rejoined.profile.getId()) == null,
+                    "the departed window leaves no active carrier or session");
+                check(
+                    rejoined.inventory.mainInventory[1].stackSize == taken
+                        && (stored == null ? 0 : stored.stackSize) == count - taken,
+                    "right-click and Shift withdrawals survive logout and a late UI close exactly once");
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(PocketCursorDropTest.class, args)) return;
         for (int button : new int[] { 0, 1 }) {
@@ -346,6 +400,7 @@ public final class PocketCursorDropTest {
             "client prediction never persists authoritative inventory");
         oversizedShiftClick();
         nativeQuantityChangesPersist();
+        disconnectDuringPickup();
         System.out.println(
             "PocketCursorDropTest: PASS (cursor drops, oversized Shift-click, 16 native storage pickups and container-output persistence)");
     }
