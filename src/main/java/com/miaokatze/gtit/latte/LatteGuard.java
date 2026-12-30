@@ -46,7 +46,7 @@ final class LatteGuard {
     private Vec3 seat;
     private int nextAttack, progressAt, scanAt;
     private double closest;
-    private boolean queued;
+    private boolean queued, spawning;
 
     private LatteGuard(Bond bond) {
         this.bond = bond;
@@ -125,7 +125,7 @@ final class LatteGuard {
 
     /** A force-removal call can unlink the actor after setDead() returns. Verify once at tick end. */
     void checkRemoval() {
-        if (queued) return;
+        if (queued || spawning) return;
         queued = true;
         ServerTaskScheduler.scheduleServerTask(this::wake);
     }
@@ -145,10 +145,13 @@ final class LatteGuard {
         body = new LatteActor(world);
         body.bind(this);
         settle(spot);
+        LatteActor candidate = body;
         boolean spawned = false;
+        spawning = true;
         try {
-            spawned = world.spawnEntityInWorld(body);
+            spawned = world.spawnEntityInWorld(candidate) && owns(candidate) && !LatteSession.missing(candidate);
         } finally {
+            spawning = false;
             if (!spawned) sleep();
         }
     }

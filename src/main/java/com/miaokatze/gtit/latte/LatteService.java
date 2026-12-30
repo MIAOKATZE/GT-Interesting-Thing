@@ -178,8 +178,18 @@ public final class LatteService {
         if (!p.inventory.addItemStackToInventory(returned)) p.dropPlayerItemWithRandomChoice(returned, false);
     }
 
-    private static void attach(EntityPlayerMP p, Bond b) {
+    static boolean attached(LatteSession s, EntityPlayerMP p, Bond b) {
+        return s != null && s.owner == p
+            && s.bond == b
+            && !LatteSession.missing(s.body)
+            && s.body.session == s
+            && (b.stay || s.body.worldObj == p.worldObj);
+    }
+
+    private static void attach(EntityPlayerMP p, Bond b, boolean respawn) {
         LatteGuard.dismiss(b.owner);
+        // A duplicate login must not close the handbook or replace an already tracked live actor.
+        if (!respawn && attached(ONLINE.get(b.owner), p, b)) return;
         LatteSession old = ONLINE.remove(b.owner);
         if (old != null) old.close();
         b.online(p.getCommandSenderName());
@@ -213,6 +223,10 @@ public final class LatteService {
     }
 
     static void connect(EntityPlayer player) {
+        connect(player, false);
+    }
+
+    private static void connect(EntityPlayer player, boolean respawn) {
         if (!(player instanceof EntityPlayerMP p) || p instanceof FakePlayer) return;
         LatteLedger ledger = LatteLedger.get(p.worldObj);
         if (!ledger.available()) {
@@ -220,7 +234,7 @@ public final class LatteService {
             return;
         }
         Bond b = ledger.find(p.getUniqueID());
-        if (b != null) attach(p, b);
+        if (b != null) attach(p, b, respawn);
     }
 
     @SubscribeEvent
@@ -230,7 +244,7 @@ public final class LatteService {
 
     @SubscribeEvent
     public void respawn(PlayerEvent.PlayerRespawnEvent e) {
-        connect(e.player);
+        connect(e.player, true);
     }
 
     @SubscribeEvent
@@ -266,6 +280,7 @@ public final class LatteService {
 
     @SubscribeEvent
     public void loading(WorldEvent.Load event) {
+        if (event.world.isRemote || event.world instanceof WorldServer) event.world.addWorldAccess(new LatteTracking());
         if (event.world instanceof WorldServer world && world.provider.dimensionId == 0) LatteLedger.get(world)
             .restorePosts();
     }

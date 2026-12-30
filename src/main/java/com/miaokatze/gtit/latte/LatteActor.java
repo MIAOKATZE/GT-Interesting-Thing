@@ -671,6 +671,11 @@ public final class LatteActor extends EntityCreature {
     }
 
     @Override
+    public boolean shouldRenderInPass(int pass) {
+        return !isDead && super.shouldRenderInPass(pass);
+    }
+
+    @Override
     protected boolean interact(EntityPlayer player) {
         if (style() != TABBY && !owner().equals(
             player.getUniqueID()

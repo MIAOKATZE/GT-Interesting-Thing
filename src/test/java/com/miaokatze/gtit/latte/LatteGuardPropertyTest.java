@@ -13,7 +13,11 @@ import java.util.UUID;
 
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
+import net.minecraft.entity.DataWatcher;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.IntHashMap;
+import net.minecraft.world.WorldServer;
 
 import org.junit.jupiter.api.Test;
 
@@ -96,10 +100,19 @@ class LatteGuardPropertyTest {
             assertEquals(2, columns.size());
             first.enteredChunk(-1, 2);
             assertEquals(1, columns.size());
+            LatteTracking tracking = new LatteTracking();
+            body.worldObj = allocate(WorldServer.class);
+            set(first, "queued", false);
+            body.isDead = true;
+            tracking.onEntityDestroy(body);
+            assertEquals(true, get(first, "queued"));
             LatteGuard.dismiss(OWNER);
             assertTrue(body.isDead);
             assertNull(body.guard);
             assertTrue(columns.isEmpty());
+            set(first, "queued", false);
+            tracking.onEntityDestroy(body);
+            assertEquals(false, get(first, "queued"));
             ledger.restorePosts();
             LatteGuard second = (LatteGuard) entries.get(OWNER);
             assertNotSame(first, second);
@@ -111,5 +124,71 @@ class LatteGuardPropertyTest {
             LatteGuard.clear();
             ServerTaskScheduler.clear();
         }
+    }
+
+    @Test
+    void repeatedLoginRequiresTheSameOwnerBondAndRegisteredBody() {
+        EntityPlayerMP p = allocate(EntityPlayerMP.class);
+        WorldServer world = allocate(WorldServer.class);
+        IntHashMap entities = new IntHashMap();
+        set(world, "entityIdMap", entities);
+        p.worldObj = world;
+        Bond b = new LatteLedger("test").adopt(OWNER);
+        LatteSession session = allocate(LatteSession.class);
+        set(session, "owner", p);
+        set(session, "bond", b);
+        LatteActor actor = allocate(LatteActor.class);
+        actor.worldObj = world;
+        actor.session = session;
+        session.body = actor;
+        assertFalse(LatteService.attached(session, p, b));
+        entities.addKey(actor.getEntityId(), actor);
+        assertTrue(LatteService.attached(session, p, b));
+        assertFalse(LatteService.attached(session, allocate(EntityPlayerMP.class), b));
+        assertFalse(LatteService.attached(session, p, new LatteLedger("other").adopt(OWNER)));
+        p.worldObj = allocate(WorldServer.class);
+        assertFalse(LatteService.attached(session, p, b));
+        b.stay = true;
+        assertTrue(LatteService.attached(session, p, b));
+        actor.isDead = true;
+        assertFalse(LatteService.attached(session, p, b));
+    }
+
+    private static LatteActor projection(WorldServer world, int id, String owner, int style) {
+        LatteActor actor = allocate(LatteActor.class);
+        actor.worldObj = world;
+        actor.setEntityId(id);
+        DataWatcher watcher = new DataWatcher(actor);
+        set(actor, "dataWatcher", watcher);
+        watcher.addObject(20, style);
+        watcher.addObject(23, owner);
+        return actor;
+    }
+
+    @Property(tries = 64)
+    void outOfOrderSpawnsNeverHideTheNewestCompanion(@ForAll int id) {
+        WorldServer world = allocate(WorldServer.class);
+        world.isRemote = true;
+        LatteTracking tracking = new LatteTracking();
+        LatteActor old = projection(world, id, "a", 0);
+        LatteActor replacement = projection(world, id + 2, "a", 2);
+        LatteActor late = projection(world, id + 1, "a", 1);
+        LatteActor other = projection(world, id + 3, "b", 0);
+        LatteActor tabby = projection(world, id + 4, "a", LatteActor.TABBY);
+        tracking.onEntityCreate(old);
+        tracking.onEntityCreate(replacement);
+        tracking.onEntityDestroy(old);
+        tracking.onEntityCreate(late);
+        tracking.onEntityCreate(other);
+        tracking.onEntityCreate(tabby);
+        tracking.onEntityCreate(replacement);
+        assertTrue(old.isDead);
+        assertTrue(late.isDead);
+        assertFalse(old.shouldRenderInPass(0));
+        assertTrue(replacement.shouldRenderInPass(0));
+        assertFalse(other.isDead);
+        assertFalse(tabby.isDead);
+        tracking.onEntityDestroy(replacement);
+        assertFalse(((Map<?, ?>) get(tracking, "visible")).containsKey("a"));
     }
 }
