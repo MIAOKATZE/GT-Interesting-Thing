@@ -4,12 +4,12 @@
 package com.miaokatze.gtit.crossmod.bq;
 
 import java.io.InputStreamReader;
-import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import net.minecraft.nbt.NBTTagCompound;
@@ -19,11 +19,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
-import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.TestRunner;
+import com.miaokatze.miaokatzecore.api.bq.QuestChapterOrder;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 
 import betterquesting.api.utils.NBTConverter;
+import betterquesting.questing.QuestLineDatabase;
 
 /** Pack preflight is read-only and must reject incomplete resources before the injector can mutate BQ. */
 public final class BqQuestPackTest {
@@ -48,7 +49,7 @@ public final class BqQuestPackTest {
         betterquesting.questing.rewards.RewardRegistry.INSTANCE
             .register(bq_standard.rewards.factory.FactoryRewardQuestCompletion.INSTANCE);
         Map<String, Runnable> cases = new LinkedHashMap<>();
-        cases.put("front-row identifiers match shipped full UUID high bits", BqQuestPackTest::frontRowIdentifiers);
+        cases.put("Core restores the shipped GTIT chapter order", BqQuestPackTest::shippedOrder);
         cases.put("complete pack caches each resource once", BqQuestPackTest::completePack);
         cases.put("missing line fails closed", () -> missing("line"));
         cases.put("missing quest fails closed", () -> missing("quest"));
@@ -87,25 +88,29 @@ public final class BqQuestPackTest {
         TestRunner.run(BqQuestPackTest.class, cases);
     }
 
-    private static void frontRowIdentifiers() {
+    private static void shippedOrder() {
         try (InputStreamReader reader = new InputStreamReader(
             BqQuestPackTest.class.getClassLoader()
                 .getResourceAsStream("assets/gtit/bqquests/index.json"),
             StandardCharsets.UTF_8)) {
             JsonObject index = new JsonParser().parse(reader)
                 .getAsJsonObject();
-            long shippedHigh = index.getAsJsonArray("questLines")
-                .get(0)
-                .getAsJsonObject()
-                .get("idHigh")
-                .getAsLong();
-            Field field = ReflectTestHelper.field(BqQuestInjector.class, "FRONT_ROW_LINE_HIGH");
-            long[] actual = (long[]) field.get(null);
-            require(
-                Arrays.equals(actual, new long[] { 0x4754535200000000L, 0x4754574E00000000L, shippedHigh }),
-                "front-row identifiers must use the same UUID high construction as the shipped manifests");
+            JsonArray lines = index.getAsJsonArray("questLines");
+            long high = 0x4754495400000000L;
+            UUID first = new UUID(high, 1);
+            UUID second = new UUID(high, 2);
+            QuestLineDatabase book = QuestLineDatabase.INSTANCE;
+            book.createNew(second);
+            book.createNew(first);
+            book.getOrderIndex(second);
+            book.getOrderIndex(first);
+            require(QuestChapterOrder.apply(high, lines) == 1, "Core must restore the reversed chapters");
+            require(book.getOrderIndex(first) == 0 && book.getOrderIndex(second) == 1, "incorrect GTIT order");
+            require(QuestChapterOrder.apply(high, lines) == 0, "chapter order must be stable");
         } catch (Exception e) {
             throw new AssertionError(e);
+        } finally {
+            QuestLineDatabase.INSTANCE.clear();
         }
     }
 
@@ -276,7 +281,7 @@ public final class BqQuestPackTest {
     private static JsonArray lines() {
         return new JsonParser()
             .parse(
-                "[{\"idHigh\":5139813699862659072,\"idLow\":1,\"orderIndex\":902,"
+                "[{\"idHigh\":5139813699862659072,\"idLow\":1,\"orderIndex\":920,"
                     + "\"lineFile\":\"line\",\"entries\":[{\"questFile\":\"quest\",\"entryFile\":\"entry\"}]}]")
             .getAsJsonArray();
     }

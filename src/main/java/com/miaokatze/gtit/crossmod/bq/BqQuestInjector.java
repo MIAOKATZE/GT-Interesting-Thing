@@ -33,6 +33,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtit.Tags;
 import com.miaokatze.gtit.main.GTInterestingThing;
+import com.miaokatze.miaokatzecore.api.bq.QuestChapterOrder;
 import com.miaokatze.miaokatzecore.api.bq.QuestDefinitionPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestProgressRecovery;
@@ -62,9 +63,6 @@ public final class BqQuestInjector {
     private static final String ASSET_ROOT = "assets/gtit/bqquests/";
     private static final long QUEST_HIGH = 5139813699862659072L;
     private static final String STAMP_KEY = "gtit";
-
-    /** 前排有序表（规范.md §6 条款 10，2026-09-07 拍板）：gtsr→gtswn→gtit 依序占据任务书前排槽位 */
-    private static final long[] FRONT_ROW_LINE_HIGH = { 0x4754535200000000L, 0x4754574E00000000L, 0x4754495400000000L };
 
     private static final String STAMP_FILE_NAME = "gtit-injected.json";
     private static final int DEFINITION_REVISION = 3;
@@ -192,13 +190,13 @@ public final class BqQuestInjector {
             QuestProgressRecovery.Summary recovery = QuestProgressRecovery
                 .restore(BQ_Settings.curWorldDir, recreatedOwnedQuests);
             GTInterestingThing.LOG.info("[BQ] Progress recovery: {}", recovery);
-            int orderFixedCount = applyFrontRowOrdering();
+            int orderFixedCount = QuestChapterOrder.apply(QUEST_HIGH, lines);
             if (refresh) pending = new ExpectedDefinitions(expected, expectedLines);
             // 启动时不排队广播：迟到的全书定义包会清空单机共享任务库的进度。
             // 本机直接共享数据库，远程玩家由 BQ 原生登录同步接收定义与进度。
             SaveLoadHandler.INSTANCE.markDirty();
             GTInterestingThing.LOG.info(
-                "[GTIT-BQ] 任务注入完成：{} 条任务线，{} 个新任务，{} 个定义刷新{}，{} 个已存在跳过，{} 个已删除任务清理，{} 条任务线清理，前排有序 {} 条 ({})",
+                "[GTIT-BQ] 任务注入完成：{} 条任务线，{} 个新任务，{} 个定义刷新{}，{} 个已存在跳过，{} 个已删除任务清理，{} 条任务线清理，调整章节位置 {} 条 ({})",
                 lines.size(),
                 questCount,
                 refreshedCount,
@@ -264,8 +262,6 @@ public final class BqQuestInjector {
                 .getAsLong(),
             lineSpec.get("idLow")
                 .getAsLong());
-        int orderIndex = lineSpec.get("orderIndex")
-            .getAsInt();
         expectedLines.add(lineId);
 
         IQuestLine line = QuestLineDatabase.INSTANCE.get(lineId);
@@ -285,8 +281,6 @@ public final class BqQuestInjector {
                 line.setProperty(NativeProps.DESC, desired.getProperty(NativeProps.DESC));
             }
         }
-        // setOrderIndex 幂等（仅重排 lineOrder 列表），无条件执行
-        QuestLineDatabase.INSTANCE.setOrderIndex(lineId, orderIndex);
 
         int created = 0;
         int refreshed = 0;
@@ -396,33 +390,6 @@ public final class BqQuestInjector {
             GTInterestingThing.LOG.info("[GTIT-BQ] 包 {} 清理已删除任务线 {} 条: {}", STAMP_KEY, staleLines.size(), staleLines);
         }
         return staleLines.size();
-    }
-
-    /**
-     * 前排有序规则（规范.md §6 条款 10）：按 gtsr→gtswn→gtit 的完整 UUID high（ASCII 标识左移 32 位）
-     * 顺序，对库内存在（UUID high 位命中）的线依序 setOrderIndex(lineId, slot)（slot=存在线相对序位）。
-     * setOrderIndex 幂等（remove+clamp 插入），与跨 mod 注入次序无关，最后执行者定最终序；
-     * 禁用 setOrderedEntries（其首行整库 clear）。
-     *
-     * @return 本次执行 setOrderIndex 的线数
-     */
-    private static int applyFrontRowOrdering() {
-        int applied = 0;
-        // Chapter IDs share a pack namespace. Their low bits follow the chapter order in index.json.
-        for (long high : FRONT_ROW_LINE_HIGH) {
-            List<UUID> chapters = QuestLineDatabase.INSTANCE.keySet()
-                .stream()
-                .filter(id -> id.getMostSignificantBits() == high)
-                .sorted()
-                .collect(Collectors.toList());
-            for (UUID chapter : chapters) {
-                QuestLineDatabase.INSTANCE.setOrderIndex(chapter, applied++);
-            }
-        }
-        if (applied > 0) {
-            GTInterestingThing.LOG.info("[GTIT-BQ] 前排有序完成：依序 setOrderIndex {} 条（gtsr→gtswn→gtit）", applied);
-        }
-        return applied;
     }
 
     /** Historical string stamps lack a definition revision and require one refresh. */

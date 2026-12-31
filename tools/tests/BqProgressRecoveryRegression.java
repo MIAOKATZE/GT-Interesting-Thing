@@ -43,10 +43,11 @@ public final class BqProgressRecoveryRegression {
     private static final String ROOT = "assets/gtit/bqquests/";
     private static final UUID MIAO_QUEST = new UUID(5569054221778550784L, 1);
     private static final UUID QUEST = new UUID(HIGH, 1);
-    private static final String CURRENT_STAMP = "{\"version\":\"test-same\",\"definitionRevision\":1}";
+    private static final String CURRENT_STAMP = "{\"version\":\"test-same\",\"definitionRevision\":3}";
     private static final UUID UNLISTED = new UUID(HIGH, 99);
     private static final UUID FOREIGN = new UUID(12, 34);
     private static final UUID PLAYER = new UUID(123, 456);
+    private static final Method LOAD_PLAYER = playerLoader();
     private static Path work;
     private static int checks;
     private static int failures;
@@ -79,6 +80,7 @@ public final class BqProgressRecoveryRegression {
             unrelated(FOREIGN, true);
             prunedOwned();
             mixedOwnershipRestart();
+            chapterOrderRestart();
             missingStampRetained();
             malformedStampRetained();
             failedStampNonfatal();
@@ -109,8 +111,14 @@ public final class BqProgressRecoveryRegression {
         writeProgress(legacy ? "QuestProgress.json" : playerFile());
         current().resetUser(PLAYER, true);
         nativeLoadProgress();
-        check(name + " native disk load restores completion and serialized claim", completeAndClaimed(current()));
-        check(name + " native disk load restores native checkbox progress", checkbox(current()).isComplete(PLAYER));
+        if (legacy && LOAD_PLAYER != null) {
+            check(name + " per-player loader leaves aggregate completion for Core",
+                current().getCompletionInfo(PLAYER) == null && !current().isComplete(PLAYER));
+            check(name + " per-player loader leaves aggregate checkbox for Core", !checkbox(current()).isComplete(PLAYER));
+        } else {
+            check(name + " native disk load restores completion and serialized claim", completeAndClaimed(current()));
+            check(name + " native disk load restores native checkbox progress", checkbox(current()).isComplete(PLAYER));
+        }
         nativeDefaultReload(false);
         check(name + " definition really absent during defaults window", QuestDatabase.INSTANCE.get(QUEST) == null);
         Map<Path, byte[]> disk = snapshotDisk();
@@ -254,6 +262,38 @@ public final class BqProgressRecoveryRegression {
         check("pruning does not rewrite original progress files", diskEquals(disk));
         BqQuestInjector.inject();
         check("repeat pass never resurrects pruned owned progress", QuestDatabase.INSTANCE.get(UNLISTED) == null);
+    }
+
+    private static void chapterOrderRestart() throws Exception {
+        reset("chapter-order");
+        seed(QUEST, true);
+        UUID steam4 = new UUID(0x4754535200000000L, 4);
+        UUID steam3 = new UUID(0x4754535200000000L, 3);
+        UUID wireless = new UUID(0x4754574E00000000L, 1);
+        UUID blueprint = new UUID(0x47544D4200000000L, 1);
+        QuestLineDatabase lines = QuestLineDatabase.INSTANCE;
+        for (UUID id : Arrays.asList(FOREIGN, blueprint, wireless, MIAO_QUEST, steam4, steam3)) {
+            lines.createNew(id);
+            lines.getOrderIndex(id);
+        }
+        UUID[] expected = { steam4, steam3, wireless, QUEST, blueprint, FOREIGN, MIAO_QUEST };
+        for (int pass = 0; pass < 2; pass++) {
+            BqQuestInjector.inject();
+            check("chapter order with GTMB and non-numeric steam order, pass " + pass,
+                chapterOrderMatches(expected));
+            check("chapter moves preserve completion and claim, pass " + pass, completeAndClaimed(current()));
+            NBTTagList saved = lines.writeToNBT(new NBTTagList(), null);
+            lines.clear();
+            lines.readFromNBT(saved, false);
+            check("persisted chapter order, pass " + pass, chapterOrderMatches(expected));
+        }
+    }
+
+    private static boolean chapterOrderMatches(UUID[] expected) {
+        QuestLineDatabase lines = QuestLineDatabase.INSTANCE;
+        if (lines.size() != expected.length) return false;
+        for (int i = 0; i < expected.length; i++) if (lines.getOrderIndex(expected[i]) != i) return false;
+        return true;
     }
 
     private static void mixedOwnershipRestart() throws Exception {
@@ -453,7 +493,12 @@ public final class BqProgressRecoveryRegression {
         SaveLoadHandler handler = nativeLoadProgress();
         Field dirty = SaveLoadHandler.class.getDeclaredField("dirtyPlayers"); dirty.setAccessible(true);
         java.util.Set<UUID> dirtyUsers = (java.util.Set<UUID>) dirty.get(handler);
-        check(name + " native load restores partial state without a completion entry", partialState(family));
+        if (LOAD_PLAYER != null) {
+            check(name + " per-player loader leaves aggregate task progress for Core",
+                current().getCompletionInfo(PLAYER) == null && !partialState(family));
+        } else {
+            check(name + " native load restores partial state without a completion entry", partialState(family));
+        }
         check(name + " native initial legacy migration does not discover task-only user", !dirtyUsers.contains(PLAYER));
         UUID alreadyDirty = new UUID(901, 902);
         handler.addDirtyPlayers(alreadyDirty);
@@ -495,7 +540,12 @@ public final class BqProgressRecoveryRegression {
         Field dirty = SaveLoadHandler.class.getDeclaredField("dirtyPlayers");
         dirty.setAccessible(true);
         java.util.Set<UUID> dirtyUsers = (java.util.Set<UUID>) dirty.get(handler);
-        check(name + " initial native dirty-user behavior", dirtyUsers.contains(PLAYER) == definitionAtInitialLoad);
+        if (LOAD_PLAYER != null) {
+            check(name + " per-player loader does not migrate aggregate files", !dirtyUsers.contains(PLAYER)
+                && (current() == null || current().getCompletionInfo(PLAYER) == null));
+        } else {
+            check(name + " initial native dirty-user behavior", dirtyUsers.contains(PLAYER) == definitionAtInitialLoad);
+        }
         UUID alreadyDirty = new UUID(901, 902);
         handler.addDirtyPlayers(alreadyDirty);
         nativeDefaultReload(false);
@@ -519,15 +569,28 @@ public final class BqProgressRecoveryRegression {
         check(name + " next native load retains native checkbox progress", checkbox(current()).isComplete(PLAYER));
     }
 
+    // 3.8.96 uses on-demand player loading. Only older versions read the aggregate on startup.
+    private static Method playerLoader() {
+        try {
+            return SaveLoadHandler.class.getMethod("ensurePlayerProgressLoaded", UUID.class);
+        } catch (NoSuchMethodException legacy) {
+            return null;
+        }
+    }
+
     private static SaveLoadHandler nativeLoadProgress() throws Exception {
         SaveLoadHandler handler = new SaveLoadHandler();
         SaveLoadHandler.INSTANCE = handler;
-        for (String name : new String[] { "fileProgress", "dirProgress" }) {
-            Field field = SaveLoadHandler.class.getDeclaredField(name);
-            field.setAccessible(true);
-            field.set(handler, new File(BQ_Settings.curWorldDir,
-                name.equals("fileProgress") ? "QuestProgress.json" : "QuestProgress"));
+        Field directory = SaveLoadHandler.class.getDeclaredField("dirProgress");
+        directory.setAccessible(true);
+        directory.set(handler, new File(BQ_Settings.curWorldDir, "QuestProgress"));
+        if (LOAD_PLAYER != null) {
+            if (!Boolean.TRUE.equals(LOAD_PLAYER.invoke(handler, PLAYER))) throw new AssertionError("Player load failed");
+            return handler;
         }
+        Field aggregate = SaveLoadHandler.class.getDeclaredField("fileProgress");
+        aggregate.setAccessible(true);
+        aggregate.set(handler, new File(BQ_Settings.curWorldDir, "QuestProgress.json"));
         Method load = SaveLoadHandler.class.getDeclaredMethod("loadProgress");
         load.setAccessible(true);
         load.invoke(handler);

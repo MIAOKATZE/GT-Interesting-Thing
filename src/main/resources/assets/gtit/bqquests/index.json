@@ -158,7 +158,7 @@
       "idHigh": 5139813699862659072,
       "idLow": 1,
       "lineFile": "assets/gtit/bqquests/QuestLines/GTInterestingThi-R1RJVAAAAAAAAAAAAAAAAQ==/QuestLine.json",
-      "orderIndex": 902
+      "orderIndex": 920
     },
     {
       "entries": [
@@ -254,7 +254,7 @@
       "idHigh": 5139813699862659072,
       "idLow": 2,
       "lineFile": "assets/gtit/bqquests/QuestLines/GTITLattetheCat-R1RJVAAAAAAAAAAAAAAAAg==/QuestLine.json",
-      "orderIndex": 903
+      "orderIndex": 921
     }
   ],
   "version": 1

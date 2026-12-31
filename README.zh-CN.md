@@ -41,7 +41,7 @@
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
-| **必需前置** | **[MIAOKATZE Core 1.0.38+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
+| **必需前置** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
 
 ---
 
