@@ -116,11 +116,12 @@ final class TradePresetStore {
                 if (!presets.containsKey(selected)) errors.add("已启用预设文件缺失或无效: " + selected + "（已有配置已保留）");
             }
             String fingerprint = fingerprint();
-            if (!fingerprint.equals(state.catalogFingerprint)) {
+            if (!fingerprint.equals(state.catalogFingerprint) || !state.aeUpgradePriceMigrated) {
                 State next = GSON.fromJson(GSON.toJson(state), State.class);
                 next.catalogFingerprint = fingerprint;
                 next.revision++;
                 Map<String, byte[]> changes = new LinkedHashMap<>();
+                if (!next.aeUpgradePriceMigrated) migrateAeUpgradePrice(next, changes);
                 changes.put(STATE_PATH, bytes(next));
                 files.commit(changes);
                 state = next;
@@ -131,6 +132,50 @@ final class TradePresetStore {
             errors.clear();
             errors.addAll(previousErrors);
             throw failure;
+        }
+    }
+
+    // Overrides snapshot an entire group, even when only an unrelated offer was edited.
+    // Advance the matching fingerprint with the price so reselecting cannot reset those edits.
+    private void migrateAeUpgradePrice(State next, Map<String, byte[]> changes) throws IOException {
+        next.aeUpgradePriceMigrated = true;
+        String id = "gtit-ae-advanced";
+        if (!selected(id) && !overridden(id)) return;
+        TradePresetDefinition previous = DefaultTradeSources.bundled(id);
+        NekoTradeEntry upgrade = previous.tabs.stream()
+            .flatMap(tab -> tab.trades.stream())
+            .filter(entry -> "gtit-ae-advanced-full-e8e4652324f6".equals(entry.getId()))
+            .findFirst()
+            .orElse(null);
+        if (upgrade == null) return;
+        int price = upgrade.getCurrency()
+            .getAmount();
+        upgrade.getCurrency()
+            .setAmount(2);
+        next.appliedFingerprints.replace(id, definitionFingerprint(previous), definitionFingerprint(presets.get(id)));
+        if (!overridden(id)) return;
+
+        DefaultTradeSources.install(previous);
+        JsonElement stock = GSON.toJsonTree(upgrade);
+        String path = "config/gtit/trade/default_overrides/" + id + ".json";
+        JsonObject edited = new JsonParser().parse(read(files.checked(path)))
+            .getAsJsonObject();
+        if (!GSON.toJsonTree(id)
+            .equals(edited.get("id")) || !edited.has("tabs")) return;
+        for (JsonElement tab : edited.getAsJsonArray("tabs")) {
+            if (tab.getAsJsonObject()
+                .getAsJsonObject("page")
+                .get("id")
+                .getAsInt() != upgrade.getTabId()) continue;
+            for (JsonElement entry : tab.getAsJsonObject()
+                .getAsJsonArray("trades")) {
+                if (!stock.equals(entry)) continue;
+                entry.getAsJsonObject()
+                    .getAsJsonObject("currency")
+                    .addProperty("amount", price);
+                changes.put(path, bytes(edited));
+                return;
+            }
         }
     }
 
@@ -1002,6 +1047,7 @@ final class TradePresetStore {
     private static final class State {
 
         int layoutVersion;
+        boolean aeUpgradePriceMigrated;
         long revision;
         String catalogFingerprint;
         Map<String, String> appliedFingerprints = new LinkedHashMap<>();

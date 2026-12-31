@@ -84,7 +84,11 @@ public final class DefaultTradeSources {
     }
 
     private static TradePresetDefinition installedBaseline(String id) throws IOException {
-        TradePresetDefinition result = bundled(id);
+        return install(bundled(id));
+    }
+
+    static TradePresetDefinition install(TradePresetDefinition result) {
+        String id = result.id;
         for (TradePresetDefinition.Tab tab : result.tabs) {
             tab.page.setId(TradePresetLayout.pageId(id, tab.page.getId()));
             tab.page.setDefault(false);
