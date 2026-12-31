@@ -55,7 +55,9 @@ def required_messages():
         yield "book.visit." + key
     yield "book.hint.mount"
     yield "book.mount.drag"
-    for key in ("gui", "mui", "hud", "mountedOnly", "keyboard"):
+    yield "book.cursor.adjust"
+    yield "book.mount.adjust"
+    for key in ("gui", "mui", "hud", "mountedOnly", "keyboard", "area"):
         yield "cursor." + key
         yield "cursor.hint." + key
     for scope in ("portraitHud", "portraitGui", "portraitMotion", "invitations"):

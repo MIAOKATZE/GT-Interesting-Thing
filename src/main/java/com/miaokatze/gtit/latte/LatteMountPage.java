@@ -15,6 +15,7 @@ import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
+import com.miaokatze.gtit.client.latte.LatteArea;
 import com.miaokatze.gtit.client.latte.LatteClient;
 import com.miaokatze.gtit.client.latte.LatteCompanion;
 import com.miaokatze.gtit.client.latte.LatteCursorSettings;
@@ -59,7 +60,7 @@ final class LatteMountPage {
         toggle(c, 108, FEATHER, "portraitMotion");
         toggle(c, 131, CHAT, "invitations")
             .addTooltipLine(IKey.dynamic(() -> tr("mount.respond", LatteClient.responseBinding())));
-        IPanelHandler editor = IPanelHandler.simple(panel, (parent, player) -> new LatteMountEditor(panel), true);
+        IPanelHandler editor = IPanelHandler.simple(panel, (parent, player) -> new LatteAreaEditor(panel, false), true);
         panel.controls
             .button(
                 c,
@@ -127,8 +128,8 @@ final class LatteMountPage {
     }
 
     private void preview(ParentWidget<?> p) {
-        surface(p, 33, 45, 180, 162, (ctx, x, y, w, h, t) -> {
-            int width = 140 * current().portraitSize / 100;
+        surface(p, 33, 43, 180, 162, (ctx, x, y, w, h, t) -> {
+            int width = w * current().portraitSize / LatteArea.MAX_SIZE;
             int height = width * 9 / 10;
             LattePortrait
                 .mounted(v().appearance, x + (w - width) / 2, y + h - height, width, height, ctx.getMuiContext());

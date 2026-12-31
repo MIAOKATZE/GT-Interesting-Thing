@@ -95,10 +95,10 @@ public final class LatteCompanion {
     }
 
     @Desugar
-    record Frame(int x, int y, int width, int height, int captionWidth) {
+    record Frame(int x, int y, int width, int height, int captionLeft, int captionWidth) {
 
         Frame(int x, int y, int width, int height) {
-            this(x, y, width, height, width);
+            this(x, y, width, height, x, width);
         }
 
         /** Growth changes the silhouette but keeps the mount and caption anchored. */
@@ -106,11 +106,7 @@ public final class LatteCompanion {
             double scale = LatteRig.portraitScale(style);
             if (scale == 1) return this;
             int w = (int) Math.round(width * scale), h = (int) Math.round(height * scale);
-            return new Frame(centerX() - w / 2, y + height - h, w, h, width);
-        }
-
-        int captionLeft() {
-            return centerX() - captionWidth / 2;
+            return new Frame(centerX() - w / 2, y + height - h, w, h, captionLeft, captionWidth);
         }
 
         int centerX() {
@@ -130,7 +126,12 @@ public final class LatteCompanion {
         }
 
         int hideX() {
-            return Math.max(2, x + width / 14 - hideSize() / 2);
+            int size = hideSize();
+            // At tiny scales keep the paw clickable without covering the face.
+            if (height <= 2 * size) {
+                return x >= size ? x - size : Math.min(x + width, captionLeft + captionWidth - size);
+            }
+            return Math.max(2, x + width / 14 - size / 2);
         }
 
         int hideY() {
@@ -154,7 +155,10 @@ public final class LatteCompanion {
     static Frame mounted(int width, int height, int position, int size, int style) {
         var area = LatteMountArea.frame(width, height, position, size);
         if (area == null) return null;
-        return new Frame(area.x(), area.y(), area.width(), area.height()).forLook(style);
+        // Allow 40 units for the bubble and its margins even when the portrait is smaller.
+        int caption = Math.max(44, area.width());
+        int left = Math.max(0, Math.min(width - caption, area.x() + area.width() / 2 - caption / 2));
+        return new Frame(area.x(), area.y(), area.width(), area.height(), left, caption).forLook(style);
     }
 
     /** A local pause follows the owner across screens, never changing the server's mounted flag. */
@@ -722,14 +726,11 @@ public final class LatteCompanion {
     static boolean overlaps(GuiScreen screen, double x, double y, double radius) {
         // The cursor and its idle props can render before the mounted portrait.
         Frame frame = bounds(screen);
-        return frame != null && LatteCursorInput.overlaps(
-            x,
-            y,
-            radius,
-            frame.hideX(),
-            frame.y() - CAPTION,
-            frame.x() + frame.width() - frame.hideX(),
-            frame.height() + CAPTION);
+        if (frame == null) return false;
+        int left = Math.min(frame.hideX(), frame.captionLeft());
+        int right = Math.max(frame.hideX() + frame.hideSize(), frame.captionLeft() + frame.captionWidth());
+        return LatteCursorInput
+            .overlaps(x, y, radius, left, frame.y() - CAPTION, right - left, frame.height() + CAPTION);
     }
 
     private static boolean paintedAt(GuiScreen screen, int x, int y) {

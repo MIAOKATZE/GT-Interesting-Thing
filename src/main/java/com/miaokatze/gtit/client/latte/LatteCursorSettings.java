@@ -27,6 +27,7 @@ public final class LatteCursorSettings {
     public final boolean glow, rescueSounds, cursorSounds, legends;
     public final boolean leap, dizzy, laser, nuzzle, scroll, chest, ribbon, motionSounds;
     public final int shape, size, intensity, toy, volume, position, distance;
+    final LatteCursorArea.Offset offset;
     // The portrait and Cursor Cat share the local file, never each other's visibility or scale.
     public final boolean portraitHud, portraitGui, portraitMotion, invitations;
     public final int portraitSize, portraitPosition, portraitHideSeconds;
@@ -48,11 +49,13 @@ public final class LatteCursorSettings {
         rescueSounds = flag(source, "rescueSounds", true);
         cursorSounds = flag(source, "cursorSounds", true);
         shape = number(source, "shape", 0, LOOKS, 1, 0);
-        size = number(source, "size", 50, 150, 25, 100);
+        size = scale(source, "size");
         toy = number(source, "toy", 0, 5, 1, 0);
         intensity = number(source, "intensity", 1, 3, 1, 2);
-        position = number(source, "position", 0, 2, 1, 0);
-        distance = number(source, "distance", 0, 2, 1, 1);
+        offset = readOffset(source);
+        // Keep the old edge-aware presets until the player places the square.
+        position = offset == null ? number(source, "position", 0, 2, 1, 0) : 0;
+        distance = offset == null ? number(source, "distance", 0, 2, 1, 1) : 1;
         ribbon = flag(source, "ribbon", false);
         leap = flag(source, "leap", true);
         dizzy = flag(source, "dizzy", true);
@@ -66,7 +69,7 @@ public final class LatteCursorSettings {
         portraitGui = flag(source, "portraitGui", true);
         portraitMotion = flag(source, "portraitMotion", true);
         invitations = flag(source, "invitations", true);
-        portraitSize = number(source, "portraitSize", 75, 125, 1, 100);
+        portraitSize = scale(source, "portraitSize");
         portraitPosition = number(source, "portraitPosition", -1, 1000, 1, -1);
         portraitHideSeconds = switch (source.getProperty("portraitHideSeconds", "")) {
             case "15" -> 15;
@@ -151,6 +154,50 @@ public final class LatteCursorSettings {
         Properties next = copy();
         next.setProperty(name, String.valueOf(value));
         return new LatteCursorSettings(next);
+    }
+
+    public LatteCursorSettings withCursorArea(LatteCursorArea area) {
+        Properties next = copy();
+        next.setProperty("size", Integer.toString(area.size()));
+        next.setProperty(
+            "offsetX",
+            Integer.toString(
+                area.offset()
+                    .x()));
+        next.setProperty(
+            "offsetY",
+            Integer.toString(
+                area.offset()
+                    .y()));
+        return new LatteCursorSettings(next);
+    }
+
+    public LatteCursorSettings resetCursorArea() {
+        Properties next = copy();
+        next.remove("offsetX");
+        next.remove("offsetY");
+        next.remove("position");
+        next.remove("distance");
+        next.remove("size");
+        return new LatteCursorSettings(next);
+    }
+
+    private LatteCursorArea.Offset readOffset(Properties source) {
+        if (!source.containsKey("offsetX") || !source.containsKey("offsetY")) return null;
+        try {
+            int x = Integer.parseInt(source.getProperty("offsetX"));
+            int y = Integer.parseInt(source.getProperty("offsetY"));
+            if (Math.abs((long) x) > 100000 || Math.abs((long) y) > 100000) return null;
+            options.setProperty("offsetX", Integer.toString(x));
+            options.setProperty("offsetY", Integer.toString(y));
+            return new LatteCursorArea.Offset(x, y);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private int scale(Properties source, String key) {
+        return number(source, key, LatteArea.MIN_SIZE, LatteArea.MAX_SIZE, 1, 100);
     }
 
     private boolean flag(Properties source, String key, boolean fallback) {

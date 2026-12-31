@@ -151,7 +151,7 @@ final class LatteCursorSession {
         pointerY = y;
         if (layout != settings) {
             layout = settings;
-            path.arrange(settings.position, settings.distance);
+            path.arrange(settings);
         }
         // The cursor rigs share a nominal height. Scale their whole canvas before solving paths and contacts.
         side = size(w, h, settings.size) * LatteRig.relativeHeight(look);

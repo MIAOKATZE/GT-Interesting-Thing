@@ -69,15 +69,17 @@ class LatteCompanionPropertyTest {
     }
 
     @Property(tries = 200)
-    void thePortraitAndItsCaptionStayInTheEditedArea(@ForAll @IntRange(min = 320, max = 1920) int w,
-        @ForAll @IntRange(min = 180, max = 1080) int h, @ForAll @IntRange(min = -1, max = 1000) int position,
-        @ForAll @IntRange(min = 75, max = 125) int size, @ForAll @IntRange(min = 0, max = 2) int style) {
+    void thePortraitStaysInTheEditedAreaAndItsCaptionFitsOnScreen(@ForAll @IntRange(min = 44, max = 1920) int w,
+        @ForAll @IntRange(min = 80, max = 1080) int h, @ForAll @IntRange(min = -1, max = 1000) int position,
+        @ForAll @IntRange(min = 25, max = 200) int size, @ForAll @IntRange(min = 0, max = 2) int style) {
         var area = LatteMountArea.frame(w, h, position, size);
         var frame = LatteCompanion.mounted(w, h, position, size, style);
         assertNotNull(frame);
         assertEquals(h, frame.y() + frame.height());
-        assertEquals(area.x(), frame.captionLeft());
-        assertEquals(area.width(), frame.captionWidth());
+        int right = frame.captionLeft() + frame.captionWidth();
+        assertTrue(frame.captionLeft() >= 0 && frame.captionLeft() <= area.x());
+        assertTrue(right <= w && right >= area.x() + area.width());
+        assertEquals(Math.max(44, area.width()), frame.captionWidth());
         assertEquals(area.x() + area.width() / 2, frame.centerX());
         assertTrue(frame.hit(frame.centerX(), frame.centerY()));
         assertFalse(frame.hit(frame.x(), frame.y()));
@@ -104,7 +106,7 @@ class LatteCompanionPropertyTest {
 
     @Property(tries = 230)
     void growthKeepsTheBaselineAndTextWidthButMovesTheInteractiveAreaWithTheSleeve(
-        @ForAll @IntRange(min = 44, max = 193) int width) {
+        @ForAll @IntRange(min = 44, max = 308) int width) {
         var adult = new LatteCompanion.Frame(5, 83, width, width * 9 / 10);
         var kitten = adult.forLook(0);
         assertSame(adult, adult.forLook(1));
@@ -127,16 +129,18 @@ class LatteCompanionPropertyTest {
     }
 
     @Property(tries = 240)
-    void thePawAndPortraitNeverClaimTheSameClick(@ForAll @IntRange(min = 320, max = 1920) int w,
-        @ForAll @IntRange(min = 180, max = 1080) int h, @ForAll @IntRange(min = 75, max = 125) int size,
-        @ForAll @IntRange(min = -1, max = 1000) int position) {
-        var frame = LatteCompanion.mounted(w, h, position, size, 1);
+    void thePawAndPortraitNeverClaimTheSameClick(@ForAll @IntRange(min = 44, max = 1920) int w,
+        @ForAll @IntRange(min = 80, max = 1080) int h, @ForAll @IntRange(min = 25, max = 200) int size,
+        @ForAll @IntRange(min = -1, max = 1000) int position, @ForAll @IntRange(min = 0, max = 2) int style) {
+        var frame = LatteCompanion.mounted(w, h, position, size, style);
         assertFalse(frame.hideButton(frame.x(), frame.y()));
         assertFalse(frame.hideButton(frame.centerX(), frame.centerY()));
         assertTrue(frame.hideSize() >= 11 && frame.hideSize() <= 26);
         assertEquals(h, frame.hideY() + frame.hideSize());
-        assertTrue(frame.hideY() > frame.centerY() && frame.hideX() >= 0);
-        assertTrue(frame.hideX() + frame.hideSize() < frame.centerX());
+        assertTrue(frame.hideX() >= 0 && frame.hideX() + frame.hideSize() <= w);
+        assertTrue(
+            frame.hideY() > frame.centerY() || frame.hideX() + frame.hideSize() <= frame.centerX()
+                || frame.hideX() > frame.centerX());
         for (int dx = 0; dx < frame.hideSize(); dx++) {
             for (int dy = 0; dy < frame.hideSize(); dy++) {
                 int x = frame.hideX() + dx, y = frame.hideY() + dy;
@@ -150,7 +154,7 @@ class LatteCompanionPropertyTest {
     void theReachAndHopPrecedeAnUninterruptedSlideAtEveryMountSize() {
         assertEquals(1500, LatteCompanion.Departure.MILLIS);
         assertEquals(.24F, LattePawKey.GRASP);
-        for (int size : new int[] { 75, 93, 100, 125 }) {
+        for (int size : new int[] { 25, 75, 93, 100, 125, 200 }) {
             var f = LatteCompanion.mounted(640, 360, -1, size, 1);
             var exit = new LatteCompanion.Departure(f, 640, 360, 1, 0, LattePose.IDLE, 0);
             assertEquals(360, f.hideY() + f.hideSize());
@@ -172,11 +176,11 @@ class LatteCompanionPropertyTest {
     @Test
     void thePawNeverInvadesTheFaceAndScalingKeepsTheFeetAnchored() {
         int last = 0;
-        for (int scale : new int[] { 75, 100, 125 }) {
+        for (int scale : new int[] { 25, 75, 100, 125, 200 }) {
             var f = LatteCompanion.mounted(640, 360, -1, scale, 1);
             assertTrue(f.width() > last);
             assertEquals(360, f.y() + f.height());
-            assertEquals(224, f.x() + f.width());
+            assertEquals(Math.max(224, f.width()), f.x() + f.width());
             assertTrue(f.hit(f.centerX(), f.centerY()));
             last = f.width();
         }

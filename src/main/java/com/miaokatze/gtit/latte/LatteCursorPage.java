@@ -16,7 +16,6 @@ import static com.miaokatze.miaoui.template.MiaoPageStyle.Tone.*;
 
 import java.util.BitSet;
 import java.util.function.BooleanSupplier;
-import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 import net.minecraft.client.settings.GameSettings;
@@ -26,6 +25,7 @@ import net.minecraft.util.StatCollector;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
+import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.utils.Alignment;
@@ -170,15 +170,40 @@ final class LatteCursorPage {
         toggle(p, "gui", 136, 0, 130);
         toggle(p, "hud", 0, 23, 130);
         toggle(p, "mountedOnly", 136, 23, 130);
-        cycle(p, "size", 1, 48, () -> current().size, 50, 150, 25);
-        cycle(p, "intensity", 137, 48, () -> current().intensity, 1, 3, 1);
-        toggle(p, "mouse", 0, 72, 130);
-        toggle(p, "keyboard", 136, 72, 130);
-        cycle(p, "position", 1, 96, () -> current().position, 0, 2, 1);
-        cycle(p, "distance", 137, 96, () -> current().distance, 0, 2, 1);
-        surface(p, 2, 120, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
-        toggle(p, "glow", 0, 123, 130);
-        toggle(p, "reducedMotion", 136, 123, 130);
+        surface(p, 2, 49, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
+        IPanelHandler editor = IPanelHandler.simple(panel, (parent, player) -> new LatteAreaEditor(panel, true), true);
+        panel.controls
+            .button(
+                p,
+                "cursor-area",
+                1,
+                55,
+                128,
+                PIN,
+                () -> label("area") + "  " + current().size + "%",
+                NORMAL,
+                ALWAYS,
+                editor::openPanel)
+            .addTooltipLine(IKey.lang(KEY + "hint.area"));
+        panel.controls
+            .button(
+                p,
+                "cursor-intensity",
+                137,
+                55,
+                128,
+                null,
+                () -> label("intensity") + "  " + label("intensity." + current().intensity),
+                NORMAL,
+                ALWAYS,
+                () -> current().with("intensity", current().intensity % 3 + 1)
+                    .apply())
+            .addTooltipLine(IKey.lang(KEY + "hint.intensity"));
+        toggle(p, "mouse", 0, 80, 130);
+        toggle(p, "keyboard", 136, 80, 130);
+        surface(p, 2, 109, WIDTH_INNER - 4, 1, (ctx, x, y, w, h, t) -> panel.style.rule(x, y, w));
+        toggle(p, "glow", 0, 116, 130);
+        toggle(p, "reducedMotion", 136, 116, 130);
         surface(p, 4, 146, 126, 21, (ctx, l, top, w, h, t) -> {
             int option = current().toy;
             text(label("toy"), l, top, 37, h, panel.style.ink);
@@ -204,25 +229,6 @@ final class LatteCursorPage {
             })
             .addTooltipLine(IKey.lang(KEY + "toy." + option))
             .addTooltipLine(IKey.lang(KEY + "hint.toy"));
-    }
-
-    private void cycle(ParentWidget<?> p, String id, int x, int y, IntSupplier value, int min, int max, int step) {
-        panel.controls.button(
-            p,
-            "cursor-" + id,
-            x,
-            y,
-            128,
-            null,
-            () -> label(id) + "  " + ("size".equals(id) ? value.getAsInt() + "%" : label(id + "." + value.getAsInt())),
-            NORMAL,
-            ALWAYS,
-            () -> {
-                int next = value.getAsInt() + step;
-                current().with(id, next > max ? min : next)
-                    .apply();
-            })
-            .addTooltipLine(IKey.lang(KEY + "hint." + id));
     }
 
     private void toggle(ParentWidget<?> p, String key, int x, int y, int width) {

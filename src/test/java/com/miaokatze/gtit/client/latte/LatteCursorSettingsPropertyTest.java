@@ -29,6 +29,28 @@ class LatteCursorSettingsPropertyTest {
     }
 
     @Test
+    void bothScalesAcceptEveryPercentAndDamagedOffsetsNeverMoveOneAxisOnly() throws IOException {
+        for (int size = 25; size <= 200; size++) {
+            var settings = roundTrip(
+                defaults().with("size", size)
+                    .with("portraitSize", 225 - size));
+            assertEquals(size, settings.size);
+            assertEquals(225 - size, settings.portraitSize);
+        }
+        for (String bad : new String[] { null, "", "broken", "-2147483648", "2147483647" }) {
+            Properties input = new Properties();
+            input.setProperty("offsetX", "-1500");
+            if (bad != null) input.setProperty("offsetY", bad);
+            input.setProperty("position", "2");
+            input.setProperty("size", "201");
+            var settings = roundTrip(new LatteCursorSettings(input));
+            assertNull(settings.offset);
+            assertEquals(2, settings.position);
+            assertEquals(100, settings.size);
+        }
+    }
+
+    @Test
     void spacingAndSideAreIndependentAndStayInRange() throws IOException {
         for (int pos = -1; pos <= 3; pos++) {
             for (int gap = -1; gap <= 3; gap++) {
@@ -154,7 +176,7 @@ class LatteCursorSettingsPropertyTest {
 
     @Test
     void invalidPortraitChoicesCannotHideHerIndefinitelyOrEscapeTheSizeRange() throws IOException {
-        for (String value : new String[] { "-1", "0", "45", "74", "126", "150", "2147483648", "broken" }) {
+        for (String value : new String[] { "-1", "0", "24", "201", "2147483648", "broken" }) {
             LatteCursorSettings restored = roundTrip(
                 defaults().with("portraitSize", value)
                     .with("portraitHideSeconds", value)
@@ -337,7 +359,7 @@ class LatteCursorSettingsPropertyTest {
     @Test
     void onlyValidatedPreferencesAndExplicitChoicesReachDisk() throws IOException {
         Properties raw = new Properties();
-        raw.setProperty("size", "83");
+        raw.setProperty("size", "201");
         raw.setProperty("shape", "5");
         raw.setProperty("intensity", "high");
         raw.setProperty("accessories", "256");

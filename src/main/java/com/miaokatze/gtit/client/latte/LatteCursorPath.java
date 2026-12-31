@@ -36,7 +36,8 @@ final class LatteCursorPath {
     private final LatteCursorSweep sweep = new LatteCursorSweep();
     private boolean ready, left, below, walking, hunting, playing, oriented;
     private int width, height, picture, preference;
-    private double spacing = .58;
+    private LatteCursorArea.Offset offset;
+    private double spacing = .58, offsetUnit;
     private double time, unit, halfX, halfY, px, py, aimX, aimY, gap;
     private double gait, paceX, paceY, unlockedAt;
     private double picturePhase, step, facing, turnFloor, drive, load, tiredAt;
@@ -99,6 +100,7 @@ final class LatteCursorPath {
             this.width = width;
             this.height = height;
             unit = side / 128;
+            offsetUnit = LatteCursorArea.Offset.unit(width, height);
             halfX = min(width, side) / 2;
             halfY = min(height, side) / 2;
             gap = clamp(max(width, height) * .215 / unit, 270, 485);
@@ -178,16 +180,23 @@ final class LatteCursorPath {
         animate(dt, travel, quiet);
     }
 
-    /** A dead band on each edge prevents swapping sides repeatedly at a slot boundary. */
-    // Spacing changes the neutral perch only. During play the reach comes from the paw sockets.
-    void arrange(int position, int distance) {
-        preference = position;
-        spacing = distance == 0 ? .435 : distance == 2 ? .82 : .58;
+    void arrange(LatteCursorSettings settings) {
+        preference = settings.position;
+        spacing = LatteCursorArea.spacing(settings.distance);
+        offset = settings.offset;
     }
 
     private void aim(double targetX, double targetY, boolean block) {
         px = clamp(targetX, 0, width);
         py = clamp(targetY, 0, height);
+        // A custom perch follows the pointer. During play, reach still comes from the paw sockets.
+        if (offset != null && !hunting) {
+            aimX = clamp(px + offset.x() * offsetUnit, halfX, width - halfX);
+            aimY = clamp(py + offset.y() * offsetUnit, halfY, height - halfY);
+            left = aimX < px;
+            below = aimY > py;
+            return;
+        }
         double side = 128 * unit;
         // Auto gives the next slot some room. A fixed side stays put until the pointer itself
         // would be hidden. Hysteresis keeps an edge crossing from toggling the pose every frame.
