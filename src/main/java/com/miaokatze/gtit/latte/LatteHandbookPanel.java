@@ -352,6 +352,7 @@ final class LatteHandbookPanel {
         }).tooltipAutoUpdate(true)
             .addTooltipLine(IKey.dynamic(() -> tr(v().loading ? "loaded" : "unloaded")));
         ParentWidget<?> love = gauge(c, 36, false);
+        love.addTooltipLine(IKey.dynamic(() -> tr("relation." + LatteLife.relation(v().bond))));
         love.addTooltipLine(IKey.dynamic(() -> tr("mood", v().mood)));
         tip(love, "moodRule");
         tip(love, "bondLimit");
@@ -376,7 +377,7 @@ final class LatteHandbookPanel {
             (xp ? LEAF : HEART).at(x, y + 2, 16);
             text(tr(xp ? "growth" : "affection"), x + 21, y, xp ? 84 : 46, 13, panel.style.ink);
             if (!xp) {
-                String mood = v().mood >= 84 ? "mood.glow" : v().mood >= 52 ? "mood.bright" : "mood.calm";
+                String mood = v().feeling > 0 ? "feeling." + v().feeling : "feeling." + (9 + LatteLife.mood(v().mood));
                 text(tr(mood), x + 72, y, 56, 13, panel.style.positive, Alignment.Center);
             }
             String value = highest ? tr("done") : points + " / " + (points > MAX ? LatteGrowth.MAX_BOND : MAX);

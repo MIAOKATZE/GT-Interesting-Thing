@@ -177,6 +177,10 @@ public final class GiftService {
         }
     }
 
+    public static int milestone(UUID quest) {
+        return GiftDefaults.milestone(quest);
+    }
+
     /** Called with the member snapshot taken at the task completion site, including offline members. */
     public void onQuestCompleted(UUID playerId, Iterable<UUID> members, UUID quest) {
         if (!isReady()) return;

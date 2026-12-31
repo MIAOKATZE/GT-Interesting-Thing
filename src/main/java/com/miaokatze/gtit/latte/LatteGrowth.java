@@ -115,6 +115,10 @@ public final class LatteGrowth {
         return (unlocked & bit(path)) != 0;
     }
 
+    static int xpPerMemory(Form form) {
+        return form == Form.KITTEN ? 10 : 5;
+    }
+
     boolean canChange(Form path) {
         if (trial.busy() || path == null || path == training || path == Form.KITTEN) return false;
         if (training == Form.KITTEN && path != Form.COMPANION) return false;
@@ -126,8 +130,7 @@ public final class LatteGrowth {
         if (!canChange(path)) return false;
         if (!unlocked(path)) {
             experience = 0;
-            progress %= HEART_UNITS;
-            care = 0;
+            // Banked time and unspent activities belong to the owner. Only the paid story ends here.
             pending = false;
         }
         unlocked |= bit(path);
@@ -183,7 +186,6 @@ public final class LatteGrowth {
             || Integer.bitCount(event & EVENTS) != 1
             || (event & ~EVENTS) != 0) return false;
         care |= event;
-        if ((event & (ATTENTION | SHARING)) != 0) mood = clip(mood + (event == REPLY ? 4 : 2));
         return enoughActivities(care) && settle();
     }
 
@@ -219,7 +221,7 @@ public final class LatteGrowth {
         } else {
             album = album.complete();
         }
-        if (!trained()) experience = clip(experience + 5 * hours);
+        if (!trained()) experience = clip(experience + xpPerMemory(training) * hours);
         affection(hours * ((lastMemory & HELP) != 0 ? 2 : 1));
         for (int i = 0; i < hours; i++) trainOnce();
         return true;

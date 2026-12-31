@@ -331,9 +331,32 @@ public final class LatteService {
         event.setCanceled(true);
     }
 
+    /** Only the task evaluator supplies a party snapshot. BQ sync, joins and gift claims cannot earn these entries. */
+    public static void technology(EntityPlayer player, Iterable<UUID> members, boolean shared, int tier) {
+        if (tier == 0 || player instanceof FakePlayer || player.worldObj.isRemote) return;
+        LatteLedger ledger = LatteLedger.get(player.worldObj);
+        for (UUID id : members) {
+            Bond bond = ledger.find(id);
+            if (bond == null || !bond.life.technology(tier, shared)) continue;
+            bond.changed();
+            LatteSession session = ONLINE.get(id);
+            if (session != null && session.owner.openContainer instanceof LatteContainer)
+                session.send(LatteChannel.Cue.SYNC);
+        }
+    }
+
     @SubscribeEvent
     public void crafted(PlayerEvent.ItemCraftedEvent e) {
-        if (e.crafting != null && e.crafting.stackSize > 0) observe(e.player, Topic.CRAFT);
+        if (e.crafting == null || e.crafting.stackSize <= 0 || e.player instanceof FakePlayer) return;
+        LatteSession s = session(e.player);
+        if (s == null) return;
+        if ("gregtech:gt.blockmachines"
+            .equals(net.minecraft.item.Item.itemRegistry.getNameForObject(e.crafting.getItem()))
+            && s.bond.life.hull(e.crafting.getItemDamage())) {
+            s.bond.changed();
+            if (s.owner.openContainer instanceof LatteContainer) s.send(LatteChannel.Cue.SYNC);
+        }
+        s.observe(Topic.CRAFT);
     }
 
     @SubscribeEvent

@@ -106,7 +106,7 @@ class LatteGrowthPropertyTest {
         int count = units / HOUR;
         assertEquals(units % HOUR, g.progress);
         assertEquals(count, g.memories);
-        assertEquals(count * 5, g.experience);
+        assertEquals(count * 10, g.experience);
         assertEquals(count + 50, g.bond());
         int[][] gains = { { 2, 2, 2 }, { 4, 1, 1 }, { 1, 4, 1 }, { 1, 1, 4 } };
         assertEquals(count * gains[focus][0], g.power);
@@ -229,7 +229,7 @@ class LatteGrowthPropertyTest {
         assertEquals(2, g.memories);
         assertEquals(JOURNEY | HELP | MEAL, g.lastMemory);
         assertEquals(54, g.bond());
-        assertEquals(10, g.experience);
+        assertEquals(20, g.experience);
         assertEquals(12, g.total());
         assertEquals(0, g.care);
         assertEquals(0, g.progress);
@@ -247,7 +247,7 @@ class LatteGrowthPropertyTest {
                         assertFalse(g.remember(first));
                         assertEquals(a != b, g.remember(next));
                         assertEquals(a == b ? 0 : first | next, g.lastMemory);
-                        assertEquals(a == b ? 0 : 5, g.experience);
+                        assertEquals(a == b ? 0 : 10, g.experience);
                         assertEquals(a == b ? first | next : 0, g.care);
                         assertEquals(a == b ? HOUR : 0, g.progress);
                     }
@@ -307,7 +307,7 @@ class LatteGrowthPropertyTest {
             2,
             LatteAlbum.read(g.album.encoded(), g.memories)
                 .size());
-        assertEquals(10, g.experience);
+        assertEquals(20, g.experience);
     }
 
     @Test
@@ -327,12 +327,12 @@ class LatteGrowthPropertyTest {
                 assertEquals(0, g.care);
                 assertEquals(PET | other, g.lastMemory);
                 assertEquals(other == HELP ? 52 : 51, g.bond());
-                assertEquals(5, g.experience);
+                assertEquals(10, g.experience);
                 assertEquals(6, g.total());
                 for (int i = 0; i < 3600; i++) g.accompany(false);
                 assertEquals(2, g.memories);
                 assertEquals(2, g.progress);
-                assertEquals(10, g.experience);
+                assertEquals(20, g.experience);
                 assertEquals(other == HELP ? 54 : 52, g.bond());
                 assertEquals(12, g.total());
                 assertFalse(g.pending);
@@ -364,9 +364,9 @@ class LatteGrowthPropertyTest {
                 for (LatteGrowth g : new LatteGrowth[] { early, late }) {
                     assertEquals(count, g.memories);
                     assertEquals(count == 1, g.pending);
-                    assertEquals(5 * count, g.experience);
+                    assertEquals(10 * count, g.experience);
                     assertEquals(50 + count, g.bond);
-                    assertEquals(54, g.mood);
+                    assertEquals(50, g.mood);
                     assertEquals(6 * count, g.total());
                     assertEquals(count == 0 ? 0 : 1, g.album.size());
                 }
@@ -389,19 +389,19 @@ class LatteGrowthPropertyTest {
         assertEquals(0, g.memories);
         assertFalse(g.clockRunning());
         assertTrue(g.remember(REPLY));
-        assertEquals(54, g.mood);
+        assertEquals(50, g.mood);
         assertEquals(54, g.bond);
-        assertEquals(10, g.experience);
+        assertEquals(20, g.experience);
         for (int i = 0; i < 30; i++) {
             for (int event : new int[] { PET, PLAY, REPLY, COFFEE, MEAL }) assertFalse(g.remember(event));
         }
-        assertEquals(66, g.mood);
+        assertEquals(50, g.mood);
         assertEquals(54, g.bond);
-        assertEquals(10, g.experience);
+        assertEquals(20, g.experience);
         g.mood = 99;
         for (int i = 0; i < 3600; i++) g.accompany(false);
         g.remember(COFFEE);
-        assertEquals(100, g.mood);
+        assertEquals(99, g.mood);
     }
 
     @Test
@@ -435,7 +435,7 @@ class LatteGrowthPropertyTest {
         g.remember(REPLY);
         for (int i = 0; i < 10800; i++) g.accompany(false);
         assertEquals(3, g.memories);
-        assertEquals(15, g.experience);
+        assertEquals(30, g.experience);
         assertEquals(54, g.bond);
         assertFalse(g.pending);
         assertEquals(60, g.minutes());
@@ -445,7 +445,7 @@ class LatteGrowthPropertyTest {
     }
 
     @Test
-    void firstPromotionLeavesOnlyThePartialHourAndNeverRepaysThePreviousStory() {
+    void firstPromotionKeepsUnspentActivitiesButNotPaidStories() {
         for (boolean paid : new boolean[] { true, false }) {
             LatteGrowth g = new LatteGrowth();
             g.experience = paid ? 95 : 100;
@@ -453,43 +453,63 @@ class LatteGrowthPropertyTest {
             g.remember(CRAFT);
             if (paid) assertTrue(g.remember(REPLY));
             assertTrue(g.change(COMPANION));
-            assertEquals(37, g.progress);
-            assertEquals(0, g.care);
+            assertEquals(paid ? 37 : HOUR + 37, g.progress);
+            assertEquals(paid ? 0 : CRAFT, g.care);
             assertFalse(g.pending);
             for (int i = 0; i < 7200; i++) g.accompany(false);
             assertEquals(0, g.experience);
             assertEquals(paid ? 1 : 0, g.memories);
             assertEquals(paid ? 51 : 50, g.bond);
-            assertEquals(paid ? 54 : 50, g.mood);
+            assertEquals(50, g.mood);
         }
     }
 
     @Test
-    void twoPromotionsCostFortyMemoriesAndLeaveRoomForFurtherAffection() {
+    void fullBankAndOneMomentCrossOnceEvenWithLegacyExperience() {
+        LatteGrowth g = new LatteGrowth();
+        g.experience = 95;
+        g.progress = HOUR;
+        g.remember(CRAFT);
+        assertTrue(g.remember(PET));
+        assertEquals(100, g.experience);
+        for (int i = 0; i < 10800; i++) g.accompany(false);
+        g.remember(MEAL);
+        assertTrue(g.change(COMPANION));
+        assertFalse(g.pending);
+        assertEquals(2 * HOUR, g.progress);
+        assertTrue(g.remember(PLAY));
+        assertEquals(10, g.experience);
+        assertFalse(g.remember(PLAY));
+        assertEquals(4, g.memories);
+    }
+
+    @Test
+    void twoPromotionsCostThirtyMemoriesAndLeaveRoomForFurtherAffection() {
         for (boolean bell : new boolean[] { false, true }) {
             LatteGrowth g = new LatteGrowth();
             int seconds = (bell ? 48 : 60) * 60;
             for (Form path : new Form[] { COMPANION, SOLDIER }) {
-                for (int n = 0; n < 20; n++) {
+                int gain = path == COMPANION ? 10 : 5;
+                for (int n = 0; n < 100 / gain; n++) {
                     g.remember(MEAL);
                     g.remember(PET);
                     for (int i = 1; i < seconds; i++) g.accompany(bell);
-                    assertEquals(5 * n, g.experience);
+                    assertEquals(gain * n, g.experience);
                     assertFalse(g.change(path));
                     g.accompany(bell);
                 }
                 assertTrue(g.change(path));
                 assertEquals(0, g.experience);
             }
-            assertEquals(40, g.memories);
-            assertEquals(90, g.bond());
-            assertEquals(240, g.total());
+            assertEquals(30, g.memories);
+            assertEquals(80, g.bond());
+            assertEquals(180, g.total());
             g.remember(HELP);
             g.remember(PET);
             for (int i = 0; i < seconds; i++) g.accompany(bell);
             assertEquals(0, g.experience);
-            assertEquals(92, g.bond());
-            assertEquals(41, g.memories);
+            assertEquals(82, g.bond());
+            assertEquals(31, g.memories);
             assertEquals(SOLDIER, g.form());
             assertEquals(NONE, g.trial());
         }

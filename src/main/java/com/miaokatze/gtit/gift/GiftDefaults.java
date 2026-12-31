@@ -23,6 +23,12 @@ final class GiftDefaults {
     // GT5U 5.09.54.205 IDMetaItem01: LuV motors deliberately skip metadata 32605.
     private static final int[] MOTOR_META = { 32600, 32601, 32602, 32603, 32604, 32606 };
 
+    static int milestone(java.util.UUID quest) {
+        if (quest == null || quest.getMostSignificantBits() != 0) return 0;
+        for (int i = 1; i < QUESTS.length; i++) if (quest.getLeastSignificantBits() == QUESTS[i]) return i;
+        return 0;
+    }
+
     private GiftDefaults() {}
 
     static boolean isBuiltIn(String id) {

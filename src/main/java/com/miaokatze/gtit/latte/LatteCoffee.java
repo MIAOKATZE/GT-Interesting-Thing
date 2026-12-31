@@ -103,7 +103,7 @@ enum LatteCoffee {
         s.owner.inventory.markDirty();
         s.owner.openContainer.detectAndSendChanges();
         s.act(LattePose.SERVE, 40, Cue.COFFEE);
-        s.remember(LatteGrowth.COFFEE);
+        s.remember(LatteGrowth.COFFEE, ordinal());
         return true;
     }
 

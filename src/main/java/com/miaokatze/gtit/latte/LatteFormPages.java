@@ -244,7 +244,10 @@ final class LatteFormPages {
         String label = path == Form.COMPANION ? tr("style.1") : act(Action.SOLDIER);
         if (v().unlocked(path)) return tr("switch", label);
         if (path == Form.SOLDIER && v().training == Form.KITTEN) return tr("growFirst");
-        if (v().experience < MAX) return tr("needXp");
+        if (v().experience < MAX) {
+            int step = LatteGrowth.xpPerMemory(v().training);
+            return tr("needXp", (MAX - v().experience + step - 1) / step);
+        }
         if (!menu.has(Kind.COOKIE)) return tr("needCookie");
         if (path == Form.SOLDIER && !menu.has(Kind.SENTINEL)) return tr("needSentinel");
         return path == Form.COMPANION ? tr("grow") : tr("unlock", label);

@@ -66,7 +66,12 @@ public final class LatteChannel {
         PIN_SOLDIER,
         TALK,
         INTERACT,
-        RESPOND
+        RESPOND,
+        SAVE_PAGE,
+        REMOVE_PAGE,
+        ACCEPT,
+        LATER,
+        SKIP
     }
 
     /** Owner-initiated chat may refer to one recent interaction without storing text or chat history. */
@@ -242,6 +247,7 @@ public final class LatteChannel {
             view.album = latest.album;
             view.lockedSlots = latest.lockedSlots;
         }
+        if (view.story == null) view.story = latest.story;
         latest = view;
         return view;
     }
@@ -258,7 +264,12 @@ public final class LatteChannel {
     }
 
     public static void ask(Action action) {
+        ask(action, 0);
+    }
+
+    static void ask(Action action, int number) {
         Request packet = new Request();
+        packet.number = number;
         packet.action = action;
         wire.sendToServer(packet);
     }
@@ -297,6 +308,9 @@ public final class LatteChannel {
         v.care = g.care;
         v.pending = g.pending;
         v.mood = g.mood;
+        v.feeling = b.life.feeling.ordinal();
+        if (v.bookUpdate() || session.owner.openContainer instanceof LatteContainer || cue == Cue.TALK)
+            v.story = new Story(b.life);
         v.lastMemory = g.lastMemory;
         v.memories = g.memories;
         if (v.bookUpdate()) {
@@ -337,20 +351,85 @@ public final class LatteChannel {
         return (int) Math.max(0, Math.min(65535, until - now));
     }
 
+    static final class Story {
+
+        static final Story EMPTY = new Story();
+        int seconds, milestones, personal, team, solo;
+        int wish, due, done;
+        boolean accepted;
+        int[] tastes = { -1, -1, -1, -1, -1 };
+        LatteAlbum stars = LatteAlbum.EMPTY;
+
+        private Story() {}
+
+        Story(LatteLife life) {
+            seconds = life.seconds;
+            milestones = life.milestones;
+            personal = life.personal;
+            team = life.team;
+            solo = life.solo;
+            stars = life.stars;
+            wish = life.wishes.wish;
+            accepted = life.wishes.accepted;
+            due = life.wishes.due;
+            done = life.wishes.completed;
+            for (int i = 0; i < tastes.length; i++) tastes[i] = life.wishes.revealed(i);
+        }
+
+        void write(ByteBuf b) {
+            b.writeInt(seconds)
+                .writeInt(milestones)
+                .writeByte(personal)
+                .writeByte(team)
+                .writeByte(solo);
+            b.writeInt(due)
+                .writeInt(done)
+                .writeByte(wish)
+                .writeBoolean(accepted);
+            for (int taste : tastes) b.writeByte(taste);
+            b.writeByte(stars.size());
+            for (int word : stars.encoded()) b.writeInt(word);
+        }
+
+        Story(ByteBuf b, int memories) {
+            seconds = Math.max(0, b.readInt());
+            milestones = b.readInt() & LatteLife.ALL;
+            personal = b.readUnsignedByte() & 126;
+            team = b.readUnsignedByte() & 127;
+            solo = b.readUnsignedByte() & 127;
+            due = b.readInt();
+            done = Math.max(0, b.readInt());
+            wish = b.readUnsignedByte();
+            if (wish > 10) throw new IllegalArgumentException("Invalid wish");
+            accepted = b.readBoolean();
+            for (int i = 0; i < tastes.length; i++) tastes[i] = b.readByte();
+            int size = b.readUnsignedByte();
+            if (size > LatteAlbum.KEEPSAKES || b.readableBytes() != size * 8)
+                throw new IllegalArgumentException("Invalid Latte keepsakes");
+            int[] data = new int[2 * size];
+            for (int i = 0; i < data.length; i++) data[i] = b.readInt();
+            stars = LatteAlbum.read(data, memories);
+        }
+    }
+
     public static final class Request implements IMessage {
 
         private Action action;
+        private int number;
 
         @Override
         public void fromBytes(ByteBuf buf) {
-            if (buf.readableBytes() != 1) return;
+            if (buf.readableBytes() != 1 && buf.readableBytes() != 5) return;
             int id = buf.readUnsignedByte();
-            if (id < Action.values().length) action = Action.values()[id];
+            if (id >= Action.values().length || (id >= Action.SAVE_PAGE.ordinal()) != buf.isReadable()) return;
+            action = Action.values()[id];
+            if (buf.isReadable()) number = buf.readInt();
         }
 
         @Override
         public void toBytes(ByteBuf buf) {
             buf.writeByte(action.ordinal());
+            if (action.ordinal() >= Action.SAVE_PAGE.ordinal()) buf.writeInt(number);
         }
     }
 
@@ -360,7 +439,13 @@ public final class LatteChannel {
         public IMessage onMessage(Request msg, MessageContext ctx) {
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (msg.action != null) {
-                ServerTaskScheduler.trySchedulePlayerRequest(player, () -> LatteService.request(player, msg.action));
+                ServerTaskScheduler.trySchedulePlayerRequest(player, () -> {
+                    if (msg.action.ordinal() < Action.SAVE_PAGE.ordinal()) LatteService.request(player, msg.action);
+                    else {
+                        LatteSession s = LatteService.active(player);
+                        if (s != null) s.journal(msg.action, msg.number);
+                    }
+                });
             }
             return null;
         }
@@ -478,6 +563,32 @@ public final class LatteChannel {
         public int minutes;
         public int care;
         public int mood = 50;
+        int feeling;
+        Story story;
+
+        public int reflection() {
+            if (story == null || !together) return -1;
+            int hours = LatteLife.anniversary(story.seconds / 3600);
+            if (hours > 0 && story.seconds - hours * 3600 < 600) return hours;
+            return 0;
+        }
+
+        public int recollections() {
+            if (story == null || !together) return 0;
+            int available = 0;
+            if (story.stars.size() > 0) available |= 1;
+            if (story.personal != 0) available |= 2;
+            if (story.team != 0) available |= 4;
+            if (story.done > 0) available |= 8;
+            if ((story.milestones & 1 << 9) != 0) available |= 16;
+            if ((story.milestones & 1 << 11) != 0) available |= 32;
+            if ((story.milestones & 1 << 14) != 0) available |= 64;
+            if (bond >= LatteGrowth.MAX_BOND) available |= 128;
+            if (mood < 40) available |= 256;
+            if (story.solo != 0) available |= 512;
+            return available;
+        }
+
         public boolean pending;
         public int lastMemory;
         public int memories;
@@ -608,6 +719,8 @@ public final class LatteChannel {
                 b.writeByte(album.size());
                 for (int part : album.encoded()) b.writeInt(part);
             }
+            if (feeling != 0 || story != null) b.writeByte(feeling);
+            if (story != null) story.write(b);
         }
 
         @Override
@@ -671,11 +784,17 @@ public final class LatteChannel {
             if (bookUpdate()) {
                 lockedSlots = b.readLong();
                 int size = b.readUnsignedByte();
-                if (size > LatteAlbum.PAGES || b.readableBytes() != size * 8)
+                if (size > LatteAlbum.PAGES || b.readableBytes() < size * 8)
                     throw new IllegalArgumentException("Invalid Latte album");
                 int[] words = new int[size * 2];
                 for (int i = 0; i < words.length; i++) words[i] = b.readInt();
                 album = LatteAlbum.read(words, memories);
+            }
+            if (b.isReadable()) {
+                feeling = b.readUnsignedByte();
+                if (b.isReadable()) story = new Story(b, memories);
+                if (feeling >= LatteLife.Feeling.values().length || b.isReadable())
+                    throw new IllegalArgumentException("Invalid Latte feeling");
             }
         }
     }

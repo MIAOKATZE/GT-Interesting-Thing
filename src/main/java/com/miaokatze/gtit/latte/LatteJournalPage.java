@@ -37,6 +37,29 @@ final class LatteJournalPage {
     private final LatteHandbookPanel menu;
     private final LatteCanvas panel;
     private int bookmark;
+    private int section;
+    private int leaf;
+
+    private static LatteChannel.Story story() {
+        return v().story == null ? LatteChannel.Story.EMPTY : v().story;
+    }
+
+    private LatteAlbum pages() {
+        return section == 1 ? story().stars : v().album;
+    }
+
+    private int current() {
+        LatteAlbum a = pages();
+        return a.size() == 0 ? -1 : a.number(entry(a));
+    }
+
+    private boolean saved() {
+        return story().stars.index(current()) >= 0;
+    }
+
+    private boolean canSave() {
+        return section < 2 && current() > 0 && (saved() || story().stars.size() < LatteAlbum.KEEPSAKES);
+    }
 
     LatteJournalPage(LatteHandbookPanel menu) {
         this.menu = menu;
@@ -59,6 +82,8 @@ final class LatteJournalPage {
     }
 
     private static String status() {
+        if (story().wish > 0) return tr(story().accepted ? "wish.active" : "wish.ask");
+        if (v().stay && !v().mounted && !v().canManage) return tr("paused");
         if (continuing()) return tr("status.pending");
         int events = v().care;
         if (LatteGrowth.enoughActivities(events)) return tr("status.ready");
@@ -72,6 +97,7 @@ final class LatteJournalPage {
     }
 
     private String invitation() {
+        if (v().stay && !v().mounted && !close()) return tr("paused");
         if (continuing()) return tr("pending", minutesLeft());
         int events = v().care;
         if (events == 0 && v().minutes < 60
@@ -125,6 +151,8 @@ final class LatteJournalPage {
         moment(c, 1, SHARING, FISH);
         moment(c, 2, OUTING, COMPASS);
         ButtonWidget<?> book = tap(c, "album", 13, 49, 198, 34, ALWAYS, () -> {
+            section = story().wish == 0 ? 0 : 4;
+            leaf = 0;
             bookmark = Integer.MAX_VALUE;
             menu.nav.setPage(6);
         });
@@ -197,23 +225,23 @@ final class LatteJournalPage {
     }
 
     private String albumTitle() {
-        LatteAlbum album = v().album;
+        LatteAlbum album = pages();
         return album.size() == 0 ? tr("firstPage") : tr("album.page", entry(album) + 1, album.size());
     }
 
     private Form recordedForm() {
         View view = v();
-        return view.album.size() == 0 ? view.form : view.album.form(entry(view.album));
+        return section >= 2 || pages().size() == 0 ? view.form : pages().form(entry(pages()));
     }
 
     private String recordedFocus() {
         View view = v();
-        return tr("focus." + (view.album.size() == 0 ? view.focus : view.album.focus(entry(view.album))));
+        return tr("focus." + (pages().size() == 0 ? view.focus : pages().focus(entry(pages()))));
     }
 
     private String recordedMoments() {
         View view = v();
-        int mask = view.album.size() == 0 ? view.care : view.album.events(entry(view.album));
+        int mask = pages().size() == 0 ? view.care : pages().events(entry(pages()));
         if (Integer.bitCount(mask) <= 3) return moments(mask);
         return moments(
             Integer.highestOneBit(mask & ATTENTION) | Integer.highestOneBit(mask & SHARING)
@@ -221,67 +249,205 @@ final class LatteJournalPage {
     }
 
     private String number() {
-        LatteAlbum album = v().album;
+        LatteAlbum album = pages();
         if (album.size() == 0) return tr("album.now");
         int i = entry(album);
         int last = album.number(i);
-        if (panel.page == 6) LatteClient.readEntry(last);
+        if (section == 0 && panel.page == 6) LatteClient.readEntry(last);
         return album.count(i) == 1 ? tr("album.number", last) : tr("album.pair", last - 1, last);
     }
 
     private String note(int row) {
-        LatteAlbum album = v().album;
+        LatteAlbum album = pages();
+        if (section == 1 && album.size() == 0) return tr("emptyStars." + row);
         String line = album.size() == 0 ? "empty" : Integer.toString(album.line(entry(album)));
         return tr("album." + line + "." + row);
     }
 
     private int adjacent(boolean next) {
-        LatteAlbum album = v().album;
+        LatteAlbum album = pages();
+        if (section >= 2) {
+            int n = leaf + (next ? 1 : -1);
+            return n < 0 || n >= (section == 2 ? 4 : section == 3 ? 7 : 4) ? -1 : n + 1;
+        }
         int index = entry(album) + (next ? 1 : -1);
         return index >= 0 && index < album.size() ? album.number(index) : -1;
+    }
+
+    private String footer() {
+        if (section < 2) return section == 1 ? tr("kept", story().stars.size()) : albumTitle();
+        if (section == 2) return tr("milestones", Integer.bitCount(story().milestones));
+        if (section == 3) return tr("tech.page", leaf + 1);
+        return tr("hours", story().seconds / 3600, story().seconds / 60 % 60);
+    }
+
+    private String rightLabel() {
+        if (section >= 2) return tr("chapter.0");
+        return tr(saved() ? "forget" : story().stars.size() >= LatteAlbum.KEEPSAKES ? "full" : "keep");
+    }
+
+    private boolean rightEnabled() {
+        return section >= 2 || canSave();
+    }
+
+    private void rightAction() {
+        if (section >= 2) {
+            section = 0;
+            bookmark = Integer.MAX_VALUE;
+            return;
+        }
+        if (canSave()) LatteChannel.ask(saved() ? Action.REMOVE_PAGE : Action.SAVE_PAGE, current());
+    }
+
+    private void details(int x, int y, int w) {
+        LatteChannel.Story s = story();
+        if (section == 2) {
+            for (int i = 0; i < 5; i++) {
+                int at = leaf * 5 + i;
+                boolean seen = (s.milestones & (1 << at)) != 0;
+                int row = y + i * 17;
+                if (seen) pixels(b -> star(b, x + 5, row + 7, 0xFFBC652D));
+                text(tr("entry." + at), x + 16, row, w - 16, 15, seen ? 0xFF71371A : 0xFF90765E);
+            }
+        } else if (section == 3) {
+            text(tr("tier." + leaf), x, y, w, 16, 0xFF8C4A43);
+            for (int i = 0; i < 3; i++) {
+                int mask = i == 0 ? s.team : i == 1 ? s.solo : s.personal;
+                boolean hit = (mask & (1 << leaf)) != 0;
+                int row = y + 21 + i * 21;
+                text(tr("tech." + i), x, row, w - 52, 16, 0xFF402618);
+                text(
+                    tr(i == 2 && leaf == 0 ? "na" : hit ? "seen" : "unknown"),
+                    x + w - 52,
+                    row,
+                    52,
+                    16,
+                    hit ? 0xFF497032 : 0xFF87634A,
+                    Alignment.CenterRight);
+            }
+        } else lifePage(x, y, w, s);
+    }
+
+    private LatteAlbum counted;
+    private int[] habits;
+
+    private void lifePage(int x, int y, int w, LatteChannel.Story s) {
+        if (leaf == 0) {
+            text(tr("wish.title", s.done), x, y, w, 16, 0xFF8C4A43);
+            text(tr("wish." + s.wish), x, y + 22, w, 16, 0xFF402618);
+            text(tr(s.wish == 0 ? "wish.wait" : s.accepted ? "wish.active" : "wish.ask"), x, y + 43, w, 16, 0xFF89533F);
+            text(tr("wish.free"), x, y + 64, w, 16, 0xFF89533F);
+        } else if (leaf == 1) {
+            for (int i = 0; i < s.tastes.length; i++) {
+                String group = i < 2 ? "snack" : i == 2 ? "toy" : i == 3 ? "drink" : "habit";
+                String value = s.tastes[i] < 0 ? tr("hidden") : tr("taste." + group + "." + s.tastes[i]);
+                text(tr("taste.slot." + i), x, y + i * 17, 65, 15, 0xFF8C4A43);
+                text(value, x + 65, y + i * 17, w - 65, 15, 0xFF402618);
+            }
+        } else if (leaf == 3) {
+            int hours = LatteLife.anniversary(s.seconds / 3600);
+            text(tr("anniversary"), x, y, w, 16, 0xFF8C4A43);
+            text(hours == 0 ? tr("hourWait") : tr("hourBadge", hours), x, y + 20, w, 16, 0xFF402618);
+            text(tr("count", v().memories), x, y + 41, w, 16, 0xFF89533F);
+            text(tr("hourRule"), x, y + 62, w, 16, 0xFF89533F);
+        } else {
+            if (counted != v().album) {
+                counted = v().album;
+                habits = counted.habits();
+            }
+            text(tr("relation." + LatteLife.relation(v().bond)) + "  " + v().bond + " / 200", x, y, w, 15, 0xFF8C4A43);
+            text(
+                tr("feeling." + (9 + LatteLife.mood(v().mood))) + "  " + v().mood + " / 100",
+                x,
+                y + 16,
+                w,
+                15,
+                0xFF402618);
+            text(tr("usual"), x, y + 34, w, 15, 0xFF8C4A43);
+            for (int i = 0; i < 2; i++) text(
+                habits[i] < 0 ? tr("hidden") : tr("taste.habit." + habits[i]),
+                x,
+                y + 50 + i * 16,
+                w,
+                15,
+                0xFF402618);
+        }
+    }
+
+    private boolean wishing() {
+        return section == 4 && leaf == 0 && story().wish > 0;
+    }
+
+    private void choice(ParentWidget<?> c, int i, Action action) {
+        ButtonWidget<?> b = tap(
+            c,
+            "wish-" + i,
+            13 + i * 67,
+            143,
+            63,
+            21,
+            () -> wishing() && (i != 0 || !story().accepted),
+            () -> LatteChannel.ask(action, story().due));
+        b.background((ctx, x, y, w, h, t) -> {
+            if (!wishing()) return;
+            boolean active = i != 0 || !story().accepted;
+            int color = panel.style.button(x, y, w, h, i == 0 ? PRIMARY : NORMAL, active, b.isHovering());
+            text(tr(active ? "choice." + i : "choice.accepted"), x + 3, y, w - 6, h, color, Alignment.Center);
+        });
+        b.setEnabledIf(widget -> wishing());
     }
 
     ParentWidget<?> album() {
         ParentWidget<?> p = scene();
         hero(p, this::recordedForm, true);
         ParentWidget<?> c = menu.card(p);
-        surface(c, 12, 8, 200, 24, (ctx, x, y, w, h, t) -> {
-            panel.controls.heading(BOOK, albumTitle(), x, y + 2, 128);
-            text(number(), x + 134, y, w - 134, h, panel.style.accent, Alignment.CenterRight);
-        }).addTooltipLine(IKey.lang(KEY + "album.keep"))
-            .addTooltipLine(IKey.lang(KEY + "album.merge"));
-        surface(c, 13, 38, 198, 90, (ctx, x, y, w, h, t) -> {
+        for (int i = 0; i < 5; i++) {
+            int tab = i;
+            ButtonWidget<?> b = tap(c, "chapter-" + i, 13 + 40 * i, 8, 38, 21, ALWAYS, () -> {
+                section = tab;
+                leaf = 0;
+                bookmark = Integer.MAX_VALUE;
+            });
+            b.background((ctx, x, y, w, h, t) -> {
+                int color = panel.style.button(x, y, w, h, section == tab ? PRIMARY : NORMAL, true, b.isHovering());
+                text(tr("chapter." + tab), x + 2, y, w - 4, h - 1, color, Alignment.Center);
+            })
+                .addTooltipLine(IKey.lang(KEY + "chapter.tip." + i));
+        }
+        surface(c, 13, 37, 198, 96, (ctx, x, y, w, h, t) -> {
             pixels(b -> {
                 cut(b, x + 1, y + 2, w - 2, h, panel.style.shade);
                 cut(b, x, y, w, h, 0xFFFFE4B1);
                 cut(b, x + 1, y + 1, w - 2, h - 2, 0xFFFFF1D1);
-                box(b, x + 14, y + 40, w - 28, 1, 0x42C28769);
-                box(b, x + 14, y + 63, w - 28, 1, 0x42C28769);
                 box(b, x + 11, y - 2, 24, 5, 0xD4D7786F);
                 box(b, x + w - 35, y - 2, 24, 5, 0xD4D7786F);
             });
-            text(name(recordedForm()), x + 14, y + 7, w - 28, 12, 0xFF8C4A43);
-            large(note(0), x + 14, y + 21, w - 28, 0xFF402618);
-            large(note(1), x + 14, y + 44, w - 28, 0xFF402618);
-            PAW.at(x + w - 26, y + h - 22);
-            text(recordedMoments(), x + 14, y + h - 22, w - 45, 16, 0xFF89533F);
+            if (section >= 2) {
+                details(x + 11, y + 6, w - 22);
+                return;
+            }
+            text(name(recordedForm()), x + 12, y + 7, 93, 12, 0xFF8C4A43);
+            text(number(), x + 106, y + 7, w - 118, 12, 0xFF8C4A43, Alignment.CenterRight);
+            large(note(0), x + 12, y + 24, w - 24, 0xFF402618);
+            large(note(1), x + 12, y + 47, w - 24, 0xFF402618);
+            pixels(b -> box(b, x + 12, y + 68, w - 24, 1, 0x42C28769));
+            PAW.at(x + w - 27, y + 73);
+            text(recordedMoments(), x + 12, y + 72, w - 44, 16, 0xFF89533F);
         }).tooltipAutoUpdate(true)
-            .addTooltipLine(IKey.dynamic(() -> {
-                LatteAlbum album = v().album;
-                return moments(album.size() == 0 ? v().care : album.events(entry(album)));
-            }));
-        surface(c, 14, 134, 196, 25, (ctx, x, y, w, h, t) -> {
-            text(recordedFocus(), x, y, 102, h, panel.style.muted);
-            int n = v().album.size(), at = entry(v().album);
-            pixels(b -> {
-                for (int i = 0; i < n; i++) {
-                    int cx = x + w - 6 - (n - i - 1) * 11;
-                    if (i == at) star(b, cx, y + 12, panel.style.accent);
-                    else box(b, cx - 1, y + 11, 3, 3, panel.style.disabled);
-                }
-            });
-            panel.style.rule(x, y + h, w);
-        });
+            .addTooltipLine(
+                IKey.dynamic(
+                    () -> section >= 2 ? tr("chapter.tip." + section)
+                        : recordedFocus() + "  " + moments(current() < 0 ? v().care : pages().events(entry(pages())))));
+        choice(c, 0, Action.ACCEPT);
+        choice(c, 1, Action.LATER);
+        choice(c, 2, Action.SKIP);
+        surface(c, 14, 143, 118, 21, (ctx, x, y, w, h, t) -> text(footer(), x, y, w, h, panel.style.muted))
+            .addTooltipLine(IKey.lang(KEY + "album.keep"))
+            .addTooltipLine(IKey.lang(KEY + "album.merge"))
+            .setEnabledIf(widget -> !wishing());
+        panel.controls
+            .button(c, "keep", 134, 143, 77, null, this::rightLabel, PRIMARY, this::rightEnabled, this::rightAction)
+            .setEnabledIf(widget -> !wishing());
         panel.controls.button(
             c,
             "album-back",
@@ -312,7 +478,10 @@ final class LatteJournalPage {
             () -> adjacent(next) > 0,
             () -> {
                 int target = adjacent(next);
-                if (target > 0) bookmark = target;
+                if (target > 0) {
+                    if (section >= 2) leaf = target - 1;
+                    else bookmark = target;
+                }
             });
     }
 }

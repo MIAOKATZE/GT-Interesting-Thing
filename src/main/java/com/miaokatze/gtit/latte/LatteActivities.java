@@ -142,6 +142,7 @@ final class LatteActivities {
                 s.body.faceEntity(player, 180, 30);
                 bond.seatYaw = Bond.heading(s.body.rotationYaw);
                 bond.stay = true;
+                bond.life.first(1 << LatteLife.STAY);
                 bond.place(s.body.dimension, s.body.posX, s.body.posY, s.body.posZ);
                 s.combat.clear();
                 s.body.getNavigator()
@@ -231,7 +232,8 @@ final class LatteActivities {
             .addStats(2, 0);
         heart();
         s.eat(serving, false);
-        s.remember(LatteGrowth.MEAL);
+        LatteCafe.Kind kind = LatteCafe.kind(serving);
+        s.remember(LatteGrowth.MEAL, kind == null ? -1 : kind.ordinal() - LatteCafe.Kind.DRIED.ordinal());
     }
 
     /** One heart by the ear. A cloud at chest height hides both the snack and her face up close. */

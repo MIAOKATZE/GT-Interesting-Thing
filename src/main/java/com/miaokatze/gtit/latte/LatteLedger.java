@@ -160,6 +160,7 @@ public final class LatteLedger extends WorldSavedData {
         final UUID owner;
         final LatteLedger ledger;
         final LatteGrowth growth = new LatteGrowth();
+        final LatteLife life;
         final LatteHunger hunger = new LatteHunger();
         // Keep Gear0 for the first charm and Gear1..4 for vanilla armor. Appended slots live in the pack.
         final ItemStack[] gear = new ItemStack[5];
@@ -193,6 +194,7 @@ public final class LatteLedger extends WorldSavedData {
         Bond(UUID owner, LatteLedger ledger) {
             this.owner = owner;
             this.ledger = ledger;
+            life = new LatteLife(owner, growth);
             pack = new LattePack(this);
         }
 
@@ -261,6 +263,7 @@ public final class LatteLedger extends WorldSavedData {
             tag.setLong("Least", owner.getLeastSignificantBits());
             tag.setInteger("Bond", growth.bond);
             tag.setInteger("Mood", growth.mood);
+            tag.setTag("Life", life.write());
             hunger.write(tag);
             tag.setInteger("Experience", growth.experience);
             tag.setInteger("Journey", growth.journey);
@@ -369,6 +372,8 @@ public final class LatteLedger extends WorldSavedData {
             travel = tag.getLong("Travel");
             for (int i = 0; i < gear.length; i++) gear[i] = pack.readSlot(tag, "Gear" + i, i);
             pack.read(tag);
+            life.read(tag.getCompoundTag("Life"));
+            if (!tag.hasKey("Life", 10)) life.restore(this);
         }
 
         private static boolean retired(int form) {

@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.miaokatze.gtit.gift.GiftService;
+import com.miaokatze.gtit.latte.LatteService;
 
 import betterquesting.api.api.QuestingAPI;
 import betterquesting.api.questing.IQuest;
@@ -45,6 +46,7 @@ public abstract class MixinQuestInstanceGift {
         if (party != null) members.addAll(
             party.getValue()
                 .getMembers());
+        LatteService.technology(player, members, party != null, GiftService.milestone(quest));
         GiftService.INSTANCE.onQuestCompleted(id, members, quest);
     }
 }

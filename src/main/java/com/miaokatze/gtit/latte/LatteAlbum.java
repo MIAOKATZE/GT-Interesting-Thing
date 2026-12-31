@@ -7,10 +7,11 @@ import java.util.Arrays;
 
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
 
-/** One permanent first outing and four recent entries. Immutable so a queued view cannot change under Netty. */
+/** One permanent first outing and thirty recent entries. Immutable so a queued view cannot change under Netty. */
 final class LatteAlbum {
 
-    static final int PAGES = 5;
+    static final int PAGES = 31;
+    static final int KEEPSAKES = 24;
     static final LatteAlbum EMPTY = new LatteAlbum(new int[0]);
     private static final Form[] FORMS = Form.values();
     // Each page stores its last lifetime memory number and an activity/role/focus snapshot. No wall clock or position.
@@ -74,11 +75,53 @@ final class LatteAlbum {
     LatteAlbum append(int number, int count, int events, Form form, int focus) {
         if (size() > 0 && number <= number(size() - 1)) return this;
         int kind = (events & ORIGINAL) | (events & EXTRA) << SHIFT | form.ordinal() << 4 | focus << 7;
-        boolean replace = size() > 1 && (code(size() - 1) & ~DOUBLE) == kind;
-        int[] next = Arrays.copyOf(pages, Math.min(PAGES * 2, pages.length + (replace ? 0 : 2)));
-        if (size() == PAGES && !replace) System.arraycopy(pages, 4, next, 2, pages.length - 4);
+        int[] next = Arrays.copyOf(pages, Math.min(PAGES * 2, pages.length + 2));
+        if (size() == PAGES) System.arraycopy(pages, 4, next, 2, pages.length - 4);
         next[next.length - 2] = number;
         next[next.length - 1] = kind | (count == 2 ? DOUBLE : 0);
+        return new LatteAlbum(next);
+    }
+
+    // A double page counts as two paid hours. Missing legacy pages never fill gaps.
+    int[] habits() {
+        int[] counts = new int[LatteWishes.HABITS.length];
+        for (int i = size() - 1, left = 30; i >= 0 && left > 0; i--) {
+            int weight = Math.min(left, count(i));
+            for (int j = 0; j < counts.length; j++) if ((events(i) & LatteWishes.HABITS[j]) != 0) counts[j] += weight;
+            left -= weight;
+        }
+        int[] top = { -1, -1 };
+        for (int j = 0; j < counts.length; j++) {
+            if (counts[j] == 0) continue;
+            if (top[0] < 0 || counts[j] > counts[top[0]]) {
+                top[1] = top[0];
+                top[0] = j;
+            } else if (top[1] < 0 || counts[j] > counts[top[1]]) top[1] = j;
+        }
+        return top;
+    }
+
+    int index(int number) {
+        for (int i = 0; i < size(); i++) if (number(i) == number) return i;
+        return -1;
+    }
+
+    LatteAlbum remove(int number) {
+        int at = index(number);
+        if (at < 0) return this;
+        int[] next = Arrays.copyOf(pages, pages.length - 2);
+        System.arraycopy(pages, at * 2 + 2, next, at * 2, next.length - at * 2);
+        return new LatteAlbum(next);
+    }
+
+    LatteAlbum save(LatteAlbum source, int number) {
+        int from = source.index(number);
+        if (from < 0 || size() >= KEEPSAKES || index(number) >= 0) return this;
+        int at = 0;
+        while (at < size() && number(at) < number) at++;
+        int[] next = Arrays.copyOf(pages, pages.length + 2);
+        System.arraycopy(pages, at * 2, next, at * 2 + 2, pages.length - at * 2);
+        System.arraycopy(source.pages, from * 2, next, at * 2, 2);
         return new LatteAlbum(next);
     }
 

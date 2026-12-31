@@ -78,7 +78,7 @@ class LatteAlbumPropertyTest {
             int[] copy = old.encoded();
             book = old.append(number, count, events, form, focus);
             assertArrayEquals(copy, old.encoded());
-            assertTrue(book.size() <= 5);
+            assertTrue(book.size() <= LatteAlbum.PAGES);
             assertEquals(firstCount, book.number(0));
             int last = book.size() - 1;
             assertEquals(number, book.number(last));
@@ -110,9 +110,9 @@ class LatteAlbumPropertyTest {
             g.remember(PET);
             assertTrue(g.remember(MEAL));
         }
-        assertEquals(2, g.album.size());
+        assertEquals(8, g.album.size());
         assertEquals(2, g.album.number(0));
-        assertEquals(16, g.album.number(1));
+        assertEquals(16, g.album.number(7));
         assertEquals(Form.KITTEN, g.album.form(0));
         assertEquals(Form.COMPANION, g.album.form(1));
         assertEquals(Form.KITTEN, g.appearance());
@@ -130,7 +130,7 @@ class LatteAlbumPropertyTest {
             ByteBuf bfr = Unpooled.buffer();
             try {
                 from.toBytes(bfr);
-                assertEquals(cue == Cue.SYNC ? 56 : 81, bfr.readableBytes());
+                assertEquals(cue == Cue.SYNC ? 56 : 129, bfr.readableBytes());
                 View to = new View();
                 to.fromBytes(bfr);
                 assertFalse(bfr.isReadable());
@@ -191,7 +191,7 @@ class LatteAlbumPropertyTest {
         g.focus = 3;
         owner.read(owner.write());
         assertTrue(g.pending);
-        assertEquals(52, g.mood);
+        assertEquals(50, g.mood);
         for (int i = 0; i < 3600; i++) g.accompany(false);
         assertEquals(1, g.album.size());
         assertEquals(1, first.number(0));
@@ -205,9 +205,9 @@ class LatteAlbumPropertyTest {
         owner.read(duplicate);
         assertFalse(g.pending);
         for (int i = 0; i < 7200; i++) g.accompany(false);
-        assertEquals(10, g.experience);
+        assertEquals(20, g.experience);
         assertEquals(52, g.bond);
-        assertEquals(52, g.mood);
+        assertEquals(50, g.mood);
         assertEquals(2, g.memories);
     }
 
@@ -228,7 +228,7 @@ class LatteAlbumPropertyTest {
             assertEquals(50, restored.growth.mood);
             assertFalse(restored.growth.pending);
             for (int i = 0; i < 3600; i++) restored.growth.accompany(false);
-            assertEquals(5, restored.growth.experience);
+            assertEquals(10, restored.growth.experience);
             assertEquals(60, restored.growth.minutes());
         }
     }

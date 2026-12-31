@@ -538,6 +538,7 @@ final class LatteSession {
         }
         lastReturn = returning();
         lastRescuePosition = rescuePosition();
+        if (bond.life.refresh(bond)) bond.changed();
         LatteChannel.send(this, cue);
     }
 
@@ -675,6 +676,19 @@ final class LatteSession {
             hintedMeal = bond.meal;
         }
         actions.run(action, meal);
+    }
+
+    void journal(Action action, int number) {
+        if (!(owner.openContainer instanceof LatteContainer) || !owner.isEntityAlive() || !allow(action)) return;
+        boolean changed = switch (action) {
+            case ACCEPT, LATER, SKIP -> bond.life.wishes.choose(action, number, bond.life.seconds);
+            case SAVE_PAGE, REMOVE_PAGE -> bond.life.star(action == Action.SAVE_PAGE, number);
+            default -> false;
+        };
+        if (changed) {
+            bond.changed();
+            send(Cue.SYNC);
+        }
     }
 
     private boolean allow(Action action) {
@@ -853,6 +867,7 @@ final class LatteSession {
         bond.stay = false;
         bond.returnAt = time + LattePresence.CALM;
         bond.changed();
+        bond.life.rescue();
         LatteRescue.protect(owner, bond);
         if (death != null) death.setCanceled(true);
 
@@ -1047,8 +1062,24 @@ final class LatteSession {
     }
 
     void remember(int event) {
+        remember(event, -1);
+    }
+
+    void remember(int event, int detail) {
         if (event == LatteGrowth.HELP && !growth.trial.busy()) conversation.remember(LatteChannel.Topic.FIGHT, now());
-        if ((growth.care & event) != 0 || growth.trial.busy() || !growth.recording()) return;
+        if (growth.trial.busy() || !growth.recording()) return;
+        boolean reacted = bond.life.activity(event, detail);
+        if (growth.experienced() && (reacted || (growth.care & event) == 0)) {
+            sharedScene = event;
+            sceneUntil = bond.life.seconds + 90;
+        }
+        if ((growth.care & event) != 0) {
+            if (reacted) {
+                bond.changed();
+                send(Cue.SYNC);
+            }
+            return;
+        }
         if (event == LatteGrowth.JOURNEY) conversation.remember(Topic.WALK, now());
         recordCare(event);
     }
@@ -1059,6 +1090,7 @@ final class LatteSession {
         int before = growth.minutes();
         boolean settled = event == 0 ? growth.accompany(bond.charm(Kind.BELL)) : growth.remember(event);
         if (settled) {
+            bond.life.settled();
             if (!full && growth.bond >= LatteGrowth.MAX) say(owner, "close_enough");
             if (!ready && growth.experience >= LatteGrowth.MAX) say(owner, "grown");
             send(Cue.MEMORY);
@@ -1066,10 +1098,59 @@ final class LatteSession {
         bond.changed();
     }
 
+    private int nextGesture;
+    private int sharedScene;
+    private int sceneUntil;
+
+    private void company(int seconds) {
+        if (!growth.experienced() || seconds < nextGesture) return;
+        boolean anniversary = seconds % 3600 == 0 && LatteLife.anniversary(seconds / 3600) == seconds / 3600;
+        if (!anniversary && seconds % 30 != 0) return;
+        long time = now();
+        if (body == null || !body.onGround
+            || !canManage()
+            || !together()
+            || busy()
+            || rescuing(time)
+            || time < poseEnd
+            || resting
+            || owner.openContainer != owner.inventoryContainer
+            || owner.isUsingItem()
+            || owner.isSprinting()
+            || owner.inventory.getItemStack() != null
+            || fishing.watching()
+            || conversation.waiting(time)
+            || conversation.invitation(time) != Topic.NONE
+            || body.pose() != LattePose.IDLE && body.pose() != LattePose.SEATED) return;
+        LattePose gesture;
+        if (anniversary) gesture = bond.stay ? LattePose.NUZZLE : LattePose.SPECIAL;
+        else if (seconds < sceneUntil) gesture = switch (sharedScene) {
+            case LatteGrowth.CRAFT, LatteGrowth.CATCH -> LattePose.INSPECT;
+            case LatteGrowth.HELP -> LattePose.REASSURE;
+            case LatteGrowth.MEAL, LatteGrowth.COFFEE -> LattePose.SMELL;
+            case LatteGrowth.HOME -> LattePose.NUZZLE;
+            case LatteGrowth.PLAY -> LattePose.TEASE;
+            default -> LattePose.TAP;
+        };
+        else if (seconds % 600 == 0) gesture = growth.mood >= 60 ? LattePose.NUZZLE : LattePose.YAWN;
+        else return;
+        if (gesture == LattePose.YAWN) bond.life.feel(LatteLife.Feeling.SLEEPY);
+        if (gesture == LattePose.REASSURE) bond.life.feel(LatteLife.Feeling.RELIEVED);
+        nextGesture = seconds + 180;
+        sceneUntil = 0;
+        act(gesture, gesture == LattePose.SPECIAL ? 64 : LattePose.REPLY_TICKS, Cue.SYNC);
+    }
+
     private void accompany() {
+        boolean refresh = bond.life.second();
+        if (bond.life.wishes.tick(this, bond.life)) refresh = true;
         if (growth.clockRunning()) recordCare(0);
+        else bond.changed();
+        if (refresh) send(Cue.SYNC);
+        company(bond.life.seconds);
         // Vanilla accounts for walking separately from riding, flight, teleports and time played.
-        if (!travelling() || (growth.care & LatteGrowth.JOURNEY) != 0 || owner.func_147099_x() == null) {
+        if (!travelling() || (growth.care & LatteGrowth.JOURNEY) != 0 && !bond.life.wishes.travelling()
+            || owner.func_147099_x() == null) {
             lastWalked = -1;
             return;
         }

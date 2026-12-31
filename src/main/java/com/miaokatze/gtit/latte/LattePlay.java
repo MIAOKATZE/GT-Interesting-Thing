@@ -61,6 +61,6 @@ public final class LattePlay {
             default -> LattePose.PET;
         };
         session.act(pose, pose == LattePose.PET ? 32 : 36, cue);
-        session.remember(LatteGrowth.PLAY);
+        session.remember(LatteGrowth.PLAY, LatteWishes.toy(cue));
     }
 }

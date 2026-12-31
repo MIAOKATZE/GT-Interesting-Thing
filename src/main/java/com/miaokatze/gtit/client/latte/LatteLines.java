@@ -25,9 +25,12 @@ final class LatteLines {
     private final int[] left = new int[TOPICS + Topic.values().length];
     private final int[] last = new int[left.length];
     private String lastTaste;
+    private int celebration;
+    private int recollection;
 
     void reset() {
         lastTaste = null;
+        celebration = recollection = 0;
         java.util.Arrays.fill(left, 0);
         java.util.Arrays.fill(last, -1);
     }
@@ -93,6 +96,19 @@ final class LatteLines {
                             .toLowerCase(Locale.ROOT)
                         + "."
                         + pick;
+                    break;
+                }
+                int hours = view.reflection();
+                if (hours > 0 && hours != celebration) {
+                    celebration = hours;
+                    key = KEY + "hours." + (hours > 1000 ? "more" : Integer.toString(hours));
+                    break;
+                }
+                int memories = view.recollections();
+                if (memories != 0 && ++recollection % 3 == 0) {
+                    int rank = (recollection / 3 - 1) % Integer.bitCount(memories);
+                    for (int i = 0; i < rank; i++) memories &= memories - 1;
+                    key = KEY + "recall." + Integer.numberOfTrailingZeros(memories);
                     break;
                 }
                 int n = choose(cue, view.bond >= LatteGrowth.MAX_BOND ? 12 : view.bond >= LatteGrowth.MAX ? 10 : 8);

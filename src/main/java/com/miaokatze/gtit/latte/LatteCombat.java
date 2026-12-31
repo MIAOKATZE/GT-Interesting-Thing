@@ -201,6 +201,7 @@ final class LatteCombat {
             comfortUntil = 0;
             return;
         }
+        if (!s.growth.trial.busy() && s.bond.life.event(LatteLife.HIT, false)) s.bond.changed();
         int ticks = retreat(s.growth.guard);
         retreatUntil = time + (s.bond.charm(LatteCharm.Kind.SCARF) ? (ticks + 1) / 2 : ticks);
         restUntil = time + 200;
