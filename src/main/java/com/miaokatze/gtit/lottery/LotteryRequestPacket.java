@@ -166,7 +166,7 @@ public class LotteryRequestPacket implements IMessage {
                 return;
             }
 
-            // 3. 消耗预校验（v1.7.6 costItems 分流口径：货币条目查团队钱包余额、
+            // 3. 消耗预校验（钱包优先，ME 补同种币的差额，
             // 物品条目在机器输入槽副本模拟扣除；失败时给出明确错误码）
             if (!LotteryManager.INSTANCE.canAfford(playerId, pool, count, machine)) {
                 sendFailure(player, poolId, LotteryClientData.RESULT_INSUFFICIENT, "消耗不足（猫猫币或需求物品不够）");

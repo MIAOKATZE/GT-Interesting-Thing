@@ -7,11 +7,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToIntFunction;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.trade.NekoClientBalances;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.util.NbtBase64Util;
 
@@ -99,6 +102,8 @@ public final class LotteryClientData {
      */
     public static class PoolSummary {
 
+        static final String[] CURRENCIES = NekoCurrencyRegistrar.getNekoCurrencyIds();
+
         /** 卡池 ID */
         public String id = "";
         /** 显示名称 */
@@ -113,7 +118,7 @@ public final class LotteryClientData {
         public int iconMeta;
         /** page 图标物品 NBT（Base64，可选） */
         public String iconNbt = "";
-        /** 单抽需求物品列表（v1.7.6 货币解绑；猫猫币条目=钱包扣款，其余=输入槽扣除） */
+        /** 单抽需求物品列表。猫猫币优先扣钱包，差额从机器连接的 ME 网络扣除，其他物品从输入槽扣除。 */
         public List<NekoBigItemStack> costItems = new ArrayList<>();
         /** 条目列表（顺序与轮盘槽位一一对应） */
         public List<LotteryEntry> entries = new ArrayList<>();
@@ -162,16 +167,47 @@ public final class LotteryClientData {
          * @return 总货币消耗；无该币种条目返回 0
          */
         public int currencyCost(String currencyId, int count) {
+            return Math.toIntExact(currencyCostLong(currencyId, count));
+        }
+
+        long currencyCostLong(String currencyId, int count) {
             if (currencyId == null) return 0;
-            int total = 0;
+            long total = 0;
             for (NekoBigItemStack cost : costItems) {
                 if (cost == null || cost.getBaseStack() == null) continue;
-                String cid = com.miaokatze.gtit.currency.NekoCurrencyRegistrar.getNekoCurrencyId(cost.getBaseStack());
+                String cid = NekoCurrencyRegistrar.getNekoCurrencyId(cost.getBaseStack());
                 if (currencyId.equals(cid)) {
                     total += cost.getStackSize();
                 }
             }
             return total * Math.max(1, count);
+        }
+
+        /** 同币种合并后再比较钱包和本机 ME。输入槽实物仍由服务端核验。 */
+        String paymentIssue(int count, ToIntFunction<String> meBalance) {
+            long fromME = 0;
+            for (String cid : CURRENCIES) {
+                long total = currencyCostLong(cid, count);
+                if (total == 0) continue;
+                if (total > Integer.MAX_VALUE) return "cost_too_large";
+                int wallet = NekoClientBalances.getBalance(cid);
+                if (wallet >= total) continue;
+                if ((long) wallet + meBalance.applyAsInt(cid) < total) return "insufficient_coins";
+                fromME += total - wallet;
+            }
+            // 一枚币最多占一格，普通价格无需构造物品栈核算退款容量。
+            if (fromME > LotteryPayment.MAX_REFUND_SLOTS) {
+                long slots = 0;
+                for (String cid : CURRENCIES) {
+                    int difference = currencyCost(cid, count) - NekoClientBalances.getBalance(cid);
+                    slots += LotteryPayment.refundSlots(cid, difference);
+                }
+                if (slots > LotteryPayment.MAX_REFUND_SLOTS) return "me_limit";
+            }
+            for (NekoBigItemStack cost : costItems) {
+                if (cost != null && (long) cost.getStackSize() * count > Integer.MAX_VALUE) return "cost_too_large";
+            }
+            return null;
         }
     }
 

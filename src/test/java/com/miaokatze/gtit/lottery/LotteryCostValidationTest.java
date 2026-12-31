@@ -53,6 +53,7 @@ public final class LotteryCostValidationTest {
             }
         }
         if (failed > 0) throw new AssertionError(failed + " lottery cost regressions failed");
+        LotteryPaymentTest.run();
     }
 
     private static String config(String costs, String extra) {

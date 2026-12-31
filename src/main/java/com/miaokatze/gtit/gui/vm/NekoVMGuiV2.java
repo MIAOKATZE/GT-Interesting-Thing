@@ -1663,6 +1663,12 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         return new LotteryGui.LotteryEditCallback() {
 
             @Override
+            public int meCoinAmount(String currencyId) {
+                return hasUplinkSync != null && hasUplinkSync.getValue() ? meCoinAmounts.getOrDefault(currencyId, 0)
+                    : 0;
+            }
+
+            @Override
             public boolean isEditMode() {
                 return isEditModeActive();
             }

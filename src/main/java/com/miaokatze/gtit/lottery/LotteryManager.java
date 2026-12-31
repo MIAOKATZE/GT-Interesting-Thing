@@ -25,11 +25,9 @@ import org.apache.logging.log4j.Logger;
 
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.common.machine.v2.NekoOutputCapacity;
-import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.NekoWallet;
 import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.trade.TeamDataProvider;
-import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
 import com.miaokatze.gtit.util.AtomicNbtFile;
 import com.miaokatze.gtit.util.RewardNbt;
@@ -44,8 +42,7 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
  * <li><b>团队键</b>：保底计数以「团队 UUID」为键存储——
  * 与贸易团队钱包同源（{@code TeamDataProvider.getTeam(UUID)} → {@code getTeamId()}，O2-04 门面统一）；
  * GTNHLib Teams 不可用或玩家无团队时回退玩家自身 UUID（单人模式天然成立）</li>
- * <li><b>扣费</b>：走 {@link NekoWalletManager#getWallet(UUID)}（内部优先团队钱包）
- * + {@link NekoWallet#tryDeduct(String, int)} 原子操作，与交易执行器一致</li>
+ * <li><b>扣费</b>：优先从当前钱包扣款，差额由本机 ME 提供同种币。其他材料仅从本机输入槽扣除。</li>
  * <li><b>出货</b>：物品奖品弹入触发机器的出货槽（{@link MTENekoVendingMachineV2#dispenseItemStack}），
  * 扣费前预留完整容量，已付款奖品立即进入持久化队列，动画结束后落槽；
  * 货币奖品同样构建为实物，注册无效或容量不足时拒绝抽取，不退化成背包/钱包发奖</li>
@@ -150,7 +147,7 @@ public class LotteryManager {
      * 执行抽奖（服务端权威）
      * <p>
      * 流程：校验卡池与机器 → 预留最大可能出货容量 → 校验余额/材料 → 逐抽并验证奖品
-     * （软保底加权 + 硬保底强制替换）→ 扣费分流（{@link #deductCostItems}）→
+     * （软保底加权 + 硬保底强制替换）→ 扣费分流（{@link LotteryPayment}）→
      * 立即提交已付款队列 → 落盘保底。拒绝扣费或无效奖品恢复原保底；轮盘动画只延迟落槽。
      * <p>
      * <b>原子性</b>：扣费前按池内最大合法奖品预留全部槽位；空间不足不扣费、不推进保底。
@@ -183,7 +180,13 @@ public class LotteryManager {
         // Reserve the largest possible result before charging OR advancing RNG/pity. Reservations live only
         // during this server-thread call; committed prizes immediately belong to the persistent machine queue.
         try (NekoOutputCapacity.Reservation reservation = machine.reserveOutputCapacity(delivery.reservedSlots())) {
-            if (reservation == null || !canAfford(playerId, pool, count, machine)) return results;
+            if (reservation == null) return results;
+            requireSession();
+            LotteryPayment payment = LotteryPayment.prepare(pool, count);
+            if (payment == null) return results;
+            NekoWallet wallet = payment.needsWallet() ? NekoWalletManager.INSTANCE.getWallet(playerId) : null;
+            NekoTradeExecutor.InputSlotAccessor input = machine.createInputSlotAccessor(playerId);
+            if (!payment.canAfford(wallet, input)) return results;
             UUID teamKey = resolveTeamKey(playerId);
             int previousPity = getPityCounter(teamKey, poolId);
             List<ItemStack> prizes = new ArrayList<>();
@@ -203,14 +206,14 @@ public class LotteryManager {
                 }
                 if (!reservation.canCommit(prizes.size()))
                     throw new IllegalArgumentException("actual reward stack limit exceeds reserved capacity");
-            } catch (RuntimeException invalidPrize) {
+                if (!payment.pay(wallet, input)) {
+                    setPityCounter(teamKey, poolId, previousPity);
+                    results.clear();
+                    return results;
+                }
+            } catch (RuntimeException failure) {
                 setPityCounter(teamKey, poolId, previousPity);
-                LOG.error("抽奖奖品校验失败，未扣费: " + poolId, invalidPrize);
-                results.clear();
-                return results;
-            }
-            if (!deductCostItems(playerId, pool, count, machine)) {
-                setPityCounter(teamKey, poolId, previousPity);
+                LOG.error("抽奖奖品校验或支付失败: " + poolId, failure);
                 results.clear();
                 return results;
             }
@@ -230,149 +233,14 @@ public class LotteryManager {
         return delivery != null && delivery.reservedSlots() <= machine.getAvailableOutputCapacity();
     }
 
-    // ==================== 扣费分流（v1.7.6） ====================
-
-    /**
-     * 汇总卡池 count 连抽的全部需求（货币按币种聚合、物品按条目 ×count）
-     *
-     * @param pool          卡池
-     * @param count         连抽次数
-     * @param currencyNeeds 输出：货币需求（currencyId → 总量）
-     * @param itemNeeds     输出：物品需求（NekoBigItemStack 列表）
-     */
-    private static void collectCostNeeds(LotteryPool pool, int count, Map<String, Integer> currencyNeeds,
-        List<NekoBigItemStack> itemNeeds) {
-        if (!pool.hasValidCosts()) throw new IllegalArgumentException("Invalid lottery payment: " + pool.getId());
-        for (NekoBigItemStack cost : pool.getCostItems()) {
-            int total = Math.multiplyExact(cost.getStackSize(), Math.max(1, count));
-            String cid = NekoCurrencyRegistrar.getNekoCurrencyId(cost.getBaseStack());
-            if (cid != null) {
-                // 猫猫币条目：按币种聚合（同币种多条目合并扣款）
-                currencyNeeds.merge(cid, total, Math::addExact);
-            } else {
-                // 普通物品条目：从机器输入槽扣除
-                itemNeeds.add(
-                    new NekoBigItemStack(
-                        total,
-                        cost.getOreDict(),
-                        cost.getBaseStack()
-                            .copy()));
-            }
-        }
-    }
-
-    /**
-     * 消耗预校验（不实际扣减）
-     * <p>
-     * 货币条目校验团队钱包余额；物品条目在机器输入槽副本上模拟扣除。
-     * 抽奖请求包（{@link LotteryRequestPacket}）据此给出明确的失败提示。
-     *
-     * @param playerId 抽取玩家
-     * @param pool     卡池
-     * @param count    连抽次数
-     * @param machine  触发机器（含物品消耗时必需）
-     * @return true 表示全部需求可满足
-     */
+    /** Check wallet, ME shortfalls and local ingredients without withdrawing anything. */
     public boolean canAfford(UUID playerId, LotteryPool pool, int count, MTENekoVendingMachineV2 machine) {
         requireSession();
-        if (playerId == null || pool == null || count <= 0) return false;
-        Map<String, Integer> currencyNeeds = new java.util.LinkedHashMap<>();
-        List<NekoBigItemStack> itemNeeds = new ArrayList<>();
-        try {
-            collectCostNeeds(pool, count, currencyNeeds, itemNeeds);
-        } catch (ArithmeticException | IllegalArgumentException e) {
-            LOG.warn("抽奖消耗配置无效或数量溢出，拒绝扣费: {}", pool.getId());
-            return false;
-        }
-
-        // 货币余额校验
-        if (!currencyNeeds.isEmpty()) {
-            NekoWallet wallet = NekoWalletManager.INSTANCE.getWallet(playerId);
-            if (wallet == null) return false;
-            for (Map.Entry<String, Integer> e : currencyNeeds.entrySet()) {
-                if (wallet.getCount(e.getKey()) < e.getValue()) return false;
-            }
-        }
-        // 物品模拟扣除（副本，不影响实际槽位）
-        if (!itemNeeds.isEmpty()) {
-            if (machine == null) return false;
-            ItemStack[] inputs = machine.createInputSlotAccessor()
-                .getCopyOfInputs();
-            if (!NekoTradeExecutor.INSTANCE.removeItems(inputs, itemNeeds)
-                .isEmpty()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * 扣费分流（全量校验 → 原子扣减）
-     * <p>
-     * ① 汇总 count 连抽需求；② 货币条目校验钱包余额、物品条目在输入槽副本模拟扣除，
-     * 全部满足后；③ 钱包逐币种扣款 + 输入槽写回。
-     * 钱包扣款在服务端主线程执行（与交易执行器一致），已校验余额故 tryDeduct 不会失败；
-     * 防御性回滚：极端并发下部分扣款失败时还原已扣币种。
-     *
-     * @param playerId 抽取玩家
-     * @param pool     卡池
-     * @param count    连抽次数
-     * @param machine  触发机器（含物品消耗时必需）
-     * @return true 表示扣费成功
-     */
-    private boolean deductCostItems(UUID playerId, LotteryPool pool, int count, MTENekoVendingMachineV2 machine) {
-        Map<String, Integer> currencyNeeds = new java.util.LinkedHashMap<>();
-        List<NekoBigItemStack> itemNeeds = new ArrayList<>();
-        try {
-            collectCostNeeds(pool, count, currencyNeeds, itemNeeds);
-        } catch (ArithmeticException | IllegalArgumentException e) {
-            LOG.warn("抽奖消耗配置无效或数量溢出，拒绝扣费: {}", pool.getId());
-            return false;
-        }
-        // 免费池（无需求条目）：直接放行
-        if (currencyNeeds.isEmpty() && itemNeeds.isEmpty()) return true;
-
-        // ---- 全量校验 ----
-        NekoWallet wallet = null;
-        if (!currencyNeeds.isEmpty()) {
-            wallet = NekoWalletManager.INSTANCE.getWallet(playerId);
-            if (wallet == null) return false;
-            for (Map.Entry<String, Integer> e : currencyNeeds.entrySet()) {
-                if (wallet.getCount(e.getKey()) < e.getValue()) return false;
-            }
-        }
-        NekoTradeExecutor.InputSlotAccessor inputAccessor = null;
-        ItemStack[] newInputs = null;
-        if (!itemNeeds.isEmpty()) {
-            if (machine == null) return false;
-            inputAccessor = machine.createInputSlotAccessor();
-            newInputs = inputAccessor.getCopyOfInputs();
-            if (!NekoTradeExecutor.INSTANCE.removeItems(newInputs, itemNeeds)
-                .isEmpty()) {
-                return false; // 输入槽物品不足（副本已被修改，未写回不影响实际槽位）
-            }
-        }
-
-        // ---- 原子扣减 ----
-        // O2-17：扣减走 tryDeduct/addCount（余额变化即登记脏标记），落盘统一由
-        // 周期（5 分钟）+ 登出 + 停服三重兜底承担，不再显式 saveWallet
-        if (wallet != null) {
-            Map<String, Integer> deductedMap = new java.util.LinkedHashMap<>();
-            for (Map.Entry<String, Integer> e : currencyNeeds.entrySet()) {
-                if (!wallet.tryDeduct(e.getKey(), e.getValue())) {
-                    // 防御性回滚（理论不可达：主线程已校验余额）——还原全部已扣币种
-                    for (Map.Entry<String, Integer> d : deductedMap.entrySet()) {
-                        wallet.addCount(d.getKey(), d.getValue());
-                    }
-                    return false;
-                }
-                deductedMap.put(e.getKey(), e.getValue());
-            }
-        }
-        if (inputAccessor != null) {
-            inputAccessor.setInputs(newInputs);
-        }
-        return true;
+        if (playerId == null) return false;
+        LotteryPayment payment = LotteryPayment.prepare(pool, count);
+        if (payment == null) return false;
+        NekoWallet wallet = payment.needsWallet() ? NekoWalletManager.INSTANCE.getWallet(playerId) : null;
+        return payment.canAfford(wallet, machine == null ? null : machine.createInputSlotAccessor(playerId));
     }
 
     /**

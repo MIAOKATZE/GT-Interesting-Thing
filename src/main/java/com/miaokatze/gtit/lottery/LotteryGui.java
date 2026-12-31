@@ -3,8 +3,11 @@
 
 package com.miaokatze.gtit.lottery;
 
+import static com.miaokatze.gtit.lottery.LotteryClientData.PoolSummary.CURRENCIES;
+
 import java.util.List;
 import java.util.Locale;
+import java.util.function.ToIntFunction;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
@@ -29,6 +32,7 @@ import com.miaokatze.gtit.client.gui.NekoSingleLineTextWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.NekoClientBalances;
+import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
@@ -66,6 +70,11 @@ public class LotteryGui {
      * 编辑模式下抽奖按钮的抽奖交互被拦截（禁止常规操作）。
      */
     public interface LotteryEditCallback {
+
+        /** 当前售货机同步的可取余额，不与其他机器共用缓存。 */
+        default int meCoinAmount(String currencyId) {
+            return 0;
+        }
 
         /**
          * 当前是否处于编辑模式
@@ -221,25 +230,6 @@ public class LotteryGui {
     // ==================== 消耗展示（v1.7.6 costItems 口径） ====================
 
     /**
-     * 客户端可校验的货币充足性（物品消耗由服务端 canAfford 二次校验，客户端不预检输入槽）
-     *
-     * @param pool  卡池摘要
-     * @param count 连抽次数
-     * @return true 表示货币需求全部满足（或无货币需求）
-     */
-    private static boolean currencyAffordable(LotteryClientData.PoolSummary pool, int count) {
-        if (pool == null) return false;
-        for (com.miaokatze.gtit.trade.v2.NekoBigItemStack cost : pool.costItems) {
-            if (cost == null || cost.getBaseStack() == null) continue;
-            String cid = NekoCurrencyRegistrar.getNekoCurrencyId(cost.getBaseStack());
-            if (cid != null && NekoClientBalances.getBalance(cid) < cost.getStackSize() * count) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
      * 消耗摘要文本（按钮面用，如「5币+2面包」；无消耗显示「免费」）
      * <p>
      * v1.7.6 G4：货币名改用单字缩写（猫猫币→币、闪烁猫猫币→闪币）防按钮文本溢出，
@@ -248,23 +238,29 @@ public class LotteryGui {
     private static String costSummary(LotteryClientData.PoolSummary pool, int count) {
         if (pool == null || pool.costItems.isEmpty()) return tr("free");
         StringBuilder sb = new StringBuilder();
-        for (com.miaokatze.gtit.trade.v2.NekoBigItemStack cost : pool.costItems) {
-            if (cost == null || cost.getBaseStack() == null || cost.getStackSize() <= 0) continue;
+        for (String cid : CURRENCIES) {
+            long total = pool.currencyCostLong(cid, count);
+            if (total <= 0) continue;
             if (sb.length() > 0) sb.append("+");
-            int total = cost.getStackSize() * count;
-            String cid = NekoCurrencyRegistrar.getNekoCurrencyId(cost.getBaseStack());
-            if (cid != null) {
-                sb.append(tr("cost_short", total, shortCurrencyName(cid)));
-            } else {
-                sb.append(
-                    tr(
-                        "cost_short",
-                        total,
-                        cost.getBaseStack()
-                            .getDisplayName()));
-            }
+            sb.append(tr("cost_short", total, shortCurrencyName(cid)));
+        }
+        for (NekoBigItemStack cost : pool.costItems) {
+            if (!isInputCost(cost)) continue;
+            if (sb.length() > 0) sb.append("+");
+            sb.append(
+                tr(
+                    "cost_short",
+                    (long) cost.getStackSize() * count,
+                    cost.getBaseStack()
+                        .getDisplayName()));
         }
         return sb.length() == 0 ? tr("free") : sb.toString();
+    }
+
+    private static boolean isInputCost(NekoBigItemStack cost) {
+        return cost != null && cost.getBaseStack() != null
+            && cost.getStackSize() > 0
+            && !NekoCurrencyRegistrar.isNekoCoinItem(cost.getBaseStack());
     }
 
     /**
@@ -940,12 +936,13 @@ public class LotteryGui {
     /** 单个抽奖按钮（count=1 或 10；编辑模式拦截点击） */
     private static IWidget createDrawButton(IGregTechTileEntity machine, int x, int count, String label,
         LotteryEditCallback editCallback) {
+        ToIntFunction<String> meBalance = editCallback == null ? cid -> 0 : editCallback::meCoinAmount;
         return new ButtonWidget<>().pos(x, 0)
             .size(DRAW_BTN_W, DRAW_BTN_H)
             .background(NekoVendingTheme.face(() -> false, () -> drawEnabled(count, editCallback), false))
             .hoverBackground(NekoVendingTheme.face(() -> false, () -> drawEnabled(count, editCallback), true))
             .overlay(
-                IKey.dynamic(() -> drawButtonText(label, count))
+                IKey.dynamic(() -> drawButtonText(label, count, meBalance))
                     .color(NekoVendingTheme.INK)
                     .shadow(false))
             .tooltipBuilder(t -> {
@@ -965,33 +962,35 @@ public class LotteryGui {
                     t.addLine(IKey.str(EnumChatFormatting.RED + tr("configure_pool")));
                     return;
                 }
-                // v1.7.6 costItems 口径：逐条列出消耗（货币条目带团队余额）
                 t.addLine(IKey.str(EnumChatFormatting.GOLD + tr("draw_cost", tr(label))));
-                boolean anyCost = false;
-                for (com.miaokatze.gtit.trade.v2.NekoBigItemStack cost : pool.costItems) {
-                    if (cost == null || cost.getBaseStack() == null || cost.getStackSize() <= 0) continue;
-                    anyCost = true;
-                    int total = cost.getStackSize() * count;
-                    String cid = NekoCurrencyRegistrar.getNekoCurrencyId(cost.getBaseStack());
-                    if (cid != null) {
-                        int balance = NekoClientBalances.getBalance(cid);
-                        EnumChatFormatting color = balance < total ? EnumChatFormatting.RED : EnumChatFormatting.GRAY;
-                        t.addLine(IKey.str(color + tr("wallet_cost", total, currencyName(cid), balance)));
-                    } else {
-                        t.addLine(
-                            IKey.str(
-                                EnumChatFormatting.GRAY + tr(
-                                    "input_cost",
-                                    total,
-                                    cost.getBaseStack()
-                                        .getDisplayName())));
+                String issue = pool.paymentIssue(count, meBalance);
+                for (String cid : CURRENCIES) {
+                    long total = pool.currencyCostLong(cid, count);
+                    if (total <= 0) continue;
+                    int wallet = NekoClientBalances.getBalance(cid);
+                    int me = meBalance.applyAsInt(cid);
+                    EnumChatFormatting color = (long) wallet + me < total ? EnumChatFormatting.RED
+                        : EnumChatFormatting.GRAY;
+                    t.addLine(IKey.str(color + tr("coin_cost", total, currencyName(cid), wallet, me)));
+                    if (issue == null && wallet < total) {
+                        t.addLine(IKey.str(EnumChatFormatting.GOLD + tr("me_payment", total - wallet)));
                     }
                 }
-                if (!anyCost) {
+                for (NekoBigItemStack cost : pool.costItems) {
+                    if (!isInputCost(cost)) continue;
+                    t.addLine(
+                        IKey.str(
+                            EnumChatFormatting.GRAY + tr(
+                                "input_cost",
+                                (long) cost.getStackSize() * count,
+                                cost.getBaseStack()
+                                    .getDisplayName())));
+                }
+                if (pool.costItems.isEmpty()) {
                     t.addLine(IKey.str(EnumChatFormatting.GOLD + tr("free")));
                 }
-                if (!currencyAffordable(pool, count)) {
-                    t.addLine(IKey.str(EnumChatFormatting.RED + tr("insufficient_wallet")));
+                if (issue != null) {
+                    t.addLine(IKey.str(EnumChatFormatting.RED + tr(issue)));
                 } else {
                     t.addLine(IKey.str(EnumChatFormatting.GOLD + tr("draw_hint")));
                 }
@@ -1016,7 +1015,7 @@ public class LotteryGui {
                     .isSpinning()) {
                     return true;
                 }
-                if (!currencyAffordable(pool, count)) {
+                if (pool.paymentIssue(count, meBalance) != null) {
                     // 货币不足：本地拦截（物品消耗由服务端 canAfford 二次校验兜底）
                     return true;
                 }
@@ -1038,7 +1037,7 @@ public class LotteryGui {
         LotteryClientData.PoolSummary pool = LotteryClientData.getSelectedPool();
         return (callback == null || !callback.isEditMode()) && pool != null
             && hasDrawablePrize(pool)
-            && currencyAffordable(pool, count)
+            && pool.paymentIssue(count, callback == null ? cid -> 0 : callback::meCoinAmount) == null
             && !LotteryAnimationController.getInstance()
                 .isSpinning();
     }
@@ -1061,11 +1060,11 @@ public class LotteryGui {
         return false;
     }
 
-    private static String drawButtonText(String label, int count) {
+    private static String drawButtonText(String label, int count, ToIntFunction<String> meBalance) {
         LotteryClientData.PoolSummary pool = LotteryClientData.getSelectedPool();
         if (pool == null) return EnumChatFormatting.DARK_GRAY + tr(label);
         if (!hasDrawablePrize(pool)) return EnumChatFormatting.DARK_GRAY + tr("no_prizes");
-        String color = currencyAffordable(pool, count) ? "" : EnumChatFormatting.RED.toString();
+        String color = pool.paymentIssue(count, meBalance) == null ? "" : EnumChatFormatting.RED.toString();
         return color + truncateToWidth(tr("draw_price", tr(label), costSummary(pool, count)), DRAW_BTN_TEXT_BUDGET);
     }
 

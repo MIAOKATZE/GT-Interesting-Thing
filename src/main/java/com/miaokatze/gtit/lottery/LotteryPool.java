@@ -23,7 +23,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /**
  * 奖池
  * <p>
- * v1.7.6 起卡池对应一组需求物品（{@link #costItems}，猫猫币条目走钱包扣款、普通物品从机器输入槽扣除），
+ * v1.7.6 起卡池对应一组需求物品（{@link #costItems}，猫猫币优先扣钱包、差额从 ME 扣除，普通物品从机器输入槽扣除），
  * 包含若干奖品条目（{@link #entries}，按权重随机）与保底配置（{@link #pityConfig}）。
  * <p>
  * 兼容：旧字段 {@link #nekoCurrencyId} × {@link #costPerDraw} 保留——JSON 无 costItems 时

@@ -608,8 +608,8 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
     }
 
     private int simulateMeRemainder(ItemStack stack) {
-        if (uplinkHatch == null || pendingMeTransfer != null) return stack.stackSize;
         try {
+            if (!hasUplink()) return stack.stackSize;
             return uplinkHatch.removeItem(stack.copy(), true, null, tracker -> {});
         } catch (Throwable failure) {
             LOG.warn("[NekoVMV2] ME simulation unavailable", failure);
@@ -1781,7 +1781,12 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
      * @return 输入槽访问器（永不为 null）
      */
     public NekoTradeExecutor.InputSlotAccessor createInputSlotAccessor() {
-        return new InternalInputSlotAccessor(uplinkHatch, null);
+        return createInputSlotAccessor(null);
+    }
+
+    /** Attribute any ME transfer requiring reconciliation to the player who requested the draw. */
+    public NekoTradeExecutor.InputSlotAccessor createInputSlotAccessor(UUID player) {
+        return new InternalInputSlotAccessor(uplinkHatch, player);
     }
 
     /** Pin the offering hatch for the trade. A replacement cannot receive a previous hatch's refund. */

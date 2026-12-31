@@ -4,6 +4,7 @@
 package com.miaokatze.gtit.gui.vm;
 
 import static com.miaokatze.gtit.testutil.ReflectTestHelper.allocate;
+import static com.miaokatze.gtit.testutil.ReflectTestHelper.constructor;
 import static com.miaokatze.gtit.testutil.ReflectTestHelper.field;
 import static com.miaokatze.gtit.testutil.ReflectTestHelper.get;
 import static com.miaokatze.gtit.testutil.ReflectTestHelper.method;
@@ -13,6 +14,7 @@ import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.Deque;
+import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
 
@@ -24,12 +26,20 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.common.machine.v2.NekoMeTransferQueue;
 import com.miaokatze.gtit.common.machine.v2.NekoTvStructureTest;
+import com.miaokatze.gtit.lottery.LotteryEntry;
+import com.miaokatze.gtit.lottery.LotteryManager;
+import com.miaokatze.gtit.lottery.LotteryPool;
+import com.miaokatze.gtit.lottery.LotteryRarity;
+import com.miaokatze.gtit.lottery.PityConfig;
+import com.miaokatze.gtit.trade.NekoWallet;
+import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.storage.IStorageGrid;
 import appeng.api.storage.IMEInventoryHandler;
+import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.IMEMonitorHandlerReceiver;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.me.cache.NetworkMonitor;
@@ -48,6 +58,8 @@ final class VendingMeSettlementTest extends AENetworkProxy {
 
     private int writes, delta, notifications;
     private boolean offline;
+    private boolean active = true;
+    private IMEMonitor<IAEItemStack> coins;
     private final NetworkMonitor<IAEItemStack> monitor = new NetworkMonitor<IAEItemStack>(
         null,
         AEItemStackType.ITEM_STACK_TYPE) {
@@ -91,7 +103,7 @@ final class VendingMeSettlementTest extends AENetworkProxy {
 
     @Override
     public boolean isActive() {
-        return true;
+        return active;
     }
 
     @Override
@@ -101,10 +113,11 @@ final class VendingMeSettlementTest extends AENetworkProxy {
 
     @Override
     public IStorageGrid getStorage() {
-        return offline ? null : proxy(IStorageGrid.class, (p, m, args) -> monitor);
+        return offline ? null : proxy(IStorageGrid.class, (p, m, args) -> coins == null ? monitor : coins);
     }
 
     static void run() throws Exception {
+        new VendingMeSettlementTest().lottery();
         for (Operation operation : Operation.values()) {
             VendingMeSettlementTest grid = new VendingMeSettlementTest();
             try {
@@ -113,6 +126,83 @@ final class VendingMeSettlementTest extends AENetworkProxy {
                 // AE1104 leaves the failing monitor on its recursion stack when a listener throws.
                 ((Deque<?>) get(NetworkMonitor.class, "GLOBAL_DEPTH")).remove(grid.monitor);
             }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void lottery() throws Exception {
+        MTENekoVendingMachineV2 machine = new MTENekoVendingMachineV2("lottery");
+        Object hatch = allocate(field(machine.getClass(), "uplinkHatch").getType());
+        set(hatch, "gridProxy", this);
+        set(machine, "uplinkHatch", hatch);
+        LotteryManager manager = constructor(LotteryManager.class).newInstance();
+        set(manager, "sessionUnavailable", false);
+        LotteryPool pool = new LotteryPool("test", "test", "neko", 5, PityConfig.createDefault());
+        pool.synthesizeCostItemsFromLegacy();
+        pool.getEntries()
+            .add(LotteryEntry.createNekoPrize("coin", "neko", 1, 1, 1, LotteryRarity.COMMON));
+        ((Map<String, LotteryPool>) get(manager, "pools")).put("test", pool);
+        UUID player = UUID.randomUUID();
+        Map<UUID, NekoWallet> wallets = (Map<UUID, NekoWallet>) get(NekoWalletManager.INSTANCE, "personalWallets");
+        NekoWallet wallet = new NekoWallet();
+        wallets.put(player, wallet);
+        wallet.addCount("neko", 48);
+        coins = proxy(IMEMonitor.class, (p, method, args) -> {
+            IAEItemStack item = ((IAEItemStack) args[0]).copy();
+            check(
+                item.getItemStack()
+                    .getItem() == Items.emerald,
+                "only the configured coin can be withdrawn");
+            item.setStackSize(Math.min(16 + delta, item.getStackSize()));
+            if (args[1] == Actionable.MODULATE) delta -= item.getStackSize();
+            return item;
+        });
+        try {
+            active = false;
+            check(
+                machine.getUplinkCurrencyAmount("neko") == 0 && !manager.canAfford(player, pool, 10, machine),
+                "inactive hatch with visible storage cannot fund a draw");
+            active = true;
+            check(
+                machine.getUplinkCurrencyAmount("neko") == 16 && manager.canAfford(player, pool, 10, machine),
+                "wallet and accessible ME can fund ten draws");
+            try (var held = machine.reserveOutputCapacity(machine.getAvailableOutputCapacity())) {
+                check(
+                    manager.drawLottery(player, "test", 10, machine)
+                        .isEmpty(),
+                    "full queue rejects draws");
+                check(
+                    delta == 0 && wallet.getCount("neko") == 48 && manager.getPityCounter(player, "test") == 0,
+                    "no charge or pity when full");
+            }
+            check(
+                manager.drawLottery(player, "test", 10, machine)
+                    .size() == 10,
+                "draw all ten");
+            check(
+                wallet.getCount("neko") == 0 && machine.getUplinkCurrencyAmount("neko") == 14,
+                "48 in wallet plus two from ME");
+            check(
+                machine.getOutputBufferSize() == 10 && manager.getPityCounter(player, "test") == 10,
+                "queue and pity advance exactly once per paid draw");
+            // Native AE listener fails after mutating storage. No receipt means no prize or second debit.
+            coins = null;
+            check(
+                manager.drawLottery(player, "test", 1, machine)
+                    .isEmpty(),
+                "ambiguous receipt rejected");
+            check(
+                machine.getOutputBufferSize() == 10 && manager.getPityCounter(player, "test") == 10,
+                "failed payment rolls back tentative pity");
+            check(
+                player.toString()
+                    .equals(
+                        machine.getPendingMeTransfer()
+                            .getString("player")),
+                "pending withdrawal identifies the drawer");
+        } finally {
+            wallets.remove(player);
+            ((Deque<?>) get(NetworkMonitor.class, "GLOBAL_DEPTH")).remove(monitor);
         }
     }
 
