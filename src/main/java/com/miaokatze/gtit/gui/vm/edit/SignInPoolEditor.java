@@ -105,6 +105,10 @@ final class SignInPoolEditor {
         return source != null && source.claim.shared;
     }
 
+    private boolean uniform() {
+        return source != null && source.claim.uniform;
+    }
+
     private void move(int offset) {
         if (editing && !dirty) select(levels.get(Math.floorMod(levels.indexOf(source) + offset, levels.size())));
     }
@@ -146,6 +150,7 @@ final class SignInPoolEditor {
 
     private String probability() {
         if (entries.isEmpty()) return "";
+        if (uniform()) return SignInPool.chance(1, entries.size());
         int sum = 0;
         for (Entry entry : entries) sum += entry.weight;
         return SignInPool.chance(current().weight, sum);
@@ -218,10 +223,16 @@ final class SignInPoolEditor {
                 .size(22, 18));
         view.child(
             label(() -> text("signin.pool_weight")).pos(106, 55)
-                .size(50, 14));
+                .size(50, 14)
+                .setEnabledIf(w -> !uniform()));
+        view.child(
+            label(() -> text("signin.pool_uniform")).pos(106, 55)
+                .size(105, 14)
+                .setEnabledIf(w -> uniform()));
         view.child(
             number(() -> current() == null ? 0 : current().weight, v -> current().weight = v, 10000).pos(157, 53)
-                .size(54, 18));
+                .size(54, 18)
+                .setEnabledIf(w -> !uniform()));
         view.child(
             label(this::probability).pos(213, 55)
                 .size(58, 14));
@@ -244,14 +255,14 @@ final class SignInPoolEditor {
                 .size(107, 14)
                 .setEnabledIf(w -> shared()));
         view.child(
-            number(() -> draws, n -> draws = n, 3).pos(120, 118)
+            number(() -> draws, n -> draws = n, StageRewards.MAX_CLAIM_DRAWS).pos(120, 118)
                 .size(58, 17)
                 .setEnabledIf(w -> shared()));
         view.child(button(() -> text("signin.pool_add"), () -> {
             entries.add(new Entry());
             index = entries.size() - 1;
             dirty = true;
-        }, () -> false, () -> entries.size() < 32).pos(8, 118)
+        }, () -> false, () -> entries.size() < StageRewards.MAX_CLAIM_OPTIONS).pos(8, 118)
             .size(80, 17)
             .setEnabledIf(w -> !shared()));
         view.child(button(() -> text("signin.pool_remove"), () -> {
@@ -276,8 +287,11 @@ final class SignInPoolEditor {
                 .pos(6, 139)
                 .size(268, 13));
         view.child(
-            label(() -> text(shared() ? "signin.pool_shared" : "signin.pool_template")).pos(6, 161)
-                .size(268, 14));
+            label(
+                () -> text(
+                    uniform() ? "signin.pool_uniform_help" : shared() ? "signin.pool_shared" : "signin.pool_template"))
+                        .pos(6, 161)
+                        .size(268, 14));
         view.child(
             button(() -> text("signin.pool_base"), () -> editing = false, () -> false, () -> !dirty).pos(8, 185)
                 .size(84, 21));
@@ -297,7 +311,7 @@ final class SignInPoolEditor {
         JsonArray pool = new JsonArray();
         for (Entry entry : entries) {
             JsonObject bundle = new JsonObject();
-            bundle.addProperty("weight", entry.weight);
+            bundle.addProperty("weight", uniform() ? 1 : entry.weight);
             JsonArray items = new JsonArray();
             for (ItemStack stack : entry.items) {
                 if (stack == null) continue;
@@ -318,7 +332,7 @@ final class SignInPoolEditor {
         if (shared()) payload.addProperty("draws", draws);
         String body = payload.toString();
         try {
-            new StageRewards.Claim(source.key, payout, pool, shared() ? draws : 0);
+            new StageRewards.Claim(source.key, payout, pool, shared() ? draws : 0, uniform());
             if (body.length() > NekoEditActionHandler.MAX_JSON_PAYLOAD_LENGTH) throw new IllegalArgumentException();
         } catch (IllegalArgumentException invalid) {
             error = text("signin.pool_item_error");

@@ -35,9 +35,9 @@ final class SignInCarousel {
         return Math.max(1, (count + WIDTH - 1) / WIDTH);
     }
 
-    /** Two visible tiers, advancing by one. Shrinking the list cannot leave a blank page. */
-    static int tierOffset(int offset, int delta, int count) {
-        int last = Math.max(0, count - 2);
-        return Math.max(0, Math.min(last, Math.min(offset, last) + delta));
+    /** The thumb moves freely, but reward slots always show complete tiers. */
+    static int tierOffset(int pixels, int stride, int visible, int count) {
+        int last = Math.max(0, count - visible);
+        return Math.max(0, Math.min(last, Math.round((float) pixels / stride)));
     }
 }

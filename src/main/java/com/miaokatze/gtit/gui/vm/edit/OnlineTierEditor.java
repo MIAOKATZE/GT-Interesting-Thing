@@ -81,17 +81,16 @@ public final class OnlineTierEditor {
     }
 
     public void beginTier(com.miaokatze.gtit.signin.OnlineTimeRewardTier tier) {
-        if (tier == null) return;
         tier = com.miaokatze.gtit.signin.SignInClientData.template(tier);
-        editOnlineOriginalSeconds = tier.getRequiredSeconds();
-        editOnlineSeconds = tier.getRequiredSeconds();
-        editOnlineCurrency = tier.getCurrencyId() != null ? tier.getCurrencyId() : "neko";
-        editOnlineAmount = tier.getCurrencyAmount();
+        editOnlineOriginalSeconds = tier == null ? 0 : tier.getRequiredSeconds();
+        editOnlineSeconds = tier == null ? 1800 : tier.getRequiredSeconds();
+        editOnlineCurrency = tier == null || tier.getCurrencyId() == null ? "neko" : tier.getCurrencyId();
+        editOnlineAmount = tier == null ? 5 : tier.getCurrencyAmount();
         // 通知服务端加载该档位的物品奖励到编辑缓冲区
         if (editOnlineTargetSync != null) {
             editOnlineTargetSync.setValue(String.valueOf(editOnlineOriginalSeconds));
         }
-        poolEditor.begin("online" + tier.getRequiredSeconds());
+        poolEditor.begin("online" + editOnlineOriginalSeconds);
         overlay.open(EditOverlayType.ONLINE_TIER);
     }
 
@@ -221,6 +220,7 @@ public final class OnlineTierEditor {
             new ButtonWidget<>().size(40, 16)
                 .left(14)
                 .bottom(8)
+                .setEnabledIf(w -> editOnlineOriginalSeconds > 0)
                 .overlay(IKey.str("保存"))
                 .onMouseTapped(mouse -> {
                     saveOnlineTierEdit("update");
@@ -231,6 +231,7 @@ public final class OnlineTierEditor {
             new ButtonWidget<>().size(40, 16)
                 .left(62)
                 .bottom(8)
+                .setEnabledIf(w -> editOnlineOriginalSeconds > 0)
                 .overlay(IKey.str(EnumChatFormatting.RED + "删除"))
                 .onMouseTapped(mouse -> {
                     saveOnlineTierEdit("remove");

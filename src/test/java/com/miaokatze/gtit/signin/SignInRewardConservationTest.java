@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.init.Blocks;
@@ -17,6 +18,8 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
@@ -56,6 +59,8 @@ public final class SignInRewardConservationTest {
                 .toFile());
         walletReady.setBoolean(NekoWalletManager.INSTANCE, true);
         try {
+            onlineTemplateMigration();
+            poolWireBoundaries();
             stageGrantsFollowOriginalTemplates();
             configure(new SignInReward("neko", 7, Collections.singletonList(item(256))));
             String[] cases = args.length > 0 && "baseline".equals(args[0])
@@ -133,6 +138,112 @@ public final class SignInRewardConservationTest {
         set(DailySignInConfig.class, "cumulativeTiers", Collections.emptyList());
         set(DailySignInConfig.class, "dayOverrides", Collections.emptyMap());
         set(DailySignInConfig.class, "incrementEnabled", false);
+    }
+
+    private static void onlineTemplateMigration() {
+        JsonObject original = new JsonObject();
+        List<OnlineTimeRewardTier> defaults = OnlineTimeConfig.readTiers(original);
+        check(
+            defaults.size() == 4 && defaults.get(3)
+                .getRequiredSeconds() == 21600
+                && defaults.get(3)
+                    .getCurrencyAmount() == 60,
+            "new online template");
+        JsonArray tiers = new JsonArray();
+        original.add("tiers", tiers);
+        check(
+            OnlineTimeConfig.readTiers(original)
+                .isEmpty(),
+            "empty schedule stays empty");
+        for (OnlineTimeRewardTier tier : defaults.subList(0, 3)) {
+            JsonObject row = new JsonObject();
+            row.addProperty("seconds", tier.getRequiredSeconds());
+            row.addProperty("currency", tier.getCurrencyId());
+            row.addProperty("amount", tier.getCurrencyAmount());
+            row.addProperty("item", "");
+            row.addProperty("item_amount", 0);
+            row.addProperty("item_meta", 0);
+            row.addProperty("item_nbt", "");
+            tiers.add(row);
+        }
+        check(
+            OnlineTimeConfig.readTiers(original)
+                .size() == 4 && tiers.size() == 3,
+            "upgrade without rewriting input");
+        original.addProperty("version", new OnlineTimeConfig.ConfigData().version);
+        check(
+            OnlineTimeConfig.readTiers(original)
+                .size() == 3,
+            "intentional deletion survives reload");
+        original.remove("version");
+        JsonObject last = tiers.get(2)
+            .getAsJsonObject();
+        last.addProperty("amount", 49);
+        check(
+            OnlineTimeConfig.readTiers(original)
+                .size() == 3,
+            "custom payout preserved");
+        last.addProperty("amount", 50);
+        last.addProperty("item", "minecraft:apple");
+        last.addProperty("item_amount", 1);
+        check(
+            OnlineTimeConfig.readTiers(original)
+                .size() == 3,
+            "custom item preserved");
+    }
+
+    private static void poolWireBoundaries() {
+        JsonObject payout = new JsonObject();
+        payout.addProperty("currency", "neko");
+        payout.addProperty("amount", 48);
+        JsonArray options = new JsonArray();
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            for (int n = 1; n <= 40; n++) {
+                JsonObject item = new JsonObject();
+                item.addProperty("item", "minecraft:stone");
+                item.addProperty("meta", n);
+                item.addProperty("amount", 1);
+                JsonArray items = new JsonArray();
+                items.add(item);
+                JsonObject option = new JsonObject();
+                option.addProperty("weight", 1);
+                option.add("items", items);
+                options.add(option);
+                if (n < 2) continue;
+                for (int draws = 0; draws <= Math.min(n, 4); draws++) {
+                    StageRewards.Claim claim = new StageRewards.Claim("weekday", payout, options, draws);
+                    SignInPool pool = new SignInPool("HV", "weekday", claim);
+                    buf.clear();
+                    SignInPool.write(buf, pool);
+                    if (draws < 4) check(buf.getUnsignedByte(0) == (n | draws << 6), "legacy header unchanged");
+                    SignInPool copy = SignInPool.read(buf);
+                    check(copy.revision() == pool.revision() && !buf.isReadable(), "size and draw count round-trip");
+                    if (n == 40) check("2.5%".equals(copy.chance(0)), "single-item odds do not scale with draw count");
+                    if (draws == 0) continue;
+                    SignInPool uniform = new SignInPool(
+                        "HV",
+                        "weekday",
+                        new StageRewards.Claim("weekday", payout, options, draws, true));
+                    check(uniform.revision() != pool.revision(), "uniform mode invalidates a weighted draft");
+                    buf.clear();
+                    SignInPool.write(buf, uniform);
+                    SignInPool.write(buf, pool);
+                    SignInPool decoded = SignInPool.read(buf);
+                    check(
+                        decoded.claim.uniform && decoded.revision() == uniform.revision()
+                            && decoded.chance(n - 1)
+                                .equals(SignInPool.chance(1, n)),
+                        "uniform draw count, mode and odds");
+                    check(
+                        SignInPool.read(buf)
+                            .revision() == pool.revision() && !buf.isReadable(),
+                        "uniform and weighted pools share a packet");
+                }
+            }
+        } finally {
+            buf.release();
+        }
     }
 
     private static void verifyPool(SignInReward preview) {
@@ -286,10 +397,7 @@ public final class SignInRewardConservationTest {
         SignInReward override = new SignInReward("neko", 53, null);
         SignInRewardTier week = new SignInRewardTier(7, new SignInReward("neko", 50, null));
         SignInRewardTier total = new SignInRewardTier(30, new SignInReward("neko", 100, null));
-        java.util.List<OnlineTimeRewardTier> online = Arrays.asList(
-            new OnlineTimeRewardTier(1800, "neko", 5, "", 0, 0),
-            new OnlineTimeRewardTier(7200, "neko", 20, "", 0, 0),
-            new OnlineTimeRewardTier(18000, "neko", 50, "", 0, 0));
+        List<OnlineTimeRewardTier> online = OnlineTimeConfig.readTiers(new JsonObject());
         SignInClientData.update(new DailySignInData(), "2027-02-01", 0, 0, 0, true, stage.id);
         SignInClientData.updateConfig(
             false,
@@ -301,8 +409,15 @@ public final class SignInRewardConservationTest {
             Collections.singletonList(total));
         SignInClientData.updateOnlineConfig(online);
         java.util.Map<String, java.util.List<SignInPool>> pools = new java.util.HashMap<>();
-        for (String key : Arrays
-            .asList("weekday", "weekend", "streak7", "total30", "online1800", "online7200", "online18000")) {
+        for (String key : Arrays.asList(
+            "weekday",
+            "weekend",
+            "streak7",
+            "total30",
+            "online1800",
+            "online7200",
+            "online18000",
+            "online21600")) {
             pools.put(key, Collections.singletonList(new SignInPool(stage.id, key, stage.claim(key))));
         }
         check(SignInClientData.todayReward() == weekday, "base preview before admin pool sync");
@@ -321,11 +436,11 @@ public final class SignInRewardConservationTest {
         for (int i = 0; i < expected.length; i++) {
             check(
                 previews[i].getCurrencyAmount() == expected[i] && previews[i].getPool()
-                    .size() == (i < 2 ? 30 : 20),
+                    .size() == (i < 2 ? 30 : 40),
                 "admin preview matches player claim");
             check(SignInClientData.template(previews[i]) == templates[i], "base form receives unmodified template");
         }
-        int[] payouts = { 4, 16, 40 };
+        int[] payouts = { 4, 16, 40, 48 };
         for (int i = 0; i < payouts.length; i++) {
             OnlineTimeRewardTier display = SignInClientData.getOnlineRewardTiers()
                 .get(i);
@@ -391,7 +506,27 @@ public final class SignInRewardConservationTest {
                 "online item");
             OnlineTimeRewardTier edited = new OnlineTimeRewardTier(7200, "neko", 21, "", 0, 0);
             check(StageSignIn.online(stage, edited, "2027-01-01") == edited, "edited online amount retained");
+            OnlineTimeConfig.setTiers(OnlineTimeConfig.readTiers(new JsonObject()));
             SignInSyncPacket packet = new SignInSyncPacket(new DailySignInData(), "2027-01-01", 0, 0, 0, stage);
+            OnlineTimeRewardTier last = packet.getCfgOnlineTiers()
+                .get(3);
+            check(
+                last.getRequiredSeconds() == 21600 && last.getCurrencyAmount() == 48
+                    && last.getPool()
+                        .size() == 30
+                    && last.getPool()
+                        .draws() == 4,
+                "six-hour stage payout");
+            DailySignInData fourItems = new DailySignInData();
+            SignInReward settled = last.getPool()
+                .pick(new java.util.Random(27));
+            check(
+                settled.getItems()
+                    .size() == 4,
+                "all four rolls delivered");
+            fourItems.rememberClaim("2027-01-01", last.getPool(), settled);
+            syncReceipts(new SignInSyncPacket(fourItems, "2027-01-01", 0, 0, 0, stage));
+            exactClaim("online21600", settled);
             check(
                 packet.getCfgWeekday()
                     .getPool()
@@ -424,17 +559,38 @@ public final class SignInRewardConservationTest {
                 check(daily.pool.equals(current.claim("weekday", date).pool), "replay from date");
                 for (String key : Arrays.asList("total30", "total100", "total365", "streak7", "streak14", "streak30")) {
                     var reward = current.claim(key, date);
-                    check(
-                        reward.draws == 3 && reward.pool.size() == 20 && reward == current.claim(key, "2027-01-02"),
-                        "fixed milestone");
+                    check(reward.draws == 3 && reward.pool.size() == switch (key) {
+                        case "total30", "streak7" -> 40;
+                        case "total100", "streak14" -> 30;
+                        default -> 20;
+                    } && reward == current.claim(key, "2027-01-02"), "fixed milestone");
                 }
-                for (String key : Arrays
-                    .asList("weekday", "weekend", "online1800", "online7200", "online18000", "total365")) {
+                java.util.Map<List<StageRewards.Stack>, Integer> weights = new java.util.HashMap<>();
+                for (StageRewards.Bundle row : current.rewardPool) weights.put(row.items, row.weight);
+                for (String key : StageRewards.CLAIM_KEYS) {
                     var reward = current.claim(key, date);
-                    check(
-                        current.rewardPool.containsAll(reward.pool)
-                            && new java.util.HashSet<>(reward.pool).size() == reward.pool.size(),
-                        "distinct master rows");
+                    boolean milestone = key.startsWith("streak") || key.startsWith("total");
+                    check(!reward.uniform, "default rewards use item weights");
+                    if (milestone) {
+                        int low = Integer.MAX_VALUE;
+                        int high = 0;
+                        int sum = 0;
+                        java.util.Set<Integer> first = new java.util.HashSet<>();
+                        for (int i = 0; i < reward.pool.size(); i++) {
+                            int weight = reward.pool.get(i).weight;
+                            if (i < SignInCarousel.WIDTH) first.add(weight);
+                            low = Math.min(low, weight);
+                            high = Math.max(high, weight);
+                            sum += weight;
+                        }
+                        check(first.size() > 1 && high <= low * 6, "varied and bounded milestone weights");
+                        check(high * reward.pool.size() * 2 <= 3 * sum, "no item above 1.5 times the mean");
+                    }
+                    var seen = new java.util.HashSet<List<StageRewards.Stack>>();
+                    for (StageRewards.Bundle row : reward.pool) {
+                        check(weights.containsKey(row.items) && seen.add(row.items), "distinct master rows");
+                        if (!milestone) check(row.weight == weights.get(row.items), "daily weights match master");
+                    }
                     var rand = new java.util.Random(8431);
                     for (int run = 0; run < 32; run++) {
                         var results = reward.pick(rand);
@@ -483,6 +639,14 @@ public final class SignInRewardConservationTest {
                 SignInClientData.calculateDayCurrency("2027-01-01", 4) == day.getCurrencyAmount() + 4,
                 "increment starts at the pool payout");
             set(DailySignInConfig.class, "rewardTiers", Arrays.asList(week, week, fortnight, month));
+            set(DailySignInConfig.class, "weekendDefault", new SignInReward("neko", 20, null));
+            set(
+                DailySignInConfig.class,
+                "cumulativeTiers",
+                Arrays.asList(
+                    new SignInRewardTier(30, new SignInReward("neko", 100, null)),
+                    new SignInRewardTier(100, new SignInReward("neko", 300, null)),
+                    new SignInRewardTier(365, new SignInReward("neko", 1000, null))));
             SignInSyncPacket admin = new SignInSyncPacket(data, "2027-02-01", 0, 0, 0);
             admin.includeEditorPools(stage);
             java.util.Map<?, ?> editPools = (java.util.Map<?, ?>) ReflectTestHelper
@@ -492,6 +656,8 @@ public final class SignInRewardConservationTest {
                 ((java.util.List<?>) editPools.get("streak7")).size() == StageRewards.stageIds()
                     .size(),
                 "one editor pool per stage, even if a legacy threshold repeats");
+            check(editPools.size() == 12, "all claim types visible to editors");
+            syncReceipts(admin);
             editorShowsActualRewards(stage);
             set(DailySignInConfig.class, "rewardTiers", Arrays.asList(week, fortnight, month));
         } finally {

@@ -206,12 +206,12 @@ public class SignInSyncPacket implements IMessage {
         }
         editPools.clear();
         int poolCount = buf.readUnsignedShort();
-        if (poolCount > 11 * StageRewards.stageIds()
+        if (poolCount > StageRewards.CLAIM_KEYS.size() * StageRewards.stageIds()
             .size()) throw new IllegalArgumentException("Invalid editor pool count");
         for (int i = 0; i < poolCount; i++) addOption(SignInPool.read(buf));
         // Previous senders had no receipt section. Never reconstruct a result from the preview.
         int count = buf.isReadable() ? buf.readUnsignedByte() : 0;
-        if (count > 11) throw new IllegalArgumentException("Invalid sign-in receipt count");
+        if (count > StageRewards.CLAIM_KEYS.size()) throw new IllegalArgumentException("Invalid sign-in receipt count");
         Map<String, List<RewardItem>> claimed = new HashMap<>();
         for (int i = 0; i < count; i++) {
             String key = ByteBufUtils.readUTF8String(buf);

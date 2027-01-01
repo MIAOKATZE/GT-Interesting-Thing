@@ -27,7 +27,7 @@ import com.miaokatze.gtit.util.RewardConfigFile;
  * <ul>
  * <li>{@code tiers}：在线奖励档位列表（当日累计在线秒数达到条件可领取一次，每日重置）</li>
  * </ul>
- * 默认档位（v1.7.6 用户确认口径）：30 分钟 / 2 小时 / 5 小时 = 5 / 20 / 50 猫猫币。
+ * 在线档位保存基础模板。电压分档的实际币额和物品由 {@link StageSignIn} 读取。
  * <p>
  * <b>双端口径</b>：本类为双端通用配置（客户端展示回退、服务端权威判定）；
  * 专用服务器环境客户端以 {@link SignInSyncPacket} 携带的档位快照为准
@@ -58,6 +58,8 @@ public class OnlineTimeConfig {
     /** 配置根对象（对应 online_time_config.json 根） */
     public static class ConfigData {
 
+        // A user who removes the fourth tier should still have three tiers after restarting.
+        public int version = 2;
         @SerializedName("tiers")
         public List<TierData> tiers = new ArrayList<>();
     }
@@ -96,10 +98,7 @@ public class OnlineTimeConfig {
         try {
             if (Files.exists(path)) {
                 JsonObject root = RewardConfigFile.readObject(path);
-                if (root.has("tiers") && !root.get("tiers")
-                    .isJsonArray()) throw new IllegalArgumentException("Invalid online reward tiers");
-                ConfigData data = GSON.fromJson(root, ConfigData.class);
-                tiers = root.has("tiers") ? toTierList(data.tiers) : createDefaultTiers();
+                tiers = readTiers(root);
                 unavailable = false;
             } else {
                 tiers = createDefaultTiers();
@@ -289,14 +288,47 @@ public class OnlineTimeConfig {
         return result;
     }
 
-    /**
-     * 默认档位（v1.7.6 用户确认口径）：30 分钟 5 猫猫币 / 2 小时 20 猫猫币 / 5 小时 50 猫猫币
-     */
+    static int templateAmount(int seconds) {
+        return switch (seconds) {
+            case 1800 -> 5;
+            case 7200 -> 20;
+            case 18000 -> 50;
+            case 21600 -> 60;
+            default -> 0;
+        };
+    }
+
+    /** Recognise only unversioned, untouched three-tier templates. No file writes occur on load. */
+    static List<OnlineTimeRewardTier> readTiers(JsonObject root) {
+        if (!root.has("tiers")) return createDefaultTiers();
+        if (!root.get("tiers")
+            .isJsonArray()) throw new IllegalArgumentException("Invalid online reward tiers");
+        ConfigData data = GSON.fromJson(root, ConfigData.class);
+        if (root.entrySet()
+            .size() == 1 && data.tiers.size() == 3) {
+            List<OnlineTimeRewardTier> defaults = createDefaultTiers();
+            for (int i = 0; i < 3; i++) {
+                TierData row = data.tiers.get(i);
+                OnlineTimeRewardTier expected = defaults.get(i);
+                if (row == null || row.seconds != expected.getRequiredSeconds()
+                    || row.amount != expected.getCurrencyAmount()
+                    || !NekoCurrencyRegistrar.NEKO_ID.equals(row.currency)
+                    || !"".equals(row.item)
+                    || row.itemAmount != 0
+                    || row.itemMeta != 0
+                    || !"".equals(row.itemNbt)) return toTierList(data.tiers);
+            }
+            return defaults;
+        }
+        return toTierList(data.tiers);
+    }
+
     private static List<OnlineTimeRewardTier> createDefaultTiers() {
         List<OnlineTimeRewardTier> defaults = new ArrayList<>();
-        defaults.add(new OnlineTimeRewardTier(30 * 60, NekoCurrencyRegistrar.NEKO_ID, 5, "", 0, 0));
-        defaults.add(new OnlineTimeRewardTier(2 * 3600, NekoCurrencyRegistrar.NEKO_ID, 20, "", 0, 0));
-        defaults.add(new OnlineTimeRewardTier(5 * 3600, NekoCurrencyRegistrar.NEKO_ID, 50, "", 0, 0));
+        for (int seconds : new int[] { 1800, 7200, 18000, 21600 }) {
+            defaults.add(
+                new OnlineTimeRewardTier(seconds, NekoCurrencyRegistrar.NEKO_ID, templateAmount(seconds), "", 0, 0));
+        }
         return defaults;
     }
 }

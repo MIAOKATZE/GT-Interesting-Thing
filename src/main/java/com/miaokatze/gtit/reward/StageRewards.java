@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
+import com.google.common.hash.Hashing;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -38,19 +39,24 @@ public final class StageRewards {
 
     private static final List<String> IDS = Arrays
         .asList("石器", "蒸汽", "LV", "MV", "HV", "EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV", "UIV", "UMV", "UXV");
-    private static final Set<String> KEYS = new HashSet<>(
-        Arrays.asList(
-            "weekday",
-            "weekend",
-            "streak7",
-            "streak14",
-            "streak30",
-            "total30",
-            "total100",
-            "total365",
-            "online1800",
-            "online7200",
-            "online18000"));
+    public static final int MAX_CLAIM_OPTIONS = 40;
+    public static final int MAX_CLAIM_DRAWS = 4;
+    private static final String SIX_HOURS = "online21600";
+    public static final Set<String> CLAIM_KEYS = Collections.unmodifiableSet(
+        new HashSet<>(
+            Arrays.asList(
+                "weekday",
+                "weekend",
+                "streak7",
+                "streak14",
+                "streak30",
+                "total30",
+                "total100",
+                "total365",
+                "online1800",
+                "online7200",
+                "online18000",
+                SIX_HOURS)));
     private static volatile StageRewards current;
 
     private Path path;
@@ -87,6 +93,12 @@ public final class StageRewards {
         public final int weight;
         public final List<Stack> items;
 
+        /** Fixed lists can assign tickets independently of the shared catalog. */
+        private Bundle(Bundle source, int tickets) {
+            weight = tickets;
+            items = source.items;
+        }
+
         private Bundle(JsonObject entry, int max) {
             weight = number(entry, "weight", 1, 10000);
             items = stacks(entry.get("items"), max, false);
@@ -120,7 +132,7 @@ public final class StageRewards {
         public final String currency;
         public final int amount, draws;
         public final List<Bundle> pool;
-        public final boolean shared;
+        public final boolean shared, uniform;
         private final int totalWeight;
         private final int[] positions;
 
@@ -130,23 +142,39 @@ public final class StageRewards {
         }
 
         public Claim(String key, JsonObject payout, JsonArray pool, int sharedDraws) {
+            this(key, payout, pool, sharedDraws, false);
+        }
+
+        public Claim(String key, JsonObject payout, JsonArray pool, int sharedDraws, boolean uniform) {
             this(
                 key,
                 payout,
-                bundles(pool, 32, sharedDraws != 0 || key.startsWith("online") ? 1 : 4, sharedDraws != 0),
+                bundles(
+                    pool,
+                    MAX_CLAIM_OPTIONS,
+                    sharedDraws != 0 || key.startsWith("online") ? 1 : 4,
+                    sharedDraws != 0),
                 sharedDraws,
-                null);
+                null,
+                uniform);
         }
 
-        private Claim(String key, JsonObject payout, List<Bundle> options, int sharedDraws, int[] positions) {
-            check(KEYS.contains(key) && payout != null, key);
+        private Claim(String key, JsonObject payout, List<Bundle> options, int sharedDraws, int[] positions,
+            boolean uniform) {
+            check(CLAIM_KEYS.contains(key) && payout != null, key);
             currency = string(payout, "currency");
             check("neko".equals(currency) || "shimmeringNeko".equals(currency), key);
             amount = number(payout, "amount", 1, Integer.MAX_VALUE);
             shared = sharedDraws != 0;
             draws = shared ? sharedDraws : 1;
-            check(draws >= 1 && draws <= 3 && draws <= options.size(), key);
-            pool = options;
+            check(draws >= 1 && draws <= MAX_CLAIM_DRAWS && draws <= options.size(), key);
+            check(!uniform || shared, key + " uniform");
+            this.uniform = uniform;
+            if (uniform) {
+                List<Bundle> tickets = new ArrayList<>(options.size());
+                for (Bundle option : options) tickets.add(new Bundle(option, 1));
+                pool = Collections.unmodifiableList(tickets);
+            } else pool = options;
             this.positions = positions;
             int total = 0;
             for (Bundle bundle : pool) total += bundle.weight;
@@ -156,18 +184,18 @@ public final class StageRewards {
         /** Draw only at settlement. Subsequent draws exclude both the chosen item and its weight. */
         public List<Stack> pick(Random random) {
             int remaining = totalWeight;
-            int used = 0;
+            long used = 0L;
             List<Stack> result = draws == 1 ? Collections.emptyList() : new ArrayList<>(draws);
             for (int n = 0; n < draws; n++) {
                 int ticket = random.nextInt(remaining);
                 for (int i = 0; i < pool.size(); i++) {
-                    if ((used & (1 << i)) != 0) continue;
+                    if ((used & (1L << i)) != 0) continue;
                     Bundle bundle = pool.get(i);
                     ticket -= bundle.weight;
                     if (ticket < 0) {
                         if (draws == 1) return bundle.items;
                         result.addAll(bundle.items);
-                        used |= 1 << i;
+                        used |= 1L << i;
                         remaining -= bundle.weight;
                         break;
                     }
@@ -231,10 +259,14 @@ public final class StageRewards {
         private final Map<String, Rotation> rotations = new HashMap<>();
         public final List<Bundle> rewardPool;
 
-        private Claim project(String key, JsonObject payout, int draws, int[] positions) {
+        private Claim project(String key, JsonObject payout, int draws, int[] positions, boolean uniform,
+            JsonArray weights) {
             List<Bundle> options = new ArrayList<>(positions.length);
-            for (int index : positions) options.add(rewardPool.get(index));
-            return new Claim(key, payout, Collections.unmodifiableList(options), draws, positions);
+            for (int i = 0; i < positions.length; i++) {
+                Bundle option = rewardPool.get(positions[i]);
+                options.add(weights == null ? option : new Bundle(option, number(weights.get(i), "weight", 1, 10000)));
+            }
+            return new Claim(key, payout, Collections.unmodifiableList(options), draws, positions, uniform);
         }
 
         private final class Rotation {
@@ -257,7 +289,7 @@ public final class StageRewards {
 
             synchronized Claim on(String day) {
                 if (!day.equals(date)) {
-                    snapshot = project(key, payout, draws, sample(day, id, key, rewardPool.size(), size));
+                    snapshot = project(key, payout, draws, sample(day, id, key, rewardPool.size(), size), false, null);
                     date = day;
                 }
                 return snapshot;
@@ -272,28 +304,39 @@ public final class StageRewards {
             }
             JsonObject rule = entry.getAsJsonObject();
             check(rule.has("sample") != rule.has("indices"), key);
-            int draws = number(rule, "draws", 1, 3);
-            int max = Math.min(32, rewardPool.size());
+            if (rule.has("weights")) check(
+                rule.has("indices") && !rule.has("uniform")
+                    && rule.get("weights")
+                        .isJsonArray(),
+                key + " weights");
+            boolean uniform = false;
+            if (rule.has("uniform")) {
+                JsonElement flag = rule.get("uniform");
+                check(
+                    rule.has("indices") && flag.isJsonPrimitive()
+                        && flag.getAsJsonPrimitive()
+                            .isBoolean(),
+                    key + " uniform");
+                uniform = flag.getAsBoolean();
+            }
+            int draws = number(rule, "draws", 1, MAX_CLAIM_DRAWS);
+            int max = Math.min(MAX_CLAIM_OPTIONS, rewardPool.size());
             if (rule.has("sample")) {
                 rotations.put(key, new Rotation(key, payout, number(rule, "sample", 2, max), draws));
                 return;
             }
             JsonArray array = rule.getAsJsonArray("indices");
             check(array.size() >= 2 && array.size() <= max, key);
+            JsonArray weights = rule.getAsJsonArray("weights");
+            check(weights == null || weights.size() == array.size(), key + " weight count");
             int[] indices = new int[array.size()];
             Set<Integer> used = new HashSet<>();
             for (int i = 0; i < indices.length; i++) {
-                JsonElement value = array.get(i);
-                check(
-                    value.isJsonPrimitive() && value.getAsJsonPrimitive()
-                        .isNumber(),
-                    key);
-                int n = value.getAsBigDecimal()
-                    .intValueExact();
-                check(n >= 0 && n < rewardPool.size() && used.add(n), key + " index " + n);
+                int n = number(array.get(i), key + " index", 0, rewardPool.size() - 1);
+                check(used.add(n), key + " index " + n);
                 indices[i] = n;
             }
-            claims.put(key, project(key, payout, draws, indices));
+            claims.put(key, project(key, payout, draws, indices, uniform, weights));
         }
 
         private final Map<String, List<Stack>> wheel = new HashMap<>();
@@ -309,7 +352,7 @@ public final class StageRewards {
                 boolean lottery = key.startsWith("lottery/");
                 boolean festival = key.startsWith("festival/");
                 check(
-                    KEYS.contains(key) || (festival && festivals.contains(key.substring(9)))
+                    CLAIM_KEYS.contains(key) || (festival && festivals.contains(key.substring(9)))
                         || (lottery && key.matches("lottery/(neko|shimmering)/[a-z0-9_]+")),
                     key);
                 int max = festival ? 5 : lottery || key.startsWith("online") ? 1 : 4;
@@ -320,10 +363,17 @@ public final class StageRewards {
                 JsonObject pools = spec.getAsJsonObject("claimPools");
                 check(
                     pools != null && pools.entrySet()
-                        .size() == KEYS.size(),
+                        .size()
+                        == coins.entrySet()
+                            .size(),
                     id + "/claimPools");
-                for (String key : KEYS) {
-                    loadClaim(key, coins.getAsJsonObject(key), pools.get(key));
+                for (Map.Entry<String, JsonElement> entry : coins.entrySet()) {
+                    String key = entry.getKey();
+                    loadClaim(
+                        key,
+                        entry.getValue()
+                            .getAsJsonObject(),
+                        pools.get(key));
                 }
             } else check(!spec.has("claimPools"), "missing claimCoins");
             if (rotating) {
@@ -375,18 +425,134 @@ public final class StageRewards {
         }
     }
 
-    StageRewards(Reader reader) {
-        this(
-            new JsonParser().parse(reader)
-                .getAsJsonObject());
+    StageRewards(Reader reader) throws IOException {
+        this(readCatalog(reader));
+    }
+
+    private static final String[] MILESTONES = { "streak7", "streak14", "streak30", "total30", "total100", "total365" };
+
+    // SHA-256 of the six concatenated index arrays in v2.2.23, in IDS order.
+    private static final String[] LEGACY_MILESTONES = {
+        "542293329bde36e6c01f87248220abdbfad95ed7e7814e186903508c58de0101",
+        "542293329bde36e6c01f87248220abdbfad95ed7e7814e186903508c58de0101",
+        "2f0d043916dec06328eb51ce6a0f3b0b8b9ada33f3db5ddfb419b6db33eead89",
+        "db692370a7843049be8c28091886663c6e16855074d0fc5bec145dfa5a9d00a7",
+        "4e772529410ac764180b781df154234b27a3d7ca12daf90597473c7f21e423a8",
+        "0a0fd609e4e39a7fda3d5087d5f8a9f352143766df06baa6b7f23b84a6253f11",
+        "987b5d4d0d074ca456f6c26cb5ae7ab5611387560db8e0b3c5c1cef9a265d33e",
+        "ccd34fb3a08c94d8f96dc4e3f8ac8ab3e4a4625381d55bd6c64048645b69f6a8",
+        "a9ef1d1796510fc576023e965e5308639346dbf94d7679fac8337c0b91eb81d7",
+        "fbd07510cd7c414edf73dc67ca84a61c75a078f277107207d08e0e5dc721b8c1",
+        "cbeff56a51a5c5a583393c8379acbcd7e2b349c39fcac1666ca965bf5bc2846a",
+        "bcc76af89fb4e0ffe00623627b48f4158125568fb0087b29632b84d6e83a44e6",
+        "428ec9e76d24a56ab726f2a21372eb87c822a1fd3f1eb544487b71efb58ac1f7",
+        "21ef828d48c0ebc7913a5224a08752dfa9c1a249a80f578ec25e400332768c18",
+        "8ce82ae74eb5d3f18cb73598a8e51e3f7dace88cd6dc2f4ac25da22297cfd37f" };
+
+    private static boolean stockMilestones(int index, JsonObject tier, JsonObject defaults) {
+        JsonObject pools = tier.getAsJsonObject("claimPools");
+        StringBuilder selectors = new StringBuilder();
+        for (String key : MILESTONES) {
+            JsonElement rule = pools.get(key);
+            if (rule == null || !rule.isJsonObject()) return false;
+            JsonObject spec = rule.getAsJsonObject();
+            if (spec.has("weights") || spec.has("uniform")
+                || !spec.has("indices")
+                || !"3".equals(String.valueOf(spec.get("draws")))) return false;
+            selectors.append(spec.get("indices"));
+        }
+        if (!LEGACY_MILESTONES[index].equals(
+            Hashing.sha256()
+                .hashString(selectors, StandardCharsets.UTF_8)
+                .toString()))
+            return false;
+
+        // An unchanged list of indices can have a different meaning after a manual item reorder.
+        JsonArray pool = tier.getAsJsonArray("rewardPool");
+        JsonArray stock = defaults.getAsJsonArray("rewardPool");
+        if (pool.size() != stock.size()) return false;
+        for (int i = 0; i < pool.size(); i++) {
+            JsonObject a = pool.get(i)
+                .getAsJsonObject()
+                .getAsJsonArray("items")
+                .get(0)
+                .getAsJsonObject();
+            JsonObject b = stock.get(i)
+                .getAsJsonObject()
+                .getAsJsonArray("items")
+                .get(0)
+                .getAsJsonObject();
+            if (!b.get("item")
+                .equals(a.get("item")) || (a.has("meta") ? number(a, "meta", 0, 32767) : 0)
+                    != b.get("meta")
+                        .getAsInt())
+                return false;
+        }
+        return true;
+    }
+
+    /** Upgrade shared catalogs in memory. Only an explicit successful save writes the resulting rules. */
+    private static JsonObject readCatalog(Reader reader) throws IOException {
+        JsonObject data = new JsonParser().parse(reader)
+            .getAsJsonObject();
+        JsonObject coins = data.getAsJsonObject("claimCoins");
+        if (coins == null || coins.has(SIX_HOURS)) return data;
+        JsonArray tiers = data.getAsJsonArray("tiers");
+        for (JsonElement row : tiers) {
+            JsonObject tier = row.getAsJsonObject();
+            JsonObject pools = tier.getAsJsonObject("claimPools");
+            if (pools == null || pools.has(SIX_HOURS)
+                || !tier.has("rewardPool")
+                || tier.getAsJsonArray("rewardPool")
+                    .size() < 4)
+                return data;
+        }
+        check(tiers.size() == IDS.size(), "incomplete tiers");
+        JsonObject stock;
+        try (Reader bundled = reader(null)) {
+            stock = new JsonParser().parse(bundled)
+                .getAsJsonObject();
+        }
+        coins.add(
+            SIX_HOURS,
+            stock.getAsJsonObject("claimCoins")
+                .get(SIX_HOURS));
+        for (int i = 0; i < tiers.size(); i++) {
+            JsonObject tier = tiers.get(i)
+                .getAsJsonObject();
+            JsonObject pools = tier.getAsJsonObject("claimPools");
+            JsonObject defaults = stock.getAsJsonArray("tiers")
+                .get(i)
+                .getAsJsonObject();
+            JsonObject rules = defaults.getAsJsonObject("claimPools");
+            if (stockMilestones(i, tier, defaults)) {
+                for (String key : MILESTONES) {
+                    JsonObject upgraded = pools.getAsJsonObject(key);
+                    JsonObject replacement = rules.getAsJsonObject(key);
+                    upgraded.add("indices", replacement.get("indices"));
+                    upgraded.add("weights", replacement.get("weights"));
+                }
+            }
+            JsonObject six = rules.getAsJsonObject(SIX_HOURS);
+            six.addProperty(
+                "sample",
+                Math.min(
+                    six.get("sample")
+                        .getAsInt(),
+                    tier.getAsJsonArray("rewardPool")
+                        .size()));
+            pools.add(SIX_HOURS, six);
+        }
+        return data;
     }
 
     private StageRewards(JsonObject data) {
         JsonObject coins = data.getAsJsonObject("claimCoins");
-        check(
-            coins == null || coins.entrySet()
-                .size() == KEYS.size(),
-            "claimCoins");
+        if (coins != null) {
+            for (String key : CLAIM_KEYS) check(key.equals(SIX_HOURS) || coins.has(key), "claimCoins/" + key);
+            for (Map.Entry<String, JsonElement> entry : coins.entrySet())
+                check(CLAIM_KEYS.contains(entry.getKey()), "claimCoins");
+        }
         number(data, "version", 1, 1);
         for (Map.Entry<String, JsonElement> entry : data.getAsJsonObject("festivals")
             .entrySet()) {
@@ -417,12 +583,16 @@ public final class StageRewards {
     }
 
     private static int number(JsonObject spec, String key, int min, int max) {
+        return number(spec.get(key), key, min, max);
+    }
+
+    private static int number(JsonElement value, String key, int min, int max) {
         check(
-            spec.has(key) && spec.getAsJsonPrimitive(key)
-                .isNumber(),
+            value != null && value.isJsonPrimitive()
+                && value.getAsJsonPrimitive()
+                    .isNumber(),
             key);
-        int n = spec.get(key)
-            .getAsBigDecimal()
+        int n = value.getAsBigDecimal()
             .intValueExact();
         check(n >= min && n <= max, key);
         return n;
@@ -475,7 +645,7 @@ public final class StageRewards {
     public static synchronized void saveClaim(String stageId, String key, JsonObject payout, JsonArray pool,
         Claim expected, int draws) throws IOException {
         StageRewards active = current;
-        check(active != null && active.path != null && isStageId(stageId) && KEYS.contains(key), key);
+        check(active != null && active.path != null && isStageId(stageId) && CLAIM_KEYS.contains(key), key);
         Claim existing = byId(stageId).claim(key);
         check(existing != null && (expected == null || expected == existing), "claim changed");
         Path path = active.path;
@@ -484,8 +654,7 @@ public final class StageRewards {
         }
         JsonObject root;
         try (Reader reader = reader(active.source)) {
-            root = new JsonParser().parse(reader)
-                .getAsJsonObject();
+            root = readCatalog(reader);
         }
         root.getAsJsonObject("claimCoins")
             .add(key, payout);
@@ -499,13 +668,18 @@ public final class StageRewards {
                 .getAsJsonObject(key);
             if (expected != null) rule.addProperty("draws", draws);
             JsonArray source = tier.getAsJsonArray("rewardPool");
-            JsonArray updated = new JsonArray();
-            for (int i = 0; i < source.size(); i++) {
-                JsonElement value = source.get(i);
-                for (int j = 0; j < pool.size(); j++) if (existing.positions[j] == i) value = pool.get(j);
-                updated.add(value);
+            JsonArray weights = rule.has("weights") ? new JsonArray() : null;
+            for (int i = 0; i < existing.positions.length; i++) {
+                JsonObject edit = pool.get(i)
+                    .getAsJsonObject();
+                JsonObject row = source.get(existing.positions[i])
+                    .getAsJsonObject();
+                number(edit, "weight", 1, existing.uniform ? 1 : 10000);
+                if (weights != null) weights.add(edit.get("weight"));
+                else if (!existing.uniform) row.add("weight", edit.get("weight"));
+                row.add("items", edit.get("items"));
             }
-            tier.add("rewardPool", updated);
+            if (weights != null) rule.add("weights", weights);
         } else tier.getAsJsonObject("claimPools")
             .add(key, pool);
         StageRewards next = new StageRewards(root);
@@ -520,7 +694,15 @@ public final class StageRewards {
     }
 
     private static Reader reader(byte[] source) throws IOException {
-        InputStream in = source == null ? StageRewards.class.getResourceAsStream("/assets/gtit/stage_rewards.json")
+        // Only exact, untouched weighted and uniform preview exports opt into the latest defaults.
+        String digest = source == null ? null
+            : Hashing.sha256()
+                .hashBytes(source)
+                .toString();
+        boolean stock = source == null
+            || "1b8497a6b7474f4be0dfa4de2d1596ef4e138663722f819ddfbae150ffa5601a".equals(digest)
+            || "1860af21abab38255abbe398889c1849e0f5893e6ca4d869292a6a78e5f15e9d".equals(digest);
+        InputStream in = stock ? StageRewards.class.getResourceAsStream("/assets/gtit/stage_rewards.json")
             : new ByteArrayInputStream(source);
         if (in == null) throw new IOException("Missing bundled stage rewards");
         return new InputStreamReader(in, StandardCharsets.UTF_8);

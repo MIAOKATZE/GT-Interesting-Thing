@@ -119,8 +119,9 @@ final class SignInEditActions {
         int draws = original.shared ? json.get("draws")
             .getAsBigDecimal()
             .intValueExact() : 0;
-        if (original.shared && draws == 0) throw new IllegalArgumentException("抽取数量须为 1 到 3");
-        StageRewards.Claim claim = new StageRewards.Claim(key, payout, pool, draws);
+        if (original.shared && (draws < 1 || draws > StageRewards.MAX_CLAIM_DRAWS))
+            throw new IllegalArgumentException("抽取数量须为 1 到 " + StageRewards.MAX_CLAIM_DRAWS);
+        StageRewards.Claim claim = new StageRewards.Claim(key, payout, pool, draws, original.uniform);
         for (StageRewards.Bundle bundle : claim.pool) {
             for (StageRewards.Stack stack : bundle.items) {
                 String[] parts = stack.item.split(":", 2);

@@ -47,20 +47,7 @@ public final class RewardConfigPersistenceTest {
                         + "{\"weight\":2,\"items\":[{\"item\":\"minecraft:bread\",\"amount\":6}]}]")
                 .getAsJsonArray();
             StageRewards.Claim legacy = new StageRewards.Claim("online1800", payout, options);
-            options = new JsonArray();
-            for (var entry : claim.pool) {
-                var item = entry.items.get(0);
-                JsonObject stack = new JsonObject();
-                stack.addProperty("item", item.item);
-                stack.addProperty("meta", item.meta);
-                stack.addProperty("amount", item.amount);
-                JsonArray items = new JsonArray();
-                items.add(stack);
-                JsonObject option = new JsonObject();
-                option.add("items", items);
-                option.addProperty("weight", entry.weight + 1);
-                options.add(option);
-            }
+            options = choices(claim, 1);
             StageRewards.saveClaim("ZPM", "online1800", payout, options, claim, 2);
             check(StageRewards.load(file), "reload edited pool");
             StageRewards.Claim edited = StageRewards.byId("ZPM")
@@ -101,6 +88,9 @@ public final class RewardConfigPersistenceTest {
             } catch (IllegalArgumentException expected) {
                 check(Arrays.equals(before, Files.readAllBytes(file)), "invalid pool preserved");
             }
+            checkLegacyStageUpgrade(file, before, payout);
+            edited = StageRewards.byId("ZPM")
+                .claim("online1800");
             Files.write(file, new byte[] { 1 });
             try {
                 StageRewards.saveClaim("ZPM", "online1800", payout, options);
@@ -117,13 +107,334 @@ public final class RewardConfigPersistenceTest {
         }
     }
 
+    private static JsonArray choices(StageRewards.Claim claim, int increment) {
+        JsonArray options = new JsonArray();
+        for (var entry : claim.pool) {
+            var item = entry.items.get(0);
+            JsonObject stack = new JsonObject();
+            stack.addProperty("item", item.item);
+            stack.addProperty("meta", item.meta);
+            stack.addProperty("amount", item.amount);
+            JsonArray items = new JsonArray();
+            items.add(stack);
+            JsonObject option = new JsonObject();
+            option.add("items", items);
+            option.addProperty("weight", entry.weight + increment);
+            options.add(option);
+        }
+        return options;
+    }
+
+    private static void checkLegacyStageUpgrade(Path file, byte[] bytes, JsonObject payout) throws Exception {
+        JsonObject root = new JsonParser().parse(new String(bytes, StandardCharsets.UTF_8))
+            .getAsJsonObject();
+        String key = "online21600";
+        root.getAsJsonObject("claimCoins")
+            .remove(key);
+        for (var entry : root.getAsJsonArray("tiers")) {
+            JsonObject tier = entry.getAsJsonObject();
+            tier.getAsJsonObject("claimPools")
+                .remove(key);
+            tier.getAsJsonObject("items")
+                .remove(key);
+        }
+        // Stone and Steam shipped with identical selectors in 2.2.23.
+        String[] keys = { "streak7", "streak14", "streak30", "total30", "total100", "total365" };
+        String[] indices = { "[60,61,62,63,64,65,66,67,68,69,70,71,72,73,94,96,93,81,88,97]",
+            "[60,61,62,63,64,65,66,67,68,69,70,71,77,82,86,92,89,95,98,84]",
+            "[60,61,62,63,64,65,66,67,75,79,99,80,90,87,83,77,82,86,92,89]",
+            "[80,90,87,83,77,82,86,92,89,95,98,84,94,96,93,81,88,97,85,91]",
+            "[75,79,99,80,90,87,83,77,82,86,92,89,95,98,84,94,96,93,81,88]",
+            "[74,78,76,75,79,99,80,90,87,83,77,82,86,92,89,95,98,84,94,96]" };
+        JsonObject stone = root.getAsJsonArray("tiers")
+            .get(0)
+            .getAsJsonObject();
+        JsonObject steam = root.getAsJsonArray("tiers")
+            .get(1)
+            .getAsJsonObject();
+        for (JsonObject tier : Arrays.asList(stone, steam)) {
+            JsonObject rules = tier.getAsJsonObject("claimPools");
+            for (int i = 0; i < keys.length; i++) {
+                JsonObject rule = rules.getAsJsonObject(keys[i]);
+                rule.remove("uniform");
+                rule.remove("weights");
+                rule.add("indices", new JsonParser().parse(indices[i]));
+            }
+        }
+        stone.getAsJsonArray("rewardPool")
+            .get(0)
+            .getAsJsonObject()
+            .addProperty("weight", 999);
+        JsonObject custom = steam.getAsJsonObject("claimPools")
+            .getAsJsonObject("total365");
+        custom.addProperty("draws", 2);
+        Files.write(
+            file,
+            root.toString()
+                .getBytes(StandardCharsets.UTF_8));
+        check(StageRewards.load(file), "legacy selectors");
+        StageRewards.Tier updated = StageRewards.byId("石器");
+        check(
+            updated.rewardPool.get(0).weight == 999 && !updated.claim("streak7").uniform
+                && updated.claim("streak7").pool.stream()
+                    .noneMatch(updated.rewardPool::contains)
+                && updated.claim("streak7").pool.size() == 40
+                && updated.claim("total100").pool.size() == 30,
+            "stock selectors upgraded without touching weights");
+        check(
+            StageRewards.byId("蒸汽")
+                .claim("streak7").pool.size() == 20 && StageRewards.byId("蒸汽")
+                    .claim("total365").draws == 2,
+            "custom selectors untouched");
+        custom.addProperty("draws", 3);
+        JsonArray library = steam.getAsJsonArray("rewardPool");
+        JsonObject left = library.get(60)
+            .getAsJsonObject();
+        JsonObject right = library.get(61)
+            .getAsJsonObject();
+        JsonArray firstItems = left.getAsJsonArray("items");
+        left.add("items", right.get("items"));
+        right.add("items", firstItems);
+        byte[] legacy = root.toString()
+            .getBytes(StandardCharsets.UTF_8);
+        Files.write(file, legacy);
+        check(
+            StageRewards.load(file) && Arrays.equals(legacy, Files.readAllBytes(file)),
+            "legacy upgrade is read-only");
+        check(
+            StageRewards.byId("蒸汽")
+                .claim("streak7").pool.size() == 20,
+            "custom item order untouched");
+        StageRewards.Claim six = StageRewards.byId("ZPM")
+            .claim(key);
+        check(six.amount == 48 && six.draws == 4 && six.pool.size() == 30, "legacy six-hour default");
+        StageRewards.saveClaim("ZPM", key, payout, choices(six, 1), six, 4);
+        check(StageRewards.load(file), "save and reload migrated six-hour pool");
+        StageRewards.Tier tier = StageRewards.byId("ZPM");
+        StageRewards.Claim saved = tier.claim(key);
+        check(
+            saved.amount == 7 && saved.draws == 4 && saved.pool.get(0).weight == six.pool.get(0).weight + 1,
+            "saved six-hour override");
+        check(
+            tier.claim("online1800").amount == 7 && tier.claim("online1800").draws == 2,
+            "legacy upgrade retained custom edits");
+        root.getAsJsonObject("claimCoins")
+            .remove("streak14");
+        Files.write(
+            file,
+            root.toString()
+                .getBytes(StandardCharsets.UTF_8));
+        check(
+            !StageRewards.load(file) && StageRewards.byId("ZPM") == tier,
+            "partial catalogs cannot masquerade as legacy");
+    }
+
+    private static void checkWeightedBoundaries(StageRewards.Claim claim) {
+        int total = claim.pool.stream()
+            .mapToInt(b -> b.weight)
+            .sum();
+        int start = 0;
+        for (int i = 0; i < claim.pool.size(); i++) {
+            StageRewards.Bundle choice = claim.pool.get(i);
+            int secondWeight = claim.pool.get(i == 0 ? 1 : 0).weight;
+            for (int ticket : new int[] { start, start + choice.weight - 1 }) {
+                var picked = claim.pick(new java.util.Random() {
+
+                    private int step;
+
+                    @Override
+                    public int nextInt(int bound) {
+                        int expected = switch (step) {
+                            case 0 -> total;
+                            case 1 -> total - choice.weight;
+                            default -> total - choice.weight - secondWeight;
+                        };
+                        check(bound == expected, "remaining weight after each draw");
+                        return step++ == 0 ? ticket : 0;
+                    }
+                });
+                check(picked.get(0) == choice.items.get(0), "both ends of each ticket interval");
+                check(
+                    picked.size() == 3 && picked.stream()
+                        .distinct()
+                        .count() == 3,
+                    "three distinct choices");
+            }
+            start += choice.weight;
+        }
+    }
+
+    private static void milestoneWeights() throws Exception {
+        Path path = Paths.get("config/gtit/milestone-weights.json");
+        Files.deleteIfExists(path);
+        try {
+            check(StageRewards.load(path), "weighted defaults");
+            for (String id : StageRewards.stageIds()) {
+                StageRewards.Tier tier = StageRewards.byId(id);
+                for (String key : StageRewards.CLAIM_KEYS) {
+                    StageRewards.Claim claim = tier.claim(key);
+                    check(!claim.uniform, "no equal-ticket defaults");
+                    if (key.startsWith("streak") || key.startsWith("total")) {
+                        check(
+                            claim.pool.stream()
+                                .noneMatch(tier.rewardPool::contains),
+                            "separate milestone weights");
+                        check(
+                            claim.pool.stream()
+                                .mapToInt(b -> b.weight)
+                                .distinct()
+                                .count() > 1,
+                            "varied default weights");
+                        checkWeightedBoundaries(claim);
+                    } else check(
+                        claim.pool.stream()
+                            .allMatch(tier.rewardPool::contains),
+                        "daily and online retain catalog weights");
+                }
+            }
+            StageRewards.Tier hv = StageRewards.byId("HV");
+            String key = "streak7";
+            StageRewards.Claim claim = hv.claim(key);
+            JsonObject payout = new JsonParser().parse("{\"currency\":\"neko\",\"amount\":41}")
+                .getAsJsonObject();
+            JsonArray edit = choices(claim, 0);
+            JsonObject first = edit.get(0)
+                .getAsJsonObject();
+            first.addProperty("weight", 0);
+            try {
+                StageRewards.saveClaim("HV", key, payout, edit, claim, 3);
+                throw new AssertionError("invalid weight accepted");
+            } catch (IllegalArgumentException expected) {
+                check(!Files.exists(path) && StageRewards.byId("HV") == hv, "invalid edit not published");
+            }
+            first.addProperty("weight", 10000);
+            first.getAsJsonArray("items")
+                .get(0)
+                .getAsJsonObject()
+                .addProperty("amount", 5);
+            edit.get(32)
+                .getAsJsonObject()
+                .addProperty("weight", 9999);
+            StageRewards.saveClaim("HV", key, payout, edit, claim, 3);
+            check(StageRewards.load(path), "reload milestone edit");
+            StageRewards.Tier saved = StageRewards.byId("HV");
+            StageRewards.Claim reloaded = saved.claim(key);
+            check(
+                !reloaded.uniform && reloaded.amount == 41 && reloaded.pool.get(0).items.get(0).amount == 5,
+                "item edits survive");
+            for (int i = 0; i < reloaded.pool.size(); i++) check(
+                reloaded.pool.get(i).weight == edit.get(i)
+                    .getAsJsonObject()
+                    .get("weight")
+                    .getAsInt(),
+                "weights retain selector order");
+            checkWeightedBoundaries(reloaded);
+            for (int i = 0; i < hv.rewardPool.size(); i++)
+                check(hv.rewardPool.get(i).weight == saved.rewardPool.get(i).weight, "shared weights untouched");
+            for (int i = 0; i < hv.claim("streak14").pool.size(); i++) check(
+                hv.claim("streak14").pool.get(i).weight == saved.claim("streak14").pool.get(i).weight,
+                "adjacent milestone unaffected");
+
+            JsonObject data = new JsonParser().parse(new String(Files.readAllBytes(path), StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            JsonObject rules = data.getAsJsonArray("tiers")
+                .get(4)
+                .getAsJsonObject()
+                .getAsJsonObject("claimPools");
+            JsonObject custom = rules.getAsJsonObject(key);
+            custom.addProperty("uniform", false);
+            check(!reloadRules(path, data), "uniform and weights conflict even for false");
+            custom.remove("uniform");
+            rules.getAsJsonObject("weekday")
+                .add("weights", custom.get("weights"));
+            check(!reloadRules(path, data), "rotating samples cannot own weights");
+            rules.getAsJsonObject("weekday")
+                .remove("weights");
+            custom.add("weights", new JsonArray());
+            check(!reloadRules(path, data) && StageRewards.byId("HV") == saved, "length mismatch keeps prior catalog");
+            custom.remove("weights");
+            custom.addProperty("uniform", true);
+            check(reloadRules(path, data), "custom equal-ticket rules preserved");
+            StageRewards.Claim equal = StageRewards.byId("HV")
+                .claim(key);
+            check(
+                equal.uniform && equal.pool.stream()
+                    .allMatch(b -> b.weight == 1),
+                "one ticket per uniform choice");
+            checkWeightedBoundaries(equal);
+            try {
+                StageRewards.saveClaim("HV", key, payout, choices(equal, 1), equal, 3);
+                throw new AssertionError("edited uniform weight");
+            } catch (IllegalArgumentException expected) {
+                check(
+                    StageRewards.byId("HV")
+                        .claim(key) == equal,
+                    "invalid uniform edit not published");
+            }
+            custom.remove("uniform");
+            check(reloadRules(path, data), "legacy weighted selectors");
+            StageRewards.Tier inherited = StageRewards.byId("HV");
+            check(
+                inherited.claim(key).pool.stream()
+                    .allMatch(inherited.rewardPool::contains),
+                "default to catalog weights");
+        } finally {
+            StageRewards.clear();
+            Files.deleteIfExists(path);
+        }
+    }
+
+    private static boolean reloadRules(Path path, JsonObject data) throws Exception {
+        Files.write(
+            path,
+            data.toString()
+                .getBytes(StandardCharsets.UTF_8));
+        return StageRewards.load(path);
+    }
+
+    /** The first and last eight options used to alias in an int bit mask. */
+    private static void fortyIndependentTickets() {
+        JsonObject payout = new JsonParser().parse("{\"currency\":\"neko\",\"amount\":48}")
+            .getAsJsonObject();
+        JsonArray options = new JsonArray();
+        for (int i = 0; i < 40; i++) {
+            options.add(
+                new JsonParser().parse(
+                    "{\"weight\":1,\"items\":[{\"item\":\"minecraft:stone\",\"amount\":1,\"meta\":" + i + "}]}"));
+        }
+        StageRewards.Claim claim = new StageRewards.Claim("online21600", payout, options, 4);
+        for (int i = 0; i < 8; i++) {
+            final int slot = i;
+            var picked = claim.pick(new java.util.Random() {
+
+                private int step;
+
+                @Override
+                public int nextInt(int bound) {
+                    check(bound == 40 - step, "one ticket removed per draw");
+                    return switch (step++) {
+                        case 0 -> slot;
+                        case 1 -> 31 + slot;
+                        default -> bound - 1;
+                    };
+                }
+            });
+            check(
+                picked.size() == 4 && picked.get(0).meta == i && picked.get(1).meta == 32 + i,
+                "slots separated by 32 both pay");
+            check(
+                picked.get(2).meta == (i == 7 ? 38 : 39) && picked.get(3).meta == (i >= 6 ? 37 : 38),
+                "final two draws use remaining tickets");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (!Boolean.getBoolean("gtit.rewards.testScratch")) throw new IllegalStateException(
             "Run only in an isolated scratch working directory with -Dgtit.rewards.testScratch=true");
         if (!MinecraftTestBootstrap.enter(RewardConfigPersistenceTest.class, args)) return;
         int failed = 0;
-        for (String name : new String[] { "stageClaimsRoundTrip", "missingFilesCreateDefaults",
-            "retiredRootFilesAreNotImported", "oldSignInSchemaStopsWithoutRewrite",
+        for (String name : new String[] { "stageClaimsRoundTrip", "fortyIndependentTickets", "milestoneWeights",
+            "missingFilesCreateDefaults", "retiredRootFilesAreNotImported", "oldSignInSchemaStopsWithoutRewrite",
             "dailyMalformedFileIsPreservedAndDisabled", "onlineMalformedFileIsPreservedAndDisabled",
             "blessingMalformedFileIsPreservedAndDisabled", "dailyNullRootIsNotDefaults", "onlineNullRootIsNotDefaults",
             "blessingNullRootIsNotDefaults", "explicitEmptyTiersRemainDisabled", "dailyFailedReplacementIsVisible",

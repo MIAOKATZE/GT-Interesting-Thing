@@ -10,14 +10,21 @@ public final class SignInCarouselTest {
     public static void main(String[] args) {
         for (int n = 0; n <= 256; n++) {
             SignInCarousel clock = new SignInCarousel();
-            int offset = 0;
-            for (int step = 1; step <= n + 1; step++) {
-                offset = SignInCarousel.tierOffset(offset, 1, n);
-                if (offset != Math.min(step, Math.max(0, n - 2))) throw new AssertionError("scroll " + n);
-                if (SignInCarousel.tierOffset(offset, 0, 1) != 0) throw new AssertionError("removed tier");
+            for (int visible : new int[] { 2, 3 }) {
+                int stride = visible == 2 ? 157 : 52;
+                int last = Math.max(0, n - visible);
+                int previous = 0;
+                for (int px = -stride; px <= (last + 1) * stride; px++) {
+                    int first = SignInCarousel.tierOffset(px, stride, visible, n);
+                    if (first < previous || first > previous + 1 || first > last)
+                        throw new AssertionError("skipped tier " + n);
+                    if (px % stride == 0 && first != Math.max(0, Math.min(last, px / stride)))
+                        throw new AssertionError("wrong scroll destination " + n);
+                    previous = first;
+                }
+                if (previous != last || SignInCarousel.tierOffset(last * stride, stride, visible, 1) != 0)
+                    throw new AssertionError("shrinking list " + n);
             }
-            for (int step = n; step >= 0; step--) offset = SignInCarousel.tierOffset(offset, -1, n);
-            if (offset != 0) throw new AssertionError("top " + n);
             int end = 0;
             int pages = Math.max(1, (n + 5) / 6);
             for (int page = 0; page < pages; page++) {

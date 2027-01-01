@@ -17,7 +17,9 @@ class RewardContracts(unittest.TestCase):
     def test_claim_pools_and_wheel_cover_every_age(self):
         config = read("stage_rewards.json")
         keys = set(config["claimCoins"])
-        self.assertEqual(11, len(keys))
+        self.assertEqual(12, len(keys))
+        self.assertEqual({"currency": "neko", "amount": 48}, config["claimCoins"]["online21600"])
+        sizes = dict(streak7=40, streak14=30, streak30=20, total30=40, total100=30, total365=20)
         slots = {f"lottery/{p['id']}/{e['id']}" for p in config["randomWheel"]["pools"]
                  for e in p["entries"] if e.get("item")}
         self.assertEqual(17, len(slots))
@@ -37,13 +39,18 @@ class RewardContracts(unittest.TestCase):
             for key, rule in tier["claimPools"].items():
                 with self.subTest(age=tier["id"], claim=key):
                     if key.startswith(("total", "streak")):
+                        self.assertNotIn("uniform", rule)
+                        weights = rule["weights"]
+                        self.assertEqual(len(rule["indices"]), len(weights))
+                        self.assertTrue(all(type(w) is int and 1 <= w <= 10000 for w in weights))
+                        self.assertGreater(len(set(weights)), 1)
                         self.assertEqual(3, rule["draws"])
-                        self.assertEqual(20, len(rule["indices"]))
-                        self.assertEqual(20, len(set(rule["indices"])))
+                        self.assertEqual(sizes[key], len(rule["indices"]))
+                        self.assertEqual(sizes[key], len(set(rule["indices"])))
                         self.assertTrue(all(0 <= i < len(master) for i in rule["indices"]))
                         self.assertNotIn("sample", rule)
                     else:
-                        count = {"online1800": 1, "online7200": 2, "online18000": 3}.get(key, 2)
+                        count = {"online1800": 1, "online7200": 2, "online18000": 3, "online21600": 4}.get(key, 2)
                         self.assertEqual({"sample": 30, "draws": count}, rule)
             rewards = defaultdict(set)
             for key, options in tier["wheel"].items():
@@ -56,6 +63,28 @@ class RewardContracts(unittest.TestCase):
                         seen.add(ident)
                         self.assertTrue(1 <= item.get("minAmount", 1) <= item["amount"] <= 64)
 
+    def test_milestones_raise_quality_and_avoid_same_six_preview_rows(self):
+        def frames(indices):
+            return [set(indices[i:i + 6]) if i + 6 <= len(indices) else set(indices[-6:])
+                    for i in range(0, len(indices), 6)]
+
+        for tier in read("stage_rewards.json")["tiers"]:
+            with self.subTest(age=tier["id"]):
+                rules = tier["claimPools"]
+                first = set()
+                for keys in (("streak7", "streak14", "streak30"), ("total30", "total100", "total365")):
+                    pools = [rules[key]["indices"] for key in keys]
+                    for ids in pools:
+                        first.update(ids[:6])
+                    for a, b in zip(pools, pools[1:]):
+                        self.assertLess(set(b), set(a))
+                        for x in frames(a):
+                            for y in frames(b):
+                                self.assertLessEqual(len(x & y), 2)
+                self.assertEqual(36, len(first))
+                for streak, total in zip(("streak7", "streak14", "streak30"), ("total30", "total100", "total365")):
+                    self.assertNotEqual(set(rules[streak]["indices"]), set(rules[total]["indices"]))
+
     def test_stage_catalog(self):
         config = read("stage_rewards.json")
         self.assertEqual([t["id"] for t in config["tiers"]], AGES)
@@ -63,7 +92,7 @@ class RewardContracts(unittest.TestCase):
         gates = [1, 3, 23, 24, 25, 96, 97, *range(848101, 848109)]
         self.assertEqual([t["quest"] for t in config["tiers"]], [base[f"MIAO{n}"] for n in gates])
         self.assertEqual(18, len(config["festivals"]))
-        routine = set("weekday weekend streak7 streak14 streak30 total30 total100 total365 online1800 online7200 online18000".split())
+        routine = set("weekday weekend streak7 streak14 streak30 total30 total100 total365 online1800 online7200 online18000 online21600".split())
         holidays = {"festival/" + name for name in config["festivals"]}
         for tier in config["tiers"]:
             rolls = defaultdict(set)

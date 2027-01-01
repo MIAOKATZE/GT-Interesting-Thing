@@ -76,13 +76,7 @@ final class StageSignIn {
 
     static boolean originalOnline(OnlineTimeRewardTier base) {
         if (base.hasItemReward() || !NekoCurrencyRegistrar.NEKO_ID.equals(base.getCurrencyId())) return false;
-        int seconds = base.getRequiredSeconds();
-        int amount = switch (seconds) {
-            case 1800 -> 5;
-            case 7200 -> 20;
-            case 18000 -> 50;
-            default -> 0;
-        };
+        int amount = OnlineTimeConfig.templateAmount(base.getRequiredSeconds());
         return amount > 0 && base.getCurrencyAmount() == amount;
     }
 
