@@ -137,15 +137,7 @@ final class LatteSession {
             && body.getDistanceSqToEntity(owner) <= COMPANY_RANGE * COMPANY_RANGE;
     }
 
-    void toggleWard() {
-        bond.wardDisabled = !bond.wardDisabled;
-        if (!bond.wardDisabled) return;
-        // Drop pending interception, but keep an earned rescue, its cooldown and the trip home.
-        pendingAttacker = confirmedAttacker = secondAttacker = guardTarget = fatalAttacker = null;
-        guardRetry = -1;
-        combat.stopGuarding(now());
-    }
-
+    // Only a new totem rescue consults the switch. Following and an existing rescue are independent.
     boolean rescuePosition() {
         return !bond.wardDisabled && bond.stay
             && !returning()
@@ -751,7 +743,7 @@ final class LatteSession {
         if (growth.trial.busy() || body == null && !returning() || !(amount > 0) || !LatteService.noticeable(source))
             return;
         presence.sample(time, owner.getHealth());
-        if (!bond.wardDisabled && body != null && !bond.stay && rescueBy < 0) {
+        if (body != null && !bond.stay && rescueBy < 0) {
             pendingAttacker = LatteService.assailant(source);
             beforeAttack = owner.getHealth();
             attackAt = time;
@@ -770,7 +762,7 @@ final class LatteSession {
         EntityLivingBase attacker = confirmedAttacker, other = secondAttacker;
         confirmedAttacker = secondAttacker = null;
         if (body == null || growth.trial.busy() || rescueBy >= 0) return false;
-        if (!bond.wardDisabled && !bond.stay && owner.isEntityAlive()) {
+        if (!bond.stay && owner.isEntityAlive()) {
             if (!combat.candidate(attacker)) attacker = other;
             if (combat.candidate(attacker)) {
                 boolean chosen = rescuing(time) ? combat.offer(attacker, LatteCombat.GUARD, time, 20)

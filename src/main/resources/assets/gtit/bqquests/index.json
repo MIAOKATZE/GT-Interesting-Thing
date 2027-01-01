@@ -247,6 +247,10 @@
           "questFile": "assets/gtit/bqquests/Quests/GTITLattetheCat-R1RJVAAAAAAAAAAAAAAAAg==/WatchMyBack-R1RJVAAAAAAAAAAAAAAAPA==.json"
         },
         {
+          "entryFile": "assets/gtit/bqquests/QuestLines/GTITLattetheCat-R1RJVAAAAAAAAAAAAAAAAg==/TotemRescue-R1RJVAAAAAAAAAAAAAAAQQ==.json",
+          "questFile": "assets/gtit/bqquests/Quests/GTITLattetheCat-R1RJVAAAAAAAAAAAAAAAAg==/TotemRescue-R1RJVAAAAAAAAAAAAAAAQQ==.json"
+        },
+        {
           "entryFile": "assets/gtit/bqquests/QuestLines/GTITLattetheCat-R1RJVAAAAAAAAAAAAAAAAg==/OneStepFarther-R1RJVAAAAAAAAAAAAAAAPQ==.json",
           "questFile": "assets/gtit/bqquests/Quests/GTITLattetheCat-R1RJVAAAAAAAAAAAAAAAAg==/OneStepFarther-R1RJVAAAAAAAAAAAAAAAPQ==.json"
         },

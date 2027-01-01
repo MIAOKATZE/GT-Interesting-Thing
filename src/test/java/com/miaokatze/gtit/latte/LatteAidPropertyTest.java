@@ -83,7 +83,7 @@ class LatteAidPropertyTest {
     void readyRequiresAnActiveDistantSeatAndAnExpiredCooldown() {
         View v = new View();
         v.actor = 42;
-        assertEquals("guard", v.protection(0));
+        assertEquals("follow", v.protection(0));
         v.stay = true;
         assertEquals("unavailable", v.protection(0));
         v.together = true;

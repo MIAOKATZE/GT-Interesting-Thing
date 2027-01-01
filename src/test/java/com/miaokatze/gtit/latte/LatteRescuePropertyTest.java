@@ -219,7 +219,13 @@ class LatteRescuePropertyTest {
         s.body.posX = x;
         s.body.posY = y;
         s.body.posZ = z;
-        assertEquals(stay && tick >= 2400 && x * x + y * y + z * z > 144, s.canRescue(tick));
+        boolean ready = stay && tick >= 2400 && x * x + y * y + z * z > 144;
+        assertEquals(ready, s.canRescue(tick));
+        s.bond.wardDisabled = true;
+        assertFalse(s.canRescue(tick));
+        s.bond.wardDisabled = false;
+        assertEquals(ready, s.canRescue(tick));
+        assertEquals(2400, s.bond.rescue);
     }
 
     @Property(tries = 100)

@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 60
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "§3Totem Rescue§r is on by default in the handbook's §6Settings§r. When the Cat Totem saves you from a fatal hit, §3Latte teleports to you§r. You stay right where you are.\n\nAsk her to §6Stay§r, then move §5more than 12 blocks§r away or enter another dimension. Look for §2Totem ready§r in the handbook. The totem won't trigger while she follows you.\n\nIt can save you from a fall, a falling block or a mob attack. It won't save you from §cthe void, other players, lava or drowning§r.\n\nAfter a rescue, Latte must return to her post and the §5120-second cooldown§r must end before she can save you again.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtit:latte_dew"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "A Totem from Afar",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 65,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

@@ -493,13 +493,13 @@ final class LatteHandbookPanel {
         ParentWidget<?> ward = surface(c, 13, 123, 198, 23, (ctx, x, y, w, h, t) -> {
             panel.style.rule(x, y, w);
             TOTEM.at(x + 2, y + 4);
-            text(tr("ward"), x + 23, y, 58, h, panel.style.ink);
+            text(tr("ward"), x + 23, y, 68, h, panel.style.ink);
             int seconds = LattePortrait.seconds(v().rescue);
             text(
                 tr("ward." + v().protection(seconds), seconds),
-                x + 82,
+                x + 94,
                 y,
-                83,
+                71,
                 h,
                 panel.style.muted,
                 Alignment.CenterRight);

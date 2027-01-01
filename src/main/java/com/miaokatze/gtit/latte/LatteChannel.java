@@ -636,7 +636,7 @@ public final class LatteChannel {
             if (trial.busy()) return "unavailable";
             if (returning) return "support";
             if (actor < 0) return stay ? "asleep" : "unavailable";
-            if (!stay) return "guard";
+            if (!stay) return "follow";
             if (together) return "near";
             if (!stationed) return "unavailable";
             return remainingSeconds > 0 ? "cooldown" : "ready";

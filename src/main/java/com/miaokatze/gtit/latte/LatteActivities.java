@@ -76,7 +76,7 @@ final class LatteActivities {
             || action == Action.CAMERA
             || action == Action.PICKUP
             || action == Action.WARD) {
-            if (action == Action.WARD) s.toggleWard();
+            if (action == Action.WARD) bond.wardDisabled = !bond.wardDisabled;
             if (action == Action.PICKUP) bond.pickup = !bond.pickup;
             if (action == Action.MOUNT) bond.mounted = !bond.mounted;
             if (action == Action.CAMERA) bond.camera = !bond.camera;
