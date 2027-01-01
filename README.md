@@ -29,7 +29,7 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 </p>
 
 <p align="center">
-  <a href="#vending"><img src="README/ui/trade-en.png" width="54%" alt="The Neko Vending Machine shop"></a>
+  <a href="#vending"><img src="README/ui/trade-zh.png" width="54%" alt="The Neko Vending Machine shop"></a>
   <a href="#pocket"><img src="README/ui/pocket-en.svg" width="44%" alt="Storage inside the Dimensional Pocket"></a>
 </p>
 
@@ -37,7 +37,7 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.14`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.14) |
+| **Source version** | [`v2.2.24`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.24) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
@@ -109,21 +109,25 @@ Put her toys away, then drag with an empty cursor to make her pounce on a spot o
 Standalone GT5U `5×4×2` multiblock shop with an **ME Uplink Hatch** for direct AE2 stock deduction and fulfillment.
 
 <p align="center">
-  <a href="README/ui/trade-zh.png"><img src="README/ui/trade-zh.png" width="760" alt="Neko Vending Machine Trade UI"></a><br>
-  <em>Trade UI · Custom Shelves, Stock &amp; MiaoVision Output Area</em>
+  <a href="README/ui/trade-zh.png"><img src="README/ui/trade-zh.png" width="760" alt="The Tech Caravan sells space supplies. Its departure time appears above the offers."></a><br>
+  <em>The Tech Caravan sells space supplies. Its departure time appears above the offers.</em>
 </p>
 
 <p align="center">
-  <a href="README/items/miao_coin.webp"><img src="README/items/miao_coin.webp" height="64" alt="Miao Coin"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/items/neko_vending_terminal.webp"><img src="README/items/neko_vending_terminal.webp" height="64" alt="Portable Vending Terminal"></a><br>
-  <em>Miao Coin · Portable Neko Vending Terminal</em>
+  <a href="README/items/miao_coin.webp"><img src="README/items/miao_coin.webp" height="64" alt="Neko Coin"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/items/neko_vending_terminal.webp"><img src="README/items/neko_vending_terminal.webp" height="64" alt="Neko Trading Machine Portable Terminal"></a><br>
+  <em>Neko Coin · Neko Trading Machine Portable Terminal</em>
 </p>
 
-The shop and NEI both display trade cooldowns in seconds.
+The team wallet keeps **Neko Coins** and **Shimmering Neko Coins** separate. You can fish up both currencies or earn them by selling goods from your factory.
 
-Features a dual-currency team wallet (**Miao Coin** &amp; **Shiny Miao Coin**, also obtainable from fishing), BetterQuesting shelf unlocks, OreDict matching, in-game visual editing, and cross-dimensional access via the **Portable Neko Vending Terminal**.
+- **Earn coins.** Permanent orders cover basic supplies, circuits and electronics, components, metals and alloys, and chemicals and composites. Complete the first LV quest in BetterQuesting to sell 16 LV motors for 8 Neko Coins in the components category. Some high-tier parts earn Shimmering Neko Coins.
+- **Buy equipment.** The Technology and Faraway caravans rotate every 10 hours. Look for orders at your tier and tools you can use before you can craft them. The Logistics and Automation preset includes an OpenComputers starter kit with the parts and system disk you need to boot your first computer.
+- **Trade in bulk.** Select an offer and Shift-click the trade button at the bottom to trade up to 10 times. Each trade checks your balance, purchase limit and output space. NEI lists cooldowns in seconds.
 
-### Daily Sign-In, Lottery &amp; Mail
+Use the **Neko Trading Machine Portable Terminal** to access the shop across dimensions. Administrators can edit shelves, quest requirements and Ore Dictionary matches in game.
+
+### Sign-In, Playtime, Lottery &amp; Mail
 
 <p align="center">
   <a href="README/items/gui-signin-paw_stamp.webp"><img src="README/items/gui-signin-paw_stamp.webp" height="60" alt="Sign-In Paw Stamp"></a>&nbsp;&nbsp;&nbsp;
@@ -136,15 +140,37 @@ Features a dual-currency team wallet (**Miao Coin** &amp; **Shiny Miao Coin**, a
   <em>Paw Stamp · 7/14/30-Day Milestone Chests · Mail &amp; Attachments</em>
 </p>
 
-- **Daily Sign-In**: Consecutive paw stamps, **7 / 14 / 30-day** milestone chests, and online-time rewards.
-- **Mail System**: Player/system mail with item attachments, first-login templates, one-time server events, and an in-game admin terminal.
+Default rewards follow your BetterQuesting progress through **15 tiers from Stone to UXV**. Each tier has a pool of 100 items. Daily sign-in and each playtime milestone get their own selection of 30 items each day.
+
+| Tab | When to claim | Default rewards |
+| --- | --- | --- |
+| Daily | Click **Sign In** next to the calendar | 8 Neko Coins on weekdays or 16 on weekends, plus 2 different items |
+| Playtime | Claim each milestone at 30 minutes, 2 hours, 5 hours and 6 hours each day | 4, 16, 40 and 48 Neko Coins, plus 1, 2, 3 and 4 items respectively |
+| Streak | Sign in on days 7, 14 and 30 of each 30-day streak cycle | 40 Neko Coins, 120 Neko Coins and 4 Shimmering Neko Coins respectively, plus 3 different items per milestone |
+| Total | Sign in on your 30th, 100th and 365th day, once per milestone | 80, 240 and 800 Neko Coins respectively, plus 3 different items per milestone |
+
+Streak and Total each draw from weighted pools of 40, 30 and 20 items in that order. Hover over a reward preview to pause the rotation and check the odds for a single draw. Scroll to see more milestones.
 
 <p align="center">
-  <a href="README/ui/lottery-zh.png"><img src="README/ui/lottery-zh.png" width="760" alt="Lottery Wheel UI"></a><br>
-  <em>Custom Lottery Wheel · Pity Counter &amp; Pool Preview</em>
+  <a href="README/ui/online-zh.png"><img src="README/ui/online-zh.png" width="760" alt="At six hours, claim 48 Neko Coins and four different items."></a><br>
+  <em>At six hours, claim 48 Neko Coins and four different items.</em>
 </p>
 
-- **Lottery System**: Custom prize pools, pity tracking, single/10-pull rolls, and MiaoVision reward showcase.
+<p align="center">
+  <a href="README/ui/lottery-zh.png"><img src="README/ui/lottery-zh.png" width="760" alt="The HV Shimmering Neko Coin wheel changes after a Legendary prize."></a><br>
+  <em>The HV Shimmering Neko Coin wheel changes after a Legendary prize.</em>
+</p>
+
+- **Lottery.** Default prizes match your tier. Winning a prize of the highest rarity in the pool reshuffles the wheel. Any remaining draws in a batch of ten use the new wheel. Draws use coins from the team wallet first. A connected ME network can cover the difference in the same currency. Administrators can add pools and edit prizes in game.
+- **Holiday mail.** Gifts for 18 holidays match your tier. Log in during the three- or seven-day window that starts on the holiday. If your mailbox is full, the letter waits for space.
+- **Sending mail.** Mail takes items from the first five occupied input slots. Clear the slots before sending a text-only letter. Administrators can set up first-login mail and server-wide event rewards that each player can claim once.
+
+<p align="center">
+  <a href="README/ui/holiday-mail-zh.png"><img src="README/ui/holiday-mail-zh.png" width="760" alt="Select the New Year’s Day letter and click Claim to collect its gifts."></a><br>
+  <em>Select the New Year’s Day letter and click Claim to collect its gifts.</em>
+</p>
+
+**Upgrading an existing world?** Update GTIT on both the client and server. The default playtime settings add the six-hour milestone automatically and keep existing claims. If you customized playtime milestones, add the six-hour reward manually.
 
 ---
 
@@ -226,7 +252,9 @@ Expands Baubles ring slots from **2 to 10** (5 per hand) and adds eight utility 
   <em>Spring Blossom · Summer Lime · Autumn Pumpkin · Winter Snowflake</em>
 </p>
 
-New worlds receive a **Starter Gift** with fixed supplies and random surprises; the Gift Center unlocks **7 progression gift boxes from Steam to LuV** via BetterQuesting alongside seasonal and holiday boxes.
+On your first login, you receive a **Starter Gift** with fixed supplies and random rewards. Complete the first BetterQuesting quest of each tier from Steam to UXV to receive its gift box, for **14 tier gifts** in all.
+
+Each box contains 3 random machines for its tier and 2 different rings. From LV onward, it also includes circuits and components for that tier. The Ring of Gluttony joins the pool at LV and the Ring of Windrider at MV. Administrators can update default gifts in **Gift Management** without resetting claims in existing worlds.
 
 ---
 
