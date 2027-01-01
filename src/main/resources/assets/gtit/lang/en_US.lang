@@ -638,7 +638,7 @@ gtit.pocket.world.draw.machine_empty_or_locked=That machine yields no fluid: it 
 gtit.pocket.world.draw.pocket_full=The pocket cannot take this fluid: its tanks are full or hold another fluid
 # ---- ★R96 S11 new keys (2): label + category of the bauble-pocket key. Registered through vanilla
 #      options/keybindings so it is rebindable; no config file of our own, no second source of truth.
-key.gtit.pocket.baubles=Open the worn dimensional pocket
+key.gtit.pocket.baubles=Toggle Neko Dimensional Pocket
 key.categories.gtit=GT Interesting Thing
 gtit.pocket.channel.persist.toggle=Channel\nPersistence
 gtit.pocket.channel.persist.toggle.hint=Toggle persistent dimension channel; no coin cost

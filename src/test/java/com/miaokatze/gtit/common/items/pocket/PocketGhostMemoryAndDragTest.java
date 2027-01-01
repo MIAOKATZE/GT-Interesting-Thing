@@ -556,8 +556,8 @@ public final class PocketGhostMemoryAndDragTest {
                 regionContainsCode(filterSlot, start, end, "ghostAttr == PocketConstants.GHOST_ATTR_MEMORY"),
                 "★三档真值里必须有「MEMORY 开放置」那一档（否则记忆格永远放不进「那一种东西」，L 是死字）");
             SimpleAssert.that(
-                regionContainsCode(filterSlot, start, end, "slot.canDragInto(!ghost)"),
-                "★拖入侧仍按载荷判（★P 的拒收在 handleDragAndDrop 里，不在这里）");
+                !regionContainsCode(filterSlot, start, end, "slot.canDragInto("),
+                "Changing a declaration must not override the storage slot's QUICK_CRAFT protection");
             SimpleAssert.that(
                 countCodeLinesIn(filterSlot, "applyAccessibility();") >= 2,
                 "★setGhost 与 setGhostAttr 都必须经它（★同一条纪律，两条路径不各自判 accessibility）");

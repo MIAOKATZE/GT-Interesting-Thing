@@ -23,7 +23,7 @@ import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 
-/** 标签增删后的选择、分页与同步注册表回归，无 Minecraft GUI 实机依赖。 */
+/** 标签增删后的选择、滚动与同步注册表回归，无 Minecraft GUI 实机依赖。 */
 public final class TradePageRefreshTest {
 
     private static List<NekoTradeCategory> categories(int... ids) {
@@ -108,12 +108,18 @@ public final class TradePageRefreshTest {
         check(
             TradePage.resolveSelectedIndex(categories(-1, 27), NekoTradeCategory.ofTabId(90), 0) == 0,
             "持久化分类已删除时安全恢复到该范围的收藏");
-        int pageSize = TradePage.PAGE_SIZE;
-        check(TradePage.resolveTabPage(2, 3, pageSize + 1, false) == 1, "末标签分页删除后钳制到上一页");
-        check(TradePage.resolveTabPage(1, pageSize - 1, pageSize * 2, true) == 0, "删除前页跨边界后选中标签仍可见");
-        check(TradePage.resolveTabPage(1, 3, pageSize * 2, false) == 1, "用户浏览其他标签分页时保留位置");
-        for (int index = 0; index < pageSize * 5; index++) {
-            check(TradePage.resolveTabPage(0, index, pageSize * 5, true) == index / pageSize, "所有分页边界都保持选中标签可见");
+        for (int height : new int[] { 193, 241, 313, 566 }) {
+            for (int index = 0; index < 256; index++) {
+                int top = index * TradePage.TAB_STRIDE;
+                for (int old : new int[] { 0, 1, 250, top, 9000 }) {
+                    int offset = TradePage.categoryOffset(old, height, index);
+                    check(offset >= 0 && offset <= top, "分类首行不能滚出视口上缘");
+                    check(top + TradePage.TAB_BUTTON_HEIGHT + 7 <= offset + height, "恢复的分类须完整可见");
+                    check(TradePage.categoryOffset(offset, height, index) == offset, "重排不能重复移动视口");
+                    if (old <= top && top + TradePage.TAB_BUTTON_HEIGHT + 7 <= old + height)
+                        check(offset == old, "选中分类已在视口内时保留位置");
+                }
+            }
         }
 
         NekoPageConfig.NekoPageData data = new NekoPageConfig.NekoPageData();

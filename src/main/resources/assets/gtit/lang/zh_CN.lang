@@ -614,7 +614,7 @@ gtit.pocket.world.draw.machine_empty_or_locked=这台机器抽不出流体：里
 gtit.pocket.world.draw.pocket_full=口袋装不下这种流体：流体槽都满了，或装着别的流体
 # ---- ★R96 S11 新增 2 键：饰品背包按键的显示名与分组（注册走 vanilla 的 options/keybindings ⇒ 可在
 #      控制设置里换绑，★本仓不自写配置、不设第二处按键真相；默认键见 PocketBaubleKeybind 常量）----
-key.gtit.pocket.baubles=打开穿戴中的猫猫次元口袋
+key.gtit.pocket.baubles=打开或关闭猫猫次元口袋
 key.categories.gtit=GT Interesting Thing
 gtit.pocket.channel.persist.toggle=次元通道\n持续化开关
 gtit.pocket.channel.persist.toggle.hint=次元通道持续化开关：开启或关闭持续化通道；不消耗猫猫币

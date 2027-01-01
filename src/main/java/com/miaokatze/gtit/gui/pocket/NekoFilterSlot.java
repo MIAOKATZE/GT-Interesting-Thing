@@ -165,7 +165,7 @@ public class NekoFilterSlot extends ItemSlot implements RecipeViewerGhostIngredi
         } else {
             slot.accessibility(false, true);
         }
-        slot.canDragInto(!ghost);
+        // Keep PocketSlots.storage's QUICK_CRAFT ban even when a ghost is cleared.
     }
 
     /**

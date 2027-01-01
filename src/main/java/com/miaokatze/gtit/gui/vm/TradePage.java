@@ -39,6 +39,7 @@ import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
+import com.cleanroommc.modularui.widget.scroll.ScrollData;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.Dialog;
 import com.cleanroommc.modularui.widgets.ListWidget;
@@ -78,6 +79,7 @@ import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 import com.miaokatze.gtit.trade.v2.NekoTradeRegistryV2;
 import com.miaokatze.miaoui.core.UiBehaviors;
+import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoScrollList;
 
 import codegt.mui2.v7.modules.EmptyTelemetryState;
 import codegt.mui2.v7.modules.V8ControlSurfaces;
@@ -200,39 +202,12 @@ public final class TradePage {
      */
     private static final int QOL_GRID_LEFT = -75;
 
-    /** T3：标签列每页最大标签数（size ≥ 此值才创建翻页行；页内为全局索引 [tabPage*PAGE_SIZE, ...)） */
-    public static final int PAGE_SIZE = 6;
-
-    /** T3：标签列起始 y（原 top(40) 为让位 QoL 块 top(1)+高29+间隙10；T2 左移后该约束解除，上移释放 32px） */
-    private static final int TAB_COLUMN_TOP = 8;
-
-    /** T3：标签列子项间距（原 2 压缩为 1，配合按钮压扁使 11 槽+翻页行落入面板可视高度） */
-    private static final int TAB_COLUMN_CHILD_PADDING = 1;
-
-    /**
-     * T3：分类标签按钮高度。
-     * <p>
-     * TAB_LEFT（{@code NekoGuiTextures#TAB_LEFT}）原生 32x28（PageButton.tab 按纹理定尺寸），
-     * 压扁至 25（纹理纵向拉伸 10.7%，4px 边框视觉约 3.6px；图标 16x16 经 Icon.center()
-     * 居中后 y ∈ [4.5, 20.5]，仍在按钮内）。依据：PANEL_HEIGHT=320（NekoVMGuiV2:111）、
-     * panel 内缘 316——11 槽 × 28 = 308 仅按钮已超 316，放不下为既定事实，压扁是最小可行调整。
-     */
-    private static final int TAB_BUTTON_HEIGHT = 24;
-
-    /** T3：标签按钮宽度（TAB_LEFT 原生值，不变） */
+    static final int TAB_BUTTON_HEIGHT = 24;
+    static final int TAB_STRIDE = TAB_BUTTON_HEIGHT + 2;
     private static final int TAB_BUTTON_WIDTH = 88;
-
-    /** T3：翻页按钮边长（与 QoL 14x14 按钮习语一致） */
-    private static final int PAGER_BUTTON_SIZE = 14;
-
-    /** T3：当前标签翻页页码（0 起；本页标签为全局索引 [tabPage*PAGE_SIZE, min(tabPage*PAGE_SIZE+PAGE_SIZE, size))） */
-    private int tabPage = 0;
-
-    /** T3：翻页最大页码（=(size-1)/PAGE_SIZE，随标签集合数量在每次重建时收敛，参照 restoreSettings 钳制模式） */
-    private int maxTabPage = 0;
-
-    /** T3：标签列引用（仅客户端 build 后非 null；翻页后经 ParentWidget 公有 removeAll/child 原位重建子树） */
-    private Flow tabColumn;
+    private UiBehaviors.ResponsivePane tabViewport;
+    private MiaoScrollList tabColumn;
+    private int restoreOffset = -1;
 
     public TradePage(NekoVMGuiV2 gui) {
         this.gui = gui;
@@ -327,7 +302,6 @@ public final class TradePage {
         currentTabId = 0;
         selectedTabId = navigationMemory.selection(navigationEditMode).tabIds[scope];
         pendingTabId = selectedTabId;
-        tabPage = 0;
         refreshPagesIfChanged();
         tabController.setPage(currentTabId);
         rememberNavigation();
@@ -345,7 +319,6 @@ public final class TradePage {
         if (tradeScopeSync != null) tradeScopeSync.setValue(tradeScope);
         pendingTabId = group.getId();
         currentTabId = 1;
-        tabPage = 0;
         lastPageRegistryVersion = -1;
         refreshPagesIfChanged();
         tabController.setPage(currentTabId);
@@ -445,7 +418,6 @@ public final class TradePage {
             pendingTabId = navigationMemory.browsing.tabIds[tradeScope];
             loadTradeCategories();
             updateSelectedCategory();
-            tabPage = currentTabId / PAGE_SIZE;
         }
         // 导航偏好由客户端持有；服务端首包的默认值不能覆盖本地恢复结果。
         // 三个通道仍将当前浏览位置同步给服务端，保留原有业务判断所需的镜像。
@@ -596,13 +568,10 @@ public final class TradePage {
         selectedTabId = selection.tabIds[tradeScope];
         pendingTabId = selectedTabId;
         currentTabId = 0;
-        tabPage = 0;
         if (tradeScopeSync != null) tradeScopeSync.setValue(tradeScope);
         lastPageRegistryVersion = -1;
         refreshPagesIfChanged();
         tabController.setPage(currentTabId);
-        tabPage = currentTabId / PAGE_SIZE;
-        rebuildTabColumnChildren();
         mainTabId = selection.mainTab;
         restoreBusinessTabs();
         mainTabController.setPage(mainTabId);
@@ -659,7 +628,12 @@ public final class TradePage {
         if (tradeContent == null || lastPageRegistryVersion == NekoPageRegistry.getVersion()
             && displayedCatalog == NekoTradeDatabase.INSTANCE.getVersion()
             && displayedShift == gui.caravanShift()) return false;
-        boolean selectedWasVisible = tabPage == currentTabId / PAGE_SIZE;
+        int offset = tabColumn == null ? 0
+            : tabColumn.getScrollArea()
+                .getScrollY()
+                .getScroll();
+        boolean selectedWasVisible = pendingTabId != null || tabColumn == null
+            || categoryOffset(offset, tabColumn.getArea().height, currentTabId) == offset;
         List<NekoTradeCategory> previous = new ArrayList<>(tradeCategories);
         loadTradeCategories();
         updateSelectedCategory();
@@ -672,8 +646,10 @@ public final class TradePage {
             tradeContent.scheduleResize();
         }
         if (currentTabSync != null) currentTabSync.setValue(selectedTabId);
-        tabPage = resolveTabPage(tabPage, currentTabId, tradeCategories.size(), selectedWasVisible);
-        rebuildTabColumnChildren();
+        if (tabColumn != null) {
+            int height = tabColumn.getArea().height;
+            rebuildTabColumnChildren(selectedWasVisible ? categoryOffset(offset, height, currentTabId) : offset);
+        }
         return true;
     }
 
@@ -697,8 +673,10 @@ public final class TradePage {
         return selectedIndex >= 0 ? selectedIndex : Math.max(0, Math.min(oldIndex, categories.size() - 1));
     }
 
-    static int resolveTabPage(int oldPage, int selectedIndex, int count, boolean selectedWasVisible) {
-        return selectedWasVisible ? selectedIndex / PAGE_SIZE : Math.max(0, Math.min(oldPage, (count - 1) / PAGE_SIZE));
+    // Match the Core list's vertical inset and row gap. The viewport clamps to the current content.
+    static int categoryOffset(int offset, int height, int index) {
+        int top = index * TAB_STRIDE;
+        return Math.max(0, Math.min(top, Math.max(offset, top + TAB_BUTTON_HEIGHT + 7 - height)));
     }
 
     // ==================== UI 组件创建 ====================
@@ -764,28 +742,7 @@ public final class TradePage {
             .excludeAreaInRecipeViewer();
     }
 
-    /**
-     * 创建左侧标签列
-     * <p>
-     * 为交易分类创建 {@link NekoSubTabButton} 标签按钮，使用物品图标作为标签页标识。
-     * <p>
-     * v1.7.7 G2③：仅在主标签为贸易时显示（{@link #mainTabController} 当前页 == {@link #MAIN_TAB_TRADE}）。
-     * <p>
-     * v1.7.33 T3 标签翻页：本列每次只为本页标签 [tabPage*{@link #PAGE_SIZE},
-     * min(tabPage*PAGE_SIZE+PAGE_SIZE, size)) 创建按钮（全局索引传 {@link NekoSubTabButton}，
-     * tabController 使用索引，导航偏好与 currentTabSync 使用稳定 tabId）；tradeCategories.size() ≥ {@link #PAGE_SIZE}
-     * 时在第 11 槽正下方固定一行 ◀/▶ 翻页行（短页以透明占位保持行位固定）。
-     * build 与翻页共用 {@link #rebuildTabColumnChildren()} 同一条子树填充路径
-     * （翻页重建走 MUI2 ParentWidget 公有 removeAll/child + late initialise 官方路径；
-     * 既有 setForceRefresh→updateGui 仅刷新交易显示数据、不重建 widget 树，故不可复用）。
-     * <p>
-     * 几何（T3 配套，使每页 11 槽 + 翻页行落入面板 320 可视高度）：top 40→{@link #TAB_COLUMN_TOP}
-     * （QoL 块已按 T2 左移出本列 x 带，原让位空间释放）、childPadding 2→{@link #TAB_COLUMN_CHILD_PADDING}、
-     * 标签按钮 32x28→32x{@link #TAB_BUTTON_HEIGHT}；
-     * 11 槽 + 翻页行底缘 = 8 + 11×25 + 10×1 + 1 + 14 = 308 ≤ 316（内缘）。
-     *
-     * @return 标签列 Widget
-     */
+    /** Fixed scope selectors above a native Core scroll viewport. Only a click selects a category. */
     public IWidget createTabColumn() {
         ParentWidget<?> root = new ParentWidget<>().background(NekoVendingTheme.PANEL);
         root.child(
@@ -817,46 +774,35 @@ public final class TradePage {
                 .pos(i == 2 ? 48 : 3, i == 0 ? 3 : 22)
                 .size(43, 17));
         }
-        tabColumn = Flow.column()
-            .pos(3, 42)
-            .width(TAB_BUTTON_WIDTH)
-            .coverChildrenHeight()
-            .childPadding(TAB_COLUMN_CHILD_PADDING);
-        root.child(tabColumn);
-        rebuildTabColumnChildren();
-        tabColumn.collapseDisabledChild(true);
+        tabViewport = new UiBehaviors.ResponsivePane().pos(0, 40)
+            .widthRel(1f)
+            .heightRelOffset(1f, -41)
+            .layout(this::layoutCategories);
+        root.child(tabViewport);
+        rebuildTabColumnChildren(currentTabId * TAB_STRIDE);
         root.setEnabledIf(w -> mainTabController != null && mainTabController.getActivePageIndex() == MAIN_TAB_TRADE);
         return gui.place(root, () -> gui.vendingLayout().categories)
             .excludeAreaInRecipeViewer();
     }
 
-    /**
-     * v1.7.33 T3：填充/重建标签列子树（build 与翻页共用的唯一填充路径）
-     * <p>
-     * 顺序：本页标签按钮 → 短页透明占位 → 翻页行（size ≥ PAGE_SIZE 时）→「新建 page」按钮（编辑模式）。
-     * 入口先按标签集合数量收敛页码（maxTabPage=(size-1)/PAGE_SIZE，tabPage=Math.min(tabPage, maxTabPage)，
-     * 参照 {@link #restoreSettings()} 的钳制恢复模式），故标签集合数量变化后重建总是落在合法页。
-     * <p>
-     * 仅客户端调用：tabColumn 由 {@link #createTabColumn()} 在 isClient 块内赋值，服务端为 null 直接返回；
-     * 本列按钮均为非 ISynced 客户端 Widget，运行时增删不影响双端 auto_sync ID 分配。
-     */
-    private void rebuildTabColumnChildren() {
-        Flow column = this.tabColumn;
-        if (column == null) return;
+    private void layoutCategories(int width, int height) {
+        for (IWidget child : tabColumn.getChildren()) child.getArea().height = TAB_BUTTON_HEIGHT;
+        UiBehaviors.place(tabColumn, 0, 0, width, height);
+        if (restoreOffset < 0 || height <= 0) return;
+        ScrollData scroll = tabColumn.getScrollArea()
+            .getScrollY();
+        scroll.scrollTo(tabColumn.getScrollArea(), restoreOffset);
+        if (scroll.isAnimating()) scroll.animateTo(tabColumn.getScrollArea(), scroll.getScroll());
+        restoreOffset = -1;
+    }
 
-        // 标签集合数量变化时收敛页码（参照 restoreSettings 钳制模式）：maxTabPage=(size-1)/PAGE_SIZE
-        int size = tradeCategories.size();
-        this.maxTabPage = size > 0 ? (size - 1) / PAGE_SIZE : 0;
-        if (this.tabPage > this.maxTabPage) this.tabPage = this.maxTabPage;
-        if (this.tabPage < 0) this.tabPage = 0;
-
-        // 翻页重建：清空旧子树（MUI2 ParentWidget 公有 API；dispose 后全部新建，无复用悬空引用）
-        column.removeAll();
-
-        // 仅为本页标签创建按钮：全局索引 [tabPage*PAGE_SIZE, min(tabPage*PAGE_SIZE+PAGE_SIZE, size))
-        int start = tabPage * PAGE_SIZE;
-        int end = Math.min(start + PAGE_SIZE, size);
-        for (int i = start; i < end; i++) {
+    private void rebuildTabColumnChildren(int offset) {
+        MiaoScrollList column = new MiaoScrollList(GtitUiSkin.SKIN);
+        column.name("vending_categories");
+        column.getScrollArea()
+            .getScrollY()
+            .setScrollSpeed(TAB_STRIDE);
+        for (int i = 0; i < tradeCategories.size(); i++) {
             if (isCustomEmpty()) break;
             final int index = i;
             NekoTradeCategory category = tradeCategories.get(i);
@@ -905,34 +851,7 @@ public final class TradePage {
             column.child(tabButton);
         }
 
-        // v1.7.33 T3：翻页行——仅 size >= PAGE_SIZE 时创建（=PAGE_SIZE 时按钮可见但点击原地不动，
-        // size < PAGE_SIZE 完全不创建），固定在第 11 槽正下方；短页（末页不足 11 槽）以透明占位
-        // 撑住行位，使翻页行不随页内容浮动。
-        if (size >= PAGE_SIZE) {
-            int filledSpan = (end - start) * TAB_BUTTON_HEIGHT
-                + Math.max(end - start - 1, 0) * TAB_COLUMN_CHILD_PADDING;
-            // 扣除补位块与翻页行之间的一个 childPadding：该间距在满页由第 11 槽后的列间距承担，
-            // 短页若不扣则翻页行整体比满页低 1px（如末页 1 项时 295 vs 满页 294）
-            int spacer = PAGE_SIZE * TAB_BUTTON_HEIGHT + (PAGE_SIZE - 1) * TAB_COLUMN_CHILD_PADDING
-                - TAB_COLUMN_CHILD_PADDING
-                - filledSpan;
-            if (spacer > 0) {
-                column.child(
-                    Flow.row()
-                        .height(spacer));
-            }
-            Flow pagerRow = Flow.row()
-                .coverChildren()
-                .childPadding(2);
-            pagerRow.child(createPagerButton("<", -1));
-            pagerRow.child(createPagerButton(">", 1));
-            column.child(pagerRow);
-        }
-
-        // v1.7.6 G3④：「新建 page」按钮——仅编辑模式显示（列尾），点击打开空白 page 编辑面板。
-        // 复用 NekoSubTabButton 的 externalMode（永不选中、点击走 onSelected 不切页），
-        // index 取列尾位置（externalMode 下不参与切页，仅作标识）。
-        // v1.7.33 T3：归入本重建路径（翻页 removeAll 后原位重建），按钮高度与标签槽一致。
+        // The editor action scrolls with the categories and never changes the active offer.
         NekoSubTabButton newPageButton = new NekoSubTabButton(
             tradeCategories.size(),
             tabController,
@@ -952,69 +871,17 @@ public final class TradePage {
         newPageButton.setEnabledIf(w -> gui.isEditModeActive() && tradeScope == SCOPE_CUSTOM);
         column.child(newPageButton);
 
-        // 子树变更后调度重排（MUI2 官方 late-add 路径：child(...) 内部已 late-initialise，
-        // scheduleResize 确保本列 coverChildren 尺寸与子项布局下帧重算）
-        column.scheduleResize();
-    }
-
-    /**
-     * v1.7.33 T3：创建 ◀/▶ 翻页按钮（14x14，仓内「&lt; / &gt;」文案习语，同祝福预设编辑器目标切换行；
-     * 构造习语同 QoL 音量按钮 :608-626 ButtonWidget.size(14).overlay(...).onMouseTapped(...)）。
-     * <p>
-     * 点击 tabPage±1 后钳制 [0, maxTabPage]：到头（含 maxTabPage=0，即 size==PAGE_SIZE 时）
-     * 点击原地不动、绝不循环；翻页成功经 {@link #rebuildTabColumnChildren()} 重建标签列。
-     * 未用 NekoSubTabButton：其 .tab(TAB_LEFT) 恒定 32x28（翻页行需 ≤14 高）且携带
-     * 不必要的 Controller 语义，ButtonWidget 更贴合纯动作按钮。
-     *
-     * @param label 按钮文案（"&lt;" 上一页 / "&gt;" 下一页）
-     * @param step  翻页步进（-1 / +1）
-     * @return 翻页按钮 Widget
-     */
-    private ButtonWidget<?> createPagerButton(String label, final int step) {
-        ButtonWidget<?> button = new ButtonWidget<>().size(PAGER_BUTTON_SIZE, PAGER_BUTTON_SIZE)
-            .background(NekoVendingTheme.BUTTON)
-            .hoverBackground(NekoVendingTheme.HOVER)
-            .overlay(
-                IKey.str(label)
-                    .color(NekoVendingTheme.INK))
-            .onMouseTapped(mouse -> {
-                flipTabPage(step);
-                return true;
-            })
-            .tooltipBuilder(t -> {
-                NekoVendingTheme.tooltip(t);
-                t.addLine(IKey.lang(step < 0 ? "gtit.gui.teams.previous" : "gtit.gui.teams.next"));
-                t.addLine(IKey.dynamic(() -> {
-                    if (step < 0 && tabPage <= 0) return EnumChatFormatting.GRAY + NekoVendingTheme.text("first_page");
-                    if (step > 0 && tabPage >= maxTabPage)
-                        return EnumChatFormatting.GRAY + NekoVendingTheme.text("last_page");
-                    return EnumChatFormatting.GRAY + NekoVendingTheme.text("page_number", tabPage + 1, maxTabPage + 1);
-                }));
-            });
-        button.tooltipAutoUpdate(true);
-        return button;
-    }
-
-    /**
-     * v1.7.33 T3：翻页 tabPage±1，钳制 [0, maxTabPage]；越界（到头）直接无操作，绝不循环；
-     * 页码变化后经 {@link #rebuildTabColumnChildren()} 原位重建标签列（复用 build 同一填充路径）。
-     *
-     * @param step 翻页步进（-1 上一页 / +1 下一页）
-     */
-    private void flipTabPage(int step) {
-        if (tabColumn == null) return;
-        int next = tabPage + step;
-        if (next < 0 || next > maxTabPage) return; // 到头不动、绝不循环（含 size==PAGE_SIZE 时 maxTabPage=0）
-        tabPage = next;
-        rebuildTabColumnChildren();
+        tabViewport.removeAll();
+        tabColumn = column;
+        restoreOffset = offset;
+        tabViewport.child(column);
+        tabViewport.scheduleResize();
     }
 
     /**
      * v1.7.6 G1 创建指定主标签页的 sub-page 标签列（签到/抽奖/邮件）
      * <p>
-     * 与贸易分类列 {@link #createTabColumn()} 同位（left(-29)；v1.7.33 T3 后分类列上移至
-     * top(8)/childPadding(1)，本列维持 top(40)/childPadding(2) 原样），
-     * 通过 {@code setEnabledIf} 按主标签互斥显示，不与贸易分类列/QoL 列叠放。
+     * 通过主标签互斥显示，与贸易分类列共用左侧区域。
      * <p>
      * 按钮内容（v1.7.6）：
      * <ul>

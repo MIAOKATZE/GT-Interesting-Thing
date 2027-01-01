@@ -12,8 +12,11 @@ import net.minecraftforge.client.event.MouseEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 import com.cleanroommc.modularui.ModularUI;
+import com.cleanroommc.modularui.api.event.KeyboardInputEvent;
+import com.cleanroommc.modularui.api.event.MouseInputEvent;
 import com.cleanroommc.modularui.factory.GuiFactories;
 import com.cleanroommc.modularui.factory.inventory.InventoryTypes;
 import com.cleanroommc.modularui.utils.Platform;
@@ -23,6 +26,7 @@ import com.miaokatze.gtit.main.GTInterestingThing;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -150,6 +154,23 @@ public final class PocketBaubleKeybind {
     @SubscribeEvent
     public void onPocketMouseInput(InputEvent.MouseInputEvent event) {
         openIfPressed();
+    }
+
+    // The world key dispatcher is suspended in a GUI. Only consume a successful pocket close.
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onPocketKey(KeyboardInputEvent.Pre event) {
+        if (event.gui instanceof PocketScreen pocket && Keyboard.getEventKeyState()
+            && !Keyboard.isRepeatEvent()
+            && pocket.closeIfBound(openPocketKey, Keyboard.getEventKey())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onPocketButton(MouseInputEvent.Pre event) {
+        if (!(event.gui instanceof PocketScreen pocket)) return;
+        int button = Mouse.getEventButton();
+        if (button == 0) pocket.startDeposit(Mouse.getEventButtonState());
+        if (button > 1 && Mouse.getEventButtonState() && pocket.closeIfBound(openPocketKey, button - 100))
+            event.setCanceled(true);
     }
 
     private void openIfPressed() {

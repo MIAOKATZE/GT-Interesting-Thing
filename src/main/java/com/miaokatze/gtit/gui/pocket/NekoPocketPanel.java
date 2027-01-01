@@ -28,6 +28,7 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widgets.slot.SlotGroup;
+import com.miaokatze.gtit.client.PocketScreen;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.items.pocket.ItemNekoDimensionPocket;
 import com.miaokatze.gtit.common.items.pocket.PocketAeChannelOps;
@@ -657,6 +658,7 @@ public final class NekoPocketPanel implements PocketSession {
 
         // 5) 关屏写状态的宿主 + 承载格自动关（R35 防御②③）
         settings.customContainer(() -> new NekoPocketContainer(this));
+        settings.customGui(() -> PocketScreen::new);
         settings.canInteractWith(this::carrierStillPresent);
 
         // 6) open 位：只在服务端写（E1 §2 实测 addOpenListener 只跑客户端 ⇒ 不用 open listener）

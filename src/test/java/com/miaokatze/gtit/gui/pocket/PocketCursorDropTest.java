@@ -142,6 +142,12 @@ public final class PocketCursorDropTest {
             shiftTargets = Collections.singletonList(destination);
         }
 
+        void depositIntoFirstSlot(InventoryPlayer player) {
+            shiftTargets = Collections.singletonList(getModularSlot(0));
+            addSlotToContainer(
+                new ModularSlot(new PlayerMainInvWrapper(player), 2).slotGroup(getModularSlot(1).getSlotGroup()));
+        }
+
         @Override
         public void detectAndSendChanges() { /* Transport is outside this drop test. */ }
     }
@@ -303,6 +309,35 @@ public final class PocketCursorDropTest {
             "partial output-container pickup also persists without duplication");
     }
 
+    private static void shiftDeposit() throws Exception {
+        for (boolean upgraded : new boolean[] { false, true }) {
+            int limit = upgraded ? 1024 : 64;
+            for (int space : new int[] { 0, 1, 24, 63 }) {
+                Fixture f = new Fixture();
+                f.inventory.setUpgradeProbes(null, () -> upgraded);
+                f.seedStorage(limit - space, upgraded);
+                f.container.depositIntoFirstSlot(f.player.inventory);
+                f.player.inventory.mainInventory[1] = new ItemStack(Items.iron_ingot, 20);
+                f.player.inventory.mainInventory[2] = new ItemStack(Items.iron_ingot, 30);
+                check(!f.container.canDragIntoSlot(f.container.getSlot(0)), "native drag-split stays disabled");
+                for (int slot : new int[] { 1, 2, 1 }) {
+                    f.container.slotClick(slot, 0, 1, f.player);
+                    check(f.player.inventory.getItemStack() == null, "a deposit never creates a carried stack");
+                }
+                f.container.onModularContainerClosed();
+                int saved = PocketInventory.readFrom(f.carrier.getTagCompound())
+                    .storageStack(0).stackSize;
+                check(saved == limit - space + Math.min(50, space), "Shift sweeps respect available storage");
+                int left = 0;
+                for (int i = 1; i <= 2; i++) {
+                    ItemStack stack = f.player.inventory.mainInventory[i];
+                    if (stack != null) left += stack.stackSize;
+                }
+                check(saved + left == limit - space + 50, "closing after a sweep preserves every item");
+            }
+        }
+    }
+
     /** Native clicks followed immediately by logout, before either UI close or END-tick publication. */
     private static void disconnectDuringPickup() throws Exception {
         for (int count : new int[] { 3, 64, 65, 1024 }) {
@@ -399,6 +434,7 @@ public final class PocketCursorDropTest {
                 .tankTruthAt(0) == 1000,
             "client prediction never persists authoritative inventory");
         oversizedShiftClick();
+        shiftDeposit();
         nativeQuantityChangesPersist();
         disconnectDuringPickup();
         System.out.println(
