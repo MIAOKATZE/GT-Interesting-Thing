@@ -16,8 +16,10 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.TierEU;
+import gregtech.api.objects.OreDictItemStack;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTOreDictUnificator;
+import gregtech.api.util.GTUtility;
 
 final class LatteSupplyRecipes {
 
@@ -149,6 +151,7 @@ final class LatteSupplyRecipes {
             new ItemStack(Blocks.glass_pane, 2),
             new ItemStack(Items.redstone, 2));
         cafe();
+        foodProcessing();
     }
 
     private static void cafe() {
@@ -238,6 +241,76 @@ final class LatteSupplyRecipes {
             Items.sugar,
             'P',
             Items.paper);
+    }
+
+    private static void foodProcessing() {
+        GTValues.RA.stdBuilder()
+            .itemInputs(new OreDictItemStack("cropCoffee", 3), new ItemStack(Items.paper))
+            .itemOutputs(GTITItemList.LatteRoast.get(8))
+            .duration(240)
+            .eut(TierEU.RECIPE_MV)
+            .addTo(RecipeMaps.chemicalDehydratorRecipes);
+        GTValues.RA.stdBuilder()
+            .itemInputs(new ItemStack(Items.sugar, 2), new ItemStack(Items.paper, 3))
+            .fluidInputs(Materials.Milk.getFluid(1000))
+            .itemOutputs(GTITItemList.LatteCream.get(4))
+            .duration(300)
+            .eut(TierEU.RECIPE_MV)
+            .addTo(RecipeMaps.chemicalDehydratorRecipes);
+        GTValues.RA.stdBuilder()
+            .itemInputs(
+                new ItemStack(Items.cooked_fished, 2, 0),
+                GTOreDictUnificator.get(OrePrefixes.dustTiny, Materials.Salt, 1))
+            .itemOutputs(GTITItemList.LatteDried.get(3))
+            .duration(200)
+            .eut(TierEU.RECIPE_MV)
+            .addTo(RecipeMaps.chemicalDehydratorRecipes);
+
+        GTValues.RA.stdBuilder()
+            .itemInputs(new ItemStack(Items.cooked_fished, 1, 1), flour(3), new ItemStack(Items.paper))
+            .circuit(2)
+            .itemOutputs(GTITItemList.LatteFillet.get(3))
+            .duration(120)
+            .eut(TierEU.RECIPE_LV)
+            .addTo(RecipeMaps.formingPressRecipes);
+        // Keep the circuit in the ore-dictionary input array so GT has one alternatives slot per input.
+        GTValues.RA.stdBuilder()
+            .itemInputs(
+                new OreDictItemStack("cropRice", 2),
+                new ItemStack(Items.cooked_chicken),
+                GTUtility.getIntegratedCircuit(5))
+            .itemOutputs(GTITItemList.LatteOnigiri.get(3))
+            .duration(100)
+            .eut(TierEU.RECIPE_LV)
+            .addTo(RecipeMaps.formingPressRecipes);
+        GTValues.RA.stdBuilder()
+            .itemInputs(flour(3), new ItemStack(Items.sugar))
+            .circuit(6)
+            .itemOutputs(GTITItemList.LatteWafer.get(4))
+            .duration(100)
+            .eut(TierEU.RECIPE_LV)
+            .addTo(RecipeMaps.formingPressRecipes);
+
+        GTValues.RA.stdBuilder()
+            .itemInputs(new ItemStack(Items.egg, 2), GTITItemList.LatteCream.get(1), new ItemStack(Items.sugar))
+            .circuit(3)
+            .fluidInputs(Materials.Water.getFluid(250))
+            .itemOutputs(GTITItemList.LatteCustard.get(3))
+            .duration(160)
+            .eut(TierEU.RECIPE_LV)
+            .addTo(RecipeMaps.mixerRecipes);
+        GTValues.RA.stdBuilder()
+            .itemInputs(new ItemStack(Items.egg, 2), new ItemStack(Blocks.pumpkin), flour(1))
+            .circuit(4)
+            .fluidInputs(Materials.Milk.getFluid(144))
+            .itemOutputs(GTITItemList.LatteRoll.get(4))
+            .duration(160)
+            .eut(TierEU.RECIPE_LV)
+            .addTo(RecipeMaps.mixerRecipes);
+    }
+
+    private static ItemStack flour(int count) {
+        return GTOreDictUnificator.get(OrePrefixes.dust, Materials.Wheat, count);
     }
 
     private static ItemStack steel(OrePrefixes form, int count) {

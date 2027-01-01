@@ -119,6 +119,35 @@ class LatteSupplyTests(unittest.TestCase):
         entries = re.findall(r"(\w+)\(GTITItemList\.Latte(\w+), (\d+)\)", cafe)
         self.assertCountEqual(entries, [(k.upper(), k.capitalize(), str(NUTRITION.get(k, 0))) for k in CAFE])
 
+    def test_cafe_machine_routes_cover_all_eight_handcrafted_products(self):
+        source = (JAVA / "recipe/LatteSupplyRecipes.java").read_text("utf-8")
+        self.assertEqual(1, source.count("foodProcessing();"))
+        routes = {}
+        for recipe in re.findall(r"GTValues\.RA\.stdBuilder\(\)([^;]+);", source):
+            product = re.search(r"itemOutputs\(GTITItemList\.Latte(\w+)\.get\((\d+)\)\)", recipe)
+            if not product:
+                continue
+            name, amount = product.groups()
+            self.assertNotIn(name, routes)
+            machine, = re.findall(r"addTo\(RecipeMaps\.(\w+)Recipes\)", recipe)
+            tier, = re.findall(r"eut\(TierEU\.RECIPE_(\w+)\)", recipe)
+            ticks, = re.findall(r"duration\((\d+)\)", recipe)
+            circuit = re.findall(r"(?:circuit|getIntegratedCircuit)\((\d+)\)", recipe)
+            fluids = re.findall(r"Materials\.(\w+)\.getFluid\((\d+)\)", recipe)
+            self.assertNotIn("bucket", recipe)
+            routes[name.lower()] = (machine, tier, int(amount), int(ticks), circuit, fluids)
+        self.assertCountEqual(routes, CAFE)
+        self.assertEqual(routes, {
+            "roast": ("chemicalDehydrator", "MV", 8, 240, [], []),
+            "cream": ("chemicalDehydrator", "MV", 4, 300, [], [("Milk", "1000")]),
+            "dried": ("chemicalDehydrator", "MV", 3, 200, [], []),
+            "fillet": ("formingPress", "LV", 3, 120, ["2"], []),
+            "onigiri": ("formingPress", "LV", 3, 100, ["5"], []),
+            "wafer": ("formingPress", "LV", 4, 100, ["6"], []),
+            "custard": ("mixer", "LV", 3, 160, ["3"], [("Water", "250")]),
+            "roll": ("mixer", "LV", 4, 160, ["4"], [("Milk", "144")]),
+        })
+
     def test_names_and_soldier_growth_in_both_tooltip_modes(self):
         for language in ("zh_CN", "en_US"):
             names = (ASSETS / "lang" / f"{language}.lang").read_text("utf-8").splitlines()

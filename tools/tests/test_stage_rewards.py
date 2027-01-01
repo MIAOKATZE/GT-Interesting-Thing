@@ -115,6 +115,24 @@ class RewardContracts(unittest.TestCase):
                             rolls[pool].add(ident)
             self.assertEqual({"neko": 8, "shimmering": 9}, {k: len(v) for k, v in rolls.items()})
 
+    def test_starter_supplies_are_always_available(self):
+        trades = read("bqtrades/base_trades.json")["trades"]
+        supplies = [t for t in trades if t["id"].startswith("MIAO86") and len(t["id"]) == 10]
+        self.assertEqual({6: 3, 74: 3, 77: 6, 79: 14}, Counter(t["tabId"] for t in supplies))
+        self.assertFalse(any(i["item"] == "bartworks:BW_SimpleWindMeter" for t in trades for i in t["toItems"]))
+        for t in supplies:
+            with self.subTest(trade=t["id"]):
+                self.assertEqual(("", 0, -1, None), (t["bqQuestId"], t["cooldown"], t["maxTrades"], t.get("market")))
+                self.assertEqual("neko", t["currency"]["type"])
+                self.assertGreater(t["currency"]["amount"], 0)
+        reservoir, = (t for t in supplies if t["fromItems"])
+        self.assertEqual(24, reservoir["currency"]["amount"])
+        for field, expected in (
+            ("fromItems", [("minecraft:water_bucket", 0, 1)]),
+            ("toItems", [("EnderIO:blockReservoir", 0, 4), ("minecraft:bucket", 0, 1)]),
+        ):
+            self.assertEqual(expected, [(i["item"], i["meta"], i["amount"]) for i in reservoir[field]])
+
     def test_shared_orders_and_rare_visits(self):
         orders = defaultdict(Counter)
         rare = {}

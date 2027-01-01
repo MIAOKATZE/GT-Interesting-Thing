@@ -92,7 +92,13 @@ public final class TradePresetStoreTest {
                     .size(),
                 "all compatible pages");
             List<NekoTradeEntry> trades = DefaultTradeSources.trades(root);
-            eq(advanced ? 2628 : 2550, trades.size(), "all compatible trades");
+            int expectedTrades = 0;
+            for (String id : selected) {
+                for (TradePresetDefinition.Tab tab : DefaultTradeSources.bundled(id).tabs) {
+                    expectedTrades += tab.trades.size();
+                }
+            }
+            eq(expectedTrades, trades.size(), "all compatible trades");
             stagedCaravans(trades);
             TradePresetStore.Installed installed = store.new Installed();
             eq(trades.size(), installed.installedTradeCount(), "snapshot trade count");
