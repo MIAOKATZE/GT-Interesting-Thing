@@ -1,0 +1,2597 @@
+{
+  "schemaVersion": 1,
+  "id": "gtit-life",
+  "name": "田园与远行",
+  "description": "蜜蜂、林木和蝴蝶分析仪各带 16 滴蜂蜜，用完可以单买。出门前可以备好餐食、药水和返程用的宝石。",
+  "icon": {
+    "item": "minecraft:carrot",
+    "meta": 0,
+    "nbtBase64": ""
+  },
+  "mutuallyExclusiveIds": [],
+  "tabs": [
+    {
+      "page": {
+        "id": 7,
+        "name": "厨房与餐点",
+        "iconItem": "cookingforblockheads:cookingoven",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO750706",
+          "tabId": 7,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 18
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "cookingforblockheads:cookingoven",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750709",
+          "tabId": 7,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "cookingforblockheads:counter",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750710",
+          "tabId": 7,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "cookingforblockheads:toolrack",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750713",
+          "tabId": 7,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:applejuiceItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750714",
+          "tabId": 7,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:fruitsaladItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750715",
+          "tabId": 7,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:chickensandwichItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750716",
+          "tabId": 7,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:blueberrypancakesItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750717",
+          "tabId": 7,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:lambkebabItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750718",
+          "tabId": 7,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:sushiItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750719",
+          "tabId": 7,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:baconcheeseburgerItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750720",
+          "tabId": 7,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:meatfeastpizzaItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750721",
+          "tabId": 7,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:heartybreakfastItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750722",
+          "tabId": 7,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 18
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:beefwellingtonItem",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750723",
+          "tabId": 7,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:eggsaladItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:coffeeItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:pancakesItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750724",
+          "tabId": 7,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 14
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:steakandchipsItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:citrussaladItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:espressoItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 8,
+        "name": "田园与蜂场",
+        "iconItem": "minecraft:wheat_seeds",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO750801",
+          "tabId": 8,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:wheat_seeds",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:carrot",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:potato",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750802",
+          "tabId": 8,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:pumpkin_seeds",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:melon_seeds",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750803",
+          "tabId": 8,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:reeds",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:cactus",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750804",
+          "tabId": 8,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:red_mushroom",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:brown_mushroom",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750805",
+          "tabId": 8,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:sapling",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:sapling",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:sapling",
+              "meta": 2,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750806",
+          "tabId": 8,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:sapling",
+              "meta": 3,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:sapling",
+              "meta": 4,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:sapling",
+              "meta": 5,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750807",
+          "tabId": 8,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:riceseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:cornseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:barleyseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750808",
+          "tabId": 8,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:soybeanseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:peanutseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:sesameseedsseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750809",
+          "tabId": 8,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:tomatoseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:lettuceseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:onionseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750810",
+          "tabId": 8,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:garlicseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:gingerseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:chilipepperseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750811",
+          "tabId": 8,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:strawberryseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:blueberryseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:grapeseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750812",
+          "tabId": 8,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "harvestcraft:coffeeseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:teaseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "harvestcraft:cottonseedItem",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750817",
+          "tabId": 8,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:sprinkler",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750820",
+          "tabId": 8,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:apicultureChest",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750821",
+          "tabId": 8,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:apiaristBag",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750822",
+          "tabId": 8,
+          "orderId": 15,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:beealyzer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "Forestry:honeyDrop",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "MIAO750823",
+          "tabId": 8,
+          "orderId": 16,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:treealyzer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "Forestry:honeyDrop",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "gtit-life-fertile-ground",
+          "tabId": 8,
+          "orderId": 17,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "RandomThings:fertilizedDirt",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "RandomThings"
+          ]
+        },
+        {
+          "id": "gtit-life-support-12-butterfly",
+          "tabId": 8,
+          "orderId": 18,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:flutterlyzer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "Forestry:honeyDrop",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "gtit-life-honey",
+          "tabId": 8,
+          "orderId": 19,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:honeyDrop",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Forestry"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 9,
+        "name": "营地建材",
+        "iconItem": "minecraft:ladder",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO750907",
+          "tabId": 9,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:hardened_clay",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750909",
+          "tabId": 9,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:stonebrick",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750913",
+          "tabId": 9,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:snow",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750915",
+          "tabId": 9,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:ladder",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750916",
+          "tabId": 9,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:fence",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:fence_gate",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750917",
+          "tabId": 9,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:trapdoor",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750918",
+          "tabId": 9,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:wooden_door",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:wooden_pressure_plate",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750919",
+          "tabId": 9,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:iron_bars",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO750922",
+          "tabId": 9,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:bookshelf",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 10,
+        "name": "远行装备",
+        "iconItem": "minecraft:clock",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO751002",
+          "tabId": 10,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:clock",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751007",
+          "tabId": 10,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:boat",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751010",
+          "tabId": 10,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:flint_and_steel",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751023",
+          "tabId": 10,
+          "orderId": 3,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 14
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemTeleportStaff",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAwAGRW5lcmd5AAPQkAA="
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO751024",
+          "tabId": 10,
+          "orderId": 4,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockWirelessCharger",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-life-support-6-luggage",
+          "tabId": 10,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:luggage",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
+          ]
+        },
+        {
+          "id": "gtit-life-dash",
+          "tabId": 10,
+          "orderId": 6,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "HardcoreEnderExpansion:spatial_dash_gem",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "HardcoreEnderExpansion"
+          ]
+        },
+        {
+          "id": "gtit-life-return",
+          "tabId": 10,
+          "orderId": 7,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [
+            {
+              "item": "HardcoreEnderExpansion:spatial_dash_gem",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "HardcoreEnderExpansion:transference_gem",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "HardcoreEnderExpansion"
+          ],
+          "recordNBT": true
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 11,
+        "name": "地牢补给",
+        "iconItem": "minecraft:potion",
+        "iconMeta": 8197,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO751101",
+          "tabId": 11,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:bow",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751111",
+          "tabId": 11,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:potion",
+              "meta": 8229,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751113",
+          "tabId": 11,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:potion",
+              "meta": 8257,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751117",
+          "tabId": 11,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:potion",
+              "meta": 8258,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751118",
+          "tabId": 11,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:potion",
+              "meta": 8233,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751119",
+          "tabId": 11,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:potion",
+              "meta": 8270,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751120",
+          "tabId": 11,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:potion",
+              "meta": 16456,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751121",
+          "tabId": 11,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:potion",
+              "meta": 8283,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 18,
+        "name": "农场与远行订单",
+        "iconItem": "minecraft:book",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO751801",
+          "tabId": 18,
+          "orderId": 0,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:carrot",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:potato",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751802",
+          "tabId": 18,
+          "orderId": 1,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:melon",
+              "meta": 0,
+              "amount": 128,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:pumpkin",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751803",
+          "tabId": 18,
+          "orderId": 2,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:reeds",
+              "meta": 0,
+              "amount": 128,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:cactus",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751804",
+          "tabId": 18,
+          "orderId": 3,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:apple",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:egg",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751805",
+          "tabId": 18,
+          "orderId": 4,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:fish",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:fish",
+              "meta": 1,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 3,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751806",
+          "tabId": 18,
+          "orderId": 5,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:cooked_beef",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:cooked_chicken",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 3,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751807",
+          "tabId": 18,
+          "orderId": 6,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:wool",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:feather",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 3,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751808",
+          "tabId": 18,
+          "orderId": 7,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "Forestry:honeyDrop",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "Forestry:beeswax",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751812",
+          "tabId": 18,
+          "orderId": 8,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:spider_eye",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:slime_ball",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751813",
+          "tabId": 18,
+          "orderId": 9,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "minecraft:magma_cream",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:blaze_powder",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 6,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751814",
+          "tabId": 18,
+          "orderId": 10,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "TwilightForest:item.torchberries",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "TwilightForest:item.tfFeather",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 6,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 79200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 20,
+        "name": "随身奇物",
+        "iconItem": "betterbuilderswands:wandUnbreakable",
+        "iconMeta": 4,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO752008",
+          "tabId": 20,
+          "orderId": 0,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "betterbuilderswands:wandUnbreakable",
+              "meta": 4,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterbuilderswands"
+          ]
+        },
+        {
+          "id": "MIAO752009",
+          "tabId": 20,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:watering_can",
+              "meta": 3,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "gtit-life-support-10-dislocator",
+          "tabId": 20,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 18
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "DraconicEvolution:teleporterMKII",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "DraconicEvolution"
+          ]
+        },
+        {
+          "id": "gtit-life-support-10-rain",
+          "tabId": 20,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 64
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:sound_muffler",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "gtit-life-pocket-space",
+          "tabId": 20,
+          "orderId": 4,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "RandomThings:spectreKey",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "RandomThings"
+          ]
+        },
+        {
+          "id": "gtit-life-white-stone",
+          "tabId": 20,
+          "orderId": 5,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 9
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "RandomThings:whitestone",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "RandomThings"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 48,
+        "name": "园艺与采集",
+        "iconItem": "IC2:itemWeedEx",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO774802",
+          "tabId": 48,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2:itemWeedEx",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "IC2"
+          ]
+        },
+        {
+          "id": "MIAO774805",
+          "tabId": 48,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:hunterBag",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "MIAO774806",
+          "tabId": 48,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:lepidopteristBag",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "MIAO774807",
+          "tabId": 48,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:lepidopterology",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "MIAO774808",
+          "tabId": 48,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:foresterBag",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "MIAO774815",
+          "tabId": 48,
+          "orderId": 5,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "IC2:itemCofeeBeans",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 16
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 3,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "IC2",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-life-support-12-soil",
+          "tabId": 48,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botany:soilMeter",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Botany"
+          ]
+        },
+        {
+          "id": "gtit-life-support-12-habitat",
+          "tabId": 48,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:habitatLocator",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "gtit-life-tree-box",
+          "tabId": 48,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:arboriculture",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "gtit-life-precision-shears",
+          "tabId": 48,
+          "orderId": 9,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:shears",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "gtit-life-scan",
+          "tabId": 48,
+          "orderId": 10,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:scanner",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 49,
+        "name": "野炊与旅店",
+        "iconItem": "Forestry:honeyedSlice",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO774901",
+          "tabId": 49,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:honeyedSlice",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 16
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "MIAO774902",
+          "tabId": 49,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Forestry:honeyPot",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Forestry"
+          ]
+        },
+        {
+          "id": "MIAO774903",
+          "tabId": 49,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:pumpkin_pie",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 8
+            },
+            {
+              "item": "minecraft:cookie",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 16
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": []
+        },
+        {
+          "id": "MIAO774904",
+          "tabId": 49,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:mushroom_stew",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": []
+        },
+        {
+          "id": "MIAO774905",
+          "tabId": 49,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:cooked_porkchop",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 8
+            },
+            {
+              "item": "minecraft:baked_potato",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": []
+        },
+        {
+          "id": "MIAO774906",
+          "tabId": 49,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:cooked_chicken",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": []
+        },
+        {
+          "id": "MIAO774907",
+          "tabId": 49,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:apple",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 16
+            },
+            {
+              "item": "minecraft:melon",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 16
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": []
+        },
+        {
+          "id": "MIAO774910",
+          "tabId": 49,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2:itemMugCoffee",
+              "meta": 1,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "IC2"
+          ]
+        },
+        {
+          "id": "MIAO774911",
+          "tabId": 49,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2:itemMugCoffee",
+              "meta": 2,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "IC2"
+          ]
+        }
+      ]
+    }
+  ]
+}

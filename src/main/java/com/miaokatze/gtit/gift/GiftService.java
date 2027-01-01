@@ -400,10 +400,11 @@ public final class GiftService {
         }
         player.inventory.markDirty();
         player.inventoryContainer.detectAndSendChanges();
+        String label = GiftIconCatalog.defaultLabelKey(grant.definition.id, grant.definition.name);
         player.addChatMessage(
             new ChatComponentTranslation(
                 box == null ? "gtit.gift.received" : "gtit.gift.latte.received",
-                grant.definition.name));
+                label == null ? grant.definition.name : new ChatComponentTranslation(label)));
     }
 
     private void authorize(UUID player, GiftDefinition gift, boolean requested) {
@@ -425,10 +426,7 @@ public final class GiftService {
             .toString();
         grant.definition = gift.copy();
         grant.requested = requested;
-        grant.items.addAll(gift.rewards);
-        List<ItemEntry> random = new ArrayList<>(gift.randomRewards);
-        Collections.shuffle(random);
-        grant.items.addAll(random.subList(0, Math.min(gift.randomCount, random.size())));
+        grant.items.addAll(grant.definition.draw(java.util.concurrent.ThreadLocalRandom.current()));
         // Task eligibility cannot be reconstructed on a later login. Keep the frozen grant if a mod is absent.
         if (gift.trigger == GiftDefinition.Trigger.FIRST_LOGIN) materialize(grant.items);
         if (GiftDefaults.isWelcomeLogin(gift)) catBox();
@@ -482,6 +480,9 @@ public final class GiftService {
         tag.setString(TAG_ID, grant.definition.id);
         tag.setString(TAG_OWNER, grant.owner);
         tag.setString(TAG_ICON, grant.definition.iconKey);
+        // Setting display.Name on a stock package would override its translated item name in every locale.
+        if (GiftShellCatalog.effectiveKey(grant.definition)
+            .equals(GiftDefaults.defaultShell(grant.definition.id, grant.definition.name))) return;
         NBTTagCompound display = new NBTTagCompound();
         display.setString("Name", grant.definition.name);
         tag.setTag("display", display);

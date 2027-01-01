@@ -3,6 +3,11 @@
 
 package com.miaokatze.gtit.lottery;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -45,6 +50,26 @@ public class LotteryEntry {
     private LotteryRarity rarity = LotteryRarity.COMMON;
     /** 货币奖品 ID（"neko"/"shimmeringNeko"），物品奖品时为 null */
     private String nekoCurrencyId;
+
+    public static final int MAX_OPTIONS = 13;
+    List<LotteryWheel.Prize> wheel;
+    Map<String, List<LotteryWheel.Prize>> stageWheel;
+
+    /** Base JSON holds only alternatives. An explicit stage edit includes its own primary prize. */
+    public void setChoices(String stage, List<LotteryEntry> options) {
+        if (options.isEmpty() || options.size() > MAX_OPTIONS) throw new IllegalArgumentException("每格最多 12 个备选");
+        if (options.size() > 1) LotteryWheel.validate(options);
+        List<LotteryWheel.Prize> saved = new ArrayList<>();
+        for (LotteryEntry option : options) saved.add(new LotteryWheel.Prize(option));
+        if (!stage.isEmpty()) {
+            if (stageWheel == null) stageWheel = new LinkedHashMap<>();
+            stageWheel.put(stage, saved);
+        } else {
+            if (isNekoPrize()) stageWheel = null;
+            saved.remove(0);
+            wheel = saved.isEmpty() ? null : saved;
+        }
+    }
 
     public LotteryEntry() {}
 
@@ -147,6 +172,8 @@ public class LotteryEntry {
     public boolean isEmptyPlaceholder() {
         return weight == 0 && (item == null || item.isEmpty())
             && !isNekoPrize()
+            && (wheel == null || wheel.isEmpty())
+            && (stageWheel == null || stageWheel.isEmpty())
             && (nbtBase64 == null || nbtBase64.isEmpty());
     }
 

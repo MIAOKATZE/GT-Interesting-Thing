@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.function.BiFunction;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -35,11 +36,13 @@ import com.miaokatze.gtit.common.util.GTITUtils;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.register.BlockRegistrar;
 import com.miaokatze.gtit.register.TextureManager;
+import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
 import com.miaokatze.gtit.trade.v2.NekoTradeResult;
 
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.MachineSource;
+import appeng.api.storage.IMEMonitor;
 import appeng.api.storage.data.IAEItemStack;
 import appeng.util.Platform;
 import appeng.util.item.AEItemStack;
@@ -576,6 +579,18 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
             tradeIndex,
             new InternalInputSlotAccessor(uplinkHatch, playerId),
             new InternalOutputSlotAccessor());
+    }
+
+    /** Build one synchronous status update. No preview state is stored on the machine or shared with processTrade. */
+    public BiFunction<UUID, Integer, NekoTradeResult> tradePreview(UUID playerId) {
+        return tradePreview(playerId, null);
+    }
+
+    public BiFunction<UUID, Integer, NekoTradeResult> tradePreview(UUID playerId, String stage) {
+        if (uplinkHatch == null && stage == null) return (group, index) -> checkTrade(playerId, group, index);
+        InternalInputSlotAccessor input = new InternalInputSlotAccessor(uplinkHatch, playerId, true);
+        InternalOutputSlotAccessor output = new InternalOutputSlotAccessor();
+        return (group, index) -> NekoTradeExecutor.INSTANCE.checkPreview(playerId, group, index, input, output, stage);
     }
 
     /**
@@ -1795,10 +1810,17 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         /** 连接的 uplink hatch，为 null 时所有 ME 方法返回默认值（无 ME 能力） */
         private final MTEVendingUplinkHatch uplinkHatch;
         private final UUID player;
+        private final boolean preview;
+        private NekoMeTradeStock previewStock;
 
         InternalInputSlotAccessor(MTEVendingUplinkHatch uplinkHatch, UUID player) {
+            this(uplinkHatch, player, false);
+        }
+
+        InternalInputSlotAccessor(MTEVendingUplinkHatch uplinkHatch, UUID player, boolean preview) {
             this.player = player;
             this.uplinkHatch = uplinkHatch;
+            this.preview = preview;
         }
 
         @Override
@@ -1819,43 +1841,36 @@ public class MTENekoVendingMachineV2 extends MTEEnhancedMultiBlockBase<MTENekoVe
         }
 
         @Override
-        public java.util.List<ItemStack> getMEItems(
-            java.util.List<com.miaokatze.gtit.trade.v2.NekoBigItemStack> required, boolean strict) {
-            java.util.List<ItemStack> result = new java.util.ArrayList<>();
-            if (uplinkHatch != MTENekoVendingMachineV2.this.uplinkHatch || !hasUplink()) return result;
+        public ItemStack probeExactMEItem(ItemStack price) {
+            if (preview || uplinkHatch != MTENekoVendingMachineV2.this.uplinkHatch || !hasUplink()) return null;
             try {
-                appeng.api.storage.IMEMonitor<appeng.api.storage.data.IAEItemStack> inventory = uplinkHatch.getProxy()
+                IMEMonitor<IAEItemStack> inventory = uplinkHatch.getProxy()
                     .getStorage()
                     .getItemInventory();
-                for (appeng.api.storage.data.IAEItemStack entry : inventory.getStorageList()) {
-                    boolean relevant = false;
-                    ItemStack actual = entry.getItemStack();
-                    for (com.miaokatze.gtit.trade.v2.NekoBigItemStack slot : required) {
-                        for (com.miaokatze.gtit.trade.v2.NekoBigItemStack option : slot.getOptions()) {
-                            if (option.matches(actual, strict)) {
-                                relevant = true;
-                                break;
-                            }
-                        }
-                        if (relevant) break;
-                    }
-                    if (!relevant) continue;
-                    appeng.api.storage.data.IAEItemStack request = entry.copy();
-                    request.setStackSize(Math.min(Integer.MAX_VALUE, entry.getStackSize()));
-                    appeng.api.storage.data.IAEItemStack available = inventory.extractItems(
-                        request,
-                        appeng.api.config.Actionable.SIMULATE,
-                        new appeng.api.networking.security.MachineSource(uplinkHatch));
-                    if (available == null || available.getStackSize() <= 0) continue;
-                    ItemStack stack = available.getItemStack();
-                    stack.stackSize = (int) Math.min(Integer.MAX_VALUE, available.getStackSize());
-                    result.add(stack);
-                }
+                return NekoMeTradeStock.exact(inventory, price, new MachineSource(uplinkHatch));
+            } catch (Throwable t) {
+                LOG.error("[NekoVMV2] Unable to probe exact ME item", t);
+                return null;
+            }
+        }
+
+        @Override
+        public List<ItemStack> getMEItems(List<NekoBigItemStack> required, boolean strict) {
+            if (uplinkHatch != MTENekoVendingMachineV2.this.uplinkHatch || !hasUplink())
+                return java.util.Collections.emptyList();
+            try {
+                IMEMonitor<IAEItemStack> inventory = uplinkHatch.getProxy()
+                    .getStorage()
+                    .getItemInventory();
+                MachineSource source = new MachineSource(uplinkHatch);
+                if (!preview) return NekoMeTradeStock.live(inventory, required, strict, source);
+                if (previewStock == null || !previewStock.belongsTo(inventory))
+                    previewStock = new NekoMeTradeStock(inventory);
+                return previewStock.preview(required, strict, source);
             } catch (Throwable t) {
                 LOG.error("[NekoVMV2] Unable to read exact ME inventory", t);
-                result.clear();
+                return java.util.Collections.emptyList();
             }
-            return result;
         }
 
         @Override

@@ -51,6 +51,8 @@ public class Loader {
         (fixtures / name).write_text(contents)
     source_dir = root / 'src/main/java/com/miaokatze/gtit/crossmod/bq'
     sources = list(fixtures.glob('*.java')) + [source_dir / name for name in ('BqQuestInjector.java', 'BqCompat.java')]
+    sources.extend(source_dir.parents[1] / 'util' / name
+                   for name in ('ServerTaskScheduler.java', 'BoundedRequestQueue.java', 'PlayerLookup.java'))
     if (source_dir / 'BqStampFile.java').is_file():
         sources.append(source_dir / 'BqStampFile.java')
     sources.append(Path(__file__).with_name('BqProgressRecoveryRegression.java'))

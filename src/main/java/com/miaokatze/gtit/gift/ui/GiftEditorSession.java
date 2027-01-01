@@ -32,15 +32,15 @@ final class GiftEditorSession {
     static final int MAX_TEXT_BYTES = Short.MAX_VALUE - 74;
     static final String PRESERVED_NBT = "[NBT cannot be edited as text; original retained. Replace item or clear row.]";
     final EntityPlayer player;
-    final ItemEntry[] unresolved = new ItemEntry[1 + MAX_ITEMS * 2];
-    final ItemStackHandler items = new ItemStackHandler(1 + MAX_ITEMS * 2) {
+    final ItemEntry[] unresolved = new ItemEntry[1 + MAX_ITEMS * 3];
+    final ItemStackHandler items = new ItemStackHandler(1 + MAX_ITEMS * 3) {
 
         @Override
         public int getSlotLimit(int slot) {
             return 4096;
         }
     };
-    final ItemStackHandler visibleItems = new ItemStackHandler(9) {
+    final ItemStackHandler visibleItems = new ItemStackHandler(1 + 3 * PAGE_SIZE) {
 
         @Override
         public ItemStack getStackInSlot(int slot) {
@@ -71,6 +71,7 @@ final class GiftEditorSession {
     int listPage;
     int requiredPage;
     int randomPage;
+    int ringPage;
     int previewPage;
     String selectedId = "";
     String message = "";
@@ -104,6 +105,7 @@ final class GiftEditorSession {
     int mapped(int slot) {
         if (slot == 0) return 0;
         if (slot <= PAGE_SIZE) return 1 + requiredPage * PAGE_SIZE + slot - 1;
+        if (slot > 2 * PAGE_SIZE) return 2 * MAX_ITEMS + ringPage * PAGE_SIZE + slot - 2 * PAGE_SIZE;
         return 1 + MAX_ITEMS + randomPage * PAGE_SIZE + slot - 1 - PAGE_SIZE;
     }
 
@@ -181,6 +183,7 @@ final class GiftEditorSession {
         creating = definition.id == null || definition.id.isEmpty();
         requiredPage = 0;
         randomPage = 0;
+        ringPage = 0;
         for (int i = 0; i < items.getSlots(); i++) {
             items.setStackInSlot(i, null);
             unresolved[i] = null;
@@ -191,6 +194,7 @@ final class GiftEditorSession {
         }
         loadEntries(definition.rewards, 1);
         loadEntries(definition.randomRewards, 1 + MAX_ITEMS);
+        loadEntries(definition.ringRewards, 1 + 2 * MAX_ITEMS);
         message = "";
         dirty = false;
     }
@@ -239,6 +243,7 @@ final class GiftEditorSession {
         draft.icon = entryOrUnresolved(0);
         draft.rewards = entries(1);
         draft.randomRewards = entries(1 + MAX_ITEMS);
+        draft.ringRewards = entries(1 + 2 * MAX_ITEMS);
         GiftDefinition saved = GiftRegistry.INSTANCE.save(draft, expectedRevision);
         selectedId = saved.id;
         load(saved);

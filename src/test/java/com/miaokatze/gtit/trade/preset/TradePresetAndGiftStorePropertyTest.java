@@ -54,7 +54,7 @@ public final class TradePresetAndGiftStorePropertyTest {
 
     @Provide
     Arbitrary<String> builtinIds() {
-        return Arbitraries.of(TradePresetStore.BUILTIN_IDS);
+        return Arbitraries.of(TradePresetLayout.IDS);
     }
 
     @Provide

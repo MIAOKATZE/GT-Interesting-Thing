@@ -105,7 +105,7 @@ import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
  * <b>核心架构</b>：
  * <ul>
  * <li>主面板使用 {@link NekoTradeMainPanel}，实现其 {@link NekoTradeMainPanel.PanelCallback} 接口</li>
- * <li>交易列表使用 {@link PagedWidget} + 预分配 300 个 {@link NekoTradeItemDisplayWidget}</li>
+ * <li>交易列表使用 {@link PagedWidget} + 按当前分类和显示模式按需创建 {@link NekoTradeItemDisplayWidget}</li>
  * <li>搜索栏使用 {@link NekoSearchBar}，通过 SearchListener 回调解耦</li>
  * <li>硬币显示使用 {@link NekoCoinDisplayV2}，含 serp 缓动动画</li>
  * <li>BGM 使用 {@link NekoMusicEventHandler}，支持淡入淡出和音量控制</li>
@@ -130,13 +130,33 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     /** 统一 logger（O2-B02 去中心化：与主类同用 "gtit" logger 名，日志过滤口径不变） */
     private static final Logger LOG = LogManager.getLogger("gtit");
 
+    /**
+     * Resolve the first window's widget classes while Forge is still loading the client.
+     * Class literals let LaunchWrapper transform the types without building a window or touching GL.
+     */
+    public static void prepareClientTypes() {
+        long start = System.nanoTime();
+        Class<?>[] types = { TradePage.class, TradePage.TradeListPage.class,
+            com.cleanroommc.modularui.widgets.layout.Grid.class, StatusCodec.class, CoinOpsController.class,
+            IoColumnPanel.class, GuiMusicController.class, NekoTradeMainPanel.class, NekoPagedWidget.class,
+            NekoTradeItemDisplayWidget.class, NekoConfirmationDialog.class, NekoSearchBar.class, NekoVendingTheme.class,
+            NekoGuiTextures.class, EditOverlayController.class, TradeEditor.class, PageEditor.class, SignInEditor.class,
+            OnlineTierEditor.class, BlessingEditor.class, LotteryEntryEditor.class, LotteryPoolEditor.class,
+            com.miaokatze.gtit.gui.vm.edit.NekoGhostSlot.class,
+            com.miaokatze.gtit.client.gui.NekoDraggableEditPanel.class };
+        LOG.info(
+            "[GTIT] Prepared {} vending UI types in {} ms",
+            types.length,
+            (System.nanoTime() - start) / 1_000_000L);
+    }
+
     // ==================== 常量 ====================
 
     /** 面板宽度 */
     static final int PANEL_WIDTH = 178;
     /** 面板高度（与 V1 的 size(178, 320) 保持一致） */
     static final int PANEL_HEIGHT = 320;
-    /** 每种显示模式预分配的 Widget 数量（与 VM 的 MAX_TRADES 一致） */
+    /** 每分类、每种显示模式的 Widget 上限 */
     static final int MAX_TRADES = 300;
     /** TILE 模式每行的 Widget 数量 */
     static final int TILE_ITEMS_PER_ROW = 2;
@@ -208,6 +228,8 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             layout.tradeEditor.height);
         lotteryEntryEditor.setDockBounds(layout.editor.x, layout.editor.y, layout.editor.width, layout.editor.height);
         lotteryPoolEditor.setDockBounds(layout.editor.x, layout.editor.y, layout.editor.width, layout.editor.height);
+        signInEditor.setDockBounds(layout.editor.x, layout.editor.y, layout.editor.width, layout.editor.height);
+        onlineTierEditor.setDockBounds(layout.editor.x, layout.editor.y, layout.editor.width, layout.editor.height);
     }
 
     private NekoVendingLayout.Rect activeCatalog() {
@@ -301,15 +323,9 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     /** 交易结果消息（服务端设置，通过 tradeResultSync 同步到客户端） */
     String tradeResultMessage = "";
 
-    // ==================== 预分配 Widget ====================
-
-    /** TILE 模式预分配 Widget：分类 → Widget 列表（每分类 300 个） */
+    // Client widgets exist only for visited categories and display modes.
     final Map<NekoTradeCategory, List<NekoTradeItemDisplayWidget>> displayedTradesTiles = new HashMap<>();
-    /** LIST 模式预分配 Widget：分类 → Widget 列表（每分类 300 个） */
     final Map<NekoTradeCategory, List<NekoTradeItemDisplayWidget>> displayedTradesList = new HashMap<>();
-    /** 高亮标签页集合（搜索匹配时高亮对应标签） */
-
-    // ==================== 其他字段 ====================
 
     // ==================== B2-02：C2S 动作 Netty→主线程投递 ====================
     // ★R100 片 F（架构解耦）：队列与 schedule/drain 两口逐字迁往 common 侧
@@ -328,6 +344,15 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     private BooleanSyncValue machineActiveSync;
     /** 主面板引用（用于回调和方法调用） */
     private NekoTradeMainPanel mainPanel;
+
+    NekoTradeMainPanel tradePanel() {
+        return mainPanel;
+    }
+
+    long caravanShift() {
+        return statusCodec == null ? 0 : statusCodec.caravanShift();
+    }
+
     /** ME 输出模式同步值（C2S+S2C：客户端切换发送到服务端，服务端状态同步到客户端） */
     BooleanSyncValue meOutputModeSync;
     /** Uplink 连接状态同步值（S2C：控制 ME 模式按钮可见性） */
@@ -457,10 +482,6 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
 
         // v1.7.17 双端镜像构建：5 个分页控制器双端初始化（PagedWidget.Controller 无客户端依赖，
         // 服务端创建后不调用 setPage，仅用于 widget 树结构一致性，使 collectSyncValues 双端分配相同 auto_sync ID）
-        // initPreAllocatedWidgets 保守保留 isClient 块内（含客户端 widget 引用初始化）
-        if (syncManager.isClient()) {
-            initPreAllocatedWidgets();
-        }
         // 五个分页控制器（A01 蓝图 G6 随页下沉 TradePage，创建位点与时序不变）
         tradePage.createControllers();
 
@@ -522,9 +543,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         // editOverlayRoot 内 PhantomItemSlot 在 L3，输出槽因 TransformWidget 包裹在 L5，
         // 跨层偏移无法通过 child 顺序解决。v1.7.16 用 NekoPhantomItemSlot 覆写 isSynced()=false
         // 禁用 auto_sync，但导致 syncHandler 不 init → onUpdate setEnabled 崩溃。
-        // v1.7.17 改为双端镜像构建：editOverlayRoot + 8 个 buildXxxEditPanel +
-        // createMainContentPagedWidget 全部双端构建，双端 widget 树一致，auto_sync ID 不偏移，
-        // syncHandler 正常 init。回退 NekoPhantomItemSlot，恢复原版 PhantomItemSlot。
+        // Editors use named native phantom handlers. Inventory and IO slots keep the same auto-sync order.
 
         // --- 玩家背包栏（v1.7.5 从贸易列拆出，双端挂 panel）---
         // 双端创建：服务端必须注册背包槽，否则容器缺槽、shift 转移失效（与 VM 原版 createInventoryRow 一致）。
@@ -583,24 +602,9 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .syncedPanel("nekoV2Volume", true, (sm, sh) -> new NekoVolumeControlGui().createPanel(sm, volumeButton));
         teamStatusPanel = syncManager.syncedPanel("nekoV2Teams", true, (sm, sh) -> NekoTeamStatusPanel.create(sm));
 
-        // v1.7.7 G2① 编辑面板统一改为 NekoTradeMainPanel 内嵌覆盖层，
-        // 不再使用独立 syncedPanel 子窗口，避免窗口坐标系错位/被 NEI 或背包行遮挡。
-        // 【v1.7.17 根本修复：双端镜像构建】editOverlayRoot 及其 8 个 buildXxxEditPanel
-        // 改为双端构建，双端 widget 树完全一致，collectSyncValues 分配相同 auto_sync ID，
-        // 无偏移，syncHandler 正常 init。彻底解决 v1.7.16 NekoPhantomItemSlot.isSynced()=false
-        // 导致 syncHandler 不 init → onUpdate setEnabled 崩溃的问题，以及 v1.7.15 遗留的
-        // 物品无下落动画、点击偏移、物品放不回物品栏等所有 ID 偏移相关问题。
-        // 8 个 buildXxxEditPanel 内无客户端 API（Grep 全文件确认），双端构建安全；
-        // overlayInterceptor 的 onMousePressed 回调仅在客户端鼠标点击时触发，服务端不调用。
-        // v1.7.27 修复：移除全屏透明拦截层。原 overlayInterceptor 会在点击编辑器外部
-        // 任意位置时调用 closeEditOverlay() 并消费事件，导致编辑器意外关闭，并拦截
-        // 背包栏/NEI 的鼠标交互。现在仅 Esc、E、保存/取消按钮可关闭编辑器。
-        //
-        // 【A01 蓝图 G1】覆盖层基础设施（根节点/显隐状态/类型枚举）已抽取至
-        // edit/EditOverlayController；8 个面板本体仍在 NekoVMGuiV2（G2-G4 分域搬出）。
-        // 注册顺序冻结：TRADE → SIGNIN → SIGNIN_DAY → ONLINE_TIER → LOTTERY
-        // → LOTTERY_POOL → PAGE → BLESSING（registerPanel 重复注册防御在位）。
-        editOverlayController.registerPanel(EditOverlayType.TRADE, tradeEditor::buildEditPanel);
+        // Native phantom handlers were registered on both sides before the panel tree was built.
+        // The editor stays in this canvas so NEI drag/drop and its dock share coordinates.
+        editOverlayController.registerPanel(EditOverlayType.TRADE, () -> styleDockEditor(tradeEditor.buildEditPanel()));
         editOverlayController
             .registerPanel(EditOverlayType.SIGNIN, () -> skinEditorPanel(signInEditor.buildEditPanel()));
         // v1.7.8 任务6：逐日覆盖编辑面板（SIGNIN_DAY 覆盖层）
@@ -608,17 +612,16 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .registerPanel(EditOverlayType.SIGNIN_DAY, () -> skinEditorPanel(signInEditor.buildDayEditPanel()));
         editOverlayController
             .registerPanel(EditOverlayType.ONLINE_TIER, () -> skinEditorPanel(onlineTierEditor.buildEditPanel()));
-        editOverlayController.registerPanel(EditOverlayType.LOTTERY, lotteryEntryEditor::buildEditPanel);
-        editOverlayController.registerPanel(EditOverlayType.LOTTERY_POOL, lotteryPoolEditor::buildEditPanel);
+        editOverlayController
+            .registerPanel(EditOverlayType.LOTTERY, () -> styleDockEditor(lotteryEntryEditor.buildEditPanel()));
+        editOverlayController
+            .registerPanel(EditOverlayType.LOTTERY_POOL, () -> styleDockEditor(lotteryPoolEditor.buildEditPanel()));
         editOverlayController.registerPanel(EditOverlayType.PAGE, () -> skinEditorPanel(pageEditor.buildEditPanel()));
         editOverlayController
             .registerPanel(EditOverlayType.BLESSING, () -> skinEditorPanel(blessingEditor.buildEditPanel()));
 
         // v1.7.0 主内容区（PagedWidget 切换贸易/签到/抽奖/邮件）
-        // v1.7.17 双端镜像构建：mainTabController 等控制器已双端初始化（上方），
-        // createMainContentPagedWidget 改为双端构建。4 个页面（createTradeMainColumn/
-        // SignInCalendarGui/LotteryGui/MailGui）均无客户端 API、无 ISynced widget，
-        // 类注释明确声明"双端安全"，双端构建无副作用。
+        // 双端保留相同主分页壳。三个不含同步值的业务页由客户端首次选中时挂载。
         panel.child(place(createMainContentPagedWidget(syncManager), () -> layout.business));
         panel.child(place(tradePage.createWalletToolbar(syncManager), () -> layout.tools));
 
@@ -911,6 +914,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             val -> {
                 // 客户端：传播编辑模式状态到所有交易 Widget
                 propagateEditModeToWidgets(val);
+                if (mainPanel != null) mainPanel.notifyCurrencyUpdate();
             });
         syncManager.syncValue("nekoV2EditMode", editModeSync);
 
@@ -1092,7 +1096,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             ? displayedTradesTiles
             : displayedTradesList;
         List<NekoTradeItemDisplayWidget> widgets = map.get(category);
-        return widgets != null ? widgets : new ArrayList<>();
+        return widgets != null ? widgets : java.util.Collections.emptyList();
     }
 
     /** Rebind widgets only when definitions or the visible member order actually change. */
@@ -1109,8 +1113,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                     selectedTrade = entry;
             }
         }
-        // 更新预分配 Widget 的显示数据
-        updatePreAllocatedWidgets(trades);
+        tradePage.bindActiveTrades(trades);
 
         // 更新标签高亮（搜索匹配时高亮对应标签）
         tradePage.updateTabHighlighting(trades);
@@ -1680,63 +1683,22 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         };
     }
 
-    void rebuildPreAllocatedWidgets() {
+    void resetTradeWidgets() {
         displayedTradesTiles.clear();
         displayedTradesList.clear();
-        initPreAllocatedWidgets();
-        // 新内容池必须全量填充，避免 Shift/Ctrl 保序增量更新一直读到空池。
-        onTradeDisplayUpdated(mainPanel.formatTrades());
-    }
-
-    private void initPreAllocatedWidgets() {
-        for (NekoTradeCategory category : tradePage.getTradeCategories()) {
-            List<NekoTradeItemDisplayWidget> tiles = new ArrayList<>(MAX_TRADES);
-            List<NekoTradeItemDisplayWidget> lists = new ArrayList<>(MAX_TRADES);
-            for (int i = 0; i < MAX_TRADES; i++) {
-                NekoTradeItemDisplayWidget tile = new NekoTradeItemDisplayWidget(null, NekoDisplayType.TILE);
-                tile.setCallback(this);
-                tile.setEditMode(isEditModeActive());
-                tiles.add(tile);
-
-                NekoTradeItemDisplayWidget list = new NekoTradeItemDisplayWidget(null, NekoDisplayType.LIST);
-                list.setCallback(this);
-                list.setEditMode(isEditModeActive());
-                lists.add(list);
-            }
-            displayedTradesTiles.put(category, tiles);
-            displayedTradesList.put(category, lists);
-        }
-    }
-
-    /**
-     * 更新预分配 Widget 的显示数据
-     * <p>
-     * 对每个分类，将格式化后的交易数据按顺序设置到预分配的 Widget 上。
-     * 超出数据范围的 Widget 设置为 null（禁用显示）。
-     *
-     * @param trades 按分类组织的交易显示数据
-     */
-    private void updatePreAllocatedWidgets(Map<NekoTradeCategory, List<NekoTradeItemDisplay>> trades) {
-        onTradeCategoriesReordered(displayedTradesTiles.keySet(), trades);
+        // Scope changes must refresh membership even while Shift/Ctrl preserves row order.
+        mainPanel.rebindTradeWidgets();
     }
 
     @Override
     public void onTradeCategoriesReordered(java.util.Set<NekoTradeCategory> categories,
         Map<NekoTradeCategory, List<NekoTradeItemDisplay>> trades) {
-        for (NekoTradeCategory category : categories) {
-            List<NekoTradeItemDisplay> displays = trades.getOrDefault(category, java.util.Collections.emptyList());
-            updateWidgetList(displayedTradesTiles.get(category), displays);
-            updateWidgetList(displayedTradesList.get(category), displays);
-        }
+        if (categories.contains(getActiveCategory())) tradePage.bindActiveTrades(trades);
     }
 
-    private void updateWidgetList(List<NekoTradeItemDisplayWidget> widgets, List<NekoTradeItemDisplay> displays) {
-        if (widgets == null) return;
-        for (int i = 0; i < widgets.size(); i++) {
-            NekoTradeItemDisplayWidget widget = widgets.get(i);
-            NekoTradeItemDisplay display = i < displays.size() ? displays.get(i) : null;
-            if (widget.getDisplay() != display) widget.setDisplay(display);
-        }
+    void bindTradeWidget(NekoTradeItemDisplayWidget widget, NekoTradeItemDisplay display) {
+        if (widget.getDisplay() != display) widget.setDisplay(display);
+        widget.setSelected(sameTrade(display, selectedTrade));
     }
 
     /**
@@ -1893,6 +1855,18 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     private String tradeLimit() {
         NekoTradeItemDisplay trade = selectedTrade;
         if (trade == null) return "—";
+        var group = com.miaokatze.gtit.trade.v2.NekoTradeDatabase.INSTANCE.getTradeGroup(trade.getGroupId());
+        if (group != null && group.getMarket() != null
+            && group.getMarket()
+                .isCaravan()) {
+            int total = trade.getMaxTradesInCooldown();
+            return "本趟 " + Math.max(0, total - trade.getUsedTradesInCooldown())
+                + " / "
+                + total
+                + " · "
+                + group.getCooldown() / 3600
+                + " 小时补货";
+        }
         if (!trade.isTradeable() || trade.isBqLocked() || trade.isOneTimeOnly() || trade.getCooldownRemaining() > 0)
             return NekoTradeItemDisplayWidget.nativeStatus(trade);
         int max = trade.getMaxTradesInCooldown();
@@ -2008,7 +1982,12 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             && a.getTradeIndex() == b.getTradeIndex();
     }
 
-    /** Skin only the five remaining legacy editors; keep their mirrored children and sync registration order. */
+    private static IWidget styleDockEditor(IWidget panel) {
+        styleVendingTooltips(panel);
+        return panel;
+    }
+
+    /** Skin the five remaining legacy editors on initial attachment. */
     private static com.miaokatze.gtit.client.gui.NekoDraggableEditPanel skinEditorPanel(
         com.miaokatze.gtit.client.gui.NekoDraggableEditPanel panel) {
         panel.background(NekoVendingTheme.PANEL);
@@ -2095,11 +2074,6 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         }, true);
     }
 
-    /** Preserve the complete original business widgets; only their presentation is fitted into the workspace. */
-    private IWidget legacyPage(IWidget content) {
-        return fitPage(content, 170, 232, 4);
-    }
-
     private IWidget fitPage(IWidget content, int width, int height, int inset) {
         styleLegacyBusiness(content);
         content.resizer()
@@ -2125,31 +2099,46 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         // 页 0：贸易（现有 createMainColumn 的内容）
         mainPaged.addPage(tradePage.createTradeMainColumn(syncManager));
 
-        // 页 1：签到「活跃」大页（v1.7.6 G2③ 重构：内层 4 sub-page——每月签到/连续签到/每日在线/纪念日；
-        // v1.7.0 目标 4 传入编辑模式回调；signInPageController 绑定内层 PagedWidget，左侧 sub-tab 标签列同控制器接管切换）
-        mainPaged.addPage(
-            legacyPage(
-                SignInCalendarGui.createSignInPage(createSignInEditCallback(), tradePage.getSignInPageController())));
-
-        // 页 2：抽奖（v1.7.1 目标 2 实现，轮盘 GUI；出货槽定位依赖机器坐标；
-        // v1.7.0 目标 4 传入编辑模式回调：编辑模式下点击轮盘槽位弹出条目编辑面板）
-        mainPaged.addPage(
-            LotteryGui.createLotteryPage(
-                baseMetaTileEntity,
-                createLotteryEditCallback(),
-                layout.business.width,
-                layout.business.height));
-
-        // 页 3：邮件（v1.7.6 G2② 重构：类型分页 + 写邮件；传入机器定位=写邮件附件输入槽来源，
-        // mailPageController 绑定内层 5 sub-page，左侧 sub-tab 标签列同控制器接管切换）
-        mainPaged.addPage(
-            fitPage(
-                MailGui.createMailPage(baseMetaTileEntity, tradePage.getMailPageController()),
-                MailGui.PAGE_WIDTH,
-                MailGui.PAGE_HEIGHT,
-                10));
-
+        for (int index = TradePage.MAIN_TAB_SIGNIN; index < TradePage.MAIN_TAB_COUNT; index++) {
+            mainPaged.addPage(new ParentWidget<>().sizeRel(1f));
+        }
+        // Never defer slots or sync handlers: both sides collect those before the panel opens.
+        if (syncManager.isClient()) mainPaged.onPageChange(index -> {
+            if (index == TradePage.MAIN_TAB_TRADE) return;
+            ParentWidget<?> shell = (ParentWidget<?>) mainPaged.getCurrentPage();
+            if (shell.hasChildren()) return;
+            IWidget content = createBusinessPage(index);
+            styleVendingTooltips(content);
+            shell.child(content);
+            tradePage.restoreBusinessTabs();
+            shell.scheduleResize();
+        });
         return mainPaged;
+    }
+
+    private IWidget createBusinessPage(int index) {
+        switch (index) {
+            case TradePage.MAIN_TAB_SIGNIN:
+                return fitPage(
+                    SignInCalendarGui.createSignInPage(createSignInEditCallback(), tradePage.getSignInPageController()),
+                    SignInCalendarGui.PAGE_WIDTH,
+                    SignInCalendarGui.PAGE_HEIGHT,
+                    3);
+            case TradePage.MAIN_TAB_LOTTERY:
+                return LotteryGui.createLotteryPage(
+                    baseMetaTileEntity,
+                    createLotteryEditCallback(),
+                    layout.business.width,
+                    layout.business.height);
+            case TradePage.MAIN_TAB_MAIL:
+                return fitPage(
+                    MailGui.createMailPage(baseMetaTileEntity, tradePage.getMailPageController()),
+                    MailGui.PAGE_WIDTH,
+                    MailGui.PAGE_HEIGHT,
+                    10);
+            default:
+                throw new IllegalArgumentException("Unknown business page " + index);
+        }
     }
 
     // ==================== ME 传输队列解析（阶段 4） ====================

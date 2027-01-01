@@ -49,10 +49,10 @@ public final class PresetFileTransaction {
             || relative.matches("config/gtit/trade/integrated/[a-z0-9][a-z0-9.-]{0,63}\\.json")
                 && !relative.contains("..")
             || relative.equals("config/gtit/trade/default_storage_v3.json")
+            || relative.equals(MarketRefresh.RECEIPT)
             || recovering && (relative.equals("config/gtit/nekovm_trades.json")
                 || relative.equals("config/gtit/nekovm_pages.json"))
-            || relative.matches(
-                "config/gtit/trade/default_overrides/(gtit-ae-basic|gtit-ae-advanced|gtit-base-decoration|gtit-base)\\.json")
+            || TradePresetLayout.overridePath(relative)
             || relative.matches("config/gtit/trade/default_migration_backup/[a-zA-Z0-9_.-]+\\.json")
             || relative.equals(TradePresetLayout.PAGES_PATH)
             || relative.equals(JOURNAL)

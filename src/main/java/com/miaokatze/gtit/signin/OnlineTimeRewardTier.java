@@ -19,6 +19,12 @@ public class OnlineTimeRewardTier {
     private final int requiredSeconds;
     /** 货币 ID（{@link com.miaokatze.gtit.currency.NekoCurrencyRegistrar#NEKO_ID} 等） */
     private final String currencyId;
+    private final SignInPool pool;
+
+    public SignInPool getPool() {
+        return pool;
+    }
+
     /** 货币数量 */
     private final int currencyAmount;
     /** 可选物品奖励 ID（"modid:name"，空串=无物品奖励） */
@@ -51,6 +57,20 @@ public class OnlineTimeRewardTier {
      */
     public OnlineTimeRewardTier(int requiredSeconds, String currencyId, int currencyAmount, String itemRewardId,
         int itemRewardAmount, int itemRewardMeta, String itemNbt) {
+        this(
+            requiredSeconds,
+            currencyId,
+            currencyAmount,
+            itemRewardId,
+            itemRewardAmount,
+            itemRewardMeta,
+            itemNbt,
+            null);
+    }
+
+    OnlineTimeRewardTier(int requiredSeconds, String currencyId, int currencyAmount, String itemRewardId,
+        int itemRewardAmount, int itemRewardMeta, String itemNbt, SignInPool pool) {
+        this.pool = pool;
         this.requiredSeconds = requiredSeconds;
         this.currencyId = currencyId;
         this.currencyAmount = currencyAmount;

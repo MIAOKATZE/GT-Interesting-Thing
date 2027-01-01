@@ -85,6 +85,7 @@ final class GiftPanel {
                     + gift.randomRewards.size()
                     + " \u00d7 "
                     + gift.randomCount
+                    + (gift.ringCount == 0 ? "" : " / " + gift.ringRewards.size() + " × " + gift.ringCount)
                     + "     "
                     + gift.wirelessEU
                     + " EU";
@@ -200,7 +201,8 @@ final class GiftPanel {
                     .size(20)
                     .background(NekoVendingTheme.SLOT));
             library.child(
-                new NekoSingleLineTextWidget(IKey.dynamic(name::getStringValue)).color(() -> NekoVendingTheme.INK)
+                new NekoSingleLineTextWidget(IKey.dynamic(() -> title(id, name.getStringValue())))
+                    .color(() -> NekoVendingTheme.INK)
                     .shadow(false)
                     .pos(40, y + 5)
                     .size(184, 12)
@@ -258,10 +260,11 @@ final class GiftPanel {
                 .size(26)
                 .background(NekoVendingTheme.SLOT));
         detail.child(
-            new NekoSingleLineTextWidget(IKey.dynamic(() -> selectionLine(selection.getStringValue(), 0))).pos(46, 10)
-                .widthRelOffset(1f, -58)
-                .height(14)
-                .scale(.9f));
+            new NekoSingleLineTextWidget(
+                IKey.dynamic(() -> title(selectedId, selectionLine(selection.getStringValue(), 0)))).pos(46, 10)
+                    .widthRelOffset(1f, -58)
+                    .height(14)
+                    .scale(.9f));
         detail.child(
             new NekoSingleLineTextWidget(IKey.dynamic(() -> selectionLine(selection.getStringValue(), 1)))
                 .color(NekoVendingTheme.MUTED)
@@ -415,6 +418,13 @@ final class GiftPanel {
         return window;
     }
 
+    private static String title(StringSyncValue id, String name) {
+        String key = GiftIconCatalog.defaultLabelKey(id.getStringValue(), name);
+        return key == null ? name
+            : IKey.lang(key)
+                .get();
+    }
+
     private static String selectionLine(String text, int line) {
         int split = text.indexOf('\n');
         if (split < 0) return line == 0 ? text : "";
@@ -461,11 +471,11 @@ final class GiftPanel {
                 .size(270, 23)
                 .scale(.8f));
         PagedWidget.Controller pages = new PagedWidget.Controller();
-        String[] titles = { "general", "required", "random" };
-        for (int i = 0; i < 3; i++) panel.child(
-            new UtilityControls.Page(i, pages).leftRel(i / 3f, 12, 0f)
+        String[] titles = { "general", "required", "random", "rings" };
+        for (int i = 0; i < titles.length; i++) panel.child(
+            new UtilityControls.Page(i, pages).leftRel((float) i / titles.length, 12, 0f)
                 .top(34)
-                .widthRelOffset(1f / 3f, -16)
+                .widthRelOffset(1f / titles.length, -16)
                 .height(24)
                 .overlay(IKey.lang("gtit.gift.ui." + titles[i])));
         panel.child(
@@ -474,8 +484,9 @@ final class GiftPanel {
                 .heightRelOffset(1f, -150)
                 .controller(pages)
                 .addPage(general(sm, session))
-                .addPage(items(sm, session, false))
-                .addPage(items(sm, session, true)));
+                .addPage(items(sm, session, 0))
+                .addPage(items(sm, session, 1))
+                .addPage(items(sm, session, 2)));
         panel.child(
             SlotGroupWidget.playerInventory(false)
                 .right(12)
@@ -660,12 +671,13 @@ final class GiftPanel {
                 () -> session.previewPage = Math.max(0, session.previewPage - 1)));
         panel.child(button(sm, session, "gift_preview_next", "gtit.gift.ui.next", 246, 204, 99, false, () -> {
             GiftDefinition gift = session.selected();
-            if (gift != null) session.previewPage = Math
-                .min(Math.max(0, (gift.rewards.size() + gift.randomRewards.size() - 1) / 8), session.previewPage + 1);
+            if (gift != null) session.previewPage = Math.min(
+                Math.max(0, (gift.rewards.size() + gift.randomRewards.size() + gift.ringRewards.size() - 1) / 8),
+                session.previewPage + 1);
         }));
         StringSyncValue page = read(sm, "gift_preview_page", () -> {
             GiftDefinition gift = session.selected();
-            int count = gift == null ? 0 : gift.rewards.size() + gift.randomRewards.size();
+            int count = gift == null ? 0 : gift.rewards.size() + gift.randomRewards.size() + gift.ringRewards.size();
             return (session.previewPage + 1) + " / " + Math.max(1, (count + 7) / 8);
         });
         panel.child(
@@ -687,7 +699,8 @@ final class GiftPanel {
         String key = "gtit.gift.ui." + kind;
         IntSyncValue total = new IntSyncValue(() -> {
             GiftDefinition gift = session.selected();
-            return gift == null ? 0 : (random ? gift.randomRewards : gift.rewards).size();
+            return gift == null ? 0
+                : (random ? gift.randomRewards.size() + gift.ringRewards.size() : gift.rewards.size());
         });
         sm.syncValue("gift_preview_" + kind + "_count", total);
         ParentWidget<?> card = UtilityUiStyle.section(x, 27, 166, 170);
@@ -744,7 +757,9 @@ final class GiftPanel {
         int index = session.previewPage * 8 + row;
         if (index < gift.rewards.size()) return gift.rewards.get(index);
         index -= gift.rewards.size();
-        return index < gift.randomRewards.size() ? gift.randomRewards.get(index) : null;
+        if (index < gift.randomRewards.size()) return gift.randomRewards.get(index);
+        index -= gift.randomRewards.size();
+        return index < gift.ringRewards.size() ? gift.ringRewards.get(index) : null;
     }
 
     private static ParentWidget<?> general(PanelSyncManager sm, GiftEditorSession session) {
@@ -915,16 +930,41 @@ final class GiftPanel {
         return root;
     }
 
-    private static ParentWidget<?> items(PanelSyncManager sm, GiftEditorSession session, boolean random) {
-        String prefix = random ? "gift_random" : "gift_required";
+    private static ParentWidget<?> items(PanelSyncManager sm, GiftEditorSession session, int pool) {
+        boolean rings = pool == 2;
+        boolean random = pool == 1;
+        String prefix = rings ? "gift_ring" : random ? "gift_random" : "gift_required";
         ParentWidget<?> root = new ParentWidget<>().sizeRel(1f);
-        root.child(
+        if (rings) {
+            StringSyncValue count = write(
+                sm,
+                session,
+                "gift_ring_count",
+                () -> Integer.toString(session.draft.ringCount),
+                value -> {
+                    int n = Integer.parseInt(value);
+                    if (n < 0 || n > 128) throw new IllegalArgumentException("Invalid ring count");
+                    session.draft.ringCount = n;
+                },
+                3);
+            root.child(
+                new UtilityControls.Field().pos(0, 0)
+                    .size(42, 14)
+                    .value(count)
+                    .setMaxLength(3)
+                    .background(NekoVendingTheme.INPUT));
+            root.child(
+                IKey.lang("gtit.gift.ui.ring_count")
+                    .asWidget()
+                    .pos(46, 2)
+                    .scale(.75f));
+        } else root.child(
             IKey.lang("gtit.gift.ui.ghost_hint")
                 .asWidget()
                 .pos(0, 0)
                 .scale(0.75f));
         for (int row = 0; row < GiftEditorSession.PAGE_SIZE; row++) {
-            final int slot = 1 + row + (random ? GiftEditorSession.PAGE_SIZE : 0);
+            final int slot = 1 + row + pool * GiftEditorSession.PAGE_SIZE;
             int y = 16 + row * 29;
             root.child(
                 ghost(sm, session, slot).left(0)
@@ -977,20 +1017,23 @@ final class GiftPanel {
         }
         root.child(button(sm, session, prefix + "_prev", "gtit.gift.ui.previous", 0, 140, 83, true, () -> {
             session.editGeneration++;
-            if (random) session.randomPage = Math.max(0, session.randomPage - 1);
+            if (rings) session.ringPage = Math.max(0, session.ringPage - 1);
+            else if (random) session.randomPage = Math.max(0, session.randomPage - 1);
             else session.requiredPage = Math.max(0, session.requiredPage - 1);
         }).bottom(5));
         StringSyncValue page = read(
             sm,
             prefix + "_page",
-            () -> Integer.toString(1 + (random ? session.randomPage : session.requiredPage)) + "/32");
+            () -> Integer.toString(1 + (rings ? session.ringPage : random ? session.randomPage : session.requiredPage))
+                + "/32");
         root.child(
             new NekoSingleLineTextWidget(IKey.dynamic(page::getStringValue)).leftRel(.5f)
                 .bottom(10)
                 .size(60, 12));
         root.child(button(sm, session, prefix + "_next", "gtit.gift.ui.next", 373, 140, 83, true, () -> {
             session.editGeneration++;
-            if (random) session.randomPage = Math.min(31, session.randomPage + 1);
+            if (rings) session.ringPage = Math.min(31, session.ringPage + 1);
+            else if (random) session.randomPage = Math.min(31, session.randomPage + 1);
             else session.requiredPage = Math.min(31, session.requiredPage + 1);
         }).right(0)
             .bottom(5));

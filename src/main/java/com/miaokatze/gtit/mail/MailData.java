@@ -51,6 +51,8 @@ public class MailData {
      * 缺省空表兼容旧档（旧档无该键读出空集合，首次检测正常投递）。
      */
     private final Set<String> claimedBlessings = new HashSet<>();
+    /** Sealed holiday parcels waiting for an inbox slot. Never shown or re-rolled while waiting. */
+    private final List<Mail> deferredFestivals = new ArrayList<>();
 
     // ==================== NBT 序列化 ====================
 
@@ -60,6 +62,10 @@ public class MailData {
      * @return 包含全部数据的 NBTTagCompound
      */
     public NBTTagCompound writeToNBT() {
+        return writeToNBT(true);
+    }
+
+    NBTTagCompound writeToNBT(boolean forDisk) {
         NBTTagCompound nbt = new NBTTagCompound();
         nbt.setBoolean("firstRewardReceived", firstRewardReceived);
 
@@ -71,6 +77,11 @@ public class MailData {
             }
         }
         nbt.setTag("mails", mailList);
+        if (forDisk && !deferredFestivals.isEmpty()) {
+            NBTTagList waiting = new NBTTagList();
+            for (Mail mail : deferredFestivals) waiting.appendTag(mail.writeToNBT());
+            nbt.setTag("deferredFestivals", waiting);
+        }
 
         // 已收一次性奖励 ID 集合（8 = NBTTagString）
         NBTTagList onceList = new NBTTagList();
@@ -106,6 +117,11 @@ public class MailData {
         NBTTagList blessingList = RewardNbt.list(nbt, "claimedBlessings", 8);
         this.firstRewardReceived = nbt.getBoolean("firstRewardReceived");
 
+        NBTTagList waiting = RewardNbt.list(nbt, "deferredFestivals", 10);
+        deferredFestivals.clear();
+        for (int i = 0; i < waiting.tagCount(); i++) {
+            deferredFestivals.add(Mail.fromNBT(waiting.getCompoundTagAt(i)));
+        }
         this.mails.clear();
         for (int i = 0; i < mailList.tagCount(); i++) {
             Mail mail = Mail.fromNBT(mailList.getCompoundTagAt(i));
@@ -130,6 +146,29 @@ public class MailData {
                 this.claimedBlessings.add(key);
             }
         }
+    }
+
+    // Commit both the dated receipt and its exact contents in one atomic player file.
+    boolean commitBlessing(String key, Mail mail, boolean deferIfFull, Runnable save) {
+        if (hasClaimedBlessing(key)) return false;
+        boolean visible = addMail(mail);
+        if (!visible) {
+            if (!deferIfFull || deferredFestivals.size() >= MailManager.MAX_MAILS) return false;
+            deferredFestivals.add(mail);
+        }
+        markClaimedBlessing(key);
+        try {
+            save.run();
+        } catch (RuntimeException failure) {
+            claimedBlessings.remove(key);
+            (visible ? mails : deferredFestivals).remove(mail);
+            throw failure;
+        }
+        return visible;
+    }
+
+    void fillVacancy() {
+        if (!deferredFestivals.isEmpty() && addMail(deferredFestivals.get(0))) deferredFestivals.remove(0);
     }
 
     // ==================== 邮件列表操作 ====================

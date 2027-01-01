@@ -71,7 +71,7 @@ final class NotificationQueue {
         }
         if (!history.hasLocalNotification()) return;
         pending.put(history, notice);
-        NekoTradeGroup group = NekoTradeDatabase.INSTANCE.getTradeGroup(notice.group);
+        NekoTradeGroup group = NekoTradeDatabase.INSTANCE.forHistory(notice.group);
         // A removed/disabled group may reappear under the same ID; retain only the hint until reload.
         if (group == null || group.getCooldown() <= 0) return;
         long time = history.getLastTradeTime(), duration = group.getCooldown() * 1000L;
@@ -96,7 +96,17 @@ final class NotificationQueue {
             for (Notice ready : deadlines.pollFirstEntry()
                 .getValue()) {
                 pending.remove(ready.history);
-                action.accept(ready);
+                NekoTradeGroup group = NekoTradeDatabase.INSTANCE.forHistory(ready.group);
+                NekoMarketWindow market = group == null ? null : group.getMarket();
+                if (market != null && !market.isOpen(now) && now != Long.MAX_VALUE) {
+                    // Defer the original hint without touching history or polling closed slots.
+                    ready.deadline = market.nextOpen(now);
+                    pending.put(ready.history, ready);
+                    deadlines.computeIfAbsent(ready.deadline, ignored -> new HashSet<>())
+                        .add(ready);
+                } else {
+                    action.accept(ready);
+                }
             }
         }
     }

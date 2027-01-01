@@ -21,6 +21,7 @@ public class LotteryDrawResult {
     private final int slotIndex;
     /** 本次实际出货数量（[minAmount, maxAmount] 内已随机） */
     private final int amount;
+    boolean rotated;
 
     public LotteryDrawResult(LotteryEntry entry, boolean isPity, boolean isHighRarity, int slotIndex, int amount) {
         this.entry = entry;

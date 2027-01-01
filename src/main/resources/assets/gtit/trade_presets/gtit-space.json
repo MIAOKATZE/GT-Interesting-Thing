@@ -1,0 +1,1351 @@
+{
+  "schemaVersion": 1,
+  "id": "gtit-space",
+  "name": "航天补给",
+  "description": "普通氧气罐每次买两只。先在有氧的地方接好收集器和压缩机，给空罐充氧。交两只极大型空罐和 64 枚闪烁猫猫币，可以换一只无限氧气罐。",
+  "icon": {
+    "item": "GalacticraftCore:item.oxygenMask",
+    "meta": 0,
+    "nbtBase64": ""
+  },
+  "mutuallyExclusiveIds": [],
+  "tabs": [
+    {
+      "page": {
+        "id": 41,
+        "name": "舱外与随身装备",
+        "iconItem": "GalacticraftCore:item.parachute",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO774101",
+          "tabId": 41,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.parachute",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774102",
+          "tabId": 41,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 36
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.parachute",
+              "meta": 5,
+              "nbtBase64": null,
+              "amount": 1
+            },
+            {
+              "item": "GalacticraftCore:item.parachute",
+              "meta": 15,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774103",
+          "tabId": 41,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 36
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.flag",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774104",
+          "tabId": 41,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.basicItem",
+              "meta": 15,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774105",
+          "tabId": 41,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.basicItem",
+              "meta": 16,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774106",
+          "tabId": 41,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.basicItem",
+              "meta": 17,
+              "nbtBase64": null,
+              "amount": 8
+            },
+            {
+              "item": "GalacticraftCore:item.basicItem",
+              "meta": 18,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774107",
+          "tabId": 41,
+          "orderId": 6,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenMask",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774108",
+          "tabId": 41,
+          "orderId": 7,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenGear",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774109",
+          "tabId": 41,
+          "orderId": 8,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenTankLightFull",
+              "meta": 1000,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774110",
+          "tabId": 41,
+          "orderId": 9,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenTankMedFull",
+              "meta": 2000,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-heavy",
+          "tabId": 41,
+          "orderId": 10,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenTankHeavyFull",
+              "meta": 4000,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 36000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-superheavy",
+          "tabId": 41,
+          "orderId": 11,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenTankSuperHeavyFull",
+              "meta": 8000,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 36000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-ultraheavy",
+          "tabId": 41,
+          "orderId": 12,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenTankUltraHeavyFull",
+              "meta": 16000,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 36000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-infinite-oxygen",
+          "tabId": 41,
+          "orderId": 13,
+          "fromItems": [
+            {
+              "item": "GalacticraftCore:item.oxygenTankUltraHeavyFull",
+              "meta": 16000,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.infiniteOxygen",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ],
+          "recordNBT": true,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 64
+          }
+        },
+        {
+          "id": "MIAO774111",
+          "tabId": 41,
+          "orderId": 14,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.basicItem",
+              "meta": 19,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774112",
+          "tabId": 41,
+          "orderId": 15,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.sensorGlasses",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774115",
+          "tabId": 41,
+          "orderId": 16,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.oilExtractor",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-support-1-grapple",
+          "tabId": 41,
+          "orderId": 17,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftMars:item.grapple",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftMars"
+          ]
+        },
+        {
+          "id": "gtit-space-support-1-turn",
+          "tabId": 41,
+          "orderId": 18,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.standardWrench",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 42,
+        "name": "气密舱与供氧",
+        "iconItem": "GalacticraftCore:tile.airLockFrame",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-space-oxygen-station",
+          "tabId": 42,
+          "orderId": 0,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.oxygenCompressor",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            },
+            {
+              "item": "GalacticraftCore:tile.oxygenCollector",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:tile.oxygenPipe",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:tile.aluminumWire",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:item.battery",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": "CgAABQALZWxlY3RyaWNpdHlGamAAAA=="
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-collector",
+          "tabId": 42,
+          "orderId": 1,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.oxygenCollector",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:tile.oxygenPipe",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:tile.aluminumWire",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:item.battery",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": "CgAABQALZWxlY3RyaWNpdHlGamAAAA=="
+            }
+          ],
+          "cooldown": 18000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774209",
+          "tabId": 42,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.oxygenCompressor",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-pipe-stock",
+          "tabId": 42,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.oxygenPipe",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:tile.aluminumWire",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-power-stock",
+          "tabId": 42,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.battery",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": "CgAABQALZWxlY3RyaWNpdHlGamAAAA=="
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774204",
+          "tabId": 42,
+          "orderId": 5,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.airLockFrame",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774205",
+          "tabId": 42,
+          "orderId": 6,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.airLockFrame",
+              "meta": 1,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774206",
+          "tabId": 42,
+          "orderId": 7,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.oxygenDetector",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774210",
+          "tabId": 42,
+          "orderId": 8,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.oxygenCompressor",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774212",
+          "tabId": 42,
+          "orderId": 9,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.distributor",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774213",
+          "tabId": 42,
+          "orderId": 10,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 7
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.sealer",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 57600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-thermal",
+          "tabId": 42,
+          "orderId": 11,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:item.basicItem",
+              "meta": 20,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-seal-1",
+          "tabId": 42,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.enclosed",
+              "meta": 1,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-seal-13",
+          "tabId": 42,
+          "orderId": 13,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.enclosed",
+              "meta": 13,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-seal-14",
+          "tabId": 42,
+          "orderId": 14,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.enclosed",
+              "meta": 14,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "gtit-space-seal-15",
+          "tabId": 42,
+          "orderId": 15,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.enclosed",
+              "meta": 15,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 43,
+        "name": "地面站与装卸",
+        "iconItem": "GalacticraftCore:tile.glowstoneTorch",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO774301",
+          "tabId": 43,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.glowstoneTorch",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 64
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774302",
+          "tabId": 43,
+          "orderId": 1,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.arclamp",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774308",
+          "tabId": 43,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.viewScreen",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774315",
+          "tabId": 43,
+          "orderId": 3,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.cargo",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774316",
+          "tabId": 43,
+          "orderId": 4,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.cargo",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774319",
+          "tabId": 43,
+          "orderId": 5,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftMars:tile.marsMachine",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "GalacticraftMars"
+          ]
+        },
+        {
+          "id": "gtit-space-support-3-pad",
+          "tabId": 43,
+          "orderId": 6,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftMars:tile.telepadShort",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftMars"
+          ]
+        },
+        {
+          "id": "gtit-space-telemetry",
+          "tabId": 43,
+          "orderId": 7,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 7
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.telemetry",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "GalacticraftCore:item.basicItem",
+              "meta": 19,
+              "nbtBase64": null,
+              "amount": 1
+            },
+            {
+              "item": "GalacticraftCore:tile.viewScreen",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 44,
+        "name": "月面与火星营地",
+        "iconItem": "GalacticraftCore:tile.wallGC",
+        "iconMeta": 2,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO774402",
+          "tabId": 44,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.moonStoneStairs",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 32
+            },
+            {
+              "item": "GalacticraftCore:slabGCHalf",
+              "meta": 2,
+              "nbtBase64": null,
+              "amount": 32
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774403",
+          "tabId": 44,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.wallGC",
+              "meta": 2,
+              "nbtBase64": null,
+              "amount": 32
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774405",
+          "tabId": 44,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftCore:tile.moonBricksStairs",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 32
+            },
+            {
+              "item": "GalacticraftCore:slabGCHalf",
+              "meta": 3,
+              "nbtBase64": null,
+              "amount": 32
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore"
+          ]
+        },
+        {
+          "id": "MIAO774407",
+          "tabId": 44,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftMars:tile.marsCobblestoneStairs",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 32
+            },
+            {
+              "item": "GalacticraftCore:tile.wallGC",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 32
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore",
+            "GalacticraftMars"
+          ]
+        },
+        {
+          "id": "MIAO774409",
+          "tabId": 44,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GalacticraftMars:tile.marsDungeonBricksStairs",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 32
+            },
+            {
+              "item": "GalacticraftCore:slabGCHalf",
+              "meta": 5,
+              "nbtBase64": null,
+              "amount": 32
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "GalacticraftCore",
+            "GalacticraftMars"
+          ]
+        }
+      ]
+    }
+  ]
+}

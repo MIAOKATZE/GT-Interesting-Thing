@@ -1,0 +1,2791 @@
+{
+  "schemaVersion": 1,
+  "id": "gtit-logistics",
+  "name": "物流与自动化",
+  "description": "OC 电脑配齐了开机零件。把软驱贴着机箱放，插入系统盘，键盘贴着屏幕放。接电开机后输入 install 可安装到硬盘。虚空仓和虚空总线会销毁选中的副产物。",
+  "icon": {
+    "item": "avaritiaddons:CompressedChest",
+    "meta": 0,
+    "nbtBase64": ""
+  },
+  "mutuallyExclusiveIds": [],
+  "tabs": [
+    {
+      "page": {
+        "id": 36,
+        "name": "分流与副产物处理",
+        "iconItem": "gregtech:gt.blockmachines",
+        "iconMeta": 200,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO773621",
+          "tabId": 36,
+          "orderId": 0,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 200,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-1-huge",
+          "tabId": 36,
+          "orderId": 1,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 719,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-1-void-items",
+          "tabId": 36,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 12110,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-1-void-fluids",
+          "tabId": 36,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 12109,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 37,
+        "name": "探测与远程控制",
+        "iconItem": "gregtech:gt.metaitem.01",
+        "iconMeta": 32741,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO773701",
+          "tabId": 37,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32270,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773702",
+          "tabId": 37,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32271,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773703",
+          "tabId": 37,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 18
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32272,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773704",
+          "tabId": 37,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32669,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773705",
+          "tabId": 37,
+          "orderId": 4,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32663,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 22,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech",
+            "gtit"
+          ]
+        },
+        {
+          "id": "MIAO773706",
+          "tabId": 37,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32577,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773707",
+          "tabId": 37,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32735,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773708",
+          "tabId": 37,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32740,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773709",
+          "tabId": 37,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32741,
+              "nbtBase64": null,
+              "amount": 2
+            },
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32746,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773710",
+          "tabId": 37,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32742,
+              "nbtBase64": null,
+              "amount": 2
+            },
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32746,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773711",
+          "tabId": 37,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32747,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773712",
+          "tabId": 37,
+          "orderId": 11,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32760,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773713",
+          "tabId": 37,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.01",
+              "meta": 32749,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-2-liquid-check",
+          "tabId": 37,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32581,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32579,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-2-item-check",
+          "tabId": 37,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32582,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32579,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 38,
+        "name": "过滤与自动分配",
+        "iconItem": "gregtech:gt.blockmachines",
+        "iconMeta": 9241,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO773801",
+          "tabId": 38,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 9231,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773802",
+          "tabId": 38,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 9241,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773803",
+          "tabId": 38,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 9251,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773804",
+          "tabId": 38,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 9271,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773805",
+          "tabId": 38,
+          "orderId": 4,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 9301,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773806",
+          "tabId": 38,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 9321,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773807",
+          "tabId": 38,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 9331,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 39,
+        "name": "传输节点与缓存",
+        "iconItem": "StorageDrawers:framingTable",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO773910",
+          "tabId": 39,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:extractor_base",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "MIAO773911",
+          "tabId": 39,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:extractor_base",
+              "meta": 6,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "gtit-logistics-xu-pipe",
+          "tabId": 39,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:pipes",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "MIAO773916",
+          "tabId": 39,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:nodeUpgrade",
+              "meta": 1,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "MIAO773902",
+          "tabId": 39,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "StorageDrawers:framingTable",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "StorageDrawers"
+          ]
+        },
+        {
+          "id": "MIAO773918",
+          "tabId": 39,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2:upgradeModule",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "IC2"
+          ]
+        },
+        {
+          "id": "MIAO7523227",
+          "tabId": 39,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BuildCraft|Transport:filteredBufferBlock",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "BuildCraft|Transport"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 40,
+        "name": "OC 电脑与外设",
+        "iconItem": "OpenComputers:case1",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-logistics-oc-starter",
+          "tabId": 40,
+          "orderId": 0,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:case1",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 29,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 8,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 1,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 5,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:eeprom",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAACgAHb2M6ZGF0YQcACW9jOmVlcHJvbQAABvJsb2NhbCBpbml0CmRvCiAgbG9jYWwgY29tcG9uZW50X2ludm9rZSA9IGNvbXBvbmVudC5pbnZva2UKICBsb2NhbCBmdW5jdGlvbiBib290X2ludm9rZShhZGRyZXNzLCBtZXRob2QsIC4uLikKICAgIGxvY2FsIHJlc3VsdCA9IHRhYmxlLnBhY2socGNhbGwoY29tcG9uZW50X2ludm9rZSwgYWRkcmVzcywgbWV0aG9kLCAuLi4pKQogICAgaWYgbm90IHJlc3VsdFsxXSB0aGVuCiAgICAgIHJldHVybiBuaWwsIHJlc3VsdFsyXQogICAgZWxzZQogICAgICByZXR1cm4gdGFibGUudW5wYWNrKHJlc3VsdCwgMiwgcmVzdWx0Lm4pCiAgICBlbmQKICBlbmQKCiAgLS0gYmFja3dhcmRzIGNvbXBhdGliaWxpdHksIG1heSByZW1vdmUgbGF0ZXIKICBsb2NhbCBlZXByb20gPSBjb21wb25lbnQubGlzdCgiZWVwcm9tIikoKQogIGNvbXB1dGVyLmdldEJvb3RBZGRyZXNzID0gZnVuY3Rpb24oKQogICAgcmV0dXJuIGJvb3RfaW52b2tlKGVlcHJvbSwgImdldERhdGEiKQogIGVuZAogIGNvbXB1dGVyLnNldEJvb3RBZGRyZXNzID0gZnVuY3Rpb24oYWRkcmVzcykKICAgIHJldHVybiBib290X2ludm9rZShlZXByb20sICJzZXREYXRhIiwgYWRkcmVzcykKICBlbmQKCiAgZG8KICAgIGxvY2FsIHNjcmVlbiA9IGNvbXBvbmVudC5saXN0KCJzY3JlZW4iKSgpCiAgICBsb2NhbCBncHUgPSBjb21wb25lbnQubGlzdCgiZ3B1IikoKQogICAgaWYgZ3B1IGFuZCBzY3JlZW4gdGhlbgogICAgICBib290X2ludm9rZShncHUsICJiaW5kIiwgc2NyZWVuKQogICAgZW5kCiAgZW5kCiAgbG9jYWwgZnVuY3Rpb24gdHJ5TG9hZEZyb20oYWRkcmVzcykKICAgIGxvY2FsIGhhbmRsZSwgcmVhc29uID0gYm9vdF9pbnZva2UoYWRkcmVzcywgIm9wZW4iLCAiL2luaXQubHVhIikKICAgIGlmIG5vdCBoYW5kbGUgdGhlbgogICAgICByZXR1cm4gbmlsLCByZWFzb24KICAgIGVuZAogICAgbG9jYWwgYnVmZmVyID0gIiIKICAgIHJlcGVhdAogICAgICBsb2NhbCBkYXRhLCByZWFzb24gPSBib290X2ludm9rZShhZGRyZXNzLCAicmVhZCIsIGhhbmRsZSwgbWF0aC5tYXhpbnRlZ2VyIG9yIG1hdGguaHVnZSkKICAgICAgaWYgbm90IGRhdGEgYW5kIHJlYXNvbiB0aGVuCiAgICAgICAgcmV0dXJuIG5pbCwgcmVhc29uCiAgICAgIGVuZAogICAgICBidWZmZXIgPSBidWZmZXIgLi4gKGRhdGEgb3IgIiIpCiAgICB1bnRpbCBub3QgZGF0YQogICAgYm9vdF9pbnZva2UoYWRkcmVzcywgImNsb3NlIiwgaGFuZGxlKQogICAgcmV0dXJuIGxvYWQoYnVmZmVyLCAiPWluaXQiKQogIGVuZAogIGxvY2FsIHJlYXNvbgogIGlmIGNvbXB1dGVyLmdldEJvb3RBZGRyZXNzKCkgdGhlbgogICAgaW5pdCwgcmVhc29uID0gdHJ5TG9hZEZyb20oY29tcHV0ZXIuZ2V0Qm9vdEFkZHJlc3MoKSkKICBlbmQKICBpZiBub3QgaW5pdCB0aGVuCiAgICBjb21wdXRlci5zZXRCb290QWRkcmVzcygpCiAgICBmb3IgYWRkcmVzcyBpbiBjb21wb25lbnQubGlzdCgiZmlsZXN5c3RlbSIpIGRvCiAgICAgIGluaXQsIHJlYXNvbiA9IHRyeUxvYWRGcm9tKGFkZHJlc3MpCiAgICAgIGlmIGluaXQgdGhlbgogICAgICAgIGNvbXB1dGVyLnNldEJvb3RBZGRyZXNzKGFkZHJlc3MpCiAgICAgICAgYnJlYWsKICAgICAgZW5kCiAgICBlbmQKICBlbmQKICBpZiBub3QgaW5pdCB0aGVuCiAgICBlcnJvcigibm8gYm9vdGFibGUgbWVkaXVtIGZvdW5kIiAuLiAocmVhc29uIGFuZCAoIjogIiAuLiB0b3N0cmluZyhyZWFzb24pKSBvciAiIiksIDApCiAgZW5kCiAgY29tcHV0ZXIuYmVlcCgxMDAwLCAwLjIpCmVuZApyZXR1cm4gaW5pdCgpCggACG9jOmxhYmVsABFFRVBST00gKEx1YSBCSU9TKQEAC29jOnJlYWRvbmx5AAAA"
+            },
+            {
+              "item": "OpenComputers:diskDrive",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 4,
+              "amount": 1,
+              "nbtBase64": "CgAACgAHZGlzcGxheQgABE5hbWUAGU9wZW5PUyAoT3BlcmF0aW5nIFN5c3RlbSkACgAHb2M6ZGF0YQgAC29jOmZzLmxhYmVsAAZvcGVub3MAAwAIb2M6Y29sb3IAAAACCAAOb2M6bG9vdEZhY3RvcnkAFE9wZW5Db21wdXRlcnM6b3Blbm9zAA=="
+            },
+            {
+              "item": "OpenComputers:screen1",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:keyboard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:powerConverter",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:cable",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "gtit-logistics-oc-cable",
+          "tabId": 40,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:cable",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "gtit-logistics-oc-boot",
+          "tabId": 40,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:eeprom",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAACgAHb2M6ZGF0YQcACW9jOmVlcHJvbQAABvJsb2NhbCBpbml0CmRvCiAgbG9jYWwgY29tcG9uZW50X2ludm9rZSA9IGNvbXBvbmVudC5pbnZva2UKICBsb2NhbCBmdW5jdGlvbiBib290X2ludm9rZShhZGRyZXNzLCBtZXRob2QsIC4uLikKICAgIGxvY2FsIHJlc3VsdCA9IHRhYmxlLnBhY2socGNhbGwoY29tcG9uZW50X2ludm9rZSwgYWRkcmVzcywgbWV0aG9kLCAuLi4pKQogICAgaWYgbm90IHJlc3VsdFsxXSB0aGVuCiAgICAgIHJldHVybiBuaWwsIHJlc3VsdFsyXQogICAgZWxzZQogICAgICByZXR1cm4gdGFibGUudW5wYWNrKHJlc3VsdCwgMiwgcmVzdWx0Lm4pCiAgICBlbmQKICBlbmQKCiAgLS0gYmFja3dhcmRzIGNvbXBhdGliaWxpdHksIG1heSByZW1vdmUgbGF0ZXIKICBsb2NhbCBlZXByb20gPSBjb21wb25lbnQubGlzdCgiZWVwcm9tIikoKQogIGNvbXB1dGVyLmdldEJvb3RBZGRyZXNzID0gZnVuY3Rpb24oKQogICAgcmV0dXJuIGJvb3RfaW52b2tlKGVlcHJvbSwgImdldERhdGEiKQogIGVuZAogIGNvbXB1dGVyLnNldEJvb3RBZGRyZXNzID0gZnVuY3Rpb24oYWRkcmVzcykKICAgIHJldHVybiBib290X2ludm9rZShlZXByb20sICJzZXREYXRhIiwgYWRkcmVzcykKICBlbmQKCiAgZG8KICAgIGxvY2FsIHNjcmVlbiA9IGNvbXBvbmVudC5saXN0KCJzY3JlZW4iKSgpCiAgICBsb2NhbCBncHUgPSBjb21wb25lbnQubGlzdCgiZ3B1IikoKQogICAgaWYgZ3B1IGFuZCBzY3JlZW4gdGhlbgogICAgICBib290X2ludm9rZShncHUsICJiaW5kIiwgc2NyZWVuKQogICAgZW5kCiAgZW5kCiAgbG9jYWwgZnVuY3Rpb24gdHJ5TG9hZEZyb20oYWRkcmVzcykKICAgIGxvY2FsIGhhbmRsZSwgcmVhc29uID0gYm9vdF9pbnZva2UoYWRkcmVzcywgIm9wZW4iLCAiL2luaXQubHVhIikKICAgIGlmIG5vdCBoYW5kbGUgdGhlbgogICAgICByZXR1cm4gbmlsLCByZWFzb24KICAgIGVuZAogICAgbG9jYWwgYnVmZmVyID0gIiIKICAgIHJlcGVhdAogICAgICBsb2NhbCBkYXRhLCByZWFzb24gPSBib290X2ludm9rZShhZGRyZXNzLCAicmVhZCIsIGhhbmRsZSwgbWF0aC5tYXhpbnRlZ2VyIG9yIG1hdGguaHVnZSkKICAgICAgaWYgbm90IGRhdGEgYW5kIHJlYXNvbiB0aGVuCiAgICAgICAgcmV0dXJuIG5pbCwgcmVhc29uCiAgICAgIGVuZAogICAgICBidWZmZXIgPSBidWZmZXIgLi4gKGRhdGEgb3IgIiIpCiAgICB1bnRpbCBub3QgZGF0YQogICAgYm9vdF9pbnZva2UoYWRkcmVzcywgImNsb3NlIiwgaGFuZGxlKQogICAgcmV0dXJuIGxvYWQoYnVmZmVyLCAiPWluaXQiKQogIGVuZAogIGxvY2FsIHJlYXNvbgogIGlmIGNvbXB1dGVyLmdldEJvb3RBZGRyZXNzKCkgdGhlbgogICAgaW5pdCwgcmVhc29uID0gdHJ5TG9hZEZyb20oY29tcHV0ZXIuZ2V0Qm9vdEFkZHJlc3MoKSkKICBlbmQKICBpZiBub3QgaW5pdCB0aGVuCiAgICBjb21wdXRlci5zZXRCb290QWRkcmVzcygpCiAgICBmb3IgYWRkcmVzcyBpbiBjb21wb25lbnQubGlzdCgiZmlsZXN5c3RlbSIpIGRvCiAgICAgIGluaXQsIHJlYXNvbiA9IHRyeUxvYWRGcm9tKGFkZHJlc3MpCiAgICAgIGlmIGluaXQgdGhlbgogICAgICAgIGNvbXB1dGVyLnNldEJvb3RBZGRyZXNzKGFkZHJlc3MpCiAgICAgICAgYnJlYWsKICAgICAgZW5kCiAgICBlbmQKICBlbmQKICBpZiBub3QgaW5pdCB0aGVuCiAgICBlcnJvcigibm8gYm9vdGFibGUgbWVkaXVtIGZvdW5kIiAuLiAocmVhc29uIGFuZCAoIjogIiAuLiB0b3N0cmluZyhyZWFzb24pKSBvciAiIiksIDApCiAgZW5kCiAgY29tcHV0ZXIuYmVlcCgxMDAwLCAwLjIpCmVuZApyZXR1cm4gaW5pdCgpCggACG9jOmxhYmVsABFFRVBST00gKEx1YSBCSU9TKQEAC29jOnJlYWRvbmx5AAAA"
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 4,
+              "amount": 1,
+              "nbtBase64": "CgAACgAHZGlzcGxheQgABE5hbWUAGU9wZW5PUyAoT3BlcmF0aW5nIFN5c3RlbSkACgAHb2M6ZGF0YQgAC29jOmZzLmxhYmVsAAZvcGVub3MAAwAIb2M6Y29sb3IAAAACCAAOb2M6bG9vdEZhY3RvcnkAFE9wZW5Db21wdXRlcnM6b3Blbm9zAA=="
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "gtit-logistics-oc-power",
+          "tabId": 40,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:powerConverter",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO7523223",
+          "tabId": 40,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:screen1",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:keyboard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ],
+          "recordNBT": false
+        },
+        {
+          "id": "MIAO774006",
+          "tabId": 40,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:diskDrive",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "gtit-logistics-oc-net",
+          "tabId": 40,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:item",
+              "meta": 11,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO7523224",
+          "tabId": 40,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 44
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:relay",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:netSplitter",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ],
+          "recordNBT": false
+        },
+        {
+          "id": "gtit-logistics-adapter",
+          "tabId": 40,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:adapter",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO774002",
+          "tabId": 40,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:redstone",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO7523226",
+          "tabId": 40,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:motionSensor",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 18000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ],
+          "recordNBT": false
+        },
+        {
+          "id": "MIAO774007",
+          "tabId": 40,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 64
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:geolyzer",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO7523225",
+          "tabId": 40,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:item",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:wrench",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO774005",
+          "tabId": 40,
+          "orderId": 13,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:charger",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO774008",
+          "tabId": 40,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 64
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:screen2",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "MIAO774009",
+          "tabId": 40,
+          "orderId": 15,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:screen3",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 36000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "gtit-logistics-hologram",
+          "tabId": 40,
+          "orderId": 16,
+          "currency": {
+            "type": "neko",
+            "amount": 64
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:hologram1",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "gtit-logistics-hologram-color",
+          "tabId": 40,
+          "orderId": 17,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:hologram2",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        },
+        {
+          "id": "gtit-logistics-remote",
+          "tabId": 40,
+          "orderId": 18,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenComputers:item",
+              "meta": 41,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:rack",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:item",
+              "meta": 108,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenComputers:cable",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenComputers"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 51,
+        "name": "长距离输送与物流管道",
+        "iconItem": "LogisticsPipes:item.remoteOrdererItem",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO775101",
+          "tabId": 51,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 2700,
+              "nbtBase64": null,
+              "amount": 2
+            },
+            {
+              "item": "gregtech:gt.block.longdistancepipe",
+              "meta": 0,
+              "amount": 128,
+              "nbtBase64": null
+            },
+            {
+              "item": "EnderIO:itemLiquidConduit",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "EnderIO",
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO775102",
+          "tabId": 51,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 52
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 2701,
+              "nbtBase64": null,
+              "amount": 2
+            },
+            {
+              "item": "gregtech:gt.block.longdistancepipe",
+              "meta": 1,
+              "amount": 128,
+              "nbtBase64": null
+            },
+            {
+              "item": "EnderIO:itemItemConduit",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "EnderIO",
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-extend-pipe-0",
+          "tabId": 51,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.block.longdistancepipe",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-extend-pipe-1",
+          "tabId": 51,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.block.longdistancepipe",
+              "meta": 1,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-logistics-lp-start",
+          "tabId": 51,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 72
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "LogisticsPipes:logisticsSolidBlock",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "LogisticsPipes:item.PipeItemsBasicLogistics",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "LogisticsPipes:item.PipeItemsProviderLogistics",
+              "meta": 0,
+              "amount": 3,
+              "nbtBase64": null
+            },
+            {
+              "item": "LogisticsPipes:item.PipeItemsRequestLogistics",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "BuildCraft|Core:wrenchItem",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "LogisticsPipes:item.pipeController",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "BuildCraft|Core",
+            "LogisticsPipes"
+          ]
+        },
+        {
+          "id": "gtit-logistics-lp-extend",
+          "tabId": 51,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "LogisticsPipes:item.PipeItemsBasicLogistics",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "LogisticsPipes"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-6-request",
+          "tabId": 51,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 56
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "LogisticsPipes:item.remoteOrdererItem",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "LogisticsPipes:item.PipeItemsRemoteOrdererLogistics",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "LogisticsPipes"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-6-hud",
+          "tabId": 51,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "LogisticsPipes:item.logisticsHUDGlasses",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "LogisticsPipes"
+          ]
+        },
+        {
+          "id": "MIAO775112",
+          "tabId": 51,
+          "orderId": 8,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 5125,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 10,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech",
+            "gtit"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 52,
+        "name": "末影接口与导管",
+        "iconItem": "EnderIO:itemExistingItemFilter",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO7523217",
+          "tabId": 52,
+          "orderId": 0,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockInventoryPanel",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "EnderIO:itemItemConduit",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "EnderIO:itemFunctionUpgrade",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "EnderIO:bucketNutrient_distillation",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "EnderIO:itemLiquidConduit",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ],
+          "recordNBT": false
+        },
+        {
+          "id": "gtit-logistics-nutrient",
+          "tabId": 52,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:bucketNutrient_distillation",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-support-7-panel-link",
+          "tabId": 52,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemFunctionUpgrade",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-item-line",
+          "tabId": 52,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemItemConduit",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-fluid-line",
+          "tabId": 52,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemLiquidConduit",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-energy-line",
+          "tabId": 52,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemPowerConduit",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO7523201",
+          "tabId": 52,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemExistingItemFilter",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO7523202",
+          "tabId": 52,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 64
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemModItemFilter",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO7523203",
+          "tabId": 52,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemPowerItemFilter",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO7523204",
+          "tabId": 52,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemRedstoneConduit",
+              "meta": 1,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO7523206",
+          "tabId": 52,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockDarkSteelLadder",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO7523207",
+          "tabId": 52,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockDarkSteelAnvil",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 18000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ],
+          "recordNBT": false
+        },
+        {
+          "id": "MIAO7523208",
+          "tabId": 52,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockElectricLight",
+              "meta": 4,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "MIAO7523210",
+          "tabId": 52,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockVacuumChest",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 18000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ],
+          "recordNBT": false
+        },
+        {
+          "id": "MIAO7523216",
+          "tabId": 52,
+          "orderId": 14,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockSpawnGuard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ],
+          "recordNBT": true
+        },
+        {
+          "id": "MIAO7523218",
+          "tabId": 52,
+          "orderId": 15,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockTelePad",
+              "meta": 0,
+              "amount": 9,
+              "nbtBase64": null
+            },
+            {
+              "item": "EnderIO:itemCoordSelector",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAwAEYmM6eAAAAAADAARiYzp5AAAAAAMABGJjOnoAAAAAAQAHZGVmYXVsdAEA"
+            }
+          ],
+          "cooldown": 32400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ],
+          "recordNBT": true
+        },
+        {
+          "id": "gtit-logistics-quantity-filter",
+          "tabId": 52,
+          "orderId": 16,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemLimitedItemFilter",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-extract-fast",
+          "tabId": 52,
+          "orderId": 17,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemExtractSpeedUpgrade",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-extract-slow",
+          "tabId": 52,
+          "orderId": 18,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemExtractSpeedUpgrade",
+              "meta": 1,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-pressure-tank",
+          "tabId": 52,
+          "orderId": 19,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockTank",
+              "meta": 1,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-power-buffer",
+          "tabId": 52,
+          "orderId": 20,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockBuffer",
+              "meta": 1,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-mixed-buffer",
+          "tabId": 52,
+          "orderId": 21,
+          "currency": {
+            "type": "neko",
+            "amount": 80
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockBuffer",
+              "meta": 2,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-facade",
+          "tabId": 52,
+          "orderId": 22,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:itemConduitFacade",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-attractor",
+          "tabId": 52,
+          "orderId": 23,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockAttractor",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        },
+        {
+          "id": "gtit-logistics-weather",
+          "tabId": 52,
+          "orderId": 24,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EnderIO:blockWeatherObelisk",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EnderIO"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 53,
+        "name": "铁路与信号",
+        "iconItem": "Railcraft:tool.signal.tuner",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-logistics-track",
+          "tabId": 53,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "minecraft:rail",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:golden_rail",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:minecart",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:tool.crowbar",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:redstone_torch",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Railcraft"
+          ]
+        },
+        {
+          "id": "gtit-logistics-signals",
+          "tabId": 53,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Railcraft:signal",
+              "meta": 3,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:signal",
+              "meta": 11,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Railcraft"
+          ]
+        },
+        {
+          "id": "MIAO7523219",
+          "tabId": 53,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Railcraft:tool.signal.tuner",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:tool.surveyor",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Railcraft"
+          ]
+        },
+        {
+          "id": "MIAO7523220",
+          "tabId": 53,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Railcraft:signal",
+              "meta": 8,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:signal",
+              "meta": 9,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Railcraft"
+          ]
+        },
+        {
+          "id": "MIAO7523221",
+          "tabId": 53,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Railcraft:detector",
+              "meta": 12,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:detector",
+              "meta": 15,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Railcraft"
+          ]
+        },
+        {
+          "id": "MIAO7523222",
+          "tabId": 53,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Railcraft:signal",
+              "meta": 5,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:track",
+              "meta": 4767,
+              "amount": 2,
+              "nbtBase64": "CgAACAAFdHJhY2sAFnJhaWxjcmFmdDp0cmFjay5zd2l0Y2gA"
+            },
+            {
+              "item": "Railcraft:routing.table",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:routing.ticket",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 18000,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Railcraft"
+          ],
+          "recordNBT": false
+        },
+        {
+          "id": "MIAO7523229",
+          "tabId": 53,
+          "orderId": 6,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "EnderIO:itemMaterial",
+              "meta": 1,
+              "amount": 96,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "EnderIO"
+          ],
+          "recordNBT": true
+        },
+        {
+          "id": "MIAO7523230",
+          "tabId": 53,
+          "orderId": 7,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "Railcraft:part.tie",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 12,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAALA==",
+          "requiresMods": [
+            "Railcraft"
+          ],
+          "recordNBT": true
+        },
+        {
+          "id": "MIAO7523231",
+          "tabId": 53,
+          "orderId": 8,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "OpenComputers:item",
+              "meta": 23,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 14,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 18000,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAEfA==",
+          "requiresMods": [
+            "OpenComputers"
+          ],
+          "recordNBT": true
+        },
+        {
+          "id": "MIAO7523232",
+          "tabId": 53,
+          "orderId": 9,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "BuildCraft|Transport:pipeWire",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "BuildCraft|Transport:pipeWire",
+              "meta": 1,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 10,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "BuildCraft|Transport"
+          ],
+          "recordNBT": true
+        }
+      ]
+    }
+  ]
+}

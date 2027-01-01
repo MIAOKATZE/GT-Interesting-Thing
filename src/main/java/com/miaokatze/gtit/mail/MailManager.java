@@ -394,6 +394,7 @@ public class MailManager {
         if (mail == null) return 1;
         if (mail.hasUnclaimedAttachments()) return 2;
         data.removeMail(mailId);
+        data.fillVacancy();
         saveMailData(playerId);
         return 0;
     }

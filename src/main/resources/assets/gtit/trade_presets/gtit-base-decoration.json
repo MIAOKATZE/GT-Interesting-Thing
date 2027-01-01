@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gtit-base-decoration",
   "name": "基地装饰",
-  "description": "基地装饰：64 条贸易、2 个标签页。无需 BQ 任务，可开局选择；可与任一 AE 预设组合。",
+  "description": "建筑师工具带锯台，微型方块工具带颜料和小箱子。要投影地形，先让制图机器人拿着地图测绘。",
   "icon": {
     "item": "minecraft:stonebrick",
     "meta": 0,
@@ -14,43 +14,16 @@
       "page": {
         "id": 1,
         "name": "建造工具",
-        "iconItem": "chisel:chisel",
+        "iconItem": "CarpentersBlocks:itemCarpentersHammer",
         "iconMeta": 0,
-        "iconNbt": null,
+        "iconNbt": "",
         "isDefault": false
       },
       "trades": [
         {
-          "id": "gtit-base-decoration-001",
-          "tabId": 1,
-          "orderId": 0,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "chisel:chisel",
-              "meta": 0,
-              "amount": 1,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 3600,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "betterquesting",
-            "chisel",
-            "gtit"
-          ]
-        },
-        {
           "id": "gtit-base-decoration-002",
           "tabId": 1,
-          "orderId": 1,
+          "orderId": 0,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -64,7 +37,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 1800,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -77,7 +50,7 @@
         {
           "id": "gtit-base-decoration-003",
           "tabId": 1,
-          "orderId": 2,
+          "orderId": 1,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -91,7 +64,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -104,7 +77,7 @@
         {
           "id": "gtit-base-decoration-004",
           "tabId": 1,
-          "orderId": 3,
+          "orderId": 2,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -118,7 +91,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 1800,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -131,7 +104,7 @@
         {
           "id": "gtit-base-decoration-005",
           "tabId": 1,
-          "orderId": 4,
+          "orderId": 3,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -145,7 +118,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -158,7 +131,7 @@
         {
           "id": "gtit-base-decoration-006",
           "tabId": 1,
-          "orderId": 5,
+          "orderId": 4,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -172,7 +145,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 1800,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -185,7 +158,7 @@
         {
           "id": "gtit-base-decoration-007",
           "tabId": 1,
-          "orderId": 6,
+          "orderId": 5,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -199,61 +172,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "betterbuilderswands",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-base-decoration-008",
-          "tabId": 1,
-          "orderId": 7,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "betterbuilderswands:wandIron",
-              "meta": 0,
-              "amount": 1,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 3600,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "betterbuilderswands",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-base-decoration-009",
-          "tabId": 1,
-          "orderId": 8,
-          "currency": {
-            "type": "neko",
-            "amount": 4
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "betterbuilderswands:wandDiamond",
-              "meta": 0,
-              "amount": 1,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -266,7 +185,7 @@
         {
           "id": "gtit-base-decoration-010",
           "tabId": 1,
-          "orderId": 9,
+          "orderId": 6,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -280,7 +199,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -293,7 +212,7 @@
         {
           "id": "gtit-base-decoration-011",
           "tabId": 1,
-          "orderId": 10,
+          "orderId": 7,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -307,7 +226,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -320,7 +239,7 @@
         {
           "id": "gtit-base-decoration-012",
           "tabId": 1,
-          "orderId": 11,
+          "orderId": 8,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -334,7 +253,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 1800,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -347,10 +266,10 @@
         {
           "id": "gtit-base-decoration-046",
           "tabId": 1,
-          "orderId": 12,
+          "orderId": 9,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -372,63 +291,9 @@
           ]
         },
         {
-          "id": "gtit-base-decoration-047",
-          "tabId": 1,
-          "orderId": 13,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "ArchitectureCraft:sawblade",
-              "meta": 0,
-              "amount": 1,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 3600,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "ArchitectureCraft",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-base-decoration-048",
-          "tabId": 1,
-          "orderId": 14,
-          "currency": {
-            "type": "neko",
-            "amount": 1
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "ArchitectureCraft:largePulley",
-              "meta": 0,
-              "amount": 1,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 3600,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "ArchitectureCraft",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
           "id": "gtit-base-decoration-051",
           "tabId": 1,
-          "orderId": 15,
+          "orderId": 10,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -442,7 +307,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -456,7 +321,7 @@
         {
           "id": "gtit-base-decoration-052",
           "tabId": 1,
-          "orderId": 16,
+          "orderId": 11,
           "currency": {
             "type": "neko",
             "amount": 4
@@ -484,7 +349,7 @@
         {
           "id": "gtit-base-decoration-056",
           "tabId": 1,
-          "orderId": 17,
+          "orderId": 12,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -498,7 +363,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -511,7 +376,7 @@
         {
           "id": "gtit-base-decoration-057",
           "tabId": 1,
-          "orderId": 18,
+          "orderId": 13,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -525,7 +390,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -538,7 +403,7 @@
         {
           "id": "gtit-base-decoration-058",
           "tabId": 1,
-          "orderId": 19,
+          "orderId": 14,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -552,7 +417,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -565,7 +430,7 @@
         {
           "id": "gtit-base-decoration-059",
           "tabId": 1,
-          "orderId": 20,
+          "orderId": 15,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -579,7 +444,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -592,7 +457,7 @@
         {
           "id": "gtit-base-decoration-060",
           "tabId": 1,
-          "orderId": 21,
+          "orderId": 16,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -606,7 +471,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -619,7 +484,7 @@
         {
           "id": "gtit-base-decoration-061",
           "tabId": 1,
-          "orderId": 22,
+          "orderId": 17,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -633,7 +498,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 3600,
+          "cooldown": 600,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -641,6 +506,339 @@
             "betterquesting",
             "gtit",
             "littletiles"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-hand-drill",
+          "tabId": 1,
+          "orderId": 18,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:item.HandDrill",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-frame-saw",
+          "tabId": 1,
+          "orderId": 19,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:item.FramingSaw",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-chalk",
+          "tabId": 1,
+          "orderId": 20,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:item.chalk",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-obsidian-chisel",
+          "tabId": 1,
+          "orderId": 21,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:obsidianChisel",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-diamond-chisel",
+          "tabId": 1,
+          "orderId": 22,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:diamondChisel",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-support-1-circle",
+          "tabId": 1,
+          "orderId": 23,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:sextant",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-support-1-glow",
+          "tabId": 1,
+          "orderId": 24,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ArchitectureCraft:glowbrush",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "ArchitectureCraft"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-support-1-layout",
+          "tabId": 1,
+          "orderId": 25,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:guide",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-paint",
+          "tabId": 1,
+          "orderId": 26,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:paintbrush",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-timer",
+          "tabId": 1,
+          "orderId": 27,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ExtraUtilities:timer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "ExtraUtilities"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-cartographer",
+          "tabId": 1,
+          "orderId": 28,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:cartographer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenBlocks:emptyMap",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAQAFU2NhbGUAAA=="
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-survey-map",
+          "tabId": 1,
+          "orderId": 29,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:emptyMap",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAQAFU2NhbGUAAA=="
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-support-1-relief",
+          "tabId": 1,
+          "orderId": 30,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:projector",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
           ]
         }
       ]
@@ -672,7 +870,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -726,7 +924,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -753,7 +951,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -780,7 +978,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -807,7 +1005,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -834,7 +1032,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -861,7 +1059,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -888,7 +1086,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -915,7 +1113,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -938,11 +1136,11 @@
             {
               "item": "BiblioCraft:BiblioIronLantern",
               "meta": 0,
-              "amount": 16,
+              "amount": 8,
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -953,36 +1151,9 @@
           ]
         },
         {
-          "id": "gtit-base-decoration-024",
-          "tabId": 2,
-          "orderId": 11,
-          "currency": {
-            "type": "neko",
-            "amount": 1
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "catwalks:scaffold",
-              "meta": 0,
-              "amount": 64,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 60,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "betterquesting",
-            "catwalks",
-            "gtit"
-          ]
-        },
-        {
           "id": "gtit-base-decoration-025",
           "tabId": 2,
-          "orderId": 12,
+          "orderId": 11,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -996,7 +1167,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 90,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1009,7 +1180,7 @@
         {
           "id": "gtit-base-decoration-026",
           "tabId": 2,
-          "orderId": 13,
+          "orderId": 12,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -1023,7 +1194,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 90,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1036,7 +1207,7 @@
         {
           "id": "gtit-base-decoration-027",
           "tabId": 2,
-          "orderId": 14,
+          "orderId": 13,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1050,7 +1221,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1063,7 +1234,7 @@
         {
           "id": "gtit-base-decoration-028",
           "tabId": 2,
-          "orderId": 15,
+          "orderId": 14,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1077,7 +1248,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1090,7 +1261,7 @@
         {
           "id": "gtit-base-decoration-029",
           "tabId": 2,
-          "orderId": 16,
+          "orderId": 15,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -1117,7 +1288,7 @@
         {
           "id": "gtit-base-decoration-030",
           "tabId": 2,
-          "orderId": 17,
+          "orderId": 16,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -1127,11 +1298,11 @@
             {
               "item": "Railcraft:lantern.stone",
               "meta": 9,
-              "amount": 16,
+              "amount": 8,
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1144,7 +1315,7 @@
         {
           "id": "gtit-base-decoration-031",
           "tabId": 2,
-          "orderId": 18,
+          "orderId": 17,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -1154,11 +1325,11 @@
             {
               "item": "Railcraft:lantern.stone",
               "meta": 8,
-              "amount": 16,
+              "amount": 8,
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1171,7 +1342,7 @@
         {
           "id": "gtit-base-decoration-032",
           "tabId": 2,
-          "orderId": 19,
+          "orderId": 18,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -1185,7 +1356,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1198,7 +1369,7 @@
         {
           "id": "gtit-base-decoration-033",
           "tabId": 2,
-          "orderId": 20,
+          "orderId": 19,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1212,7 +1383,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1225,7 +1396,7 @@
         {
           "id": "gtit-base-decoration-034",
           "tabId": 2,
-          "orderId": 21,
+          "orderId": 20,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1239,7 +1410,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1252,7 +1423,7 @@
         {
           "id": "gtit-base-decoration-035",
           "tabId": 2,
-          "orderId": 22,
+          "orderId": 21,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1266,7 +1437,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1279,7 +1450,7 @@
         {
           "id": "gtit-base-decoration-036",
           "tabId": 2,
-          "orderId": 23,
+          "orderId": 22,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1306,7 +1477,7 @@
         {
           "id": "gtit-base-decoration-037",
           "tabId": 2,
-          "orderId": 24,
+          "orderId": 23,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1314,7 +1485,7 @@
           "fromItems": [],
           "toItems": [
             {
-              "item": "CarpentersBlocks:blockCarpentersDoor",
+              "item": "CarpentersBlocks:itemCarpentersDoor",
               "meta": 0,
               "amount": 16,
               "nbtBase64": null
@@ -1333,7 +1504,7 @@
         {
           "id": "gtit-base-decoration-038",
           "tabId": 2,
-          "orderId": 25,
+          "orderId": 24,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1360,7 +1531,7 @@
         {
           "id": "gtit-base-decoration-039",
           "tabId": 2,
-          "orderId": 26,
+          "orderId": 25,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1374,7 +1545,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1387,7 +1558,7 @@
         {
           "id": "gtit-base-decoration-040",
           "tabId": 2,
-          "orderId": 27,
+          "orderId": 26,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1401,7 +1572,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1414,7 +1585,7 @@
         {
           "id": "gtit-base-decoration-041",
           "tabId": 2,
-          "orderId": 28,
+          "orderId": 27,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1428,7 +1599,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1441,7 +1612,7 @@
         {
           "id": "gtit-base-decoration-042",
           "tabId": 2,
-          "orderId": 29,
+          "orderId": 28,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1455,7 +1626,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1468,7 +1639,7 @@
         {
           "id": "gtit-base-decoration-043",
           "tabId": 2,
-          "orderId": 30,
+          "orderId": 29,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1482,7 +1653,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1495,7 +1666,7 @@
         {
           "id": "gtit-base-decoration-044",
           "tabId": 2,
-          "orderId": 31,
+          "orderId": 30,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1509,7 +1680,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1522,7 +1693,7 @@
         {
           "id": "gtit-base-decoration-045",
           "tabId": 2,
-          "orderId": 32,
+          "orderId": 31,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1536,7 +1707,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1549,7 +1720,7 @@
         {
           "id": "gtit-base-decoration-049",
           "tabId": 2,
-          "orderId": 33,
+          "orderId": 32,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -1563,7 +1734,7 @@
               "nbtBase64": "CgAAAwAFU2hhcGUAAAAACAAIQmFzZU5hbWUAEG1pbmVjcmFmdDpwbGFua3MDAAhCYXNlRGF0YQAAAAAA"
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1576,7 +1747,7 @@
         {
           "id": "gtit-base-decoration-050",
           "tabId": 2,
-          "orderId": 34,
+          "orderId": 33,
           "currency": {
             "type": "neko",
             "amount": 2
@@ -1590,7 +1761,7 @@
               "nbtBase64": "CgAAAwAFU2hhcGUAAAAPCAAIQmFzZU5hbWUAFG1pbmVjcmFmdDpzdG9uZWJyaWNrAwAIQmFzZURhdGEAAAAAAA=="
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1603,7 +1774,7 @@
         {
           "id": "gtit-base-decoration-053",
           "tabId": 2,
-          "orderId": 35,
+          "orderId": 34,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1617,7 +1788,7 @@
               "nbtBase64": "CgAACAADbWF0AA9taW5lY3JhZnQ6c3RvbmUA"
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1631,7 +1802,7 @@
         {
           "id": "gtit-base-decoration-054",
           "tabId": 2,
-          "orderId": 36,
+          "orderId": 35,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1645,7 +1816,7 @@
               "nbtBase64": "CgAACAADbWF0ABBtaW5lY3JhZnQ6cGxhbmtzAA=="
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1659,7 +1830,7 @@
         {
           "id": "gtit-base-decoration-055",
           "tabId": 2,
-          "orderId": 37,
+          "orderId": 36,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1673,7 +1844,7 @@
               "nbtBase64": "CgAACAADbWF0AA9taW5lY3JhZnQ6Z2xhc3MA"
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1687,7 +1858,7 @@
         {
           "id": "gtit-base-decoration-062",
           "tabId": 2,
-          "orderId": 38,
+          "orderId": 37,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1701,7 +1872,7 @@
               "nbtBase64": "CgAAAwAFc2l6ZXgAAAAIAwAFc2l6ZXkAAAAIAwAFc2l6ZXoAAAAICAADdElEAA5CbG9ja1RpbGVCbG9jawMABWJTaXplAAAAAAgABWJsb2NrAA9taW5lY3JhZnQ6c3RvbmUDAARtZXRhAAAAAAA="
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1714,7 +1885,7 @@
         {
           "id": "gtit-base-decoration-063",
           "tabId": 2,
-          "orderId": 39,
+          "orderId": 38,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1728,7 +1899,7 @@
               "nbtBase64": "CgAAAwAFc2l6ZXgAAAAIAwAFc2l6ZXkAAAAIAwAFc2l6ZXoAAAAICAADdElEAA5CbG9ja1RpbGVCbG9jawMABWJTaXplAAAAAAgABWJsb2NrABBtaW5lY3JhZnQ6cGxhbmtzAwAEbWV0YQAAAAAA"
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1741,7 +1912,7 @@
         {
           "id": "gtit-base-decoration-064",
           "tabId": 2,
-          "orderId": 40,
+          "orderId": 39,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -1755,7 +1926,7 @@
               "nbtBase64": "CgAAAwAFc2l6ZXgAAAAIAwAFc2l6ZXkAAAAIAwAFc2l6ZXoAAAAICAADdElEAA5CbG9ja1RpbGVCbG9jawMABWJTaXplAAAAAAgABWJsb2NrAA9taW5lY3JhZnQ6Z2xhc3MDAARtZXRhAAAAAAA="
             }
           ],
-          "cooldown": 60,
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": true,
@@ -1763,6 +1934,3695 @@
             "betterquesting",
             "gtit",
             "littletiles"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-carpenter-bed",
+          "tabId": 2,
+          "orderId": 40,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "CarpentersBlocks:itemCarpentersBed",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "CarpentersBlocks",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-carpenter-safe",
+          "tabId": 2,
+          "orderId": 41,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "CarpentersBlocks:blockCarpentersSafe",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "CarpentersBlocks",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-carpenter-sensor",
+          "tabId": 2,
+          "orderId": 42,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "CarpentersBlocks:blockCarpentersDaylightSensor",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "CarpentersBlocks",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-carpenter-tile",
+          "tabId": 2,
+          "orderId": 43,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "CarpentersBlocks:itemCarpentersTile",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "CarpentersBlocks",
+            "betterquesting",
+            "gtit"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 3,
+        "name": "墙面与地坪",
+        "iconItem": "chisel:brutalism",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-base-decoration-wall-brutalism",
+          "tabId": 3,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:brutalism",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-hempcrete",
+          "tabId": 3,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:hempcrete",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-technical2",
+          "tabId": 3,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:technical2",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-technical3",
+          "tabId": 3,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:technical3",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-factoryblock2",
+          "tabId": 3,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:factoryblock2",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-tyrian",
+          "tabId": 3,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:tyrian",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-hexplating",
+          "tabId": 3,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:hexPlating",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-hexlargeplating",
+          "tabId": 3,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:hexLargePlating",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-paperwall",
+          "tabId": 3,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:paperwall",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-paperwall_block",
+          "tabId": 3,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:paperwall_block",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-porcelain",
+          "tabId": 3,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:porcelain",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-stonebricksmooth",
+          "tabId": 3,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:stonebricksmooth",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-sveltstone",
+          "tabId": 3,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:sveltstone",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-carpet_block",
+          "tabId": 3,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:carpet_block",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-concrete_slab",
+          "tabId": 3,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:concrete_slab",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-concrete_stairs-0",
+          "tabId": 3,
+          "orderId": 15,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:concrete_stairs.0",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-templeblock",
+          "tabId": 3,
+          "orderId": 16,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:templeblock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-mossy_templeblock",
+          "tabId": 3,
+          "orderId": 17,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:mossy_templeblock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-fantasyblock",
+          "tabId": 3,
+          "orderId": 18,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:fantasyblock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-road",
+          "tabId": 3,
+          "orderId": 19,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:road",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-wall-road_line",
+          "tabId": 3,
+          "orderId": 20,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:road_line",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-trim-carpet",
+          "tabId": 3,
+          "orderId": 21,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:carpet",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-trim-moss-carpet",
+          "tabId": 3,
+          "orderId": 22,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:moss_carpet",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-ztone-stonetile",
+          "tabId": 3,
+          "orderId": 23,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Ztones:stoneTile",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Ztones",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-ztone-fortblock",
+          "tabId": 3,
+          "orderId": 24,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Ztones:tile.fortBlock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Ztones",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-ztone-mintblock",
+          "tabId": 3,
+          "orderId": 25,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Ztones:tile.mintBlock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Ztones",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-ztone-zionblock",
+          "tabId": 3,
+          "orderId": 26,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Ztones:tile.zionBlock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Ztones",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-ztone-vectblock",
+          "tabId": 3,
+          "orderId": 27,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Ztones:tile.vectBlock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Ztones",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-ztone-zorgblock",
+          "tabId": 3,
+          "orderId": 28,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Ztones:tile.zorgBlock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Ztones",
+            "betterquesting",
+            "gtit"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 4,
+        "name": "陈设与书房",
+        "iconItem": "BiblioCraft:BiblioDesk",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-base-decoration-home-biblioseats",
+          "tabId": 4,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioSeats",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-item-seatback",
+          "tabId": 4,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:item.seatBack",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliotable",
+          "tabId": 4,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioTable",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliodesk",
+          "tabId": 4,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioDesk",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-biblioshelf",
+          "tabId": 4,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioShelf",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliorack",
+          "tabId": 4,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioRack",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliocase",
+          "tabId": 4,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioCase",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliopotionshelf",
+          "tabId": 4,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioPotionShelf",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-biblioswordpedestal",
+          "tabId": 4,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioSwordPedestal",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-armor-stand",
+          "tabId": 4,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:Armor Stand",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliotheca",
+          "tabId": 4,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:Bibliotheca",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-biblioclock",
+          "tabId": 4,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioClock",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliobell",
+          "tabId": 4,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioBell",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliotypewriter",
+          "tabId": 4,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioTypewriter",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliolabel",
+          "tabId": 4,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioLabel",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliofancysign",
+          "tabId": 4,
+          "orderId": 15,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioFancySign",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliomapframes",
+          "tabId": 4,
+          "orderId": 16,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioMapFrames",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliofancypainting",
+          "tabId": 4,
+          "orderId": 17,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioFancyPainting",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-item-paintingcanvas",
+          "tabId": 4,
+          "orderId": 18,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:item.PaintingCanvas",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliostuffs",
+          "tabId": 4,
+          "orderId": 19,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioStuffs",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-bibliopaneler",
+          "tabId": 4,
+          "orderId": 20,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioPaneler",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-tile-biblioframedchest",
+          "tabId": 4,
+          "orderId": 21,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:tile.BiblioFramedChest",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-home-item-biblioclipboard",
+          "tabId": 4,
+          "orderId": 22,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:item.BiblioClipboard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-support-4-book",
+          "tabId": 4,
+          "orderId": 23,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "akashictome:tome",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "akashictome"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-support-4-drawing",
+          "tabId": 4,
+          "orderId": 24,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:crayonGlasses",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAwAFQ29sb3IAszEsAA=="
+            },
+            {
+              "item": "OpenBlocks:imaginary",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": "CgAAAwAFQ29sb3IAszEsBQAEVXNlc0EgAAAA"
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-reader",
+          "tabId": 4,
+          "orderId": 25,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:item.BiblioGlasses",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "BiblioCraft"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-ledger",
+          "tabId": 4,
+          "orderId": 26,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:item.BigBook",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "BiblioCraft"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-press",
+          "tabId": 4,
+          "orderId": 27,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioPaintPress",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "BiblioCraft"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 5,
+        "name": "照明与栈桥",
+        "iconItem": "ProjRed|Illumination:projectred.illumination.cagelamp.inv",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-base-decoration-white-cage",
+          "tabId": 5,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.cagelamp.inv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-yellow-cage",
+          "tabId": 5,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.cagelamp2.inv",
+              "meta": 4,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-white-light",
+          "tabId": 5,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.fixture.inv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-signal",
+          "tabId": 5,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.lamp",
+              "meta": 14,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-lamp-switch",
+          "tabId": 5,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.lightbutton",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-lamp-feedback",
+          "tabId": 5,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.flightbutton",
+              "meta": 14,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-cold-lantern",
+          "tabId": 5,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.lantern.inv",
+              "meta": 3,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-iron-desk-light",
+          "tabId": 5,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioIronLamp",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-frost-lantern",
+          "tabId": 5,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Railcraft:lantern.stone",
+              "meta": 3,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Railcraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-mine-lantern",
+          "tabId": 5,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Railcraft:lantern.stone",
+              "meta": 6,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Railcraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-lantern",
+          "tabId": 5,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:lantern",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-neon",
+          "tabId": 5,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:neonite",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-glow",
+          "tabId": 5,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:glotek",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-walk-sign",
+          "tabId": 5,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "catwalks:cautionTape",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "catwalks",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-walk-light",
+          "tabId": 5,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "catwalks:ropeLight",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "catwalks",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-walk-column",
+          "tabId": 5,
+          "orderId": 15,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "catwalks:support_column",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 60,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "catwalks",
+            "gtit"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 6,
+        "name": "分区与导向",
+        "iconItem": "modernmarkings:tile.wall_marking_symbol_storage",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-base-decoration-sign-symbol-chemical",
+          "tabId": 6,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_chemical",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-fluid",
+          "tabId": 6,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_fluid",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-storage",
+          "tabId": 6,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_storage",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-electric",
+          "tabId": 6,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_electric",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-production",
+          "tabId": 6,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_production",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-magic",
+          "tabId": 6,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_magic",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-fire",
+          "tabId": 6,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_fire",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-frost",
+          "tabId": 6,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_frost",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-radiation",
+          "tabId": 6,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_radiation",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-laser",
+          "tabId": 6,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_laser",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-symbol-gears",
+          "tabId": 6,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_symbol_gears",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-first-aid",
+          "tabId": 6,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_first_aid",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-fire-extinguisher",
+          "tabId": 6,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_fire_extinguisher",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-sign-hazard-diamond",
+          "tabId": 6,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_hazard_diamond",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-white-arrow",
+          "tabId": 6,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_white_arrow",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-white-lane",
+          "tabId": 6,
+          "orderId": 15,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_white_lane",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-white-lane-cross",
+          "tabId": 6,
+          "orderId": 16,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_white_lane_cross",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-yellow-hazardline",
+          "tabId": 6,
+          "orderId": 17,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_yellow_hazardline",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-yellow-stripes",
+          "tabId": 6,
+          "orderId": 18,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_yellow_stripes",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-noentry",
+          "tabId": 6,
+          "orderId": 19,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_noentry",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-nostep",
+          "tabId": 6,
+          "orderId": 20,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_nostep",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-floor-exit",
+          "tabId": 6,
+          "orderId": 21,
+          "currency": {
+            "type": "neko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_exit",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-corners",
+          "tabId": 6,
+          "orderId": 22,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_hazardline_left",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_hazardline_right",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-arrows",
+          "tabId": 6,
+          "orderId": 23,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_arrowleft",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_arrowright",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-lv-grid",
+          "tabId": 6,
+          "orderId": 24,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_lv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_mv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_hv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_ev",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-iv-grid",
+          "tabId": 6,
+          "orderId": 25,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_iv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_luv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_zpm",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_uv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-uhv-grid",
+          "tabId": 6,
+          "orderId": 26,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_uhv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_uev",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_uiv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_umv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-max-grid",
+          "tabId": 6,
+          "orderId": 27,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_uxv",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_max",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.wall_marking_voltage_eu",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-blue-lane",
+          "tabId": 6,
+          "orderId": 28,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_blue_singleline",
+              "meta": 0,
+              "amount": 48,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_blue_turn",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_blue_t_crossing",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_blue_end",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-red-lane",
+          "tabId": 6,
+          "orderId": 29,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_red_singleline",
+              "meta": 0,
+              "amount": 48,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_red_turn",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_red_t_crossing",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_red_end",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-green-lane",
+          "tabId": 6,
+          "orderId": 30,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "modernmarkings:tile.floor_marking_green_singleline",
+              "meta": 0,
+              "amount": 48,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_green_turn",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_green_t_crossing",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "modernmarkings:tile.floor_marking_green_end",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "modernmarkings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-fluid-sign",
+          "tabId": 6,
+          "orderId": 31,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "RandomThings:fluidDisplay",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "RandomThings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-advanced-sign",
+          "tabId": 6,
+          "orderId": 32,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "RandomThings:advancedFluidDisplay",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "RandomThings"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-online",
+          "tabId": 6,
+          "orderId": 33,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "RandomThings:onlineDetector",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "RandomThings"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 7,
+        "name": "成套建材",
+        "iconItem": "catwalks:catwalk_unlit",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-base-decoration-saw-kit",
+          "tabId": 7,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 18
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "ArchitectureCraft:hammer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "ArchitectureCraft:chisel",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "ArchitectureCraft:sawbench",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ArchitectureCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-micro-kit",
+          "tabId": 7,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "littletiles:hammer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "littletiles:saw",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "littletiles:wrench",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "littletiles:colorTube",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "littletiles:container",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "gtit",
+            "littletiles"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-plant",
+          "tabId": 7,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:factoryblock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "chisel:technical",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "chisel:technical3",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "chisel:warningSign",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-workshop",
+          "tabId": 7,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:laboratoryblock",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "chisel:concrete",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "ProjRed|Illumination:projectred.illumination.fixture.inv",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "ProjRed|Illumination",
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-attic",
+          "tabId": 7,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "CarpentersBlocks:blockCarpentersSlope",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "CarpentersBlocks:blockCarpentersStairs",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "CarpentersBlocks:blockCarpentersBarrier",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "CarpentersBlocks:blockCarpentersGate",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "CarpentersBlocks",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-entrance",
+          "tabId": 7,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "CarpentersBlocks:itemCarpentersDoor",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            },
+            {
+              "item": "CarpentersBlocks:blockCarpentersHatch",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "CarpentersBlocks:blockCarpentersButton",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "CarpentersBlocks:blockCarpentersPressurePlate",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "CarpentersBlocks",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-walkway",
+          "tabId": 7,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "catwalks:catwalk_unlit",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "catwalks:cagedLadder_north_unlit",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "catwalks:support_column",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "catwalks:ropeLight",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "betterquesting",
+            "catwalks",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-hall",
+          "tabId": 7,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioTable",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "BiblioCraft:BiblioSeats",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "BiblioCraft:item.seatBack",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "BiblioCraft:BiblioIronLamp",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-atrium",
+          "tabId": 7,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "chisel:stonebricksmooth",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "chisel:concrete_stairs.0",
+              "meta": 0,
+              "amount": 32,
+              "nbtBase64": null
+            },
+            {
+              "item": "chisel:concrete_slab",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            },
+            {
+              "item": "Railcraft:lantern.stone",
+              "meta": 9,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Railcraft",
+            "betterquesting",
+            "chisel",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-files",
+          "tabId": 7,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "BiblioCraft:BiblioDesk",
+              "meta": 0,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "BiblioCraft:Bibliotheca",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "BiblioCraft:BiblioLabel",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "BiblioCraft",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-paint-set",
+          "tabId": 7,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:paintBrush",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAwAFY29sb3IAJTGSAA=="
+            },
+            {
+              "item": "OpenBlocks:paintcan",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAwAGYW1vdW50AAAAHgMABWNvbG9yACUxkgA="
+            },
+            {
+              "item": "OpenBlocks:canvas",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenBlocks:squeegee",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
+          ]
+        },
+        {
+          "id": "gtit-base-decoration-survey",
+          "tabId": 7,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 224
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "OpenBlocks:projector",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenBlocks:cartographer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "OpenBlocks:emptyMap",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAQAFU2NhbGUAAA=="
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "OpenBlocks"
           ]
         }
       ]

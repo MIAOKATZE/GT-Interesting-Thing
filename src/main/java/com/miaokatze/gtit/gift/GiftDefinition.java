@@ -38,6 +38,24 @@ public final class GiftDefinition {
     public List<ItemEntry> rewards = new ArrayList<>();
     public List<ItemEntry> randomRewards = new ArrayList<>();
     public int randomCount;
+    public List<ItemEntry> ringRewards = new ArrayList<>();
+    public int ringCount;
+
+    /** Authorization freezes both independent draws. Opening and partial withdrawals never reroll. */
+    List<ItemEntry> draw(java.util.Random rng) {
+        List<ItemEntry> items = new ArrayList<>(rewards);
+        sample(randomRewards, randomCount, rng, items);
+        sample(ringRewards, ringCount, rng, items);
+        return items;
+    }
+
+    private static void sample(List<ItemEntry> pool, int count, java.util.Random rng, List<ItemEntry> items) {
+        if (count == 0) return;
+        List<ItemEntry> shuffled = new ArrayList<>(pool);
+        java.util.Collections.shuffle(shuffled, rng);
+        items.addAll(shuffled.subList(0, count));
+    }
+
     public String wirelessEU = "0";
     public UpdatePolicy updatePolicy = UpdatePolicy.RECOMMENDED;
     public boolean enabled = true;
@@ -67,6 +85,13 @@ public final class GiftDefinition {
             fail("Too many gift rewards");
         }
         if (randomCount < 0 || randomCount > randomRewards.size()) fail("Invalid random reward count");
+        if (ringRewards == null || ringRewards.size() > 128 || ringCount < 0 || ringCount > ringRewards.size())
+            fail("Invalid ring count");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (ItemEntry entry : ringRewards) {
+            validateItem(entry);
+            if (entry.amount != 1 || !seen.add(entry.itemId + "@" + entry.meta)) fail("Expected distinct single rings");
+        }
         if (wirelessEU == null || !wirelessEU.matches("[0-9]{1,128}")) fail("Invalid wireless EU");
         if (new BigInteger(wirelessEU).signum() < 0) fail("Negative wireless EU");
         if (iconKey == null || iconKey.length() > 64) fail("Invalid gift icon");

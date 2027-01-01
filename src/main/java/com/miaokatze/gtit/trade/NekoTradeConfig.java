@@ -262,7 +262,7 @@ public class NekoTradeConfig {
         if (!data.isComplete()) throw new IllegalStateException(
             "Cannot save partially loaded trade configuration: " + data.getLoadFailures());
         if (data.getTrades() != null) for (NekoTradeEntry entry : data.getTrades()) {
-            if (entry != null) NekoTradeEntry.validateCooldown(entry.getCooldown());
+            if (entry != null) entry.validateSchedule();
         }
         List<NekoTradeEntry> trades = data.getTrades() == null ? new ArrayList<>() : data.getTrades();
         // Stage every override, write and removal before the first disk mutation. The same

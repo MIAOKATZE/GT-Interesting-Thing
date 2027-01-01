@@ -39,6 +39,7 @@ dependencies {
     // MUI2 exposes these native viewport and hit-list types; the pack supplies their runtime libraries.
     compileOnly("it.unimi.dsi:fastutil:8.5.18") { transitive = false }
     compileOnly("org.joml:joml:1.10.8") { transitive = false }
+    testCompileOnly("org.joml:joml:1.10.8") { transitive = false }
     // Native NEI geometry probes compile against Rectangle4i, bundled in CodeChickenCore.
     // This is test-only; the production pack continues to supply its own compatible CCC version.
     testCompileOnly("com.github.GTNewHorizons:CodeChickenCore:1.4.24:dev") { transitive = false }

@@ -25,9 +25,11 @@ import org.apache.logging.log4j.Logger;
 
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.common.machine.v2.NekoOutputCapacity;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.trade.NekoWallet;
 import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.trade.TeamDataProvider;
+import com.miaokatze.gtit.trade.v2.NekoEditModeManager;
 import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
 import com.miaokatze.gtit.util.AtomicNbtFile;
 import com.miaokatze.gtit.util.RewardNbt;
@@ -62,6 +64,8 @@ public class LotteryManager {
     private final ConcurrentHashMap<String, LotteryPool> pools;
     /** 保底计数（teamKey → (poolId → 连续未出高稀有次数)） */
     private final ConcurrentHashMap<UUID, Map<String, Integer>> pityCounters;
+    // Board ownership follows the player UUID, not the team pity owner. Both use the same atomic NBT records.
+    private final Map<UUID, NBTTagCompound> boards = new ConcurrentHashMap<>();
     // Track acknowledged snapshots so an idle world, a logout, or a join never rewrites a clean team.
     private final java.util.Set<UUID> cleanTeams = ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> unreadableTeams = ConcurrentHashMap.newKeySet();
@@ -86,6 +90,7 @@ public class LotteryManager {
         // Team IDs can repeat across integrated-server worlds; never reuse the previous world's pity.
         saveAll();
         pityCounters.clear();
+        boards.clear();
         unreadableTeams.clear();
         cleanTeams.clear();
         saveDir = new File(
@@ -119,6 +124,7 @@ public class LotteryManager {
                         .isEmpty()
                     && !pool.getEntries()
                         .isEmpty()) {
+                    pool.bindStageRewards();
                     pools.put(pool.getId(), pool);
                 }
             }
@@ -165,17 +171,37 @@ public class LotteryManager {
      */
     public List<LotteryDrawResult> drawLottery(UUID playerId, String poolId, int count,
         MTENekoVendingMachineV2 machine) {
+        if (playerId == null || count <= 0 || machine == null) return new ArrayList<>();
+        return drawSnapshot(playerId, poolForDraw(playerId, poolId), count, machine);
+    }
+
+    public LotteryPool poolForDraw(UUID playerId, String poolId) {
+        LotteryPool pool = getPool(poolId);
+        return pool == null ? null : boardFor(playerId, pool.forStage(StageRewards.forPlayer(playerId)));
+    }
+
+    private LotteryPool boardFor(UUID playerId, LotteryPool pool) {
+        if (!pool.rotates()) return pool;
+        loadTeamData(playerId);
+        NBTTagCompound saved = boards.get(playerId);
+        return saved == null || !saved.hasKey(pool.boardKey()) ? pool
+            : pool.restoreBoard(saved.getCompoundTag(pool.boardKey()));
+    }
+
+    List<LotteryPool> previewPools(UUID playerId) {
+        List<LotteryPool> views = getAllPools();
+        StageRewards.Tier tier = StageRewards.forPlayer(playerId);
+        boolean edit = NekoEditModeManager.INSTANCE.isInEditMode(playerId);
+        views.replaceAll(pool -> edit ? pool.forStage(tier) : boardFor(playerId, pool.forStage(tier)));
+        return views;
+    }
+
+    /** A tentative new board becomes authoritative only after successful payment and queue commit. */
+    List<LotteryDrawResult> drawSnapshot(UUID playerId, LotteryPool pool, int count, MTENekoVendingMachineV2 machine) {
         List<LotteryDrawResult> results = new ArrayList<>();
-        if (playerId == null || count <= 0) return results;
-
-        LotteryPool pool = pools.get(poolId);
-        if (pool == null || !pool.validate()) {
-            LOG.warn("抽奖失败：卡池 {} 不存在或无有效条目", poolId);
-            return results;
-        }
-
-        if (machine == null) return results;
-        LotteryDeliveryPlan delivery = LotteryDeliveryPlan.prepare(pool.getEntries(), count);
+        if (playerId == null || count <= 0 || machine == null || pool == null || !pool.validate()) return results;
+        String poolId = pool.getId();
+        LotteryDeliveryPlan delivery = LotteryDeliveryPlan.prepare(pool.deliverable(count), count);
         if (delivery == null) return results;
         // Reserve the largest possible result before charging OR advancing RNG/pity. Reservations live only
         // during this server-thread call; committed prizes immediately belong to the persistent machine queue.
@@ -189,20 +215,27 @@ public class LotteryManager {
             if (!payment.canAfford(wallet, input)) return results;
             UUID teamKey = resolveTeamKey(playerId);
             int previousPity = getPityCounter(teamKey, poolId);
+            LotteryPool active = pool;
             List<ItemStack> prizes = new ArrayList<>();
             List<Boolean> rearRoutes = new ArrayList<>();
             // Materialize under the reservation before payment. Bad configuration cannot charge for a
             // missing reward; the tentative pity progression is restored on every pre-commit rejection.
             try {
                 for (int i = 0; i < count; i++) {
-                    LotteryDrawResult result = drawSingle(teamKey, pool);
+                    LotteryDrawResult result = drawSingle(teamKey, active);
                     for (ItemStack stack : delivery.splitPrize(result)) {
                         prizes.add(stack);
                         rearRoutes.add(
                             result.getEntry()
                                 .getRarity() == LotteryRarity.LEGENDARY);
                     }
+                    LotteryPool next = active.afterWin(
+                        result.getEntry()
+                            .getRarity(),
+                        random);
+                    result.rotated = next != active;
                     results.add(result);
+                    active = next;
                 }
                 if (!reservation.canCommit(prizes.size()))
                     throw new IllegalArgumentException("actual reward stack limit exceeds reserved capacity");
@@ -220,8 +253,14 @@ public class LotteryManager {
             long animationMs = results.size() > 1 ? LotteryAnimationController.DURATION_QUICK_MS
                 : LotteryAnimationController.DURATION_SINGLE_MS;
             machine.commitLotteryOutputs(reservation, prizes, rearRoutes, animationMs + DISPATCH_DELAY_MARGIN_MS);
+            if (active != pool) {
+                boards.computeIfAbsent(playerId, ignored -> new NBTTagCompound())
+                    .setTag(active.boardKey(), active.saveBoard());
+                cleanTeams.remove(playerId);
+                if (!playerId.equals(teamKey)) saveTeamData(playerId);
+            }
             saveTeamData(teamKey);
-            LotteryNetworkManager.syncAfterDraw(playerId);
+            LotteryNetworkManager.syncAfterDraw(playerId, active != pool);
         }
         return results;
     }
@@ -229,7 +268,7 @@ public class LotteryManager {
     /** The UI uses the same conservative capacity/configuration check as the charging transaction. */
     public boolean canQueueRewards(LotteryPool pool, int count, MTENekoVendingMachineV2 machine) {
         if (pool == null || machine == null) return false;
-        LotteryDeliveryPlan delivery = LotteryDeliveryPlan.prepare(pool.getEntries(), count);
+        LotteryDeliveryPlan delivery = LotteryDeliveryPlan.prepare(pool.deliverable(count), count);
         return delivery != null && delivery.reservedSlots() <= machine.getAvailableOutputCapacity();
     }
 
@@ -526,6 +565,8 @@ public class LotteryManager {
                 }
                 nbt.setTag("pity", pityTag);
             }
+            NBTTagCompound playerBoards = boards.get(teamKey);
+            if (playerBoards != null) nbt.setTag("boards", playerBoards);
             AtomicNbtFile.write(nbt, file);
             cleanTeams.add(teamKey);
         } catch (Exception e) {
@@ -552,6 +593,7 @@ public class LotteryManager {
                 NBTTagCompound nbt = CompressedStreamTools.read(file);
                 if (nbt == null) throw new IllegalStateException("Empty lottery team data");
                 RewardNbt.optionalType(nbt, "pity", 10);
+                RewardNbt.optionalType(nbt, "boards", 10);
                 NBTTagCompound pityTag = nbt.getCompoundTag("pity");
                 for (String key : pityTag.func_150296_c()) {
                     RewardNbt.optionalType(pityTag, key, 3);
@@ -559,6 +601,7 @@ public class LotteryManager {
                     if (count < 0) throw new IllegalArgumentException("Negative saved lottery pity");
                     decoded.put(key, count);
                 }
+                if (nbt.hasKey("boards")) boards.put(teamKey, nbt.getCompoundTag("boards"));
             }
             // Publish only a fully validated record, including the known-empty first-use case.
             pityCounters.put(teamKey, decoded);
@@ -586,6 +629,7 @@ public class LotteryManager {
     public void unloadPlayer(UUID playerId) {
         UUID teamKey = resolveTeamKey(playerId);
         if (teamKey != null && !cleanTeams.contains(teamKey)) saveTeamData(teamKey);
+        if (playerId != null && !playerId.equals(teamKey) && !cleanTeams.contains(playerId)) saveTeamData(playerId);
     }
 
     /**
@@ -603,6 +647,7 @@ public class LotteryManager {
         sessionUnavailable = true;
         saveAll();
         pityCounters.clear();
+        boards.clear();
         unreadableTeams.clear();
         cleanTeams.clear();
         pools.clear();

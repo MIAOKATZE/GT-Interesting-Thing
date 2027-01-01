@@ -116,6 +116,7 @@ public final class TradePresetRuntimeTest {
 
         byte[] defaultBytes = Files.readAllBytes(Paths.get("config/gtit/trade/default_overrides/gtit-base.json"));
         flags(false);
+        check(!MarketRefresh.pending(new PresetFileTransaction(Paths.get(".")), 1), "disabled market defers refresh");
         check(
             NekoTradeRegistryV2.reload() && !NekoPageRegistry.hasPage(pageId)
                 && NekoTradeDatabase.INSTANCE.getTradeGroup(runtimeId) == null

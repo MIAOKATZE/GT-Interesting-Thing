@@ -615,6 +615,7 @@ public class CommonProxy {
     @SuppressWarnings({ "unused" })
     public void serverStarted(FMLServerStartedEvent event) {
         LootRegistrar.onServerStarted();
+        com.miaokatze.gtit.reward.StageRewards.reload();
 
         // [GT-compat] BQ 任务注入时机兼容层（beta1/beta2/beta3/RC1）：GTNH 正式版发布时按当时事件顺序复核并移除本兼容口径
         // 等所有 ServerStarting 默认任务重载结束后、玩家登录前再注入 GTIT。
@@ -833,6 +834,7 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void serverStopped(FMLServerStoppedEvent event) {
+        com.miaokatze.gtit.reward.StageRewards.clear();
         StorageManager.closeWorld();
         try {
             com.miaokatze.gtit.trade.v2.NekoFavouritesTracker.INSTANCE.unloadAll();

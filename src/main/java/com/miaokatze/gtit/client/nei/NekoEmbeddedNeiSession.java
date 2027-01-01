@@ -32,8 +32,10 @@ import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.ModularScreen;
+import com.cleanroommc.modularui.screen.RecipeViewerSettingsImpl;
 import com.cleanroommc.modularui.screen.viewport.GuiViewportStack;
 import com.cleanroommc.modularui.screen.viewport.LocatedWidget;
+import com.cleanroommc.modularui.screen.viewport.TransformationMatrix;
 import com.cleanroommc.modularui.utils.HoveredWidgetList;
 import com.cleanroommc.modularui.utils.ObjectList;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
@@ -240,7 +242,7 @@ public final class NekoEmbeddedNeiSession {
                     // Do not steal a ghost operation started by another GUI/mod.
                     if (ItemPanels.itemPanel.draggedStack != null || ItemPanels.bookmarkPanel.draggedStack != null
                         || ItemPanels.itemPanel.mouseDownSlot >= 0) return;
-                    session.snapshot = new Snapshot();
+                    session.snapshot = new Snapshot(session.screen);
                     owner = session;
                     session.nativeLayoutApplied = false;
                     LayoutManager.searchField.setFocus(false);
@@ -267,6 +269,7 @@ public final class NekoEmbeddedNeiSession {
         panel.pageLabel.x = geometry.bounds.x + geometry.bounds.width / 2;
         panel.pageLabel.y = geometry.bounds.y + 5;
         Rectangle grid = geometry.grid;
+        snapshot.alignExclusions(screen.getMainPanel(), grid);
         panel.getGrid()
             .setGridSize(grid.x, grid.y, grid.width, grid.height);
         panel.getGrid()
@@ -346,6 +349,7 @@ public final class NekoEmbeddedNeiSession {
             ItemPanels.itemPanel.mouseDownSlot = -1;
             ownedGhost = null;
             if (saved != null) {
+                saved.restoreExclusions();
                 localPage = Math.max(0, ItemPanels.itemPanel.getPage() - 1);
                 if (LayoutManager.searchField == saved.search) {
                     localSearch = saved.search.text();
@@ -535,6 +539,11 @@ public final class NekoEmbeddedNeiSession {
         ownedGhost = null;
     }
 
+    static boolean overlapsGrid(Rectangle grid, Rectangle area, TransformationMatrix transform) {
+        int x = transform.transformX(0, 0), y = transform.transformY(0, 0);
+        return grid.intersects(x, y, transform.transformX(area.width, 0) - x, transform.transformY(0, area.height) - y);
+    }
+
     private static final class Snapshot {
 
         final SearchField search = LayoutManager.searchField;
@@ -543,12 +552,46 @@ public final class NekoEmbeddedNeiSession {
         final int page = Math.max(0, ItemPanels.itemPanel.getPage() - 1);
         final List<WidgetState> widgets = new ArrayList<>();
 
-        Snapshot() {
+        final RecipeViewerSettingsImpl settings;
+        final List<IWidget> displaced = new ArrayList<>();
+        Rectangle alignedGrid;
+
+        Snapshot(ModularScreen screen) {
+            settings = screen.getContext()
+                .getRecipeViewerSettings();
             widgets.add(new WidgetState(ItemPanels.itemPanel));
             widgets.add(new WidgetState(ItemPanels.itemPanel.pagePrev));
             widgets.add(new WidgetState(ItemPanels.itemPanel.pageNext));
             widgets.add(new WidgetState(ItemPanels.itemPanel.pageLabel));
             widgets.add(new WidgetState(search));
+        }
+
+        // MUI passes unscaled widget areas to NEI. At 640x360 the trade column ends at canvas x434
+        // but screen x361, incorrectly hiding four columns. Lease only the false overlaps on this panel.
+        void alignExclusions(ModularPanel panel, Rectangle grid) {
+            if (grid.equals(alignedGrid)) return;
+            restoreExclusions();
+            List<IWidget> widgets = settings.getRecipeViewerExclusionWidgets();
+            for (int i = widgets.size() - 1; i >= 0; i--) {
+                IWidget widget = widgets.get(i);
+                if (!widget.isValid() || widget.getPanel() != panel || !grid.intersects(widget.getArea())) continue;
+                if (overlapsGrid(
+                    grid,
+                    widget.getArea(),
+                    LocatedWidget.of(widget)
+                        .getTransformationMatrix()))
+                    continue;
+                displaced.add(widget);
+                settings.removeExclusionArea(widget);
+            }
+            alignedGrid = grid;
+        }
+
+        void restoreExclusions() {
+            for (IWidget widget : displaced) {
+                if (widget.isValid()) settings.addExclusionArea(widget);
+            }
+            displaced.clear();
         }
 
         void restoreGeometry(GuiContainer gui) {

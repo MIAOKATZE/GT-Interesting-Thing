@@ -5,6 +5,8 @@ package com.miaokatze.gtit.signin;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 
+import com.miaokatze.gtit.reward.StageRewards;
+import com.miaokatze.gtit.trade.v2.NekoEditModeManager;
 import com.miaokatze.gtit.util.PlayerLookup;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -123,14 +125,25 @@ public class SignInNetworkManager {
     public static void sendSyncToClient(EntityPlayerMP player, DailySignInData data, int result, int baseReward,
         int tierDays) {
         if (!initialized || channel == null || player == null) return;
-        channel.sendTo(new SignInSyncPacket(data, DailySignInManager.getToday(), result, baseReward, tierDays), player);
+        // Do not write the operator's personal stage items back into the global configuration.
+        boolean editing = NekoEditModeManager.INSTANCE.isInEditMode(player.getUniqueID());
+        StageRewards.Tier stage = StageRewards.forPlayer(player.getUniqueID());
+        SignInSyncPacket packet = new SignInSyncPacket(
+            data,
+            DailySignInManager.getToday(),
+            result,
+            baseReward,
+            tierDays,
+            editing ? null : stage);
+        if (editing) packet.includeEditorPools(stage);
+        channel.sendTo(packet, player);
     }
 
     /**
      * 服务端：向全体在线玩家广播签到数据 + 配置快照（v1.7.0 目标 5）
      * <p>
      * 签到数据为玩家个人维度，逐玩家取各自数据分别推送；
-     * 配置快照由 {@link SignInSyncPacket} 构造时自动附带（全服一致的服务端权威值）。
+     * 配置快照由 {@link SignInSyncPacket} 构造时自动附带（按玩家进度生成）。
      * 配置热重载（/gtit signin reload、/gtit nekovm reload）与编辑模式保存后调用。
      */
     public static void sendSyncToAll() {

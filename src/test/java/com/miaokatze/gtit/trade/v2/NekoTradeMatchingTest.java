@@ -415,6 +415,63 @@ public final class NekoTradeMatchingTest {
         System.out.println("Trade shortage diagnosis: mixed currencies/materials, shared stock, OR and ME NBT passed");
     }
 
+    private static void fixedPriceProbes() {
+        NekoTrade trade = new NekoTrade();
+        trade.setRecordNBT(true);
+        NekoBigItemStack price = iron(1);
+        trade.getFromItems()
+            .add(price);
+        class ExactInput extends Input {
+
+            int probes;
+
+            ExactInput(int local, int stock) {
+                super(new ItemStack(Items.iron_ingot, local));
+                me.add(new ItemStack(Items.iron_ingot, stock));
+                ItemStack tagged = new ItemStack(Items.iron_ingot, 64);
+                tagged.stackTagCompound = new NBTTagCompound();
+                tagged.stackTagCompound.setString("owner", "another");
+                me.add(tagged);
+            }
+
+            @Override
+            public ItemStack probeExactMEItem(ItemStack cost) {
+                probes++;
+                return me.get(0)
+                    .copy();
+            }
+        }
+        for (int local = 0; local <= 5; local++) for (int stock = 0; stock <= 5; stock++) {
+            for (int need = 1; need <= 12; need++) {
+                ExactInput input = new ExactInput(local, stock);
+                price.setStackSize(need);
+                NekoTradeMatcher.Check result = NekoTradeMatcher.check(trade, null, input);
+                check(input.probes == (local < need ? 1 : 0), "a covered fixed price never touches ME");
+                if (local + stock < need) {
+                    check(
+                        result.plan == null && input.meReads == 1
+                            && result.failure.contains(" × " + (need - local - stock) + "（")
+                            && result.failure.contains("NBT 不符"),
+                        "a partial probe never double counts against the full NBT diagnostic");
+                } else {
+                    check(result.plan != null && input.meReads == 0, "exact stock avoids a full scan");
+                    int fromLocal = 0;
+                    int fromMe = 0;
+                    for (int i = 0; i < result.plan.consumed.length; i++) {
+                        if (result.plan.supplies.get(i).localIndex >= 0) fromLocal += result.plan.consumed[i];
+                        else fromMe += result.plan.consumed[i];
+                    }
+                    check(fromLocal == Math.min(need, local) && fromLocal + fromMe == need, "fixed payment order");
+                }
+            }
+        }
+        trade.setRecordNBT(false);
+        ExactInput loose = new ExactInput(0, 1);
+        check(
+            NekoTradeMatcher.plan(trade, null, loose) != null && loose.probes == 0 && loose.meReads == 1,
+            "loose payments still see all NBT variants in network order");
+    }
+
     private static void oneTimeCooldown() throws Exception {
         NekoHistoryManager manager = NekoHistoryManager.INSTANCE;
         java.lang.reflect.Field directory = ReflectTestHelper.field(NekoHistoryManager.class, "saveDir");
@@ -735,10 +792,12 @@ public final class NekoTradeMatchingTest {
                     .getItemDamage() == 0 && rolled.getStackSize() == 5,
                 "wildcard outputs concrete meta zero");
             NekoTradePhysicalOutputTest.run();
+            com.miaokatze.gtit.common.machine.v2.NekoMeTradeStockTest.run();
             executeAndCompensate();
             oneTimeCooldown();
             parserAndWallet();
             walletSnapshots();
+            fixedPriceProbes();
             shortageDiagnosis();
             mixedPaymentCallbacks();
             com.miaokatze.gtit.trade.NekoTradeJson.validateDepth("{\"trades\":[{\"alternatives\":[{\"amount\":1}]}]}");

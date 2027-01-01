@@ -27,6 +27,7 @@ import com.miaokatze.gtit.lottery.LotteryPool;
 import com.miaokatze.gtit.lottery.LotteryPoolSlots;
 import com.miaokatze.gtit.lottery.LotteryRarity;
 import com.miaokatze.gtit.lottery.PityConfig;
+import com.miaokatze.gtit.reward.StageRewards;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 
@@ -125,6 +126,13 @@ final class LotteryEditActions {
                 return;
             }
 
+            String stage = json.has("stage") ? json.get("stage")
+                .getAsString() : "";
+            if (!stage.isEmpty() && (StageRewards.byId(stage) == null || !targetPool.usesStageRewards()))
+                throw new IllegalArgumentException("时代分档已变化，请重开奖池");
+            targetPool.preserveStageRewards();
+            // Preserve the underlying definition when only a tier's item list changes.
+            LotteryEntry base = targetEntry;
             // 奖品类型：货币 ID 非空 = 货币奖品，否则物品奖品
             String currencyId = json.has("nekoCurrencyId") ? json.get("nekoCurrencyId")
                 .getAsString()
@@ -134,6 +142,9 @@ final class LotteryEditActions {
                 json.get("weight")
                     .getAsInt())
                 : targetEntry.getWeight();
+            if (!stage.isEmpty() && !base.isNekoPrize() && currencyId.isEmpty()) {
+                targetEntry = LotteryEntry.createItemPrize(entryId, "", 0, 1, 1, weight, base.getRarity());
+            }
             if (!currencyId.isEmpty()) {
                 if (weight > 0 && NekoCurrencyRegistrar.getItemStack(currencyId, 1) == null) {
                     throw new IllegalArgumentException("无效货币奖品 ID: " + currencyId);
@@ -183,6 +194,44 @@ final class LotteryEditActions {
                 LotteryRarity.fromString(
                     json.get("rarity")
                         .getAsString()));
+
+            if (targetEntry.getMinAmount() <= 0 || targetEntry.getMaxAmount() < targetEntry.getMinAmount())
+                throw new IllegalArgumentException("最大数量不能小于最小数量");
+            if (json.has("wheel") || targetEntry != base || targetEntry.isNekoPrize()) {
+                List<LotteryEntry> options = new ArrayList<>();
+                options.add(targetEntry);
+                if (json.has("wheel") && !targetEntry.isNekoPrize()) {
+                    for (var el : json.getAsJsonArray("wheel")) {
+                        JsonObject alternative = el.getAsJsonObject();
+                        LotteryConfig.parseCostItem(alternative);
+                        LotteryEntry option = LotteryEntry.createItemPrize(
+                            entryId,
+                            alternative.get("item")
+                                .getAsString(),
+                            alternative.has("meta") ? alternative.get("meta")
+                                .getAsInt() : 0,
+                            alternative.get("minAmount")
+                                .getAsBigDecimal()
+                                .intValueExact(),
+                            alternative.get("maxAmount")
+                                .getAsBigDecimal()
+                                .intValueExact(),
+                            weight,
+                            targetEntry.getRarity());
+                        if (alternative.has("nbtBase64")) option.setNbtBase64(
+                            alternative.get("nbtBase64")
+                                .getAsString());
+                        options.add(option);
+                    }
+                }
+                if (!stage.isEmpty() && !targetEntry.isNekoPrize()
+                    && targetEntry.getItem()
+                        .isEmpty())
+                    throw new IllegalArgumentException("分档奖格需保留初始物品，停用请将权重设为 0");
+                base.setWeight(targetEntry.getWeight());
+                base.setRarity(targetEntry.getRarity());
+                base.setChoices(targetEntry.isNekoPrize() ? "" : stage, options);
+            }
 
             // 落盘 + 热重载 + 广播最新卡池配置（v1.7.0 目标 5：卡池全服一致，
             // 逐玩家推送各自团队维度的保底/历史/余额，编辑者也在广播范围内）
@@ -244,6 +293,7 @@ final class LotteryEditActions {
                 .size() > 4 && json.has("costItems")) {
                 throw new IllegalArgumentException("该池消耗需求超过编辑器 4 槽容量，请通过配置文件编辑，原需求已保留");
             }
+            targetPool.preserveStageRewards();
             LotteryPoolSlots.resize(
                 targetPool,
                 LotteryPoolSlots.requestedCount(

@@ -1,6 +1,6 @@
 {
   "generator": "ToolGT classic gifts",
-  "provenance": "R4 paper colours. Folded gift wrap with individual enamel reliefs, rendered from geometry in ToolGT.",
+  "provenance": "R4 paper colours and GTValues tier colours for ZPM through UXV. Folded gift wrap with individual enamel reliefs, rendered from geometry in ToolGT.",
   "recipe": {
     "size": 24,
     "samples": 8,
@@ -471,6 +471,104 @@
       "motion": "static",
       "material": "paper, satin and relief",
       "sha256": "93a05c50a746885b724360325e14a3826e092187c33f6cc0b17988450ae183ef"
+    },
+    {
+      "key": "zpm",
+      "label_en": "Zero Point Module Gift Box",
+      "label_zh": "零点压礼盒",
+      "width": 24,
+      "frame_height": 24,
+      "frames": 1,
+      "frametime": 0,
+      "resource": "gtit:gifts/zpm",
+      "png": "src/main/resources/assets/gtit/textures/items/gifts/zpm.png",
+      "motion": "static",
+      "material": "paper, satin and relief",
+      "sha256": "521654ed153bb3627f42764124205951f8e418ebb1f9d9ca1f56310d0daaf91e"
+    },
+    {
+      "key": "uv",
+      "label_en": "Ultimate Voltage Gift Box",
+      "label_zh": "极限压礼盒",
+      "width": 24,
+      "frame_height": 24,
+      "frames": 1,
+      "frametime": 0,
+      "resource": "gtit:gifts/uv",
+      "png": "src/main/resources/assets/gtit/textures/items/gifts/uv.png",
+      "motion": "static",
+      "material": "paper, satin and relief",
+      "sha256": "d5ba7fdaf8f9f2b514b75b731e03e86d262dcf847a6aca6c8e2ba8322c124253"
+    },
+    {
+      "key": "uhv",
+      "label_en": "Highly Ultimate Voltage Gift Box",
+      "label_zh": "极高压礼盒",
+      "width": 24,
+      "frame_height": 24,
+      "frames": 1,
+      "frametime": 0,
+      "resource": "gtit:gifts/uhv",
+      "png": "src/main/resources/assets/gtit/textures/items/gifts/uhv.png",
+      "motion": "static",
+      "material": "paper, satin and relief",
+      "sha256": "45901bf3243272ee58e0df3bd45e694a19e77331bbecdc2d8675bc0356b8e5c4"
+    },
+    {
+      "key": "uev",
+      "label_en": "Extremely Ultimate Voltage Gift Box",
+      "label_zh": "超极限压礼盒",
+      "width": 24,
+      "frame_height": 24,
+      "frames": 1,
+      "frametime": 0,
+      "resource": "gtit:gifts/uev",
+      "png": "src/main/resources/assets/gtit/textures/items/gifts/uev.png",
+      "motion": "static",
+      "material": "paper, satin and relief",
+      "sha256": "028dc197ba00e05f24381669a1ab6d1ffb99dbe3d417cb9a84a94f01bda71569"
+    },
+    {
+      "key": "uiv",
+      "label_en": "Insanely Ultimate Voltage Gift Box",
+      "label_zh": "极强导压礼盒",
+      "width": 24,
+      "frame_height": 24,
+      "frames": 1,
+      "frametime": 0,
+      "resource": "gtit:gifts/uiv",
+      "png": "src/main/resources/assets/gtit/textures/items/gifts/uiv.png",
+      "motion": "static",
+      "material": "paper, satin and relief",
+      "sha256": "0619107d2f3013e3c819dbb6c5555a6db326bed878d110ebe521988e7c7a14f9"
+    },
+    {
+      "key": "umv",
+      "label_en": "Mega Ultimate Voltage Gift Box",
+      "label_zh": "极剧差压礼盒",
+      "width": 24,
+      "frame_height": 24,
+      "frames": 1,
+      "frametime": 0,
+      "resource": "gtit:gifts/umv",
+      "png": "src/main/resources/assets/gtit/textures/items/gifts/umv.png",
+      "motion": "static",
+      "material": "paper, satin and relief",
+      "sha256": "e8b780cb451e49084535f91563634c758ade2d3d4137092d62bac30b3acb58d7"
+    },
+    {
+      "key": "uxv",
+      "label_en": "Extended Mega Ultimate Voltage Gift Box",
+      "label_zh": "极上拓压礼盒",
+      "width": 24,
+      "frame_height": 24,
+      "frames": 1,
+      "frametime": 0,
+      "resource": "gtit:gifts/uxv",
+      "png": "src/main/resources/assets/gtit/textures/items/gifts/uxv.png",
+      "motion": "static",
+      "material": "paper, satin and relief",
+      "sha256": "628ada15c1140f326bf06d9f05093ac3a0c20655c094d554fb7657ef89c8fd89"
     }
   ]
 }

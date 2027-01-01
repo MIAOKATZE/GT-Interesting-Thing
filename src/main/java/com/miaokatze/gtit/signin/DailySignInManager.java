@@ -26,6 +26,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.miaokatze.gtit.mail.BlessingManager;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.trade.NekoWallet;
 import com.miaokatze.gtit.trade.NekoWalletManager;
 import com.miaokatze.gtit.util.NbtBase64Util;
@@ -115,7 +116,7 @@ public class DailySignInManager {
      * <p>
      * 流程：重复校验 → 断签/跨月修正 → 记录签到 → 发放每日奖励（货币入钱包 + 物品入背包，
      * v1.7.8 起按 {@link DailySignInConfig#getEffectiveDayReward} 区分工作日/周末/逐日覆盖）
-     * → 检查连续阶梯奖励（当月每档限领一次）→ 检查累计阶梯奖励（永久每档限领一次）→ 持久化。
+     * → 检查连续阶梯奖励（默认每 30 天一轮）→ 检查累计阶梯奖励（永久每档限领一次）→ 持久化。
      *
      * @param playerId 玩家 UUID
      * @return 签到结果（含奖励明细，供网络包/指令反馈）
@@ -134,15 +135,33 @@ public class DailySignInManager {
         applyDateCorrections(data);
 
         int newConsecutive = calculateNewConsecutive(data.getLastSignInDate(), today, data.getConsecutiveDays());
-        SignInReward dayReward = DailySignInConfig.getEffectiveDayReward(today);
-        int baseReward = DailySignInConfig.calculateDayCurrency(today, newConsecutive);
-        SignInRewardTier tier = DailySignInConfig.getTriggeredTier(newConsecutive);
-        if (tier != null && data.hasClaimedTier(tier.getRequiredDays(), getYearMonth())) tier = null;
-        SignInRewardTier cumTier = DailySignInConfig.getTriggeredCumulativeTier(data.getTotalSignInDays() + 1);
+        StageRewards.Tier stage = StageRewards.forPlayer(playerId);
+        SignInReward dayReward = DailySignInConfig.hasDayOverride(today)
+            ? DailySignInConfig.getEffectiveDayReward(today)
+            : StageSignIn.daily(stage, DailySignInConfig.isWeekend(today), today);
+        int baseReward = DailySignInConfig.calculateDayCurrency(today, newConsecutive, dayReward);
+        boolean repeat = StageSignIn.repeats(DailySignInConfig.getRewardTiers());
+        String period = StageSignIn.receiptPeriod(today.substring(0, 7), newConsecutive, repeat);
+        SignInRewardTier tier = StageSignIn
+            .milestone(stage, DailySignInConfig.getTriggeredTier(newConsecutive), false, today);
+        if (tier != null && data.hasClaimedTier(tier.getRequiredDays(), period)) tier = null;
+        SignInRewardTier cumTier = StageSignIn
+            .milestone(stage, DailySignInConfig.getTriggeredCumulativeTier(data.getTotalSignInDays() + 1), true, today);
         if (cumTier != null && data.hasClaimedCumulativeTier(cumTier.getRequiredDays())) cumTier = null;
+        SignInPool dailyPool = dayReward.getPool();
+        SignInPool streakPool = tier == null ? null
+            : tier.getReward()
+                .getPool();
+        SignInPool totalPool = cumTier == null ? null
+            : cumTier.getReward()
+                .getPool();
         List<ItemStack> pending = new ArrayList<>();
         NekoWallet wallet;
         try {
+            java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
+            dayReward = StageSignIn.collect(dayReward, random);
+            tier = StageSignIn.collect(tier, random);
+            cumTier = StageSignIn.collect(cumTier, random);
             pending.addAll(materializeRewardItems(dayReward));
             if (tier != null) pending.addAll(materializeRewardItems(tier.getReward()));
             if (cumTier != null) pending.addAll(materializeRewardItems(cumTier.getReward()));
@@ -176,7 +195,7 @@ public class DailySignInManager {
         SignInRewardTier grantedTier = tier;
         if (tier != null) {
             grantTierCurrency(wallet, tier);
-            data.claimTierReward(tier.getRequiredDays(), getYearMonth());
+            data.claimTierReward(tier.getRequiredDays(), period);
         }
         SignInRewardTier grantedCumulativeTier = cumTier;
         if (cumTier != null) {
@@ -184,6 +203,9 @@ public class DailySignInManager {
             data.claimCumulativeTier(cumTier.getRequiredDays());
         }
 
+        data.rememberClaim(today, dailyPool, dayReward);
+        if (tier != null) data.rememberClaim(today, streakPool, tier.getReward());
+        if (cumTier != null) data.rememberClaim(today, totalPool, cumTier.getReward());
         saveSignInData(playerId);
         deliverPendingRewards(playerId);
         return new SignInResult(
@@ -191,7 +213,8 @@ public class DailySignInManager {
             baseReward,
             grantedTier,
             newConsecutive,
-            grantedCumulativeTier);
+            grantedCumulativeTier,
+            dayReward);
     }
 
     /**
@@ -448,8 +471,14 @@ public class DailySignInManager {
 
         List<ItemStack> pending = new ArrayList<>();
         NekoWallet wallet;
+        SignInReward selected = null;
         try {
-            if (tier.hasItemReward()) pending.add(
+            tier = StageSignIn.online(StageRewards.forPlayer(playerId), tier, today);
+            if (tier.getPool() != null) {
+                selected = tier.getPool()
+                    .pick(java.util.concurrent.ThreadLocalRandom.current());
+                pending.addAll(materializeRewardItems(selected));
+            } else if (tier.hasItemReward()) pending.add(
                 materializeItem(
                     tier.getItemRewardId(),
                     tier.getItemRewardAmount(),
@@ -466,6 +495,7 @@ public class DailySignInManager {
         data.queueRewards(pending);
         if (tier.getCurrencyAmount() > 0) wallet.addCount(tier.getCurrencyId(), tier.getCurrencyAmount());
         data.claimOnlineTier(today, tier.getRequiredSeconds());
+        if (selected != null) data.rememberClaim(today, tier.getPool(), selected);
         saveSignInData(playerId);
         deliverPendingRewards(playerId);
         return CLAIM_ONLINE_SUCCESS;
@@ -749,6 +779,12 @@ public class DailySignInManager {
         }
 
         private final Status status;
+        private final SignInReward dayReward;
+
+        public SignInReward getDayReward() {
+            return dayReward;
+        }
+
         /** 本次发放的每日奖励货币数量 */
         private final int baseReward;
         /** 本次触发的连续阶梯奖励（未触发为 null） */
@@ -764,6 +800,12 @@ public class DailySignInManager {
 
         public SignInResult(Status status, int baseReward, SignInRewardTier tierReward, int consecutiveDays,
             SignInRewardTier cumulativeTierReward) {
+            this(status, baseReward, tierReward, consecutiveDays, cumulativeTierReward, SignInReward.EMPTY);
+        }
+
+        SignInResult(Status status, int baseReward, SignInRewardTier tierReward, int consecutiveDays,
+            SignInRewardTier cumulativeTierReward, SignInReward dayReward) {
+            this.dayReward = dayReward;
             this.status = status;
             this.baseReward = baseReward;
             this.tierReward = tierReward;

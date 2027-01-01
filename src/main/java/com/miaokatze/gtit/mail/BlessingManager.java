@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.mail;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,52 +19,19 @@ import net.minecraft.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.miaokatze.gtit.lottery.LotteryHandler;
 import com.miaokatze.gtit.mail.lunar.LunarCalendar;
 import com.miaokatze.gtit.mail.lunar.SolarTerms;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.signin.AnniversaryEntry;
 import com.miaokatze.gtit.signin.DailySignInData;
 import com.miaokatze.gtit.signin.DailySignInManager;
+import com.miaokatze.gtit.trade.v2.NekoBqBridge;
 import com.miaokatze.gtit.util.PlayerLookup;
 
 /**
- * 自动祝福调度器（v1.7.6 G5）
- * <p>
- * 按「登录检测为主 + 跨日 tick 兜底」双挂载点触发祝福邮件：
- * <ul>
- * <li>登录：{@code MailHandler.onPlayerLoggedIn} 调用 {@link #checkAndSend(EntityPlayerMP)}</li>
- * <li>跨日：签到跨日 tick 检测到日期变化时调用 {@link #checkAllOnlinePlayers()}（覆盖挂机跨零点）</li>
- * </ul>
- * <p>
- * <b>触发条件</b>（当日满足任一即投递对应祝福）：
- * <ol>
- * <li>当日 = 玩家自配生日（{@link DailySignInData#getBirthday()}，"MM-dd"）→ 生日模板（蛋糕附件）</li>
- * <li>当日 = 玩家某自定义纪念日（{@link DailySignInData#getAnniversaries()} 的 monthDay；
- * 条目带 year 时正文附「第 N 周年」）→ 纯文本祝福（无配置附件）</li>
- * <li>当日 = 节日表日期（{@link BlessingConfig#getFestivals()}：lunar 字段非空时
- * 经 {@code lunar.LunarCalendar} 换算今天农历比对（"12-L" = 腊月最后一天，闰月不触发），
- * 否则按 month_day 公历比对，旧配置缺 lunar 字段完全兼容）→ 节日模板（食物 + 猫猫币附件）</li>
- * <li>当日恰为 11 个关键节气之一（立春/春分/清明/谷雨/立夏/夏至/立秋/秋分/霜降/立冬/冬至，
- * 经 {@code lunar.SolarTerms} 寿星公式判定）→ 时令作物邮件（作物按季）</li>
- * </ol>
- * <p>
- * <b>防重</b>：投递成功后在 {@link MailData#getClaimedBlessings()} 记录防重键——
- * 生日/节日 = {@code "类型_YYYY-MM-dd"}（按日唯一），纪念日 = {@code "anniversary_<序号>_YYYY"}（同年一次），
- * 节气 = {@code "solarterm_<节气名>_YYYY"}（同年一次）。
- * 防重键写入邮箱 NBT（祝福属邮件域，不污染签到数据）。
- * <p>
- * <b>持久化依赖（IT-BUG-09，已知限制）</b>：本类无自身持久化（无 File/WorldSavedData），
- * "已发"防重键的落盘完全依赖 MailData——投递成功后立即
- * {@link MailManager#saveMailData}（见 {@link #trySend}），并由 MailHandler 的周期
- * saveAll/登出保存兜底；登录检测与跨日 tick 每次重查重建内存状态，幂等。
- * 崩溃窗口：若邮件已投递但 saveMailData 前服务器崩溃，重启后可能重发祝福邮件
- * （低概率重复奖励），此为当前设计取舍，不引入独立落盘。
- * <p>
- * <b>不补发口径（v1.7.6 用户确认）</b>：生日/节日当天未上线则当年无祝福，次年再来；
- * 避免长期离线玩家上线时邮箱被历年祝福刷屏。
- * <p>
- * <b>邮箱满</b>：投递失败时不写防重键，下次检测（重登/跨日）重试。
- * <p>
- * <b>线程</b>：全部方法须在服务器主线程调用（登录事件/tick 天然主线程）。
+ * Login and midnight use the same receipt ledger. Festival rewards are fixed on first delivery,
+ * including pending parcels in full mailboxes. Personal dates and solar terms remain same-day.
  */
 public class BlessingManager {
 
@@ -99,6 +68,10 @@ public class BlessingManager {
      * @return true 表示本次检测至少投递了一封祝福邮件（调用方可据此提示）
      */
     public boolean checkAndSend(EntityPlayerMP player) {
+        return checkAndSend(player, true);
+    }
+
+    private boolean checkAndSend(EntityPlayerMP player, boolean retryIfPending) {
         if (player == null) return false;
         UUID playerId = player.getUniqueID();
         String today = DailySignInManager.getToday(); // yyyy-MM-dd
@@ -154,27 +127,45 @@ public class BlessingManager {
             sentAny |= trySend(playerId, mailData, key, title, content, null, sender);
         }
 
-        // ---- 3. 节日表（lunar 非空 = 农历换算比对；否则按 month_day 公历比对，旧配置兼容）----
-        LunarCalendar.LunarDate todayLunar = null; // 懒换算（同一天只算一次）
+        LocalDate date = LocalDate.parse(today);
+        StageRewards.Tier stage = null;
+        boolean pending = false;
         for (BlessingConfig.FestivalBlessing festival : BlessingConfig.getFestivals()) {
-            if (festival == null) continue;
-            if (festival.lunar != null && !festival.lunar.isEmpty()) {
-                // 农历节日：先把今天公历换算农历再比对
-                if (todayLunar == null) todayLunar = toLunarToday(year, monthDay);
-                if (todayLunar == null) continue;
-                if (!matchesLunarDate(festival.lunar, todayLunar)) continue;
-            } else {
-                if (festival.monthDay == null || festival.monthDay.isEmpty()) continue;
-                if (!festival.monthDay.equals(monthDay)) continue;
+            if (festival == null || festival.name == null) continue;
+            StageRewards.Festival definition = NekoBqBridge.isBqLoaded() ? StageRewards.festival(festival.name) : null;
+            LocalDate occurrence = occurrence(festival, date, definition == null ? 1 : definition.days);
+            if (occurrence == null) continue;
+            String key = "festival_" + festival.name + "_" + occurrence;
+            if (mailData.hasClaimedBlessing(key)) continue;
+            // Only our unedited templates opt into backfill and stage-specific attachments.
+            if (definition == null || !BlessingConfig.isOriginal(festival)) {
+                if (date.equals(occurrence)) sentAny |= trySend(
+                    playerId,
+                    mailData,
+                    key,
+                    festival.title,
+                    festival.content,
+                    festival.buildAttachments(),
+                    sender);
+                continue;
             }
-            sentAny |= trySend(
-                playerId,
-                mailData,
-                "festival_" + festival.name + "_" + today,
-                festival.title,
-                festival.content,
-                festival.buildAttachments(),
-                sender);
+            if (pending) continue;
+            if (stage == null) stage = StageRewards.forPlayer(playerId);
+            if (stage == null) {
+                pending = true;
+                continue;
+            }
+            List<ItemStack> parcel = parcel(stage, festival.name);
+            if (parcel.isEmpty()) continue;
+            Mail mail = new Mail(definition.title, definition.content, sender, parcel, Mail.TYPE_SYSTEM);
+            sentAny |= deliver(playerId, mailData, key, mail, true);
+        }
+
+        // The quest database may still be loading during login. Retry once in the same connection.
+        if (pending && retryIfPending) {
+            LotteryHandler.scheduleDelayedTask(
+                3000L,
+                () -> { if (PlayerLookup.getOnlinePlayerByUuid(playerId) == player) checkAndSend(player, false); });
         }
 
         // ---- 4. 节气时令邮件（11 个关键节气，防重键按公历年）----
@@ -201,18 +192,28 @@ public class BlessingManager {
 
     // ==================== 内部辅助 ====================
 
-    /**
-     * 今天公历（yyyy 与 MM-dd）换算农历；格式异常或超出支持范围返回 null（调用方跳过农历节日）
-     */
-    private LunarCalendar.LunarDate toLunarToday(String year, String monthDay) {
-        try {
-            int y = Integer.parseInt(year);
-            String[] md = monthDay.split("-", 2);
-            return LunarCalendar.solarToLunar(y, Integer.parseInt(md[0]), Integer.parseInt(md[1]));
-        } catch (RuntimeException e) {
-            LOG.warn("祝福农历换算失败: year={}, monthDay={}", year, monthDay);
-            return null;
+    static LocalDate occurrence(BlessingConfig.FestivalBlessing template, LocalDate today, int days) {
+        for (int offset = 0; offset < days; offset++) {
+            LocalDate day = today.minusDays(offset);
+            if (template.lunar != null && !template.lunar.isEmpty()) {
+                LunarCalendar.LunarDate lunar = LunarCalendar
+                    .solarToLunar(day.getYear(), day.getMonthValue(), day.getDayOfMonth());
+                if (lunar != null && matchesLunarDate(template.lunar, lunar)) return day;
+            } else if (day.toString()
+                .substring(5)
+                .equals(template.monthDay)) return day;
         }
+        return null;
+    }
+
+    static List<ItemStack> parcel(StageRewards.Tier stage, String name) {
+        List<ItemStack> result = new ArrayList<>();
+        for (StageRewards.Stack item : stage.items("festival/" + name)) {
+            ItemStack stack = new BlessingConfig.BlessingItem(item.item, item.meta, item.amount).toItemStack();
+            if (stack == null) throw new IllegalArgumentException("Invalid festival attachment " + name);
+            result.add(stack);
+        }
+        return result;
     }
 
     /**
@@ -220,7 +221,7 @@ public class BlessingManager {
      * <p>
      * 闰月日一律不触发（如闰六月的初六不算端午/七夕等正常月节日）。
      */
-    private boolean matchesLunarDate(String lunarSpec, LunarCalendar.LunarDate today) {
+    private static boolean matchesLunarDate(String lunarSpec, LunarCalendar.LunarDate today) {
         String[] parts = lunarSpec.split("-", 2);
         if (parts.length != 2) return false;
         if (today.leapMonth) return false;
@@ -297,35 +298,19 @@ public class BlessingManager {
         return trySend(playerId, mailData, "solarterm_" + term + "_" + year, "今日" + term, content, crops, sender);
     }
 
-    /**
-     * 构建并投递一封祝福邮件（带防重）
-     * <p>
-     * 防重键未记录时：构建 {@link Mail#TYPE_SYSTEM} 邮件（附件=配置物品深拷贝，
-     * 猫猫币以附件物品形式）→ 走 {@link MailManager#sendMail} 现有路径
-     * （在线玩家推送同步；本调度器仅对在线玩家调用，离线不投递）。
-     * 投递成功后写防重键并落盘；邮箱满投递失败则不写防重键（下次检测重试）。
-     *
-     * @param playerId    目标玩家 UUID
-     * @param mailData    目标玩家邮箱数据（已加载）
-     * @param key         防重键（见类注释）
-     * @param title       邮件标题
-     * @param content     邮件正文
-     * @param attachments 附件物品（可为 null/空 = 纯文本祝福）
-     * @param sender      发件人显示名
-     * @return true 表示本次实际投递了一封邮件
-     */
-    private boolean trySend(UUID playerId, MailData mailData, String key, String title, String content,
+    private boolean trySend(UUID playerId, MailData data, String key, String title, String content,
         List<ItemStack> attachments, String sender) {
-        if (mailData.hasClaimedBlessing(key)) return false;
-        Mail mail = new Mail(title, content, sender, attachments, Mail.TYPE_SYSTEM);
-        if (!MailManager.INSTANCE.sendMail(playerId, mail)) {
-            LOG.warn("祝福邮件投递失败（邮箱已满）: player={}, key={}", playerId, key);
-            return false;
+        if (data.hasClaimedBlessing(key)) return false;
+        return deliver(playerId, data, key, new Mail(title, content, sender, attachments, Mail.TYPE_SYSTEM), false);
+    }
+
+    private static boolean deliver(UUID playerId, MailData data, String key, Mail mail, boolean deferIfFull) {
+        boolean delivered = data
+            .commitBlessing(key, mail, deferIfFull, () -> MailManager.INSTANCE.saveMailData(playerId));
+        if (delivered) {
+            EntityPlayerMP player = MailManager.getPlayerByUUID(playerId);
+            if (player != null) MailNetworkManager.sendSyncToClient(player, data);
         }
-        mailData.markClaimedBlessing(key);
-        // 唯一持久化联动点（IT-BUG-09）：防重键落盘依赖 MailData，崩溃窗口语义见类 javadoc
-        MailManager.INSTANCE.saveMailData(playerId);
-        LOG.info("祝福邮件已投递: player={}, key={}", playerId, key);
-        return true;
+        return delivered;
     }
 }

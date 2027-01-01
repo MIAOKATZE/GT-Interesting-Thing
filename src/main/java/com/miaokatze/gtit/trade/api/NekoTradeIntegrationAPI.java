@@ -738,8 +738,10 @@ public final class NekoTradeIntegrationAPI {
     private static boolean isValidDef(NekoTradeGroupDef def) {
         if (def == null) return false;
         if (def.getTrades() != null) for (NekoTradeEntry entry : def.getTrades()) {
-            if (entry != null && entry.getCooldown() < -1) {
-                LOG.warn("[TradeAPI] 贸易组 {} 包含非法冷却值 {}，拒绝注册", def.getGroupId(), entry.getCooldown());
+            try {
+                if (entry != null) entry.validateSchedule();
+            } catch (IllegalArgumentException invalid) {
+                LOG.warn("[TradeAPI] 贸易组 {} 的冷却或限时配置无效，拒绝注册", def.getGroupId(), invalid);
                 return false;
             }
         }

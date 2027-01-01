@@ -4,7 +4,10 @@
 package com.miaokatze.gtit.signin;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -70,6 +73,24 @@ public class DailySignInData {
 
     /** 自定义纪念日列表（玩家自配增删） */
     private List<AnniversaryEntry> anniversaries = new ArrayList<>();
+
+    // Per-player, online-session receipts. Only the sync packet includes these, never the save file.
+    private String claimDate = "";
+    private Map<String, List<RewardItem>> claims = Collections.emptyMap();
+
+    void rememberClaim(String day, SignInPool pool, SignInReward awarded) {
+        if (pool == null) return;
+        // A packet may still be queued for encoding when the next reward is claimed.
+        Map<String, List<RewardItem>> next = new HashMap<>(claimedToday(day));
+        next.put(pool.key, Collections.unmodifiableList(new ArrayList<>(awarded.getItems())));
+        claimDate = day;
+        claims = Collections.unmodifiableMap(next);
+    }
+
+    Map<String, List<RewardItem>> claimedToday(String day) {
+        if (!claimDate.equals(day)) claims = Collections.emptyMap();
+        return claims;
+    }
 
     /** Undelivered item entitlements; date changes never clear these rewards. */
     private final List<ItemStack> pendingRewardItems = new ArrayList<>();
@@ -160,6 +181,7 @@ public class DailySignInData {
      * @param nbt 包含签到数据的 NBTTagCompound
      */
     public void readFromNBT(NBTTagCompound nbt) {
+        claims = Collections.emptyMap();
         if (nbt == null) return;
         for (String key : new String[] { "totalSignInDays", "consecutiveDays", "onlineSecondsToday" })
             RewardNbt.optionalType(nbt, key, 3);

@@ -311,7 +311,7 @@ public final class GiftRegistry {
 
     private static void replaceDefaults(Snapshot data) {
         List<GiftDefinition> defaults = GiftDefaults.create();
-        // Only the eight tiers require capacity. All callers run installWelcome after replacing them.
+        // Only the tier gifts require capacity. All callers run installWelcome after replacing them.
         defaults.removeIf(GiftDefaults::isWelcomeLogin);
         long customCount = data.definitions.stream()
             .filter(g -> !g.builtIn)
@@ -399,12 +399,13 @@ public final class GiftRegistry {
     private static void validateResolvedItems(GiftDefinition gift) {
         List<com.miaokatze.gtit.config.GiftConfig.ItemEntry> entries = new ArrayList<>(gift.rewards);
         entries.addAll(gift.randomRewards);
+        entries.addAll(gift.ringRewards);
         if (gift.icon != null) entries.add(gift.icon);
         for (var entry : entries) {
             if (entry.toItemStack() == null)
                 throw new IllegalArgumentException("Gift item is unavailable: " + entry.itemId);
         }
-        int stacks = 0;
+        int stacks = gift.ringCount;
         for (var entry : gift.rewards) stacks += stackCount(entry);
         List<Integer> randomCounts = new ArrayList<>();
         for (var entry : gift.randomRewards) randomCounts.add(stackCount(entry));

@@ -4,7 +4,9 @@
 package com.miaokatze.gtit.lottery;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import net.minecraft.item.Item;
@@ -15,6 +17,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.util.NbtBase64Util;
 
@@ -59,6 +62,14 @@ public class LotteryPool {
     private String iconNbt = "";
     /** Signature of the shipped definition; changing its contents makes this a custom pool. */
     String bundledDefaultSignature = "";
+    private transient Map<String, LotteryPool> views;
+    private transient StageRewards.Tier stage;
+    private transient String preview;
+    private Boolean useStageRewards;
+    private transient LotteryWheel wheel;
+    private transient int[] choices;
+    private transient int boardNumber = 1;
+    private transient String definitionKey;
     /** 单次抽取消耗的需求物品列表（v1.7.6 新增，货币解绑落点） */
     private List<NekoBigItemStack> costItems;
     /** 奖品条目列表 */
@@ -71,6 +82,116 @@ public class LotteryPool {
     public LotteryPool() {
         this.entries = new ArrayList<>();
         this.costItems = new ArrayList<>();
+    }
+
+    /** Called once after migration. The editor always reads the original definition. */
+    void bindStageRewards() {
+        views = usesStageRewards() ? new HashMap<>() : null;
+        preview = null;
+        wheel = null;
+        if (views == null) initWheel(null);
+    }
+
+    public boolean usesStageRewards() {
+        return useStageRewards != null ? useStageRewards
+            : ("neko".equals(id) || "shimmering".equals(id)) && LotteryConfig.isBundledDefault(this);
+    }
+
+    public void preserveStageRewards() {
+        if (usesStageRewards()) useStageRewards = true;
+    }
+
+    private LotteryPool copySettings() {
+        LotteryPool view = new LotteryPool(id, name, nekoCurrencyId, costPerDraw, pityConfig);
+        view.stage = stage;
+        view.iconItem = iconItem;
+        view.iconMeta = iconMeta;
+        view.iconNbt = iconNbt;
+        view.costItems.addAll(costItems);
+        return view;
+    }
+
+    /** Build the immutable candidates once for each catalog revision and voltage. */
+    private void initWheel(StageRewards.Tier tier) {
+        wheel = new LotteryWheel(this, tier);
+        choices = new int[entries.size()];
+        if (tier != null) {
+            entries = new ArrayList<>();
+            for (List<LotteryEntry> options : wheel.slots) entries.add(options.get(0));
+        }
+        if (wheel.enabled) definitionKey = LotteryConfig.wheelSignature(this, wheel.candidates);
+    }
+
+    public LotteryPool forStage(StageRewards.Tier tier) {
+        if (tier == null || views == null) return this;
+        LotteryPool existing = views.get(tier.id);
+        if (existing != null && existing.stage == tier) return existing;
+        LotteryPool view = copySettings();
+        view.stage = tier;
+        view.entries.addAll(entries);
+        view.initWheel(tier);
+        views.put(tier.id, view);
+        return view;
+    }
+
+    public List<LotteryEntry> options(int slot) {
+        return wheel == null ? java.util.Collections.singletonList(entries.get(slot)) : wheel.slots.get(slot);
+    }
+
+    List<LotteryEntry> deliverable(int count) {
+        return count > 1 && rotates() ? wheel.candidates : entries;
+    }
+
+    boolean rotates() {
+        return wheel != null && wheel.enabled;
+    }
+
+    LotteryRarity top() {
+        return rotates() ? wheel.top : null;
+    }
+
+    public int getBoardNumber() {
+        return boardNumber;
+    }
+
+    private LotteryPool select(int[] selection, int round) {
+        LotteryPool view = copySettings();
+        view.wheel = wheel;
+        view.definitionKey = definitionKey;
+        view.choices = selection;
+        view.boardNumber = round;
+        for (int i = 0; i < selection.length; i++) view.entries.add(
+            wheel.slots.get(i)
+                .get(selection[i]));
+        return view;
+    }
+
+    LotteryPool afterWin(LotteryRarity rarity, Random rng) {
+        if (!rotates() || rarity != top()) return this;
+        return select(wheel.next(choices, rng), boardNumber == Integer.MAX_VALUE ? 1 : boardNumber + 1);
+    }
+
+    String boardKey() {
+        return stageId() + "/" + id;
+    }
+
+    LotteryPool restoreBoard(NBTTagCompound record) {
+        return rotates() && record != null ? select(wheel.read(record), Math.max(1, record.getInteger("round"))) : this;
+    }
+
+    NBTTagCompound saveBoard() {
+        return wheel.write(boardNumber, choices);
+    }
+
+    String stageId() {
+        return stage == null ? "" : stage.id;
+    }
+
+    String previewKey() {
+        if (preview == null) preview = stageId() + "/"
+            + (rotates() ? definitionKey + "/" + boardNumber + "/" + java.util.Arrays.toString(choices)
+                : LotteryConfig.signature(this));
+        return preview;
     }
 
     public LotteryPool(String id, String name, String nekoCurrencyId, int costPerDraw, PityConfig pityConfig) {

@@ -28,14 +28,18 @@ import com.miaokatze.gtit.trade.TradeConfigPaths;
 public final class DefaultTradeSources {
 
     public static final String BASE_ID = "gtit-base";
-    private static final String OVERRIDES = "config/gtit/trade/default_overrides/";
+    static final String OVERRIDES = "config/gtit/trade/default_overrides/";
 
     private DefaultTradeSources() {}
 
     static TradePresetDefinition bundled(String id) throws IOException {
-        if (!BASE_ID.equals(id)) return TradePresetStore.GSON.fromJson(
-            new String(TradePresetStore.bundledBytes(id), StandardCharsets.UTF_8),
-            TradePresetDefinition.class);
+        if (!BASE_ID.equals(id)) {
+            String json = new String(TradePresetStore.bundledBytes(id), StandardCharsets.UTF_8);
+            JsonObject source = new JsonParser().parse(json)
+                .getAsJsonObject();
+            TradePresetStore.validateRawIds(source);
+            return TradePresetStore.GSON.fromJson(source, TradePresetDefinition.class);
+        }
         TradePresetDefinition definition = new TradePresetDefinition();
         definition.id = BASE_ID;
         definition.name = "基础默认贸易";
@@ -43,18 +47,25 @@ public final class DefaultTradeSources {
         definition.icon.item = "gtit:neko_coin";
         NekoPageConfig.NekoPageData pages = TradePresetStore.GSON
             .fromJson(resource("pages_base.json"), NekoPageConfig.NekoPageData.class);
+        JsonObject offers = new JsonParser().parse(resource("base_trades.json"))
+            .getAsJsonObject();
+        TradePresetStore.validateRawTrades(offers.getAsJsonArray("trades"));
         NekoTradeConfig.NekoTradeData trades = TradePresetStore.GSON
-            .fromJson(resource("base_trades.json"), NekoTradeConfig.NekoTradeData.class);
+            .fromJson(offers, NekoTradeConfig.NekoTradeData.class);
+        int assigned = 0;
         for (NekoPageEntry page : pages.getPages()) {
             TradePresetDefinition.Tab tab = new TradePresetDefinition.Tab();
             tab.page = page;
             for (NekoTradeEntry entry : trades.getTrades()) if (entry.getTabId() == page.getId()) tab.trades.add(entry);
+            assigned += tab.trades.size();
             definition.tabs.add(tab);
         }
+        if (assigned != trades.getTrades()
+            .size()) throw new IOException("基础默认贸易存在无对应页签的交易");
         return definition;
     }
 
-    private static String resource(String file) throws IOException {
+    static String resource(String file) throws IOException {
         try (java.io.InputStream input = DefaultTradeSources.class.getClassLoader()
             .getResourceAsStream("assets/gtit/bqtrades/" + file)) {
             if (input == null) throw new IOException("缺少基础默认贸易资源: " + file);
@@ -107,28 +118,36 @@ public final class DefaultTradeSources {
     static TradePresetDefinition installed(String id, Path root) throws IOException {
         TradePresetDefinition result = installedBaseline(id);
         Path override = new PresetFileTransaction(root).checked(OVERRIDES + id + ".json");
-        if (Files.exists(override)) {
-            TradePresetDefinition edited = TradePresetStore.GSON.fromJson(read(override), TradePresetDefinition.class);
-            if (edited == null || !id.equals(edited.id) || edited.tabs == null)
-                throw new IOException("默认贸易覆盖配置损坏: " + id);
-            java.util.Set<Integer> seen = new java.util.HashSet<>();
-            for (TradePresetDefinition.Tab tab : edited.tabs) {
-                if (tab == null || tab.page == null
-                    || tab.trades == null
-                    || !id.equals(TradePresetLayout.builtinId(tab.page.getId()))
-                    || !seen.add(tab.page.getId())) throw new IOException("默认贸易覆盖页签来源不匹配: " + id);
-                sourceMetadata(tab.page, result, true);
-                tab.page.ensureSource();
-                for (NekoTradeEntry entry : tab.trades) {
-                    if (entry == null) throw new IOException("默认贸易覆盖含空交易: " + id);
-                    entry.setTabId(tab.page.getId());
-                    // Preserve the independent flag: user additions on default pages are not stock trades.
-                    entry.setPresetBuiltin(true);
-                }
+        if (!Files.exists(override)) return result;
+        TradePresetDefinition edited = TradePresetStore.GSON.fromJson(read(override), TradePresetDefinition.class);
+        validateOverride(id, edited);
+        for (TradePresetDefinition.Tab tab : edited.tabs) {
+            sourceMetadata(tab.page, result, true);
+            tab.page.ensureSource();
+            for (NekoTradeEntry entry : tab.trades) {
+                entry.setTabId(tab.page.getId());
+                // Preserve the independent flag: user additions on default pages are not stock trades.
+                entry.setPresetBuiltin(true);
             }
-            result.tabs = edited.tabs;
         }
+        result.tabs = edited.tabs;
         return result;
+    }
+
+    static void validateOverride(String id, TradePresetDefinition edited) throws IOException {
+        if (edited == null || !id.equals(edited.id) || edited.tabs == null || edited.schemaVersion != 1)
+            throw new IOException("默认贸易覆盖配置损坏: " + id);
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        for (TradePresetDefinition.Tab tab : edited.tabs) {
+            if (tab == null || tab.page == null
+                || tab.trades == null
+                || !id.equals(TradePresetLayout.builtinId(tab.page.getId()))
+                || !seen.add(tab.page.getId())) throw new IOException("默认贸易覆盖页签来源不匹配: " + id);
+            for (NekoTradeEntry entry : tab.trades) {
+                if (entry == null) throw new IOException("默认贸易覆盖含空交易: " + id);
+                entry.validateSchedule();
+            }
+        }
     }
 
     static List<String> selected(Path root) throws IOException {
@@ -195,9 +214,12 @@ public final class DefaultTradeSources {
             String destination = TradePresetLayout.builtinId(entry.getTabId());
             String original = originalOwners.get(entry.getId());
             // A moved stock trade becomes an independent edit; restoring its old group cannot create duplicate IDs.
-            if (original != null && !original.equals(destination)) entry.setId(
-                java.util.UUID.randomUUID()
-                    .toString());
+            if (original != null && !original.equals(destination)) {
+                entry.setId(
+                    java.util.UUID.randomUUID()
+                        .toString());
+                entry.setDefaultEntry(false);
+            }
             if (destination != null || original != null || entry.isDefaultEntry() || entry.isPresetBuiltin()) {
                 // Moving out detaches stock content; moving in must never promote a custom entry to stock.
                 if (destination == null) entry.setDefaultEntry(false);

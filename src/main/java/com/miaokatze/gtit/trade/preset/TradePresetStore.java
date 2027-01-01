@@ -30,6 +30,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoTradeConfig;
 import com.miaokatze.gtit.trade.NekoTradeEntry;
@@ -38,8 +39,7 @@ import com.miaokatze.gtit.trade.NekoTradeJson;
 /** Server-side filesystem model. No player, network or client filesystem access lives here. */
 final class TradePresetStore {
 
-    static final List<String> BUILTIN_IDS = Arrays
-        .asList("gtit-ae-basic", "gtit-ae-advanced", "gtit-base-decoration", "gtit-base");
+    static final List<String> BUILTIN_IDS = TradePresetLayout.BUILTINS;
     static final Gson GSON = new GsonBuilder().setPrettyPrinting()
         .serializeNulls()
         .disableHtmlEscaping()
@@ -47,15 +47,23 @@ final class TradePresetStore {
     private static final String STATE_PATH = "config/gtit/trade/preset_state.json";
     private final PresetFileTransaction files;
     private final Map<String, TradePresetDefinition> presets = new LinkedHashMap<>();
+    // Built-in definitions only change on catalog reload. User overrides are read per snapshot.
+    private final Map<String, String> builtinFingerprints = new LinkedHashMap<>();
     private final List<String> errors = new ArrayList<>();
     private final List<String> builtinNotices = new ArrayList<>();
     private State state;
 
     TradePresetStore(Path gameRoot) throws IOException {
+        this(gameRoot, MarketRefresh.bundledVersion());
+    }
+
+    TradePresetStore(Path gameRoot, int refreshVersion) throws IOException {
         files = new PresetFileTransaction(gameRoot);
         files.recover();
+        boolean refresh = MarketRefresh.pending(files, refreshVersion);
         Path statePath = files.checked(STATE_PATH);
-        state = Files.exists(statePath) ? GSON.fromJson(read(statePath), State.class) : new State();
+        boolean fresh = !Files.exists(statePath);
+        state = fresh ? new State() : GSON.fromJson(read(statePath), State.class);
         if (state == null || state.selectedIds == null
             || state.ownedTabs == null
             || state.appliedFingerprints == null
@@ -67,21 +75,37 @@ final class TradePresetStore {
         PageSourceIdentity.migrate(gameRoot);
         // The additive migration also updates ownership snapshots; use those for safe uninstall equality.
         if (Files.exists(statePath)) state = GSON.fromJson(read(statePath), State.class);
-        reload();
-
+        reload(refresh ? refreshVersion : 0, fresh);
     }
 
     void reload() throws IOException {
+        reload(0, false);
+    }
+
+    private void reload(int refreshVersion, boolean fresh) throws IOException {
         Map<String, TradePresetDefinition> previousCatalog = new LinkedHashMap<>(presets);
         List<String> previousErrors = new ArrayList<>(errors);
         try {
             files.recover();
+            builtinFingerprints.clear();
             presets.clear();
             errors.clear();
             Path directory = files.checked("MiaoTrade/gtit-ae-basic.json")
                 .getParent();
             Files.createDirectories(directory);
-            for (String id : BUILTIN_IDS) presets.put(id, DefaultTradeSources.bundled(id));
+            Set<String> stock = new HashSet<>();
+            for (String id : BUILTIN_IDS) {
+                TradePresetDefinition preset = DefaultTradeSources.bundled(id);
+                validate(preset);
+                if (!id.equals(preset.id) || preset.tabs.isEmpty()) throw new IOException("内置贸易组缺少页签或 id 不符: " + id);
+                for (TradePresetDefinition.Tab tab : preset.tabs) {
+                    TradePresetLayout.pageId(id, tab.page.getId());
+                    for (NekoTradeEntry entry : tab.trades)
+                        if (!stock.add(TradePresetLayout.tradeId(id, entry.getId())))
+                            throw new IOException("内置贸易历史 ID 重复: " + id + "/" + entry.getId());
+                }
+                presets.put(id, preset);
+            }
             List<Path> paths = new ArrayList<>();
             try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*.json")) {
                 for (Path path : stream) paths.add(path);
@@ -116,22 +140,108 @@ final class TradePresetStore {
                 if (!presets.containsKey(selected)) errors.add("已启用预设文件缺失或无效: " + selected + "（已有配置已保留）");
             }
             String fingerprint = fingerprint();
-            if (!fingerprint.equals(state.catalogFingerprint) || !state.aeUpgradePriceMigrated) {
+            boolean offerTech = (fresh || refreshVersion > 0) && !state.techCaravanOffered
+                && BUILTIN_IDS.contains(TradePresetLayout.TECH);
+            if (offerTech || refreshVersion > 0
+                || !fingerprint.equals(state.catalogFingerprint)
+                || !state.aeUpgradePriceMigrated) {
                 State next = GSON.fromJson(GSON.toJson(state), State.class);
                 next.catalogFingerprint = fingerprint;
                 next.revision++;
                 Map<String, byte[]> changes = new LinkedHashMap<>();
-                if (!next.aeUpgradePriceMigrated) migrateAeUpgradePrice(next, changes);
+                if (offerTech) {
+                    String id = TradePresetLayout.TECH;
+                    if (!next.selectedIds.contains(id)) next.selectedIds.add(id);
+                    next.appliedFingerprints.put(id, currentFingerprint(id));
+                    next.techCaravanOffered = true;
+                }
+                if (refreshVersion > 0) {
+                    MarketRefresh.stage(files, refreshVersion, presets, changes);
+                    // The full baseline already includes the earlier, targeted AE price change.
+                    next.aeUpgradePriceMigrated = true;
+                    recordBuiltinFingerprints(next);
+                } else {
+                    if (!next.aeUpgradePriceMigrated) migrateAeUpgradePrice(next, changes);
+                    if (!fresh && !state.caravanStockExtended) migrateCaravanOrders(next, changes);
+                }
+                next.caravanOrdersExpanded = true;
+                next.caravanStockExtended = true;
                 changes.put(STATE_PATH, bytes(next));
                 files.commit(changes);
                 state = next;
+                if (refreshVersion > 0) builtinNotices.add(
+                    "已刷新默认贸易和内置预设（第 " + refreshVersion + " 版），旧覆盖文件备份在 config/gtit/trade/default_migration_backup。");
             }
         } catch (IOException | RuntimeException failure) {
+            builtinFingerprints.clear();
             presets.clear();
             presets.putAll(previousCatalog);
             errors.clear();
             errors.addAll(previousErrors);
             throw failure;
+        }
+    }
+
+    /** Advance the exact prior catalog without resetting a full-group override, including deleted offers. */
+    private void migrateCaravanOrders(State next, Map<String, byte[]> changes) throws IOException {
+        for (String id : Arrays.asList(TradePresetLayout.TECH, "gtit-caravan-world")) {
+            if (!BUILTIN_IDS.contains(id) || !selected(id) && !overridden(id)) continue;
+            TradePresetDefinition prior = DefaultTradeSources.bundled(id);
+            Set<String> additions = new HashSet<>();
+            for (TradePresetDefinition.Tab tab : prior.tabs) {
+                tab.trades.removeIf(entry -> {
+                    // A pre-expansion save needs both waves. Never resurrect a removed first-wave offer.
+                    String key = entry.getId();
+                    if (!key.startsWith(id + "-v8f-") && (state.caravanOrdersExpanded || !key.startsWith(id + "-v8b-")))
+                        return false;
+                    additions.add(TradePresetLayout.tradeId(id, entry.getId()));
+                    return true;
+                });
+            }
+            if (additions.isEmpty()) continue;
+            String previous = definitionFingerprint(prior);
+            if (selected(id) && !next.appliedFingerprints.replace(id, previous, currentFingerprint(id))) continue;
+            if (!overridden(id)) continue;
+            String path = DefaultTradeSources.OVERRIDES + id + ".json";
+            JsonObject edited = new JsonParser().parse(read(files.checked(path)))
+                .getAsJsonObject();
+            DefaultTradeSources.validateOverride(id, GSON.fromJson(edited, TradePresetDefinition.class));
+            Map<Integer, JsonArray> targets = new LinkedHashMap<>();
+            boolean expanded = false;
+            for (JsonElement element : edited.getAsJsonArray("tabs")) {
+                JsonObject tab = element.getAsJsonObject();
+                JsonArray trades = tab.getAsJsonArray("trades");
+                targets.put(
+                    tab.getAsJsonObject("page")
+                        .get("id")
+                        .getAsInt(),
+                    trades);
+                for (JsonElement trade : trades) if (additions.contains(
+                    trade.getAsJsonObject()
+                        .get("id")
+                        .getAsString()))
+                    expanded = true;
+            }
+            // Also respect deletions on a disabled preset, which does not carry an applied fingerprint.
+            if (expanded) continue;
+            TradePresetDefinition fresh = DefaultTradeSources.install(DefaultTradeSources.bundled(id));
+            for (TradePresetDefinition.Tab tab : fresh.tabs) {
+                JsonArray target = targets.get(tab.page.getId());
+                if (target == null) continue;
+                int last = -1;
+                for (JsonElement offer : target) {
+                    JsonElement order = offer.getAsJsonObject()
+                        .get("orderId");
+                    if (order != null) last = Math.max(last, order.getAsInt());
+                }
+                for (NekoTradeEntry entry : tab.trades) {
+                    if (!additions.contains(entry.getId())) continue;
+                    last = Math.max(entry.getOrderId(), Math.addExact(last, 1));
+                    entry.setOrderId(last);
+                    target.add(GSON.toJsonTree(entry));
+                }
+            }
+            changes.put(path, bytes(edited));
         }
     }
 
@@ -152,11 +262,14 @@ final class TradePresetStore {
             .getAmount();
         upgrade.getCurrency()
             .setAmount(2);
-        next.appliedFingerprints.replace(id, definitionFingerprint(previous), definitionFingerprint(presets.get(id)));
+        next.appliedFingerprints.replace(id, definitionFingerprint(previous), currentFingerprint(id));
         if (!overridden(id)) return;
 
         DefaultTradeSources.install(previous);
         JsonElement stock = GSON.toJsonTree(upgrade);
+        JsonObject legacy = GSON.toJsonTree(upgrade)
+            .getAsJsonObject();
+        omitUnsetMarket(legacy);
         String path = "config/gtit/trade/default_overrides/" + id + ".json";
         JsonObject edited = new JsonParser().parse(read(files.checked(path)))
             .getAsJsonObject();
@@ -169,7 +282,7 @@ final class TradePresetStore {
                 .getAsInt() != upgrade.getTabId()) continue;
             for (JsonElement entry : tab.getAsJsonObject()
                 .getAsJsonArray("trades")) {
-                if (!stock.equals(entry)) continue;
+                if (!stock.equals(entry) && !legacy.equals(entry)) continue;
                 entry.getAsJsonObject()
                     .getAsJsonObject("currency")
                     .addProperty("amount", price);
@@ -206,9 +319,14 @@ final class TradePresetStore {
             && Files.exists(files.checked("config/gtit/trade/default_overrides/" + id + ".json"));
     }
 
+    private String currentFingerprint(String id) {
+        if (!BUILTIN_IDS.contains(id)) return definitionFingerprint(presets.get(id));
+        return builtinFingerprints.computeIfAbsent(id, key -> definitionFingerprint(presets.get(key)));
+    }
+
     boolean defaultUpdateAvailable(String id) {
         return BUILTIN_IDS.contains(id) && selected(id)
-            && !definitionFingerprint(presets.get(id)).equals(state.appliedFingerprints.get(id));
+            && !currentFingerprint(id).equals(state.appliedFingerprints.get(id));
     }
 
     void resetDefaults() throws IOException {
@@ -217,52 +335,85 @@ final class TradePresetStore {
             if (overridden(id)) changes.put("config/gtit/trade/default_overrides/" + id + ".json", null);
         State next = GSON.fromJson(GSON.toJson(state), State.class);
         next.revision++;
-        for (String id : next.selectedIds)
-            if (BUILTIN_IDS.contains(id)) next.appliedFingerprints.put(id, definitionFingerprint(presets.get(id)));
+        recordBuiltinFingerprints(next);
         changes.put(STATE_PATH, bytes(next));
         files.commit(changes);
         state = next;
+    }
+
+    private void recordBuiltinFingerprints(State next) {
+        for (String id : next.selectedIds)
+            if (BUILTIN_IDS.contains(id)) next.appliedFingerprints.put(id, currentFingerprint(id));
     }
 
     List<String> selectedIds() {
         return new ArrayList<>(state.selectedIds);
     }
 
+    // Share the parsed override and bundled pages across the three parts of one management snapshot.
+    final class Installed {
+
+        private final Map<String, TradePresetDefinition> loaded = new LinkedHashMap<>();
+
+        private TradePresetDefinition group(String id) throws IOException {
+            TradePresetDefinition definition = loaded.get(id);
+            if (definition == null) {
+                definition = DefaultTradeSources.installed(id, files.root());
+                loaded.put(id, definition);
+            }
+            return definition;
+        }
+
+        int installedTradeCount() throws IOException {
+            int count = 0;
+            for (OwnedTab owned : state.ownedTabs) {
+                Path path = files.checked(tabPath(owned.tabId));
+                if (!Files.exists(path)) continue;
+                NekoTradeConfig.NekoTradeData data = GSON.fromJson(read(path), NekoTradeConfig.NekoTradeData.class);
+                if (data != null && data.getTrades() != null) count += data.getTrades()
+                    .size();
+            }
+            for (String id : state.selectedIds) if (BUILTIN_IDS.contains(id)) {
+                for (TradePresetDefinition.Tab tab : group(id).tabs) count += tab.trades.size();
+            }
+            return count;
+        }
+
+        List<Integer> installedTabs(String id) {
+            List<Integer> ids = new ArrayList<>();
+            for (OwnedTab owned : state.ownedTabs) if (id.equals(owned.presetId)) ids.add(owned.tabId);
+            if (BUILTIN_IDS.contains(id) && state.selectedIds.contains(id)) {
+                try {
+                    for (TradePresetDefinition.Tab tab : group(id).tabs) ids.add(tab.page.getId());
+                } catch (IOException failure) {
+                    throw new IllegalStateException(failure);
+                }
+            }
+            return ids;
+        }
+
+        List<NekoPageEntry> pages() throws IOException {
+            JsonArray pages = readPages().getAsJsonArray("pages");
+            List<NekoPageEntry> result = new ArrayList<>();
+            for (JsonElement page : pages) result.add(GSON.fromJson(page, NekoPageEntry.class));
+            if (DefaultContentConfig.loadDefaultTradeGroups())
+                for (String id : DefaultTradeSources.selected(files.root())) {
+                    for (TradePresetDefinition.Tab tab : group(id).tabs) result.add(tab.page);
+                }
+            return result;
+        }
+    }
+
     int installedTradeCount() throws IOException {
-        int count = 0;
-        for (OwnedTab owned : state.ownedTabs) {
-            Path path = files.checked(tabPath(owned.tabId));
-            if (!Files.exists(path)) continue;
-            NekoTradeConfig.NekoTradeData data = GSON.fromJson(read(path), NekoTradeConfig.NekoTradeData.class);
-            if (data != null && data.getTrades() != null) count += data.getTrades()
-                .size();
-        }
-        for (String id : state.selectedIds) if (BUILTIN_IDS.contains(id)) {
-            for (TradePresetDefinition.Tab tab : DefaultTradeSources.installed(id, files.root()).tabs)
-                count += tab.trades.size();
-        }
-        return count;
+        return new Installed().installedTradeCount();
     }
 
     List<Integer> installedTabs(String id) {
-        List<Integer> ids = new ArrayList<>();
-        for (OwnedTab owned : state.ownedTabs) if (id.equals(owned.presetId)) ids.add(owned.tabId);
-        if (BUILTIN_IDS.contains(id) && state.selectedIds.contains(id)) {
-            try {
-                for (TradePresetDefinition.Tab tab : DefaultTradeSources.installed(id, files.root()).tabs)
-                    ids.add(tab.page.getId());
-            } catch (IOException failure) {
-                throw new IllegalStateException(failure);
-            }
-        }
-        return ids;
+        return new Installed().installedTabs(id);
     }
 
     List<NekoPageEntry> pages() throws IOException {
-        JsonArray pages = readPages().getAsJsonArray("pages");
-        List<NekoPageEntry> result = new ArrayList<>();
-        for (JsonElement page : pages) result.add(GSON.fromJson(page, NekoPageEntry.class));
-        return result;
+        return new Installed().pages();
     }
 
     void select(long expectedRevision, List<String> ids, DefinitionValidator validator) throws IOException {
@@ -271,8 +422,7 @@ final class TradePresetStore {
         LinkedHashSet<String> requested = validateSelection(requestedIds, presets, validator);
         Set<String> refresh = new HashSet<>();
         for (String id : requested) {
-            if (state.selectedIds.contains(id)
-                && !definitionFingerprint(presets.get(id)).equals(state.appliedFingerprints.get(id))) {
+            if (state.selectedIds.contains(id) && !currentFingerprint(id).equals(state.appliedFingerprints.get(id))) {
                 refresh.add(id);
             }
         }
@@ -281,7 +431,7 @@ final class TradePresetStore {
         Map<String, byte[]> changes = new LinkedHashMap<>();
         for (String id : refresh)
             if (BUILTIN_IDS.contains(id)) changes.put("config/gtit/trade/default_overrides/" + id + ".json", null);
-        commitSelection(requested, refresh, changes);
+        commitSelection(requested, refresh, changes, state.catalogFingerprint);
     }
 
     void save(long expectedRevision, TradePresetDefinition definition, List<Integer> tabIds, boolean replace,
@@ -322,7 +472,7 @@ final class TradePresetStore {
             changes.put("MiaoTrade/" + definition.id + ".json", bytes(definition));
             LinkedHashSet<String> requested = new LinkedHashSet<>(state.selectedIds);
             if (requested.contains(definition.id)) validateSelection(new ArrayList<>(requested), presets, validator);
-            commitSelection(requested, new HashSet<>(Arrays.asList(definition.id)), changes);
+            commitSelection(requested, new HashSet<>(Arrays.asList(definition.id)), changes, fingerprint());
         } catch (IOException | RuntimeException failure) {
             if (previous == null) presets.remove(definition.id);
             else presets.put(definition.id, previous);
@@ -347,11 +497,11 @@ final class TradePresetStore {
             tab.page.setId(result.size() + 1);
             tab.page.setDefault(false);
             tab.page.setPresetBuiltin(false);
-            Path source = files.checked(tabPath(tabId));
             if (TradePresetLayout.builtinId(tabId) != null) {
                 for (NekoTradeEntry entry : DefaultTradeSources.trades(files.root()))
                     if (entry.getTabId() == tabId) tab.trades.add(entry);
-            } else if (Files.exists(source)) {
+            } else if (Files.exists(files.checked(tabPath(tabId)))) {
+                Path source = files.checked(tabPath(tabId));
                 NekoTradeConfig.TabFileData data = GSON.fromJson(read(source), NekoTradeConfig.TabFileData.class);
                 if (data == null || data.getTrades() == null) throw new IOException("待导出标签页交易文件损坏");
                 tab.trades = data.getTrades();
@@ -365,8 +515,8 @@ final class TradePresetStore {
         return result;
     }
 
-    private void commitSelection(LinkedHashSet<String> selected, Set<String> refresh, Map<String, byte[]> changes)
-        throws IOException {
+    private void commitSelection(LinkedHashSet<String> selected, Set<String> refresh, Map<String, byte[]> changes,
+        String catalogFingerprint) throws IOException {
         State next = GSON.fromJson(GSON.toJson(state), State.class);
         next.layoutVersion = 3;
         JsonObject pages = readPages();
@@ -421,7 +571,7 @@ final class TradePresetStore {
             JsonElement currentPage = findPage(pageList, owned.tabId);
             Path tradeFile = files.checked(tabPath(owned.tabId));
             JsonElement currentTrades = Files.exists(tradeFile) ? new JsonParser().parse(read(tradeFile)) : null;
-            if (owned.page.equals(currentPage) && owned.trades.equals(currentTrades)) {
+            if (owned.page.equals(currentPage) && sameTrades(owned.trades, currentTrades)) {
                 removePage(pageList, owned.tabId);
                 changes.put(tabPath(owned.tabId), null);
                 if (TradePresetLayout.isManagedPage(owned.tabId)) used.remove(owned.tabId);
@@ -516,10 +666,10 @@ final class TradePresetStore {
             .retainAll(selected);
         for (String id : selected) {
             if (presets.containsKey(id) && (!installed.contains(id) || refresh.contains(id))) {
-                next.appliedFingerprints.put(id, definitionFingerprint(presets.get(id)));
+                next.appliedFingerprints.put(id, currentFingerprint(id));
             }
         }
-        next.catalogFingerprint = fingerprint();
+        next.catalogFingerprint = catalogFingerprint;
         next.revision++;
         JsonObject userPages = GSON.fromJson(GSON.toJson(pages), JsonObject.class);
         JsonObject managedPages = new JsonObject();
@@ -572,8 +722,6 @@ final class TradePresetStore {
             if ((id <= 0 && !TradePresetLayout.isManagedPage(id)) || !seen.add(id))
                 throw new IOException("标签页配置含非法或重复 id");
         }
-        for (NekoPageEntry page : DefaultTradeSources.pages(files.root())) data.getAsJsonArray("pages")
-            .add(GSON.toJsonTree(page));
         return data;
     }
 
@@ -643,7 +791,7 @@ final class TradePresetStore {
                     .isEmpty()) {
                     throw new IllegalArgumentException("预设交易产出不能为空: " + entry.getId());
                 }
-                NekoTradeEntry.validateCooldown(entry.getCooldown());
+                entry.validateSchedule();
                 if (entry.getRequiresMods() != null && entry.getRequiresMods().length > 128) {
                     throw new IllegalArgumentException("预设 Mod 依赖数量过多");
                 }
@@ -676,23 +824,29 @@ final class TradePresetStore {
         }
     }
 
-    private static void validateRawIds(JsonObject source) {
+    static void validateRawIds(JsonObject source) {
         if (!source.has("tabs") || !source.get("tabs")
             .isJsonArray()) {
             throw new IllegalArgumentException("预设 tabs 必须为数组");
         }
         for (JsonElement tab : source.getAsJsonArray("tabs")) {
-            JsonArray trades = tab.getAsJsonObject()
-                .getAsJsonArray("trades");
-            if (trades == null) throw new IllegalArgumentException("每个标签页必须声明 trades 数组");
-            for (JsonElement trade : trades) {
-                if (!trade.getAsJsonObject()
-                    .has("id") || trade.getAsJsonObject()
-                        .get("id")
-                        .isJsonNull()) {
-                    throw new IllegalArgumentException("每个交易条目必须有明确且稳定的 id");
-                }
-            }
+            validateRawTrades(
+                tab.getAsJsonObject()
+                    .getAsJsonArray("trades"));
+        }
+    }
+
+    static void validateRawTrades(JsonArray trades) {
+        if (trades == null) throw new IllegalArgumentException("每个标签页必须声明 trades 数组");
+        // The model constructor generates a UUID for new editor rows. Reject missing disk IDs before Gson can do so.
+        for (JsonElement trade : trades) {
+            JsonElement id = trade.getAsJsonObject()
+                .get("id");
+            if (id == null || !id.isJsonPrimitive()
+                || id.getAsString()
+                    .trim()
+                    .isEmpty())
+                throw new IllegalArgumentException("每个交易条目必须有明确且稳定的 id");
         }
     }
 
@@ -758,13 +912,16 @@ final class TradePresetStore {
                 if (customOwned.contains(tabId)) continue;
                 List<NekoTradeEntry> keep = new ArrayList<>();
                 JsonArray keepRaw = new JsonArray();
+                String group = TradePresetLayout.builtinId(tabId);
                 for (int index = 0; index < tab.getTrades()
                     .size(); index++) {
                     NekoTradeEntry entry = tab.getTrades()
                         .get(index);
                     if (entry == null) continue;
                     String id = entry.getId();
-                    boolean builtin = (entry.isDefaultEntry() || entry.isPresetBuiltin()
+                    // On a managed default page presetBuiltin also describes hand-added offers.
+                    boolean builtin = (entry.isDefaultEntry()
+                        || entry.isPresetBuiltin() && (group == null || TradePresetLayout.hasBuiltinTradeId(group, id))
                         || NekoTradeConfig.isHistoricalDefaultId(id)
                         || builtinOwnedTradeIds.contains(id)) && !(id != null && id.startsWith("MIAO900"));
                     if (!builtin) {
@@ -902,7 +1059,7 @@ final class TradePresetStore {
         changes.put("config/gtit/trade/pages.json", bytes(user));
         if (Files.exists(files.checked(TradePresetLayout.PAGES_PATH)) || customs.size() > 0)
             changes.put(TradePresetLayout.PAGES_PATH, bytes(managed));
-        for (String id : BUILTIN_IDS) {
+        for (String id : TradePresetLayout.IDS) {
             String relative = "MiaoTrade/" + id + ".json";
             Path path = files.checked(relative);
             if (!Files.exists(path)) continue;
@@ -957,7 +1114,7 @@ final class TradePresetStore {
     }
 
     static byte[] bundledBytes(String id) throws IOException {
-        String resource = "assets/gtit/trade_presets/" + id + ".json";
+        String resource = TradePresetLayout.resource(id);
         try (InputStream stream = TradePresetStore.class.getClassLoader()
             .getResourceAsStream(resource)) {
             if (stream == null) throw new IOException("缺失内置预设模板: " + resource);
@@ -976,7 +1133,7 @@ final class TradePresetStore {
         return json;
     }
 
-    private static byte[] bytes(Object object) {
+    static byte[] bytes(Object object) {
         byte[] result = GSON.toJson(object)
             .getBytes(StandardCharsets.UTF_8);
         if (result.length > 16L * 1024 * 1024) throw new IllegalArgumentException("预设相关数据超过 16 MiB 限制");
@@ -994,6 +1151,31 @@ final class TradePresetStore {
         return hash(bytes(fingerprintContent(definition)));
     }
 
+    private static void omitUnsetMarket(JsonObject trade) {
+        if (trade.has("market") && trade.get("market")
+            .isJsonNull()) trade.remove("market");
+    }
+
+    private static void normalizeMarket(JsonElement tab) {
+        if (tab == null || !tab.isJsonObject()) return;
+        JsonElement trades = tab.getAsJsonObject()
+            .get("trades");
+        if (trades != null && trades.isJsonArray()) {
+            for (JsonElement entry : trades.getAsJsonArray())
+                if (entry.isJsonObject()) omitUnsetMarket(entry.getAsJsonObject());
+        }
+    }
+
+    private static boolean sameTrades(JsonElement snapshot, JsonElement current) {
+        if (snapshot.equals(current)) return true;
+        // Old ownership snapshots omit market. A disk rewrite adding market:null is not a user edit.
+        JsonElement old = GSON.toJsonTree(snapshot);
+        JsonElement actual = GSON.toJsonTree(current);
+        normalizeMarket(old);
+        normalizeMarket(actual);
+        return old.equals(actual);
+    }
+
     private static JsonElement fingerprintContent(TradePresetDefinition definition) {
         JsonElement content = GSON.toJsonTree(definition);
         // Navigation identity is not portable preset content. Excluding the additive field also keeps
@@ -1002,6 +1184,7 @@ final class TradePresetStore {
             .has("tabs")) {
             for (JsonElement tab : content.getAsJsonObject()
                 .getAsJsonArray("tabs")) {
+                normalizeMarket(tab);
                 if (tab.isJsonObject() && tab.getAsJsonObject()
                     .has("page")
                     && tab.getAsJsonObject()
@@ -1048,6 +1231,9 @@ final class TradePresetStore {
 
         int layoutVersion;
         boolean aeUpgradePriceMigrated;
+        boolean techCaravanOffered;
+        boolean caravanOrdersExpanded;
+        boolean caravanStockExtended;
         long revision;
         String catalogFingerprint;
         Map<String, String> appliedFingerprints = new LinkedHashMap<>();

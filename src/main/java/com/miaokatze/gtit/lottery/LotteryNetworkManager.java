@@ -101,27 +101,36 @@ public class LotteryNetworkManager {
         sendState(player, true);
     }
 
-    /** Changes of ownership must never be dropped by the full-config request throttle. */
+    /** A team transition can change both the available BQ tier and the owner's pity. */
     public static void syncTeamChange(EntityPlayerMP player) {
-        if (initialized && channel != null && player != null) sendState(player, false);
+        if (initialized && channel != null && player != null) sendState(player, true);
     }
 
     private static void sendState(EntityPlayerMP player, boolean includePools) {
         UUID team = LotteryManager.resolveTeamKey(player.getUniqueID());
         LotteryManager manager = LotteryManager.INSTANCE;
         LotterySyncPacket packet = new LotterySyncPacket(
-            includePools ? manager.getAllPools() : null,
+            includePools ? manager.previewPools(player.getUniqueID()) : null,
             manager.getPityCounters(team),
-            null);
+            null,
+            includePools
+                && com.miaokatze.gtit.trade.v2.NekoEditModeManager.INSTANCE.isInEditMode(player.getUniqueID()));
         packet.stamp(team);
         channel.sendTo(packet, player);
     }
 
-    static void syncAfterDraw(UUID player) {
+    static void syncAfterDraw(UUID player, boolean rotated) {
         if (!initialized || channel == null) return;
         var team = TeamDataProvider.getTeam(player);
-        if (team == null) syncTeamChange(PlayerLookup.getOnlinePlayerByUuid(player));
-        else TeamDataProvider.forEachOnlineMember(team, LotteryNetworkManager::syncTeamChange);
+        if (team == null) {
+            EntityPlayerMP online = PlayerLookup.getOnlinePlayerByUuid(player);
+            if (online != null) sendState(online, rotated);
+        } else TeamDataProvider.forEachOnlineMember(
+            team,
+            member -> sendState(
+                member,
+                rotated && member.getUniqueID()
+                    .equals(player)));
     }
 
     static void clearSlot(UUID player) {
@@ -174,7 +183,7 @@ public class LotteryNetworkManager {
     public static void sendSyncToAll() {
         if (!initialized || channel == null) return;
         // O2-12：PlayerLookup 统一遍历（服务器未启动时静默跳过）
-        PlayerLookup.forEachOnlinePlayer(LotteryNetworkManager::sendSyncToClient);
+        PlayerLookup.forEachOnlinePlayer(LotteryNetworkManager::syncTeamChange);
     }
 
     /**

@@ -160,7 +160,8 @@ public class NekoHistoryManager {
     }
 
     public synchronized void resetHistory(UUID playerId, UUID tradeGroupId) {
-        getHistory(playerId, tradeGroupId).reset();
+        NekoTradeGroup group = NekoTradeDatabase.INSTANCE.getTradeGroup(tradeGroupId);
+        getHistory(playerId, group == null ? tradeGroupId : group.getHistoryId()).reset();
         markDirty(playerId);
     }
 

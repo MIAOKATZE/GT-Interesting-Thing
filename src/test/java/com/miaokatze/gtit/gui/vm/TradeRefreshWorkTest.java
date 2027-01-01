@@ -181,6 +181,15 @@ public final class TradeRefreshWorkTest {
             panel.updateGui();
             check(!view.trades.containsKey(NekoTradeCategory.ofTabId(5002)), "scope hides the other category");
             view.scope = 0;
+            panel.shiftHeld = true;
+            panel.rebindTradeWidgets();
+            check(
+                memberCount(view.trades) == 360,
+                "return from a preset rebinds all visible categories even with Shift");
+            int rebound = view.structures;
+            panel.updateGui();
+            check(view.structures == rebound, "held refresh uses the new scope without a second rebind");
+            panel.shiftHeld = false;
             view.search = "Entry 000";
             panel.updateGui();
             check(memberCount(view.trades) == 1, "search filters cached definition data");

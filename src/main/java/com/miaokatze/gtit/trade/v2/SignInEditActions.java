@@ -13,8 +13,10 @@ import org.apache.logging.log4j.Logger;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.signin.DailySignInConfig;
 import com.miaokatze.gtit.signin.SignInNetworkManager;
+import com.miaokatze.gtit.signin.SignInPool;
 import com.miaokatze.gtit.signin.SignInReward;
 
 /**
@@ -73,6 +75,10 @@ final class SignInEditActions {
             JsonObject json = new JsonParser().parse(jsonPayload)
                 .getAsJsonObject();
 
+            if (dayKey != null && dayKey.startsWith("pool:")) {
+                savePool(player, dayKey.substring(5), json);
+                return;
+            }
             if ("monthly".equals(dayKey)) {
                 saveSignInMonthly(player, json);
                 return;
@@ -95,6 +101,40 @@ final class SignInEditActions {
             sendError(player, "保存签到编辑失败: " + e.getMessage());
             LOG.error("[NekoEdit] 保存签到编辑异常", e);
         }
+    }
+
+    private static void savePool(EntityPlayerMP player, String key, JsonObject json) throws java.io.IOException {
+        String id = json.get("stage")
+            .getAsString();
+        StageRewards.Tier stage = StageRewards.byId(id);
+        StageRewards.Claim original = stage == null ? null : stage.claim(key);
+        if (original == null || new SignInPool(id, key, original).revision() != json.get("revision")
+            .getAsInt()) {
+            sendError(player, "奖励池已变动，请重新打开编辑器。");
+            SignInNetworkManager.sendSyncToAll();
+            return;
+        }
+        JsonObject payout = json.getAsJsonObject("payout");
+        com.google.gson.JsonArray pool = json.getAsJsonArray("pool");
+        int draws = original.shared ? json.get("draws")
+            .getAsBigDecimal()
+            .intValueExact() : 0;
+        if (original.shared && draws == 0) throw new IllegalArgumentException("抽取数量须为 1 到 3");
+        StageRewards.Claim claim = new StageRewards.Claim(key, payout, pool, draws);
+        for (StageRewards.Bundle bundle : claim.pool) {
+            for (StageRewards.Stack stack : bundle.items) {
+                String[] parts = stack.item.split(":", 2);
+                net.minecraft.item.Item item = cpw.mods.fml.common.registry.GameRegistry.findItem(parts[0], parts[1]);
+                if (item == null
+                    || stack.amount > new net.minecraft.item.ItemStack(item, 1, stack.meta).getMaxStackSize()) {
+                    sendError(player, "物品不存在或超过堆叠上限 " + stack.item);
+                    return;
+                }
+            }
+        }
+        StageRewards.saveClaim(id, key, payout, pool, original, draws);
+        SignInNetworkManager.sendSyncToAll();
+        sendSuccess(player, id + " 奖励池已保存，各时代共用该档币额。");
     }
 
     /**

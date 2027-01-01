@@ -62,13 +62,13 @@ public final class GtmbProjectorCompatibilityTest {
         check(
             JarAssetManifest.readJsonResource("assets/gtit/bqtrades/base_trades.json")
                 .get("version")
-                .getAsInt() == 9,
-            "main default group version unchanged");
+                .getAsInt() == 10,
+            "main default group uses the expanded catalog");
         check(
             JarAssetManifest.readJsonResource("assets/gtit/bqtrades/base_trades.json")
                 .getAsJsonArray("trades")
-                .size() == 114,
-            "base group includes the cat box, thirteen charms, three supplies and two coffee ingredients");
+                .size() == 557,
+            "base catalog includes all permanent offers");
         check(
             !JarAssetManifest.readJsonResource("assets/gtit/bqquests/index.json")
                 .toString()

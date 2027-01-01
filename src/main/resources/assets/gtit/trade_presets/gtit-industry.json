@@ -1,0 +1,1350 @@
+{
+  "schemaVersion": 1,
+  "id": "gtit-industry",
+  "name": "工业辅助",
+  "description": "工业信息屏配有电力传感工具，远程温度监控器带报警器。低压阶段起，全队可用 12 枚闪烁猫猫币换一只 Debug 维护仓，限购一次。",
+  "icon": {
+    "item": "gregtech:gt.Item_Toolbox",
+    "meta": 0,
+    "nbtBase64": ""
+  },
+  "mutuallyExclusiveIds": [],
+  "tabs": [
+    {
+      "page": {
+        "id": 31,
+        "name": "工具与工厂订单",
+        "iconItem": "tectech:item.em.EuMeterGT",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-industry-support-1-meter",
+          "tabId": 31,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "tectech:item.em.EuMeterGT",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "tectech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-1-sniff",
+          "tabId": 31,
+          "orderId": 1,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.Item_Redstone_Sniffer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-1-multi",
+          "tabId": 31,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "GraviSuite:graviTool",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": "CgAABgAGY2hhcmdlQRJPgAAAAAAA"
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "GraviSuite"
+          ]
+        },
+        {
+          "id": "MIAO773105",
+          "tabId": 31,
+          "orderId": 3,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "gregtech:gt.blockcasings2",
+              "meta": 3,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 12,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech",
+            "gtit"
+          ]
+        },
+        {
+          "id": "MIAO773120",
+          "tabId": 31,
+          "orderId": 4,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "gregtech:gt.blockcasings5",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech",
+            "gtit"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 32,
+        "name": "检修与清污",
+        "iconItem": "gregtech:gt.blockmachines",
+        "iconMeta": 15497,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO773207",
+          "tabId": 32,
+          "orderId": 0,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 111,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 86400,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-vis-repair",
+          "tabId": 32,
+          "orderId": 1,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 90,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 15753,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ],
+          "recordNBT": true
+        },
+        {
+          "id": "gtit-industry-support-2-debug-maintenance",
+          "tabId": 32,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 15497,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": -1,
+          "maxTrades": 1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-2-service-wireless",
+          "tabId": 32,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32583,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32579,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-2-running-wireless",
+          "tabId": 32,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32584,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "gregtech:gt.metaitem.02",
+              "meta": 32579,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-2-cleaner",
+          "tabId": 32,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 758,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773202",
+          "tabId": 32,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 91,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO773206",
+          "tabId": 32,
+          "orderId": 7,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 95,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-smog-30003",
+          "tabId": 32,
+          "orderId": 8,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 30003,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-smog-30005",
+          "tabId": 32,
+          "orderId": 9,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 30005,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-filter-0",
+          "tabId": 32,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "miscutils:itemAirFilter",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "miscutils"
+          ]
+        },
+        {
+          "id": "gtit-industry-filter-1",
+          "tabId": 32,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "miscutils:itemAirFilter",
+              "meta": 1,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "miscutils"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 33,
+        "name": "磁悬浮与施工工具",
+        "iconItem": "gregtech:gt.blockmachines",
+        "iconMeta": 29990,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-industry-support-3-maglev",
+          "tabId": 33,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 72
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 29990,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "gregtech:gt.MaglevHarness",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-3-harness",
+          "tabId": 33,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.MaglevHarness",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-3-mm",
+          "tabId": 33,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "matter-manipulator:itemMatterManipulator0",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAABgAGY2hhcmdlQWMS0AAAAAAKAAZjb25maWcIAA9ibG9ja1NlbGVjdE1vZGUAA0FMTAEAC2NhYmxlQ29sb3Vy/woABmNhYmxlcwgAAWIABHRydWUBAAJpZAABAAFtAAAIABFpbnRlcmZhY2VDb3B5TW9kZQAEQ09QWQgAEGxpbmtFeHRlcm5hbEh1YnMABWZhbHNlCAAUcDJwSW50ZXJmYWNlQ29weU1vZGUADUNPUFlfUEFUVEVSTlMIAAlwbGFjZU1vZGUACEdFT01FVFJZCAAKcmVtb3ZlTW9kZQADQUxMCAAXcmVwbGFjZUNyaWJzV2l0aFByb3hpZXMABWZhbHNlCAAFc2hhcGUABExJTkUIABRzaG91bGRDb3B5QUVQYXR0ZXJucwAFZmFsc2UAAQACZHYACAARaW5zdGFsbGVkVXBncmFkZXMAAAEAAmp2AwA="
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "matter-manipulator"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-3-mm1",
+          "tabId": 33,
+          "orderId": 3,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "matter-manipulator:itemMatterManipulator1",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAABgAGY2hhcmdlQZfXhAAAAAAKAAZjb25maWcIAA9ibG9ja1NlbGVjdE1vZGUAA0FMTAEAC2NhYmxlQ29sb3Vy/woABmNhYmxlcwgAAWIABHRydWUBAAJpZAABAAFtAAAIABFpbnRlcmZhY2VDb3B5TW9kZQAEQ09QWQgAEGxpbmtFeHRlcm5hbEh1YnMABWZhbHNlCAAUcDJwSW50ZXJmYWNlQ29weU1vZGUADUNPUFlfUEFUVEVSTlMIAAlwbGFjZU1vZGUACEdFT01FVFJZCAAKcmVtb3ZlTW9kZQADQUxMCAAXcmVwbGFjZUNyaWJzV2l0aFByb3hpZXMABWZhbHNlCAAFc2hhcGUABExJTkUIABRzaG91bGRDb3B5QUVQYXR0ZXJucwAFZmFsc2UAAQACZHYACAARaW5zdGFsbGVkVXBncmFkZXMAAAEAAmp2AwA="
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "matter-manipulator"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 34,
+        "name": "仪表与警报",
+        "iconItem": "IC2NuclearControl:blockNuclearControlMain",
+        "iconMeta": 4,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-industry-support-4-panel",
+          "tabId": 34,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 36
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 4,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemEnergySensorKit",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-4-portable",
+          "tabId": 34,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:remoteMonitor",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemEnergySensorKit",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-4-counter",
+          "tabId": 34,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 6,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemMultipleSensorKit",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-4-heat",
+          "tabId": 34,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 3,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemRemoteSensorKit",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 2,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-4-lsc",
+          "tabId": 34,
+          "orderId": 4,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.Power_Goggles",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-owner",
+          "tabId": 34,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 15480,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-temperature",
+          "tabId": 34,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-buzzer",
+          "tabId": 34,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 2,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-screen-expansion",
+          "tabId": 34,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 5,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-average",
+          "tabId": 34,
+          "orderId": 9,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 7,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemMultipleSensorKit",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-large-panel",
+          "tabId": 34,
+          "orderId": 10,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 9,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-large-expansion",
+          "tabId": 34,
+          "orderId": 11,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 10,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-gauge-kits",
+          "tabId": 34,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 28
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:ItemMultipleSensorKit",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemMultipleSensorKit",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-screen-copy",
+          "tabId": 34,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:ItemPanelMemoryCard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-notice",
+          "tabId": 34,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 20
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:ItemTimeCard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemTextCard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        },
+        {
+          "id": "gtit-industry-panel-upgrades",
+          "tabId": 34,
+          "orderId": 15,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2NuclearControl:ItemUpgrade",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:ItemUpgrade",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "IC2NuclearControl"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 35,
+        "name": "流体计量与分配",
+        "iconItem": "IC2:blockRubber",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO773505",
+          "tabId": 35,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2:blockRubber",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 16
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "IC2"
+          ]
+        },
+        {
+          "id": "MIAO773514",
+          "tabId": 35,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2:blockMachine2",
+              "meta": 14,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "IC2"
+          ]
+        },
+        {
+          "id": "MIAO773515",
+          "tabId": 35,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "IC2:blockMachine3",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "IC2"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 50,
+        "name": "安全标志与充电",
+        "iconItem": "gregtech:gt.blockcasings3",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO775008",
+          "tabId": 50,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [
+            {
+              "item": "gregtech:gt.blockcasings2",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockcasings3",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 16
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO775009",
+          "tabId": 50,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [
+            {
+              "item": "gregtech:gt.blockcasings2",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockcasings3",
+              "meta": 4,
+              "nbtBase64": null,
+              "amount": 8
+            },
+            {
+              "item": "gregtech:gt.blockcasings3",
+              "meta": 5,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO775010",
+          "tabId": 50,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [
+            {
+              "item": "gregtech:gt.blockcasings2",
+              "meta": 0,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockcasings3",
+              "meta": 6,
+              "nbtBase64": null,
+              "amount": 8
+            },
+            {
+              "item": "gregtech:gt.blockcasings3",
+              "meta": 8,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO775011",
+          "tabId": 50,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 151,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "MIAO775012",
+          "tabId": 50,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 152,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "AAAAAAAAAAAAAAAAAAAAWA==",
+          "recordNBT": false,
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-6-wireless-hv",
+          "tabId": 50,
+          "orderId": 5,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "gregtech:gt.blockmachines",
+              "meta": 892,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "gregtech"
+          ]
+        },
+        {
+          "id": "gtit-industry-support-6-belt",
+          "tabId": 50,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 96
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "miscutils:GTPP.BattPack.01.name",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": "CgAABgAGY2hhcmdlQQdwAAAAAAAA"
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "miscutils"
+          ]
+        }
+      ]
+    }
+  ]
+}

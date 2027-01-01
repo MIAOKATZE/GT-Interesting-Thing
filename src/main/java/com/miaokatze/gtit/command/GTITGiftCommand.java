@@ -565,6 +565,9 @@ public class GTITGiftCommand extends CommandBase {
             NekoEditModeManager.INSTANCE.exitEditMode(playerId);
             player.addChatMessage(new ChatComponentText(EnumChatFormatting.YELLOW + "[编辑模式] 已关闭可视化配置编辑模式"));
         }
+        com.miaokatze.gtit.lottery.LotteryNetworkManager.syncTeamChange(player);
+        com.miaokatze.gtit.signin.SignInNetworkManager
+            .sendSyncToClient(player, com.miaokatze.gtit.signin.DailySignInManager.INSTANCE.getSignInData(playerId));
         LOG.info("[NekoEdit] 玩家 {} {}编辑模式", player.getCommandSenderName(), enable ? "进入" : "退出");
     }
 
@@ -696,7 +699,14 @@ public class GTITGiftCommand extends CommandBase {
             case "reload" -> {
                 DailySignInConfig.reload();
                 OnlineTimeConfig.reload();
-                sender.addChatMessage(new ChatComponentText(EnumChatFormatting.GREEN + "签到奖励配置（含每日在线奖励）已热重载"));
+                boolean loaded = com.miaokatze.gtit.reward.StageRewards.reload();
+                com.miaokatze.gtit.signin.SignInNetworkManager.sendSyncToAll();
+                com.miaokatze.gtit.util.PlayerLookup
+                    .forEachOnlinePlayer(com.miaokatze.gtit.lottery.LotteryNetworkManager::syncTeamChange);
+                sender.addChatMessage(
+                    new ChatComponentText(
+                        loaded ? EnumChatFormatting.GREEN + "已重载签到、每日在线和时代奖励。"
+                            : EnumChatFormatting.RED + "时代奖励配置无效，已保留原表。签到与在线配置已重载。"));
             }
             case "admin" -> handleSignInAdmin(sender, args);
             case "help" -> sendSignInHelp(sender);
@@ -807,7 +817,7 @@ public class GTITGiftCommand extends CommandBase {
         sender.addChatMessage(new ChatComponentText(EnumChatFormatting.YELLOW + "签到命令:"));
         sender.addChatMessage(new ChatComponentText("签到请使用猫猫售货机的签到页面。"));
         sender.addChatMessage(new ChatComponentText("/gtit signin info [玩家名] - 查看签到状态"));
-        sender.addChatMessage(new ChatComponentText("/gtit signin reload - 热重载签到奖励配置（含每日在线奖励）"));
+        sender.addChatMessage(new ChatComponentText("/gtit signin reload - 重载签到、每日在线和时代奖励"));
         sender.addChatMessage(new ChatComponentText("/gtit signin admin set <玩家名> <天数> - 设置连续签到天数"));
         sender.addChatMessage(new ChatComponentText("/gtit signin admin reset <玩家名> - 重置玩家签到数据"));
     }

@@ -17,7 +17,6 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
@@ -51,6 +50,7 @@ public final class BlessingEditor {
      * @param syncManager 面板同步管理器
      */
     public void registerSyncValues(PanelSyncManager syncManager) {
+        overlay.registerSlots(syncManager, EditOverlayType.BLESSING, editBlessingItemHandler);
         // --- 祝福编辑目标（C2S：客户端设置 "festival:<index>"/"birthday"，服务端加载附件物品到编辑缓冲区，v1.7.6 G5）---
         editBlessingTargetSync = new StringSyncValue(() -> "", val -> {
             if (syncManager != null && !syncManager.isClient() && val != null && !val.isEmpty()) {
@@ -361,7 +361,7 @@ public final class BlessingEditor {
             new TextWidget<>(IKey.str("附件物品:")).left(8)
                 .top(fieldY + 2));
         for (int i = 0; i < BLESSING_ITEM_SLOTS; i++) {
-            PhantomItemSlot slot = new PhantomItemSlot().slot(new ModularSlot(editBlessingItemHandler, i));
+            PhantomItemSlot slot = new PhantomItemSlot().syncHandler(overlay.slot(EditOverlayType.BLESSING, i));
             slot.left(labelWidth + i * 18)
                 .top(fieldY - 2);
             editPanel.child(slot);

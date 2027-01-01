@@ -208,6 +208,8 @@ public class LotteryGui {
             LotteryClientData.PoolSummary pool = LotteryClientData.getSelectedPool();
             if (pool != null && pool.name != null && !pool.name.isEmpty()) {
                 text += " · " + pool.name;
+                if (!pool.stage.isEmpty()) text += " · " + pool.stage;
+                if (pool.rotateOn != null) text += " · " + tr("rotate", pool.boardNumber, rarityName(pool.rotateOn));
             }
             if (editCallback != null && editCallback.isEditMode()) {
                 text += " " + EnumChatFormatting.RED + tr("editing");
@@ -549,6 +551,8 @@ public class LotteryGui {
         }
         LotteryClientData.PoolSummary pool = LotteryClientData.getSelectedPool();
         if (pool != null && pool.entries.size() > 0) {
+            if (pool.rotateOn != null)
+                t.addLine(IKey.str(EnumChatFormatting.GOLD + tr("rotate_hint", rarityName(pool.rotateOn))));
             long totalWeight = 0;
             for (LotteryEntry e : pool.entries) {
                 if (e != null && e.isDrawable()) totalWeight += e.getWeight();
@@ -706,24 +710,18 @@ public class LotteryGui {
         LotteryRarity rarity = result.rarity();
         String name = resultEntryName(result);
         String text = prefix + rarityName(rarity) + " · " + name + " ×" + result.amount;
+        int count = LotteryClientData.refreshCount();
+        if (count > 0) text += " · " + tr("rotated", count);
         if (result.isPity) {
             text += " " + tr("guaranteed_prize");
         }
         return text;
     }
 
-    /** 结果条目显示名（按条目 ID 查池配置取物品名，查不到回退条目 ID） */
+    /** Use the prize captured when the draw completed, even after a tier transition. */
     private static String resultEntryName(LotteryClientData.DrawResult result) {
-        LotteryClientData.PoolSummary pool = LotteryClientData.getPool(LotteryClientData.getLastResultPoolId());
-        if (pool != null) {
-            for (LotteryEntry entry : pool.entries) {
-                if (entry != null && result.entryId.equals(entry.getId())) {
-                    ItemStack stack = entry.getDisplayStack();
-                    return stack != null ? stack.getDisplayName() : entry.getId();
-                }
-            }
-        }
-        return result.entryId;
+        ItemStack stack = result.prize == null ? null : result.prize.getDisplayStack();
+        return stack == null ? result.entryId : stack.getDisplayName();
     }
 
     /** 结果列表中最高稀有度条目（同级取先出者） */
@@ -815,11 +813,11 @@ public class LotteryGui {
         }
     }
 
-    /** 10 连列表物品图标（按结果条目 ID 查池配置） */
+    /** 使用中奖时的物品，避免切换时代后显示新奖品。 */
     private static IDrawable multiSlotItem(int index) {
         LotteryClientData.DrawResult result = multiResultAt(index);
         if (result == null) return IDrawable.EMPTY;
-        LotteryEntry entry = resultEntry(result);
+        LotteryEntry entry = result.prize;
         if (entry == null) return IDrawable.EMPTY;
         ItemStack stack = entry.getDisplayStack();
         return stack != null ? new ItemDrawable(stack) : IDrawable.EMPTY;
@@ -837,16 +835,6 @@ public class LotteryGui {
         if (result.isPity) {
             t.addLine(IKey.str(EnumChatFormatting.LIGHT_PURPLE + tr("guaranteed_prize")));
         }
-    }
-
-    /** 按结果查池配置条目（供取物品堆） */
-    private static LotteryEntry resultEntry(LotteryClientData.DrawResult result) {
-        LotteryClientData.PoolSummary pool = LotteryClientData.getPool(LotteryClientData.getLastResultPoolId());
-        if (pool == null) return null;
-        for (LotteryEntry entry : pool.entries) {
-            if (entry != null && result.entryId.equals(entry.getId())) return entry;
-        }
-        return null;
     }
 
     // ==================== 保底进度 ====================

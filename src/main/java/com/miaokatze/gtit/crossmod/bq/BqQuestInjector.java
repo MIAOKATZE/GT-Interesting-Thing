@@ -4,25 +4,30 @@
 package com.miaokatze.gtit.crossmod.bq;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.Reader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.event.world.WorldEvent;
@@ -31,8 +36,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.miaokatze.gtit.Tags;
 import com.miaokatze.gtit.main.GTInterestingThing;
+import com.miaokatze.gtit.util.ServerTaskScheduler;
 import com.miaokatze.miaokatzecore.api.bq.QuestChapterOrder;
 import com.miaokatze.miaokatzecore.api.bq.QuestDefinitionPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
@@ -43,6 +51,7 @@ import betterquesting.api.questing.IQuest;
 import betterquesting.api.questing.IQuestLine;
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
+import betterquesting.api2.utils.BQThreadedIO;
 import betterquesting.handlers.SaveLoadHandler;
 import betterquesting.questing.QuestDatabase;
 import betterquesting.questing.QuestInstance;
@@ -69,6 +78,7 @@ public final class BqQuestInjector {
 
     private static ExpectedDefinitions pending;
     private static File pendingWorld;
+    private static volatile Object latestSave;
     private static boolean verifierRegistered;
 
     private BqQuestInjector() {}
@@ -84,35 +94,187 @@ public final class BqQuestInjector {
 
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public void saved(WorldEvent.Save event) {
-            if (!event.world.isRemote && event.world.provider.dimensionId == 0) verifyCommit();
+            if (pending == null || event.world.isRemote || event.world.provider.dimensionId != 0) return;
+            MinecraftServer server = MinecraftServer.getServer();
+            verifyCommit(server != null && server.isServerRunning());
         }
     }
 
     static void verifyCommit() {
-        if (pending == null || pendingWorld == null || !pendingWorld.equals(BQ_Settings.curWorldDir)) return;
-        File database = new File(pendingWorld, "QuestDatabase.json");
-        try (Reader reader = Files.newBufferedReader(database.toPath(), StandardCharsets.UTF_8)) {
-            NBTTagCompound disk = NBTConverter.JSONtoNBT_Object(
-                new JsonParser().parse(reader)
-                    .getAsJsonObject(),
-                new NBTTagCompound(),
-                true);
-            if (!disk.hasKey("questDatabase", Constants.NBT.TAG_LIST)
-                || !disk.hasKey("questLines", Constants.NBT.TAG_LIST)) {
-                throw new IllegalStateException("Missing native BQ definitions");
+        verifyCommit(false);
+    }
+
+    /** Shutdown has no future tick. A rejected BQ job also falls back to the synchronous path. */
+    static Future<?> verifyCommit(boolean defer) {
+        if (pending == null || pendingWorld == null || pendingWorld != BQ_Settings.curWorldDir) return null;
+        Object ticket = latestSave = new Object();
+        try {
+            CommitCheck check = new CommitCheck();
+            if (defer) {
+                try {
+                    return BQThreadedIO.DISK_IO.enqueue(() -> {
+                        check.parseSnapshot();
+                        if (latestSave == ticket) ServerTaskScheduler
+                            .scheduleServerTask(() -> { if (latestSave == ticket) check.finish(true); });
+                        return null;
+                    });
+                } catch (RuntimeException unavailable) {
+                    GTInterestingThing.LOG.warn("[GTIT-BQ] 任务存盘校验改用同步执行", unavailable);
+                }
             }
-            NBTTagList liveQuests = QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
-            NBTTagList liveLines = QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
-            if (matchesDefinitions(disk, liveQuests, liveLines, pending)) {
-                if (writeStamp()) pending = null;
-            } else {
-                SaveLoadHandler.INSTANCE.markDirty();
-                GTInterestingThing.LOG.warn("[GTIT-BQ] 定义尚未落盘，下次保存继续核对");
-            }
+            check.parseSnapshot();
+            check.finish(false);
         } catch (Exception failure) {
-            SaveLoadHandler.INSTANCE.markDirty();
-            GTInterestingThing.LOG.warn("[GTIT-BQ] 无法回读世界任务定义，下次保存继续核对", failure);
+            retryCommit(failure);
         }
+        return null;
+    }
+
+    private static void retryCommit(Exception failure) {
+        SaveLoadHandler.INSTANCE.markDirty();
+        GTInterestingThing.LOG.warn("[GTIT-BQ] 无法回读世界任务定义，下次保存继续核对", failure);
+    }
+
+    // Only parseSnapshot runs on BQ's I/O pool. Native serialization, NBT conversion and stamp
+    // publication stay on the server thread, including revalidation after a deferred read.
+    private static final class CommitCheck {
+
+        final ExpectedDefinitions expected = pending;
+        final File world = pendingWorld;
+        final SaveLoadHandler handler = SaveLoadHandler.INSTANCE;
+        final Path database = new File(world, "QuestDatabase.json").toPath();
+        final byte[] snapshot;
+        final NBTTagList quests = liveQuests();
+        final NBTTagList lines = liveLines();
+        JsonObject selected;
+        Exception error;
+
+        CommitCheck() throws IOException {
+            snapshot = Files.readAllBytes(database);
+        }
+
+        void parseSnapshot() {
+            try {
+                selected = readOwnedDefinitions(snapshot);
+            } catch (Exception failure) {
+                error = failure;
+            }
+        }
+
+        void finish(boolean deferred) {
+            if (pending != expected || pendingWorld != world
+                || BQ_Settings.curWorldDir != world
+                || SaveLoadHandler.INSTANCE != handler) return;
+            try {
+                if (error != null) throw error;
+                NBTTagCompound disk = NBTConverter.JSONtoNBT_Object(selected, new NBTTagCompound(), true);
+                if (!disk.hasKey("questDatabase", Constants.NBT.TAG_LIST)
+                    || !disk.hasKey("questLines", Constants.NBT.TAG_LIST)) {
+                    throw new IllegalStateException("Missing native BQ definitions");
+                }
+                if (matchesDefinitions(disk, quests, lines, expected)
+                    && (!deferred || quests.equals(liveQuests()) && lines.equals(liveLines())
+                        && Arrays.equals(snapshot, Files.readAllBytes(database)))) {
+                    if (writeStamp()) pending = null;
+                } else {
+                    handler.markDirty();
+                    GTInterestingThing.LOG.warn("[GTIT-BQ] 定义尚未落盘，下次保存继续核对");
+                }
+            } catch (Exception failure) {
+                retryCommit(failure);
+            }
+        }
+    }
+
+    private static NBTTagList liveQuests() {
+        return QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), ownedIds(QuestDatabase.INSTANCE.keySet()));
+    }
+
+    private static NBTTagList liveLines() {
+        return QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), ownedIds(QuestLineDatabase.INSTANCE.keySet()));
+    }
+
+    // Include unexpected owned entries too. Filtering by the manifest would hide stale quests.
+    private static List<UUID> ownedIds(Set<UUID> ids) {
+        return ids.stream()
+            .filter(id -> id.getMostSignificantBits() == QUEST_HIGH)
+            .collect(Collectors.toList());
+    }
+
+    // BQ writes typed lists as objects. The UUID can follow the payload, so scan identities first,
+    // then decode only owned records from the same snapshot, without reopening a possibly changed file.
+    private static JsonObject readOwnedDefinitions(byte[] snapshot) throws IOException {
+        Map<String, Set<String>> owned = new HashMap<>();
+        scanDefinitions(snapshot, owned, null);
+        JsonObject selected = new JsonObject();
+        scanDefinitions(snapshot, owned, selected);
+        return selected;
+    }
+
+    private static void scanDefinitions(byte[] snapshot, Map<String, Set<String>> owned, JsonObject selected)
+        throws IOException {
+        JsonParser parser = new JsonParser();
+        try (JsonReader in = new JsonReader(
+            new InputStreamReader(new ByteArrayInputStream(snapshot), StandardCharsets.UTF_8.newDecoder()))) {
+            in.beginObject();
+            while (in.hasNext()) {
+                String name = in.nextName();
+                if (!name.equals("questDatabase:9") && !name.equals("questLines:9")) {
+                    if (name.equals("questDatabase") || name.startsWith("questDatabase:")
+                        || name.equals("questLines")
+                        || name.startsWith("questLines:")) {
+                        throw new IOException("Invalid native BQ list: " + name);
+                    }
+                    in.skipValue();
+                    continue;
+                }
+                if (selected == null && owned.put(name, new HashSet<>()) != null) {
+                    throw new IOException("Duplicate native BQ list: " + name);
+                }
+                Set<String> keys = owned.get(name);
+                String prefix = name.equals("questDatabase:9") ? "questID" : "questLineID";
+                JsonObject entries = new JsonObject();
+                in.beginObject();
+                while (in.hasNext()) {
+                    String key = in.nextName();
+                    if (selected == null) {
+                        if (!key.endsWith(":10")) throw new IOException("Invalid native BQ record: " + key);
+                        if (ownedRecord(in, prefix)) keys.add(key);
+                    } else if (keys.contains(key)) {
+                        if (entries.has(key)) throw new IOException("Duplicate native BQ record: " + key);
+                        entries.add(key, parser.parse(in));
+                    } else in.skipValue();
+                }
+                in.endObject();
+                if (selected != null) selected.add(name, entries);
+            }
+            in.endObject();
+            if (owned.size() != 2 || in.peek() != JsonToken.END_DOCUMENT) {
+                throw new IOException("Missing or invalid native BQ definitions");
+            }
+        }
+    }
+
+    private static boolean ownedRecord(JsonReader in, String prefix) throws IOException {
+        boolean high = false, low = false, owned = false;
+        in.beginObject();
+        while (in.hasNext()) {
+            String field = in.nextName();
+            if (!field.startsWith(prefix)) {
+                in.skipValue();
+            } else if (field.equals(prefix + "High:4") && !high) {
+                high = true;
+                owned = in.nextLong() == QUEST_HIGH;
+            } else if (field.equals(prefix + "Low:4") && !low) {
+                low = true;
+                in.nextLong();
+            } else if (field.startsWith(prefix + "High") || field.startsWith(prefix + "Low")) {
+                throw new IOException("Invalid native BQ UUID field: " + field);
+            } else in.skipValue();
+        }
+        in.endObject();
+        if (!high || !low) throw new IOException("Missing native BQ UUID");
+        return owned;
     }
 
     private static boolean matchesDefinitions(NBTTagCompound disk, NBTTagList liveQuests, NBTTagList liveLines,
@@ -148,6 +310,7 @@ public final class BqQuestInjector {
             return;
         }
         pendingWorld = BQ_Settings.curWorldDir;
+        latestSave = null;
         pending = null;
         try {
             String indexResource = ASSET_ROOT + "index.json";

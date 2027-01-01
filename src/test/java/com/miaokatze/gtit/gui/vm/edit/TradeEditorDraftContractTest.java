@@ -9,15 +9,62 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.cleanroommc.modularui.value.sync.ModularSyncManager;
+import com.cleanroommc.modularui.value.sync.PanelSyncManager;
+import com.cleanroommc.modularui.widget.Widget;
+import com.cleanroommc.modularui.widget.WidgetTree;
+import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
+import com.google.gson.JsonObject;
+import com.miaokatze.gtit.gui.vm.edit.EditOverlayController.EditOverlayType;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
+import com.miaokatze.gtit.trade.NekoTradeEntry;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
+import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 
 /** Regression for all 32 local draft slots; the catalog adapter must not replace candidate/matcher semantics. */
 public final class TradeEditorDraftContractTest {
 
+    private static void caravanDrafts() {
+        CaravanEditor draft = new CaravanEditor();
+        for (int slot = 0; slot < 6; ++slot) {
+            for (String stage : StageRewards.stageIds()) {
+                for (int visit = -1; visit < 4; ++visit) {
+                    int hours = 1 + slot + visit + 1;
+                    int seconds = hours * 3600;
+                    var source = new NekoMarketWindow("caravan", slot, false, visit, hours, stage, "demo");
+                    draft.load(source);
+                    check(draft.visible(), "caravan controls shown by default");
+                    JsonObject payload = new JsonObject();
+                    draft.write(payload, seconds);
+                    var target = new NekoTradeEntry();
+                    target.setCooldown(seconds);
+                    target.editCaravan(payload.get("market"), slot);
+                    check(source.equals(target.getMarket()), "all fields round-trip");
+                    draft.load(new NekoMarketWindow("caravan", slot, false));
+                    draft.write(payload, seconds);
+                    target.editCaravan(payload.get("market"), slot);
+                    check(
+                        target.getMarket()
+                            .stage() == null
+                            && target.getMarket()
+                                .visit() == -1,
+                        "public stock");
+                }
+            }
+        }
+        draft.load(null);
+        JsonObject empty = new JsonObject();
+        draft.write(empty, 0);
+        check(!draft.visible() && !empty.has("market"), "normal trades do not inherit caravan data");
+    }
+
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(TradeEditorDraftContractTest.class, args)) return;
+        caravanDrafts();
         TradeEditorDragBoundary.run();
+        checkLazyEditors(false);
+        checkLazyEditors(true);
         TradeEditor editor = new TradeEditor(null, () -> {}, () -> {});
         for (int index = 0; index < 32; index++) {
             ItemStack held = new ItemStack(Items.iron_ingot, index + 1);
@@ -109,4 +156,73 @@ public final class TradeEditorDraftContractTest {
             "TradeEditorDraftContractTest: 32 slots, copied quantities, append/remove/ore count and clear passed");
     }
 
+    private static void checkLazyEditors(boolean client) {
+        PanelSyncManager sync = new PanelSyncManager(new ModularSyncManager(client), true);
+        EditOverlayController overlay = new EditOverlayController();
+        TradeEditor trade = new TradeEditor(overlay, overlay::close, () -> {});
+        SignInEditor signIn = new SignInEditor(overlay, overlay::close);
+        OnlineTierEditor online = new OnlineTierEditor(overlay, overlay::close);
+        LotteryEntryEditor lottery = new LotteryEntryEditor(overlay, overlay::close);
+        LotteryPoolEditor pool = new LotteryPoolEditor(overlay, overlay::close);
+        PageEditor page = new PageEditor(overlay, overlay::close);
+        BlessingEditor blessing = new BlessingEditor(overlay, overlay::close);
+        trade.registerSyncValues(sync);
+        signIn.registerSyncValues(sync);
+        online.registerSyncValues(sync);
+        lottery.registerSyncValues(sync);
+        pool.registerSyncValues(sync);
+        page.registerSyncValues(sync);
+        blessing.registerSyncValues(sync);
+        overlay.registerPanel(EditOverlayType.TRADE, trade::buildEditPanel)
+            .registerPanel(EditOverlayType.SIGNIN, signIn::buildEditPanel)
+            .registerPanel(EditOverlayType.SIGNIN_DAY, signIn::buildDayEditPanel)
+            .registerPanel(EditOverlayType.ONLINE_TIER, online::buildEditPanel)
+            .registerPanel(EditOverlayType.LOTTERY, lottery::buildEditPanel)
+            .registerPanel(EditOverlayType.LOTTERY_POOL, pool::buildEditPanel)
+            .registerPanel(EditOverlayType.PAGE, page::buildEditPanel)
+            .registerPanel(EditOverlayType.BLESSING, blessing::buildEditPanel);
+        var panels = overlay.getRoot()
+            .getChildren();
+        check(panels.isEmpty(), "opening the vending machine does not build editor controls");
+        int total = 0;
+        for (EditOverlayType type : EditOverlayType.values()) {
+            if (type == EditOverlayType.NONE) continue;
+            int count = 0;
+            String key = "nekoV2Editor." + type.name();
+            while (sync.findSyncHandlerNullable(key, count) != null) {
+                var handler = overlay.slot(type, count);
+                check(handler == sync.findSyncHandlerNullable(key, count), "native handler bound to named channel");
+                check(
+                    !handler.getSlot()
+                        .func_111238_b(),
+                    "unused editor slot disabled");
+                handler.getSlot()
+                    .putStack(new ItemStack(Items.apple, ++count));
+            }
+            total += count;
+            if (!client) continue;
+            int index = panels.size();
+            overlay.open(type);
+            var panel = panels.get(index);
+            overlay.close();
+            overlay.open(type);
+            check(panels.size() == index + 1 && panels.get(index) == panel, "reopening reuses the editor");
+            int[] bound = { 0 };
+            WidgetTree.foreachChild(panel, child -> {
+                if (child instanceof PhantomItemSlot slot) {
+                    check(slot.getSyncHandler() == overlay.slot(type, bound[0]), "original handler survives mounting");
+                    check(
+                        slot.getSlot()
+                            .getStack().stackSize == ++bound[0],
+                        "prefilled quantity survives mounting");
+                } else if (child instanceof Widget<?>widget) check(!widget.isSynced(), "no late auto-sync handlers");
+                return true;
+            }, true);
+            check(bound[0] == count, "all registered slots in " + type + " are mounted");
+            overlay.close();
+        }
+        check(
+            total == 20 + com.miaokatze.gtit.lottery.LotteryEntry.MAX_OPTIONS,
+            "all native editor phantom slots registered on each side");
+    }
 }

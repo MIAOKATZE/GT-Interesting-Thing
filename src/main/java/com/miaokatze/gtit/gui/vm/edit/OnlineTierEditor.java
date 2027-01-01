@@ -10,14 +10,12 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.cleanroommc.modularui.api.drawable.IKey;
-import com.cleanroommc.modularui.drawable.GuiTextures;
 import com.cleanroommc.modularui.utils.item.ItemStackHandler;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
@@ -39,10 +37,16 @@ public final class OnlineTierEditor {
     private final EditOverlayController overlay;
     /** 请求宿主执行完整关闭流程（closeEditOverlay） */
     private final Runnable requestClose;
+    private final SignInPoolEditor poolEditor;
+
+    public void setDockBounds(int x, int y, int width, int height) {
+        poolEditor.setDockBounds(x, y, width, height);
+    }
 
     public OnlineTierEditor(EditOverlayController overlay, Runnable requestClose) {
         this.overlay = overlay;
         this.requestClose = requestClose;
+        poolEditor = new SignInPoolEditor(requestClose, 1);
     }
 
     // --- 每日在线档位编辑（v1.7.7 G5②） ---
@@ -65,6 +69,7 @@ public final class OnlineTierEditor {
      * @param syncManager 面板同步管理器
      */
     public void registerSyncValues(PanelSyncManager syncManager) {
+        overlay.registerSlots(syncManager, EditOverlayType.ONLINE_TIER, editOnlineItemHandler);
         // --- 在线档位编辑目标（C2S：客户端设置 "<seconds>"，服务端加载档位物品奖励到编辑缓冲区，v1.7.7 G5②）---
         editOnlineTargetSync = new StringSyncValue(() -> "", val -> {
             if (syncManager != null && !syncManager.isClient() && val != null && !val.isEmpty()) {
@@ -77,6 +82,7 @@ public final class OnlineTierEditor {
 
     public void beginTier(com.miaokatze.gtit.signin.OnlineTimeRewardTier tier) {
         if (tier == null) return;
+        tier = com.miaokatze.gtit.signin.SignInClientData.template(tier);
         editOnlineOriginalSeconds = tier.getRequiredSeconds();
         editOnlineSeconds = tier.getRequiredSeconds();
         editOnlineCurrency = tier.getCurrencyId() != null ? tier.getCurrencyId() : "neko";
@@ -85,6 +91,7 @@ public final class OnlineTierEditor {
         if (editOnlineTargetSync != null) {
             editOnlineTargetSync.setValue(String.valueOf(editOnlineOriginalSeconds));
         }
+        poolEditor.begin("online" + tier.getRequiredSeconds());
         overlay.open(EditOverlayType.ONLINE_TIER);
     }
 
@@ -125,15 +132,9 @@ public final class OnlineTierEditor {
     }
 
     public NekoDraggableEditPanel buildEditPanel() {
-        NekoDraggableEditPanel editPanel = new NekoDraggableEditPanel();
-        editPanel.size(220, 150);
-        // v1.7.7 G2 迁移为主面板内嵌 ParentWidget 覆盖层后无默认背景，需手动补上 MC 风格背景
-        editPanel.background(GuiTextures.MC_BACKGROUND);
-        editPanel.leftRel(0.5f)
-            .topRel(0.5f)
-            .anchorLeft(0.5f)
-            .anchorTop(0.5f);
-        editPanel.setEnabledIf(w -> overlay.isCurrent(EditOverlayType.ONLINE_TIER));
+        NekoDraggableEditPanel dock = new NekoDraggableEditPanel(false);
+        dock.setEnabledIf(w -> overlay.isCurrent(EditOverlayType.ONLINE_TIER));
+        com.cleanroommc.modularui.widget.ParentWidget<?> editPanel = poolEditor.build(dock, 220, 150);
 
         // 标题
         editPanel.child(
@@ -205,7 +206,7 @@ public final class OnlineTierEditor {
             .top(fieldY + 2);
         editPanel.child(itemLabel);
 
-        PhantomItemSlot itemSlot = new PhantomItemSlot().slot(new ModularSlot(editOnlineItemHandler, 0));
+        PhantomItemSlot itemSlot = new PhantomItemSlot().syncHandler(overlay.slot(EditOverlayType.ONLINE_TIER, 0));
         itemSlot.left(labelWidth)
             .top(fieldY - 2);
         editPanel.child(itemSlot);
@@ -256,7 +257,7 @@ public final class OnlineTierEditor {
                     return true;
                 }));
 
-        return editPanel;
+        return dock;
     }
 
     private void saveOnlineTierEdit(String operation) {

@@ -19,8 +19,15 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 public class ClientProxy extends CommonProxy {
 
     @Override
+    public void loadComplete(cpw.mods.fml.common.event.FMLLoadCompleteEvent event) {
+        super.loadComplete(event);
+        com.miaokatze.gtit.client.gui.VendingClientResources.prepare();
+    }
+
+    @Override
     public void postInit(cpw.mods.fml.common.event.FMLPostInitializationEvent event) {
         super.postInit(event);
+        com.miaokatze.gtit.gui.vm.NekoVMGuiV2.prepareClientTypes();
         bind(com.miaokatze.gtit.common.api.enums.GTITItemList.NekoVendingMachine, "gtit:neko_vending_machine");
         bind(com.miaokatze.gtit.common.api.enums.GTITItemList.NekoVendingUplinkHatch, "gtit:neko_vending_uplink_hatch");
     }

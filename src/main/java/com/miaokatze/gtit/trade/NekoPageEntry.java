@@ -37,6 +37,21 @@ public class NekoPageEntry {
         return (source == null || source.equals(getSource().name())) && getSource().canCreateTrade();
     }
 
+    /** Only the twelve built-in caravan tabs can accept new offers on a managed preset. */
+    public int caravanSlot() {
+        if (!presetBuiltin || getSource() != NekoPageSource.PRESET) return -1;
+        int slot = switch (getSourcePresetId()) {
+            case "gtit-caravan-tech" -> -10001 - id;
+            case "gtit-caravan-world" -> -16060 - id;
+            default -> -1;
+        };
+        return slot >= 0 && slot < 6 ? slot : -1;
+    }
+
+    public boolean canAddOffer() {
+        return canCreateTrade() || caravanSlot() >= 0;
+    }
+
     private int id; // 正 ID 为自定义页；负 ID 由预设命名空间分配。
     private String name; // 标签页显示名称
     private String iconItem; // 图标物品ID（modid:name 格式）

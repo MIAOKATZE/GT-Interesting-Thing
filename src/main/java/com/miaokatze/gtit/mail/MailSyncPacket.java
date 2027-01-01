@@ -33,7 +33,7 @@ public class MailSyncPacket implements IMessage {
     }
 
     public MailSyncPacket(MailData data) {
-        this.dataTag = data != null ? data.writeToNBT() : new NBTTagCompound();
+        this.dataTag = data != null ? data.writeToNBT(false) : new NBTTagCompound();
     }
 
     @Override

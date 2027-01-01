@@ -233,6 +233,10 @@ public class NekoTradeMainPanel extends ModularPanel {
             return null;
         }
 
+        default boolean isEditModeActive() {
+            return false;
+        }
+
         default TradeStatus getSyncedTradeStatus(TradeKey key) {
             return null;
         }
@@ -568,6 +572,19 @@ public class NekoTradeMainPanel extends ModularPanel {
         publishTradeDisplay(currentData);
     }
 
+    /** A newly attached widget tree needs a full binding even when the order has not changed. */
+    public void rebindTradeWidgets() {
+        lastPresentedTrades = null;
+        registryRefresh = true;
+        updateGui();
+    }
+
+    /** A newly visited page uses the current filtered order, including Shift/Ctrl order preservation. */
+    public List<NekoTradeItemDisplay> getPresentedTrades(NekoTradeCategory category) {
+        List<NekoTradeItemDisplay> rows = lastPresentedTrades == null ? null : lastPresentedTrades.get(category);
+        return rows == null ? Collections.emptyList() : Collections.unmodifiableList(rows);
+    }
+
     private void publishTradeDisplay(Map<NekoTradeCategory, List<NekoTradeItemDisplay>> trades) {
         if (lastPresentedTrades != null && lastPresentedTrades.equals(trades)) return;
         callback.onTradeDisplayUpdated(trades);
@@ -647,7 +664,8 @@ public class NekoTradeMainPanel extends ModularPanel {
         display.setBqLocked(locked);
         display.setCooldownRemaining(remaining);
         display.setOneTimeRedeemed(redeemed);
-        display.setTradeable(tradeable != null ? tradeable : !locked && remaining <= 0 && !redeemed);
+        display.setTradeable(
+            group.getMarket() == null && (tradeable != null ? tradeable : !locked && remaining <= 0 && !redeemed));
         display.setMaxTradesInCooldown(1);
         display.setUsedTradesInCooldown(0);
         display.setTradeFailure("");
@@ -713,7 +731,7 @@ public class NekoTradeMainPanel extends ModularPanel {
                     category = NekoTradeCategory.UNKNOWN;
                 }
                 if (!callback.isTradeCategoryVisible(category)) continue;
-                trades.putIfAbsent(category, new ArrayList<>());
+                List<NekoTradeItemDisplay> rows = trades.computeIfAbsent(category, ignored -> new ArrayList<>());
 
                 // 遍历组内所有交易
                 List<NekoTrade> tradeList = group.getTrades();
@@ -725,6 +743,9 @@ public class NekoTradeMainPanel extends ModularPanel {
 
                     // 从 V2 交易数据构建显示对象
                     TradeKey identity = new TradeKey(group.getId(), i);
+                    TradeStatus synced = callback.getSyncedTradeStatus(identity);
+                    // Membership comes from the server. Editors can still maintain future visits.
+                    if (group.getMarket() != null && synced == null && !callback.isEditModeActive()) continue;
                     NekoTradeItemDisplay display = definitionDisplays.get(identity);
                     if (display == null) {
                         display = NekoTradeItemDisplay.fromNekoTrade(trade, group, i);
@@ -734,10 +755,9 @@ public class NekoTradeMainPanel extends ModularPanel {
                     // 设置收藏状态
                     display.setFavourite(callback.getSyncedFavourite(group.getId(), i));
 
-                    applyTradeStatus(display, group, callback.getSyncedTradeStatus(identity));
+                    applyTradeStatus(display, group, synced);
                     // 添加到对应分类
-                    trades.get(category)
-                        .add(display);
+                    rows.add(display);
                 }
             }
         } catch (Throwable t) {

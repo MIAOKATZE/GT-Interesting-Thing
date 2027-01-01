@@ -4,12 +4,15 @@
 package com.miaokatze.gtit.signin;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.NBTTagCompound;
+
+import com.miaokatze.gtit.reward.StageRewards;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -69,6 +72,45 @@ public class SignInSyncPacket implements IMessage {
     /** 服务端在线时长奖励档位列表 */
     private List<OnlineTimeRewardTier> cfgOnlineTiers = new ArrayList<>();
 
+    private Map<String, List<RewardItem>> receipts = Collections.emptyMap();
+    private final Map<String, List<SignInPool>> editPools = new HashMap<>();
+
+    // Only administrators receive the extra stage options. The ordinary form still edits the raw templates.
+    void includeEditorPools(StageRewards.Tier current) {
+        if (current != null) dataTag.setString("gtitStage", current.id);
+        for (String id : StageRewards.stageIds()) {
+            StageRewards.Tier stage = StageRewards.byId(id);
+            if (stage == null) continue;
+            addOption(
+                StageSignIn.daily(stage, false, serverToday)
+                    .getPool());
+            addOption(
+                StageSignIn.daily(stage, true, serverToday)
+                    .getPool());
+            for (SignInRewardTier tier : cfgTiers) addOption(
+                StageSignIn.milestone(stage, tier, false, serverToday)
+                    .getReward()
+                    .getPool());
+            for (SignInRewardTier tier : cfgCumulativeTiers) addOption(
+                StageSignIn.milestone(stage, tier, true, serverToday)
+                    .getReward()
+                    .getPool());
+            for (OnlineTimeRewardTier tier : cfgOnlineTiers) addOption(
+                StageSignIn.online(stage, tier, serverToday)
+                    .getPool());
+        }
+    }
+
+    private void addOption(SignInPool pool) {
+        if (pool == null) return;
+        List<SignInPool> levels = editPools.computeIfAbsent(pool.key, k -> new ArrayList<>());
+        // Legacy files can repeat a threshold. Expose its shared stage pool only once.
+        for (SignInPool existing : levels) {
+            if (existing.stage.equals(pool.stage)) return;
+        }
+        levels.add(pool);
+    }
+
     public SignInSyncPacket() {
         // 反序列化需要无参构造
     }
@@ -77,21 +119,35 @@ public class SignInSyncPacket implements IMessage {
      * 构造同步包（服务端调用，配置快照取自服务端权威的 {@link DailySignInConfig} / {@link OnlineTimeConfig}）
      */
     public SignInSyncPacket(DailySignInData data, String serverToday, int result, int baseReward, int tierDays) {
+        this(data, serverToday, result, baseReward, tierDays, null);
+    }
+
+    SignInSyncPacket(DailySignInData data, String serverToday, int result, int baseReward, int tierDays,
+        StageRewards.Tier stage) {
         this.dataTag = data != null ? data.writeToNBT() : new NBTTagCompound();
+        if (stage != null) this.dataTag.setString("gtitStage", stage.id);
+        this.dataTag.setBoolean("gtitStreakCycle", StageSignIn.repeats(DailySignInConfig.getRewardTiers()));
         this.serverToday = serverToday == null ? "" : serverToday;
+        if (data != null) receipts = data.claimedToday(this.serverToday);
         this.result = result;
         this.baseReward = baseReward;
         this.tierDays = tierDays;
         // 配置快照：服务端权威值
         this.cfgIncrementEnabled = DailySignInConfig.isIncrementEnabled();
         this.cfgIncrement = DailySignInConfig.getConsecutiveIncrement();
-        this.cfgWeekday = DailySignInConfig.getWeekdayDefault();
-        this.cfgWeekend = DailySignInConfig.getWeekendDefault();
+        this.cfgWeekday = StageSignIn.daily(stage, false, serverToday);
+        this.cfgWeekend = StageSignIn.daily(stage, true, serverToday);
         this.cfgDayOverrides = new HashMap<>(DailySignInConfig.getDayOverrides());
-        this.cfgTiers = new ArrayList<>(DailySignInConfig.getRewardTiers());
-        this.cfgCumulativeTiers = new ArrayList<>(DailySignInConfig.getCumulativeTiers());
+        for (SignInRewardTier tier : DailySignInConfig.getRewardTiers()) {
+            this.cfgTiers.add(StageSignIn.milestone(stage, tier, false, serverToday));
+        }
+        for (SignInRewardTier tier : DailySignInConfig.getCumulativeTiers()) {
+            this.cfgCumulativeTiers.add(StageSignIn.milestone(stage, tier, true, serverToday));
+        }
         // 在线时长配置快照（v1.7.6 G2③）
-        this.cfgOnlineTiers = new ArrayList<>(OnlineTimeConfig.getTiers());
+        for (OnlineTimeRewardTier tier : OnlineTimeConfig.getTiers()) {
+            this.cfgOnlineTiers.add(StageSignIn.online(stage, tier, serverToday));
+        }
     }
 
     @Override
@@ -137,9 +193,36 @@ public class SignInSyncPacket implements IMessage {
             int itemAmount = buf.readInt();
             int itemMeta = buf.readInt();
             String itemNbt = ByteBufUtils.readUTF8String(buf);
-            this.cfgOnlineTiers
-                .add(new OnlineTimeRewardTier(seconds, currencyId, amount, itemId, itemAmount, itemMeta, itemNbt));
+            this.cfgOnlineTiers.add(
+                new OnlineTimeRewardTier(
+                    seconds,
+                    currencyId,
+                    amount,
+                    itemId,
+                    itemAmount,
+                    itemMeta,
+                    itemNbt,
+                    SignInPool.read(buf)));
         }
+        editPools.clear();
+        int poolCount = buf.readUnsignedShort();
+        if (poolCount > 11 * StageRewards.stageIds()
+            .size()) throw new IllegalArgumentException("Invalid editor pool count");
+        for (int i = 0; i < poolCount; i++) addOption(SignInPool.read(buf));
+        // Previous senders had no receipt section. Never reconstruct a result from the preview.
+        int count = buf.isReadable() ? buf.readUnsignedByte() : 0;
+        if (count > 11) throw new IllegalArgumentException("Invalid sign-in receipt count");
+        Map<String, List<RewardItem>> claimed = new HashMap<>();
+        for (int i = 0; i < count; i++) {
+            String key = ByteBufUtils.readUTF8String(buf);
+            int size = buf.readUnsignedByte();
+            if (size == 0 || size > 4 || claimed.containsKey(key))
+                throw new IllegalArgumentException("Invalid sign-in receipt");
+            List<RewardItem> items = new ArrayList<>(size);
+            for (int j = 0; j < size; j++) items.add(RewardItem.readFromByteBuf(buf));
+            claimed.put(key, Collections.unmodifiableList(items));
+        }
+        receipts = Collections.unmodifiableMap(claimed);
     }
 
     @Override
@@ -189,7 +272,34 @@ public class SignInSyncPacket implements IMessage {
             buf.writeInt(tier.getItemRewardAmount());
             buf.writeInt(tier.getItemRewardMeta());
             ByteBufUtils.writeUTF8String(buf, tier.getItemNbt() == null ? "" : tier.getItemNbt());
+            SignInPool.write(buf, tier.getPool());
         }
+        int poolCount = 0;
+        for (List<SignInPool> levels : editPools.values()) poolCount += levels.size();
+        buf.writeShort(poolCount);
+        for (List<SignInPool> levels : editPools.values()) {
+            for (SignInPool pool : levels) SignInPool.write(buf, pool);
+        }
+        buf.writeByte(receipts.size());
+        receipts.forEach((key, items) -> {
+            ByteBufUtils.writeUTF8String(buf, key);
+            buf.writeByte(items.size());
+            for (RewardItem item : items) item.writeToByteBuf(buf);
+        });
+    }
+
+    void applyStatus() {
+        DailySignInData data = new DailySignInData();
+        data.readFromNBT(dataTag);
+        SignInClientData.update(
+            data,
+            serverToday,
+            result,
+            baseReward,
+            tierDays,
+            dataTag.getBoolean("gtitStreakCycle"),
+            dataTag.getString("gtitStage"),
+            receipts);
     }
 
     public NBTTagCompound getDataTag() {
@@ -265,14 +375,7 @@ public class SignInSyncPacket implements IMessage {
                     || mc.theWorld == null
                     || mc.thePlayer == null) return;
 
-                DailySignInData data = new DailySignInData();
-                data.readFromNBT(message.getDataTag());
-                SignInClientData.update(
-                    data,
-                    message.getServerToday(),
-                    message.getResult(),
-                    message.getBaseReward(),
-                    message.getTierDays());
+                message.applyStatus();
                 // 刷新客户端配置缓存（v1.7.8 任务5+6：每月块 + 连续/累计阶梯）
                 SignInClientData.updateConfig(
                     message.isCfgIncrementEnabled(),
@@ -284,6 +387,7 @@ public class SignInSyncPacket implements IMessage {
                     message.getCfgCumulativeTiers());
                 // 刷新在线时长配置缓存（v1.7.6 G2③）
                 SignInClientData.updateOnlineConfig(message.getCfgOnlineTiers());
+                SignInClientData.updatePools(message.editPools);
             });
         }
     }

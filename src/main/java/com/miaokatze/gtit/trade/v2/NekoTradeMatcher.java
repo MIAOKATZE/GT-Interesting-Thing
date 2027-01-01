@@ -80,18 +80,30 @@ public final class NekoTradeMatcher {
             if (coin != null && count > 0) supplies.add(new Supply(coin, -1, id));
         }
         // For one fixed price the flow spends wallet funds first. OR choices can prefer physical stock.
-        if (required.size() == 1 && supplies.size() == 1) {
-            NekoBigItemStack price = required.get(0);
-            if (price.getAlternatives()
-                .isEmpty() && price.getStackSize() > 0
-                && price.getStackSize() <= supplies.get(0).stack.stackSize) {
-                Plan paid = flow(required, supplies, trade.isRecordNBT());
-                if (paid != null) return new Check(paid, null);
-            }
+        NekoBigItemStack price = required.get(0);
+        boolean fixedPrice = required.size() == 1 && price.getAlternatives()
+            .isEmpty() && price.getStackSize() > 0;
+        if (fixedPrice && !supplies.isEmpty()) {
+            Plan paid = flow(required, supplies, trade.isRecordNBT());
+            if (paid != null) return new Check(paid, null);
         }
+        int walletSlots = supplies.size();
         ItemStack[] local = input.getCopyOfInputs();
         for (int i = 0; i < local.length; i++)
             if (local[i] != null && local[i].stackSize > 0) supplies.add(new Supply(local[i], i, null));
+        if (fixedPrice && supplies.size() > walletSlots) {
+            Plan paid = flow(required, supplies, trade.isRecordNBT());
+            if (paid != null) return new Check(paid, null);
+        }
+        if (fixedPrice && trade.isRecordNBT() && !price.hasOreDict()) {
+            ItemStack exact = input.probeExactMEItem(price.getBaseStack());
+            if (exact != null && exact.stackSize > 0) {
+                supplies.add(new Supply(exact, -1, null));
+                Plan paid = flow(required, supplies, true);
+                if (paid != null) return new Check(paid, null);
+                supplies.remove(supplies.size() - 1);
+            }
+        }
         // Retain same-item NBT variants for diagnostics; the flow still applies the exact configured rule.
         for (ItemStack stack : input.getMEItems(required, false))
             if (stack != null && stack.stackSize > 0) supplies.add(new Supply(stack, -1, null));
@@ -247,6 +259,20 @@ public final class NekoTradeMatcher {
 
     private static Plan flow(List<NekoBigItemStack> chosen, List<Supply> supplies, boolean strict, int[] missing) {
         int n = chosen.size(), m = supplies.size(), sink = n + m + 1;
+        // A single demand has no competing edges. Drain in exactly the same order as the breadth-first search.
+        if (n == 1) {
+            NekoBigItemStack option = chosen.get(0);
+            int remaining = option.getStackSize();
+            int[] consumed = new int[m];
+            for (int j = 0; j < m && remaining > 0; j++) {
+                Supply supply = supplies.get(j);
+                if (!accepts(option, supply, strict)) continue;
+                consumed[j] = Math.min(remaining, supply.stack.stackSize);
+                remaining -= consumed[j];
+            }
+            if (missing != null) missing[0] = remaining;
+            return remaining == 0 ? new Plan(supplies, consumed) : null;
+        }
         List<List<Edge>> graph = new ArrayList<>();
         for (int i = 0; i <= sink; i++) graph.add(new ArrayList<>());
         long total = 0;
@@ -256,10 +282,7 @@ public final class NekoTradeMatcher {
             total += option.getStackSize();
             for (int j = 0; j < m; j++) {
                 Supply supply = supplies.get(j);
-                if (supply.currency != null && (option.hasOreDict()
-                    || !supply.currency.equals(NekoCurrencyRegistrar.getNekoCurrencyId(option.getBaseStack()))))
-                    continue;
-                if (option.matches(supply.stack, strict)) connect(graph, 1 + i, 1 + n + j, option.getStackSize());
+                if (accepts(option, supply, strict)) connect(graph, 1 + i, 1 + n + j, option.getStackSize());
             }
         }
         for (int j = 0; j < m; j++) connect(graph, 1 + n + j, sink, supplies.get(j).stack.stackSize);
@@ -305,6 +328,12 @@ public final class NekoTradeMatcher {
         for (int j = 0; j < m; j++) consumed[j] = (int) graph.get(sink)
             .get(j).capacity;
         return new Plan(supplies, consumed);
+    }
+
+    private static boolean accepts(NekoBigItemStack option, Supply supply, boolean strict) {
+        if (supply.currency != null && (option.hasOreDict()
+            || !supply.currency.equals(NekoCurrencyRegistrar.getNekoCurrencyId(option.getBaseStack())))) return false;
+        return option.matches(supply.stack, strict);
     }
 
     /** Empty ore registrations fail closed; the display icon never becomes an output candidate. */

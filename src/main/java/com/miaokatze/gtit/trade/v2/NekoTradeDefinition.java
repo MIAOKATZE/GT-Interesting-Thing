@@ -28,6 +28,8 @@ public final class NekoTradeDefinition {
         NBTTagCompound definition = new NBTTagCompound();
         definition.setTag("trade", trade.writeToNBT());
         definition.setInteger("cooldown", group.getCooldown());
+        if (group.getMarket() != null) group.getMarket()
+            .write(definition);
         definition.setInteger("maxTrades", group.getMaxTrades());
         if (group.getBqQuestId() != null) definition.setString("quest", group.getBqQuestId());
         List<String> conditions = new ArrayList<>();

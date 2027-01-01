@@ -35,7 +35,8 @@ def audit():
     keys = re.findall(r'"([^"]+)"', keys_body)
     assert keys == (
         "starter steam lv mv hv ev iv luv festival mail team energy ae decor mining farming food tools building "
-        "magic space ocean forest winter spring summer autumn birthday lottery achievement admin trade cat_snack"
+        "magic space ocean forest winter spring summer autumn birthday lottery achievement admin trade cat_snack "
+        "zpm uv uhv uev uiv umv uxv"
     ).split(), "Gift shell inventory changed; review complete order"
     assert "GiftIconCatalog.keys()" in shells and "GiftIconCatalog.keys()" in catalog
     assert '"starter".equals(key)' in shells and "StarterGift.setAndRegister" in shells

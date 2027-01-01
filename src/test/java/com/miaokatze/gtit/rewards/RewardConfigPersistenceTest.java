@@ -12,8 +12,12 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.miaokatze.gtit.lottery.LotteryConfig;
 import com.miaokatze.gtit.mail.BlessingConfig;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.signin.DailySignInConfig;
 import com.miaokatze.gtit.signin.OnlineTimeConfig;
 import com.miaokatze.gtit.signin.SignInReward;
@@ -27,19 +31,105 @@ public final class RewardConfigPersistenceTest {
     private static final Path ONLINE = Paths.get("config/gtit/signin/online_time_config.json");
     private static final Path BLESSING = Paths.get("config/gtit/mail/blessing_config.json");
 
+    private static void stageClaimsRoundTrip() throws Exception {
+        Path file = Paths.get("config/gtit/stage-pool-check.json");
+        Files.deleteIfExists(file);
+        try {
+            check(StageRewards.load(file), "load bundled stage rewards");
+            StageRewards.Tier original = StageRewards.byId("ZPM");
+            StageRewards.Claim claim = original.claim("online1800");
+            check(claim.amount == 4 && claim.pool.size() == 30, "online fixed payout and choices");
+            JsonObject payout = new JsonParser().parse("{\"currency\":\"neko\",\"amount\":7}")
+                .getAsJsonObject();
+            JsonArray options = new JsonParser()
+                .parse(
+                    "[{\"weight\":1,\"items\":[{\"item\":\"minecraft:torch\",\"amount\":9}]},"
+                        + "{\"weight\":2,\"items\":[{\"item\":\"minecraft:bread\",\"amount\":6}]}]")
+                .getAsJsonArray();
+            StageRewards.Claim legacy = new StageRewards.Claim("online1800", payout, options);
+            options = new JsonArray();
+            for (var entry : claim.pool) {
+                var item = entry.items.get(0);
+                JsonObject stack = new JsonObject();
+                stack.addProperty("item", item.item);
+                stack.addProperty("meta", item.meta);
+                stack.addProperty("amount", item.amount);
+                JsonArray items = new JsonArray();
+                items.add(stack);
+                JsonObject option = new JsonObject();
+                option.add("items", items);
+                option.addProperty("weight", entry.weight + 1);
+                options.add(option);
+            }
+            StageRewards.saveClaim("ZPM", "online1800", payout, options, claim, 2);
+            check(StageRewards.load(file), "reload edited pool");
+            StageRewards.Claim edited = StageRewards.byId("ZPM")
+                .claim("online1800");
+            check(
+                edited.amount == 7 && edited.pool.size() == 30
+                    && edited.shared
+                    && edited.draws == 2
+                    && edited.pool.get(0).weight == claim.pool.get(0).weight + 1,
+                "preserved candidate");
+            check(
+                StageRewards.byId("LV")
+                    .claim("online1800").amount == 7
+                    && StageRewards.byId("LV")
+                        .claim("online1800").pool.size() == 30,
+                "only payout shared");
+            check(
+                StageRewards.byId("ZPM")
+                    .wheel("lottery/neko/bread")
+                    .size() == 3,
+                "wheel intact");
+            for (int i = 0; i < 3; i++) {
+                final int ticket = i;
+                var selected = legacy.pick(new java.util.Random() {
+
+                    @Override
+                    public int nextInt(int bound) {
+                        check(bound == 3, "total weight");
+                        return ticket;
+                    }
+                });
+                check(selected == legacy.pool.get(i == 0 ? 0 : 1).items, "exact ticket interval");
+            }
+            byte[] before = Files.readAllBytes(file);
+            try {
+                StageRewards.saveClaim("ZPM", "online1800", payout, new JsonArray());
+                throw new AssertionError("invalid empty pool saved");
+            } catch (IllegalArgumentException expected) {
+                check(Arrays.equals(before, Files.readAllBytes(file)), "invalid pool preserved");
+            }
+            Files.write(file, new byte[] { 1 });
+            try {
+                StageRewards.saveClaim("ZPM", "online1800", payout, options);
+                throw new AssertionError("external modification clobbered");
+            } catch (java.io.IOException expected) {
+                check(
+                    Files.size(file) == 1 && StageRewards.byId("ZPM")
+                        .claim("online1800") == edited,
+                    "stale edits preserve disk and live rewards");
+            }
+        } finally {
+            StageRewards.clear();
+            Files.deleteIfExists(file);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (!Boolean.getBoolean("gtit.rewards.testScratch")) throw new IllegalStateException(
             "Run only in an isolated scratch working directory with -Dgtit.rewards.testScratch=true");
         if (!MinecraftTestBootstrap.enter(RewardConfigPersistenceTest.class, args)) return;
         int failed = 0;
-        for (String name : new String[] { "missingFilesCreateDefaults", "retiredRootFilesAreNotImported",
-            "oldSignInSchemaStopsWithoutRewrite", "dailyMalformedFileIsPreservedAndDisabled",
-            "onlineMalformedFileIsPreservedAndDisabled", "blessingMalformedFileIsPreservedAndDisabled",
-            "dailyNullRootIsNotDefaults", "onlineNullRootIsNotDefaults", "blessingNullRootIsNotDefaults",
-            "explicitEmptyTiersRemainDisabled", "dailyFailedReplacementIsVisible", "onlineFailedReplacementIsVisible",
-            "blessingFailedReplacementIsVisible", "blessingMissingConfiguredItemCannotConsumeReward",
-            "dailyMalformedNestedItemsCannotBecomeEmptyReward", "rewardAmountsCannotWrapOrTruncate",
-            "editorRejectsPresentMalformedReward" }) {
+        for (String name : new String[] { "stageClaimsRoundTrip", "missingFilesCreateDefaults",
+            "retiredRootFilesAreNotImported", "oldSignInSchemaStopsWithoutRewrite",
+            "dailyMalformedFileIsPreservedAndDisabled", "onlineMalformedFileIsPreservedAndDisabled",
+            "blessingMalformedFileIsPreservedAndDisabled", "dailyNullRootIsNotDefaults", "onlineNullRootIsNotDefaults",
+            "blessingNullRootIsNotDefaults", "explicitEmptyTiersRemainDisabled", "dailyFailedReplacementIsVisible",
+            "onlineFailedReplacementIsVisible", "blessingFailedReplacementIsVisible",
+            "blessingMissingConfiguredItemCannotConsumeReward", "dailyMalformedNestedItemsCannotBecomeEmptyReward",
+            "rewardAmountsCannotWrapOrTruncate", "editorRejectsPresentMalformedReward" }) {
             try {
                 RewardConfigPersistenceTest.class.getDeclaredMethod(name)
                     .invoke(null);

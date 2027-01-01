@@ -13,6 +13,7 @@ import java.util.Set;
 
 import net.minecraft.client.gui.inventory.GuiContainer;
 
+import org.joml.Matrix4f;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
@@ -20,6 +21,8 @@ import org.objectweb.asm.Opcodes;
 
 import com.cleanroommc.modularui.api.event.KeyboardInputEvent;
 import com.cleanroommc.modularui.api.event.MouseInputEvent;
+import com.cleanroommc.modularui.screen.viewport.TransformationMatrix;
+import com.miaokatze.gtit.gui.vm.NekoVendingLayout;
 
 import codechicken.nei.BookmarkPanel;
 import codechicken.nei.ItemPanel;
@@ -173,6 +176,49 @@ public final class NekoEmbeddedNeiProbeTest {
             grid.getColumns() == 5 && grid.getRows() == 3 && grid.getPerPage() == 15,
             "same grid resized without replacement");
         check(!grid.contains(411, 220) && grid.contains(30, 40), "old hit region removed after resize");
+        scaledCatalog(grid);
+    }
+
+    private static void scaledCatalog(ItemsPanelGrid grid) {
+        NekoVendingLayout layout = new NekoVendingLayout();
+        // Resize the same native grid in both directions. The first case reproduces GUI scale 2 at 1280x720.
+        for (int width : new int[] { 640, 480, 768, 960, 854, 536, 640 }) {
+            int height = width * 9 / 16;
+            layout.resize(width, height);
+            float scale = layout.scale;
+            NekoVendingLayout.Rect business = layout.business;
+            Rectangle local = new Rectangle(business.x, business.y, business.width, business.height);
+            TransformationMatrix transform = new TransformationMatrix(
+                new Matrix4f().scale(scale, scale, 1)
+                    .translate(local.x, local.y, 0));
+            for (NekoVendingLayout.Rect catalog : new NekoVendingLayout.Rect[] { layout.tradeCatalog,
+                layout.catalog }) {
+                int x = (int) (catalog.x * scale), y = (int) (catalog.y * scale);
+                Rectangle bounds = new Rectangle(
+                    x,
+                    y,
+                    (int) (catalog.right() * scale) - x,
+                    (int) (catalog.bottom() * scale) - y);
+                NekoEmbeddedNeiGeometry pane = NekoEmbeddedNeiGeometry.fit(bounds, width, height, ItemsGrid.SLOT_SIZE);
+                check(pane != null, "scaled catalog fits");
+                Rectangle region = pane.grid;
+                if (width == 640 && catalog == layout.tradeCatalog) {
+                    check(local.intersects(region), "raw trade exclusion reproduces left column loss");
+                }
+                check(!NekoEmbeddedNeiSession.overlapsGrid(region, local, transform), "trade column ends before NEI");
+                TransformationMatrix actual = new TransformationMatrix(
+                    new Matrix4f().translation(region.x, region.y, 0));
+                check(NekoEmbeddedNeiSession.overlapsGrid(region, local, actual), "keep actual widget exclusions");
+                grid.setGridSize(region.x, region.y, region.width, region.height);
+                grid.refresh(null);
+                for (int row = 0; row < grid.getRows(); row++) {
+                    var first = grid.getSlotRect(row, 0);
+                    var last = grid.getSlotRect(row, grid.getColumns() - 1);
+                    check(grid.contains(first.x, first.y) && grid.contains(last.x, last.y), "both edges selectable");
+                    check(!grid.contains(first.x, pane.search.y), "quantity and search not part of grid");
+                }
+            }
+        }
     }
 
     private static void noSpawnBytecode() throws Exception {

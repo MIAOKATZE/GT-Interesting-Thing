@@ -280,6 +280,7 @@ public class NekoTradeRegistryV2 {
             NekoTradeGroup group = new NekoTradeGroup(groupId);
             group.setCategory(category);
             group.setCooldown(entry.getCooldown());
+            group.setMarket(entry.getMarket());
             group.setMaxTrades(entry.getMaxTrades());
             group.setTabId(entry.getTabId());
             group.setOrderId(entry.getOrderId());

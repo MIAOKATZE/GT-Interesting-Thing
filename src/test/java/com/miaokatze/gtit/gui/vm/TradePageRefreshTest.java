@@ -17,8 +17,10 @@ import com.miaokatze.gtit.trade.NekoPageConfig;
 import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.NekoPageSource;
+import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
+import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 
 /** 标签增删后的选择、分页与同步注册表回归，无 Minecraft GUI 实机依赖。 */
@@ -39,7 +41,61 @@ public final class TradePageRefreshTest {
         return entry;
     }
 
+    /** Run inside the optional-jar fixture so the server and client both have the extension. */
+    public static void checkCaravanSelection() throws Exception {
+        NekoPageConfig.NekoPageData data = new NekoPageConfig.NekoPageData();
+        TradePage tradePage = new TradePage(null);
+        ReflectTestHelper.set(tradePage, "tradeScope", TradePage.SCOPE_PRESET);
+        java.lang.reflect.Field pendingTab = ReflectTestHelper.field(TradePage.class, "pendingTabId");
+        java.lang.reflect.Method reload = ReflectTestHelper.method(TradePage.class, "loadTradeCategories");
+        java.lang.reflect.Method updateSelectedCategory = ReflectTestHelper
+            .method(TradePage.class, "updateSelectedCategory");
+        NekoPageEntry imported = page(-500001, "Imported");
+        imported.setPresetBuiltin(false);
+        imported.setSource(NekoPageSource.PRESET);
+        imported.setSourcePresetId("player-preset");
+        NekoPageEntry current = page(-10001, "Current");
+        NekoPageEntry future = page(-10002, "Future");
+        for (NekoPageEntry caravan : Arrays.asList(current, future)) {
+            caravan.setSource(NekoPageSource.PRESET);
+            caravan.setSourcePresetId("gtit-caravan-tech");
+        }
+        data.setPages(Arrays.asList(future, current, imported));
+        NekoPageRegistry.applySyncedPages(data);
+        NekoTradeGroup active = new NekoTradeGroup();
+        NekoTradeGroup inactive = new NekoTradeGroup();
+        active.setTabId(current.getId());
+        inactive.setTabId(future.getId());
+        ReflectTestHelper.set(active, "market", new NekoMarketWindow("caravan", 0, false, 0));
+        ReflectTestHelper.set(inactive, "market", new NekoMarketWindow("caravan", 1, false));
+        NekoTradeDatabase.INSTANCE.addTradeGroup(active);
+        NekoTradeDatabase.INSTANCE.addTradeGroup(inactive);
+        try {
+            pendingTab.set(tradePage, future.getId());
+            reload.invoke(tradePage);
+            updateSelectedCategory.invoke(tradePage);
+            check(
+                tradePage.getTradeCategories()
+                    .equals(categories(-1, current.getId()))
+                    && tradePage.getActiveCategory()
+                        .getTabId() == current.getId(),
+                "Only the current caravan stop is visible");
+            pendingTab.set(tradePage, imported.getId());
+            reload.invoke(tradePage);
+            updateSelectedCategory.invoke(tradePage);
+            check(
+                tradePage.getTradeCategories()
+                    .equals(categories(-1, imported.getId()))
+                    && !tradePage.isCategoryVisible(NekoTradeCategory.ofTabId(current.getId())),
+                "Switching groups isolates pages, search and favourites");
+        } finally {
+            NekoTradeDatabase.INSTANCE.removeTradeGroup(active.getId());
+            NekoTradeDatabase.INSTANCE.removeTradeGroup(inactive.getId());
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        staticCategoryIcons();
         NekoTradeCategory selected = NekoTradeCategory.ofTabId(9);
         check(TradePage.resolveSelectedIndex(categories(-1, 1, 3, 9), selected, 4) == 3, "删除选中标签之前的页必须按 tabId 保持选择");
         check(TradePage.resolveSelectedIndex(categories(-1, 1, 2, 3, 9, 10), selected, 4) == 4, "追加空页不改变选择");
@@ -208,6 +264,33 @@ public final class TradePageRefreshTest {
             "2.1G".equals(NekoTradeItemDisplayWidget.compactQuantity(Integer.MAX_VALUE)),
             "Large display counts stay bounded without changing their real quantity");
         System.out.println("TradePageRefreshTest: explicit three-source and existing display checks passed");
+    }
+
+    private static void staticCategoryIcons() {
+        NekoPageEntry entry = page(-20, "Test");
+        entry.setIconItem("appliedenergistics2:tile.BlockDrive");
+        check(PresetIconPreparation.eligible(entry) == 0, "ordinary categories need no preparation");
+        entry.setSource(NekoPageSource.PRESET);
+        int drive = PresetIconPreparation.eligible(entry);
+        check(drive != 0, "static built-in AE drive");
+        entry.setIconMeta(1);
+        check(PresetIconPreparation.eligible(entry) == 0, "untested metadata stays lazy");
+        entry.setIconMeta(0);
+        entry.setIconNbt("NBT");
+        check(PresetIconPreparation.eligible(entry) == 0, "never invoke NBT-dependent rendering early");
+        entry.setIconNbt("");
+        entry.setPresetBuiltin(false);
+        check(PresetIconPreparation.eligible(entry) == 0, "imported definitions do not opt into preparation");
+        entry.setPresetBuiltin(true);
+        entry.setIconItem("appliedenergistics2:item.ItemMultiPart");
+        check(PresetIconPreparation.eligible(entry) == 0, "AE parts may create state, keep them on demand");
+        entry.setIconItem("appliedenergistics2:tile.BlockController");
+        int controller = PresetIconPreparation.eligible(entry);
+        entry.setIconItem("gregtech:gt.blockmachines");
+        check(PresetIconPreparation.eligible(entry) == 0, "arbitrary machines are never rendered speculatively");
+        entry.setIconMeta(gregtech.api.enums.MetaTileEntityIDs.OUTPUT_BUS_ME.ID);
+        int bus = PresetIconPreparation.eligible(entry);
+        check(Integer.bitCount(drive | controller | bus) == 3, "exactly three independent static cache entries");
     }
 
     private static void verifyStatusPrecedence(String locale, String soldOut, String locked,

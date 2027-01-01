@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 import net.minecraft.init.Items;
@@ -31,6 +32,7 @@ import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.TeamDataProvider;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoHistoryManager;
+import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeExecutor;
@@ -72,6 +74,12 @@ public final class StatusCodec {
     private StringSyncValue favouriteStatusSync;
     private volatile Set<String> favourites = Collections.emptySet();
     private TradeRowsSync rowsSync;
+    private volatile long caravanShift = NekoMarketWindow.shiftId(System.currentTimeMillis());
+
+    long caravanShift() {
+        return caravanShift;
+    }
+
     private final Map<TradeKey, TradeStatus> publishedRows = new LinkedHashMap<>();
 
     // MUI2's packet callback can run off the client thread. Publish whole rows under one lock.
@@ -125,6 +133,10 @@ public final class StatusCodec {
             TradeStatus status = change.getValue();
             TradeStatus previous = status == null ? clientRows.remove(key) : clientRows.put(key, status);
             if (!java.util.Objects.equals(previous, status)) pendingRows.put(key, status);
+            if ((previous == null) != (status == null)) {
+                NekoTradeGroup group = NekoTradeDatabase.INSTANCE.getTradeGroup(key.groupId());
+                if (group != null && group.getMarket() != null) presentationChanged.run();
+            }
         }
     }
 
@@ -166,10 +178,14 @@ public final class StatusCodec {
                 .size())
             return;
         TradeKey key = new TradeKey(groupId, tradeIndex);
-        TradeStatus status = buildRow(
-            playerId,
-            key,
-            groupStatus(playerId, group, NekoTradeExecutor.getTeamMaxTrades(playerId)));
+        NekoMarketWindow market = group.getMarket();
+        if (market != null && (!market.isOpen(System.currentTimeMillis())
+            || market.stage() != null && !market.matches(NekoMarketWindow.playerStage(playerId)))) {
+            if (publishedRows.remove(key) != null) rowsSync.sendRows(Collections.singletonMap(key, null));
+            return;
+        }
+        GroupStatus state = groupStatus(playerId, group, NekoTradeExecutor.getTeamMaxTrades(playerId));
+        TradeStatus status = buildRow(machine.checkTrade(playerId, groupId, tradeIndex), state);
         if (status.equals(publishedRows.get(key))) return;
         rowsSync.sendRows(Collections.singletonMap(key, status));
         publishedRows.put(key, status);
@@ -179,13 +195,27 @@ public final class StatusCodec {
         Map<TradeKey, TradeStatus> rows = new LinkedHashMap<>();
         if (playerId == null) return rows;
         int teamMaxTrades = NekoTradeExecutor.getTeamMaxTrades(playerId);
+        BiFunction<UUID, Integer, NekoTradeResult> preview = null, stagedPreview = null;
+        String stage = null;
+        long now = System.currentTimeMillis();
         for (NekoTradeGroup group : NekoTradeDatabase.INSTANCE.getAllTradeGroups()
             .values()) {
+            // Only the live stock participates in inventory probes, history allocation and the player catalog.
+            NekoMarketWindow market = group.getMarket();
+            if (market != null && !market.isOpen(now)) continue;
+            boolean staged = market != null && market.stage() != null;
+            if (staged) {
+                if (stage == null) stage = NekoMarketWindow.playerStage(playerId);
+                if (!market.matches(stage)) continue;
+            }
             GroupStatus status = groupStatus(playerId, group, teamMaxTrades);
             for (int index = 0; index < group.getTrades()
                 .size(); index++) {
                 TradeKey key = new TradeKey(group.getId(), index);
-                rows.put(key, buildRow(playerId, key, status));
+                if (staged) {
+                    if (stagedPreview == null) stagedPreview = machine.tradePreview(playerId, stage);
+                } else if (preview == null) preview = machine.tradePreview(playerId);
+                rows.put(key, buildRow((staged ? stagedPreview : preview).apply(key.groupId(), index), status));
             }
         }
         return rows;
@@ -195,8 +225,19 @@ public final class StatusCodec {
         boolean locked = !group.isConditionsSatisfied(playerId);
         int cooldown = group.getCooldown();
         if (cooldown == 0) return new GroupStatus(locked, 0, 1, 0);
-        NekoTradeHistory history = NekoHistoryManager.INSTANCE.getHistory(playerId, group.getId());
+        NekoTradeHistory history = NekoHistoryManager.INSTANCE.getHistory(playerId, group.getHistoryId());
         if (cooldown == -1) return new GroupStatus(locked, history.getTradeCount() > 0 ? -1 : 0, 1, 0);
+        if (group.getMarket() != null && group.getMarket()
+            .isCaravan()) {
+            var market = group.getMarket();
+            int total = market.teamLimit(teamMaxTrades);
+            long taken = history
+                .getVisitCount(com.miaokatze.gtit.trade.v2.NekoMarketWindow.shiftId(System.currentTimeMillis()));
+            // A partial team batch can still trade. The visit quota never resets on a restock.
+            long remaining = taken >= total || history.getCooldownTradeCount() < teamMaxTrades ? 0
+                : history.getCooldownRemaining(cooldown);
+            return new GroupStatus(locked, remaining, total, taken);
+        }
         return new GroupStatus(
             locked,
             history.getCooldownRemaining(cooldown),
@@ -204,8 +245,7 @@ public final class StatusCodec {
             history.getCooldownTradeCount());
     }
 
-    private TradeStatus buildRow(UUID playerId, TradeKey key, GroupStatus group) {
-        NekoTradeResult result = machine.checkTrade(playerId, key.groupId(), key.tradeIndex());
+    private TradeStatus buildRow(NekoTradeResult result, GroupStatus group) {
         boolean tradeable = result != null && result.isSuccess();
         return new TradeStatus(
             group.locked(),
@@ -234,6 +274,7 @@ public final class StatusCodec {
         private final UUID playerId;
         private int ticks;
         private long registryVersion = -1;
+        private long sentShift = Long.MIN_VALUE;
 
         private TradeRowsSync(UUID playerId) {
             this.playerId = playerId;
@@ -244,6 +285,11 @@ public final class StatusCodec {
             if (getSyncManager().isClient()) return;
             long version = NekoTradeDatabase.INSTANCE.getVersion();
             if (!init && ++ticks < STATUS_REFRESH_TICKS && registryVersion == version) return;
+            long shift = NekoMarketWindow.shiftId(System.currentTimeMillis());
+            if (init || sentShift != shift) {
+                syncToClient(1, packet -> packet.writeLong(shift));
+                sentShift = shift;
+            }
             Map<TradeKey, TradeStatus> rows = buildRows(playerId);
             Map<TradeKey, TradeStatus> changes = delta(publishedRows, rows);
             if (init) changes.putAll(rows);
@@ -282,6 +328,10 @@ public final class StatusCodec {
 
         @Override
         public void readOnClient(int id, PacketBuffer packet) throws IOException {
+            if (id == 1 && packet.readableBytes() == Long.BYTES) {
+                caravanShift = packet.readLong();
+                return;
+            }
             if (id != 0 || packet.readableBytes() > MAX_BATCH_BYTES) throw new IOException("Trade status packet");
             int count = packet.readVarIntFromBuffer();
             if (count < 0 || count > MAX_BATCH_ROWS) throw new IOException("Trade status row count");

@@ -153,7 +153,7 @@ public class SignInRequestPacket implements IMessage {
                     StringBuilder sb = new StringBuilder();
                     sb.append(EnumChatFormatting.GOLD)
                         .append("签到成功！");
-                    String currency = DailySignInConfig.getEffectiveDayReward(DailySignInManager.getToday())
+                    String currency = result.getDayReward()
                         .getCurrencyId();
                     if (result.getBaseReward() > 0 && !currency.isEmpty()) {
                         sb.append(EnumChatFormatting.YELLOW)

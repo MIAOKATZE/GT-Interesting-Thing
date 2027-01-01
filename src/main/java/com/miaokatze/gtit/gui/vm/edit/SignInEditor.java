@@ -20,7 +20,6 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
@@ -48,10 +47,16 @@ public final class SignInEditor {
     private final EditOverlayController overlay;
     /** 请求宿主执行完整关闭流程（closeEditOverlay） */
     private final Runnable requestClose;
+    private final SignInPoolEditor poolEditor;
+
+    public void setDockBounds(int x, int y, int width, int height) {
+        poolEditor.setDockBounds(x, y, width, height);
+    }
 
     public SignInEditor(EditOverlayController overlay, Runnable requestClose) {
         this.overlay = overlay;
         this.requestClose = requestClose;
+        poolEditor = new SignInPoolEditor(requestClose, 4);
     }
 
     // --- 签到编辑（v1.7.8 任务5+6：连续/累计阶梯增删改 + 逐日覆盖 + 每月全局配置） ---
@@ -98,6 +103,8 @@ public final class SignInEditor {
      * @param syncManager 面板同步管理器
      */
     public void registerSyncValues(PanelSyncManager syncManager) {
+        overlay.registerSlots(syncManager, EditOverlayType.SIGNIN, editSignInItemHandler);
+        overlay.registerSlots(syncManager, EditOverlayType.SIGNIN_DAY, editSignInDayItemHandler);
         // --- 签到编辑目标（C2S：客户端设置 "tier:<days>"/"cumtier:<days>"，服务端加载连续/累计阶梯物品奖励到编辑缓冲区）---
         editSignInTargetSync = new StringSyncValue(() -> "", val -> {
             if (syncManager != null && !syncManager.isClient() && val != null && !val.isEmpty()) {
@@ -114,7 +121,7 @@ public final class SignInEditor {
             // 编辑模式：记录原天数（定位用）并填充货币字段
             editSignInOriginalDays = tier.getRequiredDays();
             editSignInDays = tier.getRequiredDays();
-            SignInReward reward = tier.getReward();
+            SignInReward reward = SignInClientData.template(tier.getReward());
             editSignInCurrency = reward != null && !reward.getCurrencyId()
                 .isEmpty() ? reward.getCurrencyId() : "neko";
             editSignInAmount = reward != null ? reward.getCurrencyAmount() : 0;
@@ -130,6 +137,7 @@ public final class SignInEditor {
             editSignInAmount = 0;
             clearSignInItemBuffer(editSignInItemHandler);
         }
+        poolEditor.begin(tier == null ? "" : (cumulative ? "total" : "streak") + tier.getRequiredDays());
         overlay.open(EditOverlayType.SIGNIN);
     }
 
@@ -143,7 +151,7 @@ public final class SignInEditor {
         }
         editSignInDayDate = date;
         editSignInDay = day;
-        SignInReward effective = SignInClientData.getEffectiveDayReward(date);
+        SignInReward effective = SignInClientData.template(SignInClientData.getEffectiveDayReward(date));
         editSignInCurrency = effective != null && !effective.getCurrencyId()
             .isEmpty() ? effective.getCurrencyId() : "neko";
         editSignInAmount = effective != null ? effective.getCurrencyAmount() : 0;
@@ -155,8 +163,8 @@ public final class SignInEditor {
         editSignInMode = "monthly";
         editSignInIncrementEnabled = SignInClientData.isIncrementEnabled();
         editSignInIncrement = String.valueOf(SignInClientData.getConsecutiveIncrement());
-        SignInReward weekday = SignInClientData.getWeekdayDefault();
-        SignInReward weekend = SignInClientData.getWeekendDefault();
+        SignInReward weekday = SignInClientData.template(SignInClientData.getWeekdayDefault());
+        SignInReward weekend = SignInClientData.template(SignInClientData.getWeekendDefault());
         editSignInWeekdayCurrency = weekday != null && !weekday.getCurrencyId()
             .isEmpty() ? weekday.getCurrencyId() : "neko";
         editSignInWeekdayAmount = weekday != null ? weekday.getCurrencyAmount() : 0;
@@ -167,6 +175,7 @@ public final class SignInEditor {
         editSignInMonthlyWeekend = false;
         stashSignInMonthlyItems(weekend);
         fillSignInItemBuffer(editSignInItemHandler, weekday);
+        poolEditor.begin("weekday");
         overlay.open(EditOverlayType.SIGNIN);
     }
 
@@ -275,15 +284,9 @@ public final class SignInEditor {
     }
 
     public NekoDraggableEditPanel buildEditPanel() {
-        NekoDraggableEditPanel editPanel = new NekoDraggableEditPanel();
-        editPanel.size(200, 180);
-        // v1.7.7 G2 迁移为主面板内嵌 ParentWidget 覆盖层后无默认背景，需手动补上 MC 风格背景
-        editPanel.background(GuiTextures.MC_BACKGROUND);
-        editPanel.leftRel(0.5f)
-            .topRel(0.5f)
-            .anchorLeft(0.5f)
-            .anchorTop(0.5f);
-        editPanel.setEnabledIf(w -> overlay.isCurrent(EditOverlayType.SIGNIN));
+        NekoDraggableEditPanel dock = new NekoDraggableEditPanel(false);
+        dock.setEnabledIf(w -> overlay.isCurrent(EditOverlayType.SIGNIN));
+        com.cleanroommc.modularui.widget.ParentWidget<?> editPanel = poolEditor.build(dock, 200, 180);
 
         int fieldHeight = 14;
         int labelWidth = 65;
@@ -456,7 +459,7 @@ public final class SignInEditor {
                 .top(118));
         for (int i = 0; i < 4; i++) {
             final int slotIndex = i;
-            PhantomItemSlot slot = new PhantomItemSlot().slot(new ModularSlot(editSignInItemHandler, slotIndex));
+            PhantomItemSlot slot = new PhantomItemSlot().syncHandler(overlay.slot(EditOverlayType.SIGNIN, slotIndex));
             slot.left(labelWidth + slotIndex * 20)
                 .top(114);
             editPanel.child(slot);
@@ -543,7 +546,7 @@ public final class SignInEditor {
         monthlyCancelBtn.setEnabledIf(w -> "monthly".equals(editSignInMode));
         editPanel.child(monthlyCancelBtn);
 
-        return editPanel;
+        return dock;
     }
 
     private void saveSignInEdit(String operation) {
@@ -659,7 +662,8 @@ public final class SignInEditor {
                 .top(64));
         for (int i = 0; i < 4; i++) {
             final int slotIndex = i;
-            PhantomItemSlot slot = new PhantomItemSlot().slot(new ModularSlot(editSignInDayItemHandler, slotIndex));
+            PhantomItemSlot slot = new PhantomItemSlot()
+                .syncHandler(overlay.slot(EditOverlayType.SIGNIN_DAY, slotIndex));
             slot.left(labelWidth + slotIndex * 20)
                 .top(60);
             editPanel.child(slot);

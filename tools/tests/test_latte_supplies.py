@@ -23,46 +23,46 @@ class LatteSupplyTests(unittest.TestCase):
     def test_shop_keeps_trade_ids_costs_and_exclusive_items(self):
         trades = json.loads((ASSETS / "bqtrades/base_trades.json").read_text("utf-8"))["trades"]
         self.assertNotIn("MIAO110", {trade["id"] for trade in trades})
-        self.assertFalse(any(trade["tabId"] == 3 and trade["orderId"] == 25 for trade in trades))
-        sales = []
-        for trade in trades:
-            for output in trade["toItems"]:
-                coffee = trade["id"] == "MIAO111"
-                if not coffee and not output["item"].startswith("gtit:latte_"):
-                    continue
-                kind = output["item"] if coffee else output["item"].removeprefix("gtit:latte_")
-                self.assertEqual(3, trade["tabId"])
-                self.assertFalse(trade["fromItems"])
-                self.assertEqual([output], trade["toItems"])
-                # GT metaitem.01 has dust in bank 2 and Coffee at material ID 888.
-                self.assertEqual(2888 if coffee else 0, output["meta"])
-                self.assertIsNone(output["nbtBase64"])
-                self.assertEqual((0, -1, ""), (trade["cooldown"], trade["maxTrades"], trade["bqQuestId"]))
-                self.assertEqual(1, sum(row["id"] == trade["id"] for row in trades))
-                self.assertEqual(1, sum(row["tabId"] == 3 and row["orderId"] == trade["orderId"] for row in trades))
-                price = trade["currency"]
-                sales.append((trade["id"], trade["orderId"], kind, price["type"], price["amount"], output["amount"]))
-        self.assertCountEqual(sales, [
-            ("MIAO98", 13, "box", "shimmeringNeko", 4, 1),
-            ("MIAO99", 14, "bell", "shimmeringNeko", 1, 1),
-            ("MIAO100", 15, "ribbon", "shimmeringNeko", 8, 1),
-            ("MIAO101", 16, "star", "shimmeringNeko", 12, 1),
-            ("MIAO102", 17, "cookie", "neko", 2, 1),
-            ("MIAO103", 18, "treat", "shimmeringNeko", 1, 2),
-            ("MIAO104", 19, "pack", "shimmeringNeko", 1, 1),
-            ("MIAO105", 20, "honey", "shimmeringNeko", 2, 1),
-            ("MIAO106", 21, "maple", "neko", 24, 1),
-            ("MIAO107", 22, "dew", "shimmeringNeko", 3, 1),
-            ("MIAO108", 23, "knot", "shimmeringNeko", 4, 1),
-            ("MIAO109", 24, "pearl", "shimmeringNeko", 4, 1),
-            ("MIAO111", 26, "gregtech:gt.metaitem.01", "neko", 2, 1),
-            ("MIAO112", 27, "roast", "neko", 4, 4),
-            ("MIAO113", 28, "grinder", "neko", 16, 1),
-            ("MIAO114", 29, "frother", "neko", 32, 1),
-            ("MIAO115", 30, "flask", "shimmeringNeko", 3, 1),
-            ("MIAO116", 31, "preserve", "shimmeringNeko", 6, 1),
-            ("MIAO117", 32, "reserve", "shimmeringNeko", 10, 1),
-        ])
+        # In page order. Coffee gear stays in GTIT. Supplies have their own permanent shelf.
+        expected = {
+            3: [
+                (111, "gregtech:gt.metaitem.01", 2, 1, 0), (112, "roast", 4, 4, 0),
+                (113, "grinder", 16, 1, 0), (114, "frother", 32, 1, 0),
+                (115, "flask", 3, 1, 0), (116, "preserve", 6, 1, 0), (117, "reserve", 10, 1, 0),
+            ],
+            80: [
+                (98, "box", 4, 1, 0), (99, "bell", 1, 1, 0), (100, "ribbon", 8, 1, 0),
+                (101, "star", 12, 1, 0), (102, "cookie", 2, 1, 0), (103, "treat", 1, 2, 0),
+                (751901, "cream", 4, 6, 4), (751902, "dried", 4, 8, 4), (751903, "fillet", 6, 8, 4),
+                (751904, "custard", 6, 8, 4), (751905, "roll", 6, 8, 4), (751906, "onigiri", 8, 8, 4),
+                (751907, "wafer", 4, 12, 4), (104, "pack", 1, 1, 0), (751913, "frame", 24, 1, 12),
+                (105, "honey", 2, 1, 0), (106, "maple", 24, 1, 0), (107, "dew", 3, 1, 0),
+                (108, "knot", 4, 1, 0), (109, "pearl", 4, 1, 0), (751908, "plume", 12, 1, 8),
+                (751909, "clover", 12, 1, 8), (751910, "scarf", 12, 1, 8), (751911, "shield", 16, 1, 8),
+                (751912, "sentinel", 24, 1, 12), (751914, "magnet", 12, 1, 12), (751915, "basket", 14, 1, 12),
+                (751916, "lens", 16, 1, 12), (751917, "pouch", 14, 1, 12), (751918, "brewer", 14, 1, 12),
+            ],
+        }
+        shiny = {98, 99, 100, 101, 103, 104, 105, 107, 108, 109, 115, 116, 117}
+        self.assertCountEqual(
+            [t["id"] for t in trades for item in t["toItems"]
+             if item["item"].startswith("gtit:latte_") or t["id"] == "MIAO111"],
+            [f"MIAO{code}" for page in expected.values() for code, *_ in page],
+        )
+        for page, offers in expected.items():
+            for order, (code, kind, cost, amount, hours) in enumerate(offers, 15 if page == 3 else 0):
+                trade, = (t for t in trades if t["id"] == f"MIAO{code}")
+                self.assertEqual([trade], [t for t in trades if t["tabId"] == page and t["orderId"] == order])
+                self.assertEqual((hours * 3600, -1, ""), (trade["cooldown"], trade["maxTrades"], trade["bqQuestId"]))
+                self.assertEqual({"type": "shimmeringNeko" if code in shiny else "neko", "amount": cost},
+                                 trade["currency"])
+                self.assertEqual([{"item": "gtit:latte_pack", "meta": 0, "amount": 1, "nbtBase64": None}]
+                                 if kind == "frame" else [], trade["fromItems"])
+                output, = trade["toItems"]
+                self.assertEqual(kind if code == 111 else "gtit:latte_" + kind, output["item"])
+                self.assertEqual(2888 if code == 111 else 0, output["meta"])
+                self.assertEqual(amount, output["amount"])
+                self.assertIsNone(output.get("nbtBase64"))
 
     def test_shop_exchange_direction_and_grinder_break_even(self):
         offers = {t["id"]: t for t in json.loads((ASSETS / "bqtrades/base_trades.json").read_text("utf-8"))["trades"]}

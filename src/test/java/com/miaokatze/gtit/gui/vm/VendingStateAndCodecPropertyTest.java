@@ -86,7 +86,7 @@ public final class VendingStateAndCodecPropertyTest {
     @Property(tries = 200)
     void navigationMemoryEditIsolationAndBrowsingPersistence(@ForAll @IntRange(min = 0, max = 3) int mainTab,
         @ForAll @IntRange(min = 0, max = 2) int scope, @ForAll @IntRange(min = -200, max = 200) int tabId,
-        @ForAll @IntRange(min = 0, max = 3) int signInTab, @ForAll @IntRange(min = 0, max = 4) int mailTab)
+        @ForAll @IntRange(min = 0, max = 4) int signInTab, @ForAll @IntRange(min = 0, max = 4) int mailTab)
         throws IOException {
         final Path tempDir = Files.createTempDirectory("gtit-nav-prop");
         final Path prefFile = tempDir.resolve("nav.properties");

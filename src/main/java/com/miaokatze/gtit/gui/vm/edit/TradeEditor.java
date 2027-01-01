@@ -24,9 +24,11 @@ import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplay;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.gui.vm.edit.EditOverlayController.EditOverlayType;
+import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoEditNetworkManager;
 import com.miaokatze.gtit.trade.v2.NekoEditPacket;
+import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeDefinition;
@@ -67,6 +69,7 @@ public final class TradeEditor {
     /** 当前正在编辑的交易显示数据（客户端，打开编辑面板时设置） */
     private NekoTradeItemDisplay editingDisplay;
     private String editingFingerprint = "";
+    private final CaravanEditor caravan = new CaravanEditor();
 
     /** 编辑：冷却时间（秒） */
     private int editCooldown = 0;
@@ -150,6 +153,11 @@ public final class TradeEditor {
         // 重置点①同款：客户端立即清空 32 槽+重置全部编辑字段
         clearTradeEditState();
         this.editTabId = tabId;
+        var page = NekoPageRegistry.getPage(tabId);
+        if (page != null && page.caravanSlot() >= 0) {
+            caravan.load(new NekoMarketWindow("caravan", page.caravanSlot(), false));
+            editCooldown = 4 * 3600;
+        }
         overlay.open(EditOverlayType.TRADE);
     }
 
@@ -177,6 +185,7 @@ public final class TradeEditor {
     private void populateEditFields(NekoTradeGroup group, NekoTrade trade) {
         // Use the same captured group as the copied item draft and its optimistic-edit fingerprint.
         editCooldown = group.getCooldown();
+        caravan.load(group.getMarket());
         editMaxTrades = group.getMaxTrades();
         editBqQuestId = group.getBqQuestId() != null ? group.getBqQuestId() : "";
         editTabId = group.getTabId();
@@ -239,19 +248,24 @@ public final class TradeEditor {
         editPanel.child(requirements);
         editPanel.child(outputs);
 
-        int fieldY = 82;
+        ParentWidget<?> fields = new ParentWidget<>().left(0)
+            .top(82)
+            .widthRel(1f)
+            .height(64)
+            .setEnabledIf(w -> !caravan.visible());
+        int fieldY = 0;
         int fieldHeight = 18;
         int labelWidth = 76;
         int spacing = 22;
 
         // 冷却时间
-        editPanel.child(
+        fields.child(
             IKey.str("冷却(秒):")
                 .color(NekoVendingTheme.INK)
                 .asWidget()
                 .left(8)
                 .top(fieldY + 2));
-        editPanel.child(
+        fields.child(
             new TextFieldWidget().setTextColor(NekoVendingTheme.INK)
                 .background(NekoVendingTheme.INPUT)
                 .value(new StringValue.Dynamic(() -> String.valueOf(editCooldown), val -> {
@@ -271,13 +285,13 @@ public final class TradeEditor {
 
         // BQ 绑定 ID
         fieldY += spacing;
-        editPanel.child(
+        fields.child(
             IKey.str("BQ绑定ID:")
                 .color(NekoVendingTheme.INK)
                 .asWidget()
                 .left(8)
                 .top(fieldY + 2));
-        editPanel.child(
+        fields.child(
             new TextFieldWidget().setTextColor(NekoVendingTheme.INK)
                 .background(NekoVendingTheme.INPUT)
                 .value(new StringValue.Dynamic(() -> editBqQuestId, val -> editBqQuestId = val))
@@ -293,7 +307,7 @@ public final class TradeEditor {
 
         // 严格匹配 NBT（v1.7.6 G3⑤，点击切换；统一默认不勾=仅按物品匹配）
         fieldY += spacing;
-        editPanel.child(
+        fields.child(
             IKey.str("严格匹配NBT:")
                 .color(NekoVendingTheme.INK)
                 .asWidget()
@@ -319,7 +333,10 @@ public final class TradeEditor {
             t.addLine(IKey.str(EnumChatFormatting.GRAY + "停用：仅按物品匹配（忽略 NBT 差异）"));
         });
         recordNbtToggle.tooltipAutoUpdate(true);
-        editPanel.child(recordNbtToggle);
+        fields.child(recordNbtToggle);
+
+        editPanel.child(fields);
+        caravan.attach(editPanel, () -> editCooldown, seconds -> editCooldown = seconds);
 
         // --- 保存 / 删除 / 取消按钮 ---
         // 保存（v1.8.17：默认贸易条目先弹警告弹框，确认"仍要保存"后才真正保存）
@@ -489,6 +506,7 @@ public final class TradeEditor {
      */
     public void clearTradeEditState() {
         editingFingerprint = "";
+        caravan.load(null);
         for (int i = 0; i < choices.length; i++) {
             choices[i] = null;
             appendMode[i] = false;
@@ -532,6 +550,7 @@ public final class TradeEditor {
             json.addProperty("tabId", editTabId);
             json.addProperty("orderId", editOrderId);
             json.addProperty("cooldown", editCooldown);
+            caravan.write(json, editCooldown);
             json.addProperty("maxTrades", editMaxTrades);
             json.addProperty("bqQuestId", editBqQuestId);
             // v1.7.6 G3⑤ NBT 选框
@@ -612,6 +631,10 @@ public final class TradeEditor {
                 toItems.size());
 
             return true;
+        } catch (IllegalArgumentException invalid) {
+            net.minecraft.client.Minecraft.getMinecraft().thePlayer
+                .addChatMessage(new net.minecraft.util.ChatComponentText("§c保存失败：" + invalid.getMessage()));
+            return false;
         } catch (Exception e) {
             LOG.error("[NekoEdit] 保存交易编辑失败", e);
             return false;

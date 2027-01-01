@@ -127,6 +127,16 @@ public class NekoTradeDatabase {
         return sorted;
     }
 
+    /** Restock notices address the shared order, not a particular tier's display. */
+    NekoTradeGroup forHistory(UUID id) {
+        NekoTradeGroup direct = getTradeGroup(id);
+        if (direct != null) return direct;
+        for (NekoTradeGroup group : tradeGroups.values()) {
+            if (id.equals(group.getHistoryId())) return group;
+        }
+        return null;
+    }
+
     /**
      * 按 UUID 查询交易组
      *

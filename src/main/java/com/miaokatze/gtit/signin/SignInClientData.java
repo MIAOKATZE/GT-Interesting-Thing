@@ -3,8 +3,10 @@
 
 package com.miaokatze.gtit.signin;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -49,9 +51,98 @@ public final class SignInClientData {
     private static volatile String lastSignInDate = "";
     /** 服务端「今天」（yyyy-MM-dd，同步包携带） */
     private static volatile String serverToday = "";
+    private static volatile SignInReward cachedToday;
+
+    /** Resolve once per server date/configuration. Before the first sync use the live local fallback. */
+    public static SignInReward todayReward() {
+        if (serverToday.isEmpty() || cfgTiers == null) return getEffectiveDayReward(getToday());
+        SignInReward reward = cachedToday;
+        if (reward == null) cachedToday = reward = getEffectiveDayReward(serverToday);
+        return reward;
+    }
+
     /** 当月已签到日期集合（yyyy-MM-dd） */
     private static volatile Set<String> monthlyDates = new HashSet<>();
     /** 当月已领取的阶梯奖励天数集合 */
+    private static volatile boolean streakCycle;
+    private static volatile String rewardStage = "";
+    private static volatile Map<String, List<RewardItem>> claims = Collections.emptyMap();
+
+    /** Exact items awarded for this pool today in the current session, in bundle order. */
+    public static List<RewardItem> claimedItems(String key) {
+        return claims.getOrDefault(key, Collections.emptyList());
+    }
+
+    private static volatile Map<String, List<SignInPool>> editPools = java.util.Collections.emptyMap();
+
+    // The editor packet contains raw templates and the editable pools for every stage.
+    // Project the operator's own stage once on sync. Only the base-rule forms read raw amounts.
+    private static final Map<SignInReward, SignInReward> rewardTemplates = new java.util.IdentityHashMap<>();
+    private static final Map<OnlineTimeRewardTier, OnlineTimeRewardTier> onlineTemplates = new java.util.IdentityHashMap<>();
+
+    static void updatePools(Map<String, List<SignInPool>> pools) {
+        cachedToday = null;
+        editPools = pools;
+        rewardTemplates.clear();
+        onlineTemplates.clear();
+        if (pools.isEmpty() || rewardStage.isEmpty()) return;
+        cfgWeekday = preview("weekday", cfgWeekday);
+        cfgWeekend = preview("weekend", cfgWeekend);
+        if (cfgTiers != null) cfgTiers.replaceAll(tier -> previewTier(tier, false));
+        cfgCumulativeTiers.replaceAll(tier -> previewTier(tier, true));
+        if (cfgOnlineTiers != null) cfgOnlineTiers.replaceAll(base -> {
+            int seconds = base.getRequiredSeconds();
+            SignInPool pool = currentPool("online" + seconds);
+            if (pool == null || !StageSignIn.originalOnline(base)) return base;
+            OnlineTimeRewardTier display = new OnlineTimeRewardTier(
+                seconds,
+                pool.claim.currency,
+                pool.claim.amount,
+                "",
+                0,
+                0,
+                "",
+                pool);
+            onlineTemplates.put(display, base);
+            return display;
+        });
+    }
+
+    private static SignInPool currentPool(String key) {
+        for (SignInPool pool : pools(key)) {
+            if (rewardStage.equals(pool.stage)) return pool;
+        }
+        return null;
+    }
+
+    private static SignInRewardTier previewTier(SignInRewardTier base, boolean cumulative) {
+        int days = base.getRequiredDays();
+        int amount = StageSignIn.milestoneAmount(days, cumulative);
+        if (!StageSignIn.original(base.getReward(), amount, !cumulative && days == 30)) return base;
+        SignInReward reward = preview((cumulative ? "total" : "streak") + days, base.getReward());
+        return reward == base.getReward() ? base : new SignInRewardTier(days, reward);
+    }
+
+    private static SignInReward preview(String key, SignInReward base) {
+        SignInPool pool = currentPool(key);
+        if (pool == null || base.hasItems()) return base;
+        SignInReward display = new SignInReward(pool.claim.currency, pool.claim.amount, null, pool);
+        rewardTemplates.put(display, base);
+        return display;
+    }
+
+    public static SignInReward template(SignInReward display) {
+        return rewardTemplates.getOrDefault(display, display);
+    }
+
+    public static OnlineTimeRewardTier template(OnlineTimeRewardTier display) {
+        return onlineTemplates.getOrDefault(display, display);
+    }
+
+    public static List<SignInPool> pools(String key) {
+        return editPools.getOrDefault(key, java.util.Collections.emptyList());
+    }
+
     private static volatile Set<Integer> claimedTierDays = new HashSet<>();
     /** 已领取的累计签到阶梯天数集合（v1.7.8 任务5；永久不清空） */
     private static volatile Set<Integer> claimedCumulativeTierDays = new HashSet<>();
@@ -110,8 +201,15 @@ public final class SignInClientData {
         consecutiveDays = 0;
         lastSignInDate = "";
         serverToday = "";
+        cachedToday = null;
         monthlyDates = new HashSet<>();
         claimedTierDays = new HashSet<>();
+        streakCycle = false;
+        rewardStage = "";
+        claims = Collections.emptyMap();
+        editPools = java.util.Collections.emptyMap();
+        rewardTemplates.clear();
+        onlineTemplates.clear();
         claimedCumulativeTierDays = new HashSet<>();
         clearResult();
         lastResultTimeMs = 0L;
@@ -143,21 +241,66 @@ public final class SignInClientData {
      */
     public static synchronized void update(DailySignInData data, String today, int result, int baseReward,
         int tierDays) {
+        update(data, today, result, baseReward, tierDays, false);
+    }
+
+    static synchronized void update(DailySignInData data, String today, int result, int baseReward, int tierDays,
+        boolean repeats) {
+        update(data, today, result, baseReward, tierDays, repeats, "");
+    }
+
+    public static String rewardStage() {
+        return rewardStage;
+    }
+
+    static synchronized void update(DailySignInData data, String today, int result, int baseReward, int tierDays,
+        boolean repeats, String stage) {
+        update(
+            data,
+            today,
+            result,
+            baseReward,
+            tierDays,
+            repeats,
+            stage,
+            data == null ? Collections.emptyMap() : data.claimedToday(today));
+    }
+
+    static synchronized void update(DailySignInData data, String today, int result, int baseReward, int tierDays,
+        boolean repeats, String stage, Map<String, List<RewardItem>> receipts) {
+        claims = receipts;
+        rewardStage = stage;
+        streakCycle = repeats;
         if (data != null) {
             totalDays = data.getTotalSignInDays();
             consecutiveDays = data.getConsecutiveDays();
             lastSignInDate = data.getLastSignInDate() == null ? "" : data.getLastSignInDate();
             monthlyDates = new HashSet<>(data.getMonthlySignInDates());
-            // 解析已领取阶梯记录（格式 "tier_<days>_<yyyy-MM>"），仅保留当月
+            // A 30-day round can straddle two calendar months. Match its actual payout dates.
             Set<Integer> claimed = new HashSet<>();
-            String yearMonth = getYearMonth(today);
-            for (String record : data.getClaimedTierRewards()) {
-                if (record != null && record.endsWith(yearMonth) && record.startsWith("tier_")) {
-                    try {
-                        String daysPart = record.substring(5, record.length() - yearMonth.length() - 1);
-                        claimed.add(Integer.parseInt(daysPart));
-                    } catch (NumberFormatException ignored) {
-                        // 跳过格式异常的记录
+            int claimDay = lastSignInDate.equals(today) ? consecutiveDays : consecutiveDays + 1;
+            if (repeats) {
+                int roundDay = StageSignIn.milestoneDay(claimDay, true);
+                LocalDate day = LocalDate.parse(today);
+                for (int threshold : new int[] { 7, 14, 30 }) {
+                    String month = getYearMonth(
+                        day.plusDays(threshold - roundDay)
+                            .toString());
+                    if (data.hasClaimedTier(threshold, StageSignIn.receiptPeriod(month, claimDay, true))) {
+                        claimed.add(threshold);
+                    }
+                }
+            } else {
+                String suffix = "_" + getYearMonth(today);
+                for (String record : data.getClaimedTierRewards()) {
+                    if (record != null && record.startsWith("tier_")
+                        && record.endsWith(suffix)
+                        && record.length() > 5 + suffix.length()) {
+                        try {
+                            claimed.add(Integer.parseInt(record.substring(5, record.length() - suffix.length())));
+                        } catch (NumberFormatException ignored) {
+                            // Skip damaged legacy receipts.
+                        }
                     }
                 }
             }
@@ -193,6 +336,7 @@ public final class SignInClientData {
             anniversaries = new ArrayList<>(data.getAnniversaries());
         }
         if (today != null && !today.isEmpty()) {
+            if (!today.equals(serverToday)) cachedToday = null;
             serverToday = today;
         }
         if (result != RESULT_NONE) {
@@ -227,6 +371,7 @@ public final class SignInClientData {
     public static synchronized void updateConfig(boolean incrementEnabled, double increment, SignInReward weekday,
         SignInReward weekend, Map<Integer, SignInReward> dayOverrides, List<SignInRewardTier> tiers,
         List<SignInRewardTier> cumulativeTiers) {
+        cachedToday = null;
         cfgIncrementEnabled = incrementEnabled;
         cfgIncrement = Math.max(0, increment);
         cfgWeekday = weekday == null ? SignInReward.EMPTY : weekday;
@@ -274,6 +419,7 @@ public final class SignInClientData {
      * @return 所需天数大于当前连续天数的最小阶梯；全部已达返回 null
      */
     public static SignInRewardTier getNextTier(int consecutiveDays) {
+        consecutiveDays = StageSignIn.milestoneDay(consecutiveDays, streakCycle);
         SignInRewardTier next = null;
         for (SignInRewardTier tier : getRewardTiers()) {
             if (tier.getRequiredDays() > consecutiveDays) {
@@ -292,6 +438,7 @@ public final class SignInClientData {
      * @return 恰好要求该天数的阶梯；无则返回 null
      */
     public static SignInRewardTier getTriggeredTier(int consecutiveDays) {
+        consecutiveDays = StageSignIn.milestoneDay(consecutiveDays, streakCycle);
         for (SignInRewardTier tier : getRewardTiers()) {
             if (tier.getRequiredDays() == consecutiveDays) {
                 return tier;
@@ -427,7 +574,7 @@ public final class SignInClientData {
             SignInReward def = DailySignInConfig.isWeekend(date) ? cfgWeekend : cfgWeekday;
             int base = def.getCurrencyAmount();
             if (!cfgIncrementEnabled || consecutiveDays <= 1) return base;
-            return base + (int) Math.floor((consecutiveDays - 1) * cfgIncrement);
+            return (int) Math.min(Integer.MAX_VALUE, base + Math.floor((consecutiveDays - 1) * cfgIncrement));
         }
         return DailySignInConfig.calculateDayCurrency(date, consecutiveDays);
     }
@@ -440,6 +587,15 @@ public final class SignInClientData {
 
     public static int getConsecutiveDays() {
         return consecutiveDays;
+    }
+
+    static boolean repeatsStreak() {
+        return streakCycle;
+    }
+
+    static int progressDays() {
+        int day = StageSignIn.milestoneDay(consecutiveDays, streakCycle);
+        return streakCycle && day == 30 && !hasSignedToday() ? 0 : day;
     }
 
     public static String getLastSignInDate() {

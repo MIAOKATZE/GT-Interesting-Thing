@@ -279,6 +279,7 @@ tasks.register<JavaExec>("runTradeMatchingTest") {
     mainClass = "com.miaokatze.gtit.trade.v2.NekoTradeMatchingTest"
     classpath = storeTestRuntimeClasspath
     classpath += configurations.detachedConfiguration(dependencies.create("it.unimi.dsi:fastutil:8.5.18"))
+    classpath += configurations.getByName("nativeLwjglTestRuntime")
     val scratchDir = layout.buildDirectory.dir("trade-matching-test")
     workingDir(scratchDir)
     doFirst { scratchDir.get().asFile.mkdirs() }

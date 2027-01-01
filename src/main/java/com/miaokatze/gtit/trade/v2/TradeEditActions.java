@@ -174,15 +174,19 @@ final class TradeEditActions {
             }
 
             // 更新基础字段
-            if (json.has("tabId")) targetEntry.setTabId(
-                json.get("tabId")
-                    .getAsInt());
+            if (json.has("tabId") && targetEntry.getTabId() != json.get("tabId")
+                .getAsInt()) throw new IllegalArgumentException("交易所在页已变更，请重新打开编辑器");
             if (json.has("orderId")) targetEntry.setOrderId(
                 json.get("orderId")
                     .getAsInt());
             if (json.has("cooldown")) targetEntry.setCooldown(
                 json.get("cooldown")
                     .getAsInt());
+            if (json.has("market")) {
+                NekoMarketWindow market = targetEntry.getMarket();
+                if (market == null || !market.isCaravan()) throw new IllegalArgumentException("仅商队交易可编辑档期");
+                targetEntry.editCaravan(json.get("market"), market.slot());
+            }
             if (json.has("maxTrades")) targetEntry.setMaxTrades(
                 json.get("maxTrades")
                     .getAsInt());
@@ -285,8 +289,8 @@ final class TradeEditActions {
                 return;
             }
 
-            if (!NekoPageRegistry.getPage(tabId)
-                .canCreateTrade()) {
+            var page = NekoPageRegistry.getPage(tabId);
+            if (!page.canAddOffer()) {
                 sendError(player, "此来源不支持直接新增交易，请在预设管理器中调整");
                 return;
             }
@@ -318,6 +322,8 @@ final class TradeEditActions {
             if (json.has("cooldown")) entry.setCooldown(
                 json.get("cooldown")
                     .getAsInt());
+            if (page.caravanSlot() >= 0 || json.has("market"))
+                entry.editCaravan(json.get("market"), page.caravanSlot());
             if (json.has("maxTrades")) entry.setMaxTrades(
                 json.get("maxTrades")
                     .getAsInt());

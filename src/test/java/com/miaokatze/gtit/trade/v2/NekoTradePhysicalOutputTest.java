@@ -41,8 +41,10 @@ public final class NekoTradePhysicalOutputTest {
         try {
             Items.iron_ingot.setMaxStackSize(256);
             physicalCurrency();
-            roundTripSplitStacks();
+            roundTripSplitStacks(128);
+            roundTripSplitStacks(999);
             capacityBeforePayment();
+            hardLimitSurvivesRestock();
             compensationBound();
             standardStackLimits();
             Items.iron_ingot.setMaxStackSize(0);
@@ -62,8 +64,8 @@ public final class NekoTradePhysicalOutputTest {
         return new NekoBigItemStack(stack);
     }
 
-    private static void roundTripSplitStacks() {
-        NekoBigItemStack paid = output(128);
+    private static void roundTripSplitStacks(int count) {
+        NekoBigItemStack paid = output(count);
         int restoredCount = 0;
         List<ItemStack> split = paid.getCombinedStacks();
         for (ItemStack stack : split) {
@@ -73,8 +75,8 @@ public final class NekoTradePhysicalOutputTest {
             if (restored != null && restored.stackSize > 0) restoredCount += restored.stackSize;
             check(ItemStack.areItemStackTagsEqual(paid.getBaseStack(), restored), "exact NBT survives physical save");
         }
-        check(restoredCount == 128, "all 128 paid items survive vanilla Count-byte persistence");
-        check(split.size() == 2, "physical output uses two 64-item slots even for a larger item limit");
+        check(restoredCount == count, "all paid items survive vanilla Count-byte persistence");
+        check(split.size() == (count + 63) / 64, "physical output uses durable 64-item slots");
     }
 
     private static void standardStackLimits() {
@@ -277,6 +279,49 @@ public final class NekoTradePhysicalOutputTest {
                     && enough.items.get(0).stackSize == 64
                     && enough.items.get(1).stackSize == 64,
                 "exact payment yields all items in legal stacks");
+        } finally {
+            NekoTradeDatabase.INSTANCE.removeTradeGroup(group.getId());
+        }
+    }
+
+    private static void hardLimitSurvivesRestock() {
+        NekoTradeGroup group = group(1);
+        long shift = NekoMarketWindow.shiftId(System.currentTimeMillis());
+        try {
+            group.setCooldown(3600);
+            group.setMarket(new NekoMarketWindow("caravan", (int) Math.floorMod(shift, 6L), false, -1, 2));
+            var executor = NekoTradeExecutor.INSTANCE;
+            var id = group.getId();
+            var history = NekoHistoryManager.INSTANCE.getHistory(TEST_PLAYER, id);
+            Input untouched = new Input();
+            Output received = new Output(4);
+            check(
+                !executor.executeTrade(TEST_PLAYER, id, 0, untouched, new Output(0))
+                    .isSuccess() && history.getVisitCount(shift) == 0,
+                "full output spends no visit credit");
+            check(
+                executor.executeTrade(TEST_PLAYER, id, 0, new Input(), received)
+                    .isSuccess(),
+                "first order");
+            check(
+                executor.executeTrade(TEST_PLAYER, id, 0, untouched, received)
+                    .getStatus() == NekoTradeResult.Status.ON_COOLDOWN,
+                "cannot double click before restock");
+            set(history, "lastTradeTime", System.currentTimeMillis() - 3_601_000L);
+            check(
+                executor.executeTrade(TEST_PLAYER, id, 0, new Input(), received)
+                    .isSuccess(),
+                "second order after restock");
+            set(history, "lastTradeTime", System.currentTimeMillis() - 3_601_000L);
+            check(
+                executor.executeTrade(TEST_PLAYER, id, 0, untouched, received)
+                    .getStatus() == NekoTradeResult.Status.VISIT_SOLD_OUT,
+                "sold out even after restock");
+            check(
+                untouched.writes == 0 && received.items.size() == 2
+                    && history.getVisitCount(shift) == 2
+                    && !history.isNotificationQueued(),
+                "unpaid orders affect neither stock, items nor notices");
         } finally {
             NekoTradeDatabase.INSTANCE.removeTradeGroup(group.getId());
         }

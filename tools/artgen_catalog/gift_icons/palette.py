@@ -1,4 +1,4 @@
-"""Art direction for the 32 classic gifts. Cell numbers refer to the review board."""
+"""Gift wrap palettes. Only the original 32 designs have review board cells."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,7 +8,7 @@ from .enamel import tint
 
 @dataclass(frozen=True)
 class Wrap:
-    cell: int
+    cell: int | None
     paper: str
     lid: str
     top: str
@@ -52,6 +52,14 @@ WRAPS = {
     "achievement": Wrap(24, "ffb006", "ffb609", "ffcc25", "cherry"),
     "admin": Wrap(26, "423f3d", "4c4845", "796f64", "gold", (-0.2, 1.04, 0.97)),
     "trade": Wrap(22, "c3750f", "ce7910", "f5a036", "caramel"),
+    # GTValues.TIER_COLORS, with a different ribbon for the bold high tiers.
+    "zpm": Wrap(None, "038eab", "0ba7c4", "60e8ef", "snow"),
+    "uv": Wrap(None, "056338", "0b7941", "28b466", "gold"),
+    "uhv": Wrap(None, "8d1521", "a81a21", "d83432", "silver"),
+    "uev": Wrap(None, "5f0e8a", "77129e", "a744df", "rose"),
+    "uiv": Wrap(None, "14257b", "1b358b", "355ac6", "gold"),
+    "umv": Wrap(None, "e33c46", "f04851", "ff7981", "snow"),
+    "uxv": Wrap(None, "630b1b", "761224", "ab1b29", "gold"),
 }
 
 RIBBONS = {

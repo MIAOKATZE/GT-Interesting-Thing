@@ -26,6 +26,7 @@ import com.miaokatze.gtit.client.gui.VendingReceiptLayout.Tone;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
+import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeResult;
 import com.miaokatze.miaoui.skin.UiSkin;
 import com.miaokatze.miaoui.skin.V8Skins;
@@ -146,6 +147,30 @@ public final class NekoVendingTooltip {
                 : cooldown > 0 ? tr("cooldown", cooldown) : tr(trade.isTradeable() ? "ready" : "unavailable");
         List<Note> notices = new ArrayList<>();
         String failure = trade.getTradeFailure();
+        var group = trade.getGroupId() == null ? null : NekoTradeDatabase.INSTANCE.getTradeGroup(trade.getGroupId());
+        if (group != null && group.getMarket() != null) {
+            if (group.getMarket()
+                .isCaravan()) {
+                var market = group.getMarket();
+                notices.add(
+                    new Note(
+                        (market.stage() == null ? "" : market.stage() + " · ") + market.rarity(group.getCooldown())
+                            + " · "
+                            + group.getCooldown() / 3600
+                            + " 小时补货 · 每人每趟限 "
+                            + market.limit()
+                            + " 次",
+                        Tone.MUTED));
+            }
+            long now = System.currentTimeMillis();
+            if (group.getMarket()
+                .isOpen(now))
+                notices.add(
+                    new Note(
+                        group.getMarket()
+                            .description(now),
+                        Tone.MUTED));
+        }
         if (!trade.isTradeable() && !failure.isEmpty()
             && !(locked && PREREQUISITE.equals(EnumChatFormatting.getTextWithoutFormattingCodes(failure)))) {
             notices.add(new Note(failure, Tone.BAD));

@@ -36,7 +36,9 @@ public class NekoTradeResult {
         /** 机器未成型 */
         NOT_FORMED,
         /** 冷却 -1 的一次性兑换已成功领取 */
-        ONE_TIME_REDEEMED
+        ONE_TIME_REDEEMED,
+        MARKET_CLOSED,
+        VISIT_SOLD_OUT
     }
 
     private final Status status;
@@ -104,6 +106,10 @@ public class NekoTradeResult {
                 return "交易组不存在";
             case TRADE_INDEX_OUT_OF_BOUNDS:
                 return "交易索引越界";
+            case VISIT_SOLD_OUT:
+                return "本趟已售罄";
+            case MARKET_CLOSED:
+                return "本期未开放";
             case ON_COOLDOWN:
                 return "冷却中，请稍后再试";
             case ONE_TIME_REDEEMED:

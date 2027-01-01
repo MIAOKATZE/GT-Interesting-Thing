@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gtit-ae-basic",
   "name": "AE 基础",
-  "description": "AE 基础网络：98 条贸易、7 个标签页。无需 BQ 任务；与另一 AE 预设互斥。",
+  "description": "把存储总线装在箱子上，用线缆接上终端和能源接收器，通电就能存取。无线终端对着访问点右击绑定。与 AE 强化二选一。",
   "icon": {
     "item": "appliedenergistics2:tile.BlockController",
     "meta": 0,
@@ -14,32 +14,56 @@
   "tabs": [
     {
       "page": {
-        "id": 3,
-        "name": "网络核心与供能",
-        "iconItem": "appliedenergistics2:tile.BlockController",
-        "iconMeta": 0,
-        "iconNbt": null,
+        "id": 8,
+        "name": "开网与接线套件",
+        "iconItem": "appliedenergistics2:item.ItemMultiPart",
+        "iconMeta": 380,
+        "iconNbt": "",
         "isDefault": false
       },
       "trades": [
         {
-          "id": "gtit-ae-basic-full-e13c2b50cec5",
-          "tabId": 3,
+          "id": "gtit-ae-basic-first-drive",
+          "tabId": 8,
           "orderId": 0,
           "currency": {
             "type": "neko",
-            "amount": 16
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
             {
-              "item": "appliedenergistics2:tile.BlockController",
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 220,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 380,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 16,
+              "amount": 16,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:tile.BlockEnergyAcceptor",
               "meta": 0,
-              "amount": 2,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "minecraft:chest",
+              "meta": 0,
+              "amount": 1,
               "nbtBase64": null
             }
           ],
-          "cooldown": 0,
+          "cooldown": 7200,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -50,9 +74,132 @@
           ]
         },
         {
+          "id": "gtit-ae-basic-stock-display",
+          "tabId": 8,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 22
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 400,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 280,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-sorter",
+          "tabId": 8,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 44
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 240,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 260,
+              "amount": 4,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 56,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-service",
+          "tabId": 8,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 30
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ToolNetworkTool",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ToolNetworkVisualiser",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ToolMemoryCard",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 3,
+        "name": "网络核心与供能",
+        "iconItem": "appliedenergistics2:tile.BlockController",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
           "id": "gtit-ae-basic-full-13954f6283bc",
           "tabId": 3,
-          "orderId": 1,
+          "orderId": 0,
           "currency": {
             "type": "neko",
             "amount": 1
@@ -79,10 +226,10 @@
         {
           "id": "gtit-ae-basic-full-1e5dfd834d73",
           "tabId": 3,
-          "orderId": 2,
+          "orderId": 1,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -104,17 +251,17 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-full-cf45b5256592",
+          "id": "gtit-ae-basic-full-e13c2b50cec5",
           "tabId": 3,
-          "orderId": 3,
+          "orderId": 2,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 48
           },
           "fromItems": [],
           "toItems": [
             {
-              "item": "appliedenergistics2:tile.BlockEnergyCell",
+              "item": "appliedenergistics2:tile.BlockController",
               "meta": 0,
               "amount": 2,
               "nbtBase64": null
@@ -131,46 +278,36 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-full-3f7b8ae177f3",
+          "id": "gtit-ae-basic-wireless-charger",
           "tabId": 3,
-          "orderId": 4,
+          "orderId": 3,
           "currency": {
-            "type": "neko",
-            "amount": 4
+            "type": "shimmeringNeko",
+            "amount": 2
           },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockEnergyCell",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
+          "fromItems": [],
           "toItems": [
             {
-              "item": "appliedenergistics2:tile.BlockDenseEnergyCell",
+              "item": "appliedenergistics2:tile.BlockCharger",
               "meta": 0,
-              "amount": 2,
+              "amount": 1,
               "nbtBase64": null
             }
           ],
-          "cooldown": 0,
+          "cooldown": 14400,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
           "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
+            "appliedenergistics2"
           ]
         },
         {
           "id": "gtit-ae-basic-full-e027ed1eee9a",
           "tabId": 3,
-          "orderId": 5,
+          "orderId": 4,
           "currency": {
-            "type": "neko",
-            "amount": 16
+            "type": "shimmeringNeko",
+            "amount": 4
           },
           "fromItems": [],
           "toItems": [
@@ -194,10 +331,10 @@
         {
           "id": "gtit-ae-basic-full-92dbd1bc7683",
           "tabId": 3,
-          "orderId": 6,
+          "orderId": 5,
           "currency": {
             "type": "neko",
-            "amount": 6
+            "amount": 48
           },
           "fromItems": [],
           "toItems": [
@@ -221,10 +358,10 @@
         {
           "id": "gtit-ae-basic-full-d6e8700ae75d",
           "tabId": 3,
-          "orderId": 7,
+          "orderId": 6,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 12
           },
           "fromItems": [],
           "toItems": [
@@ -250,10 +387,10 @@
     {
       "page": {
         "id": 4,
-        "name": "驱动器与存储元件",
+        "name": "驱动器与便携仓库",
         "iconItem": "appliedenergistics2:tile.BlockDrive",
         "iconMeta": 0,
-        "iconNbt": null,
+        "iconNbt": "",
         "isDefault": false
       },
       "trades": [
@@ -263,7 +400,7 @@
           "orderId": 0,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 40
           },
           "fromItems": [],
           "toItems": [
@@ -290,7 +427,7 @@
           "orderId": 1,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -317,7 +454,7 @@
           "orderId": 2,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -344,7 +481,7 @@
           "orderId": 3,
           "currency": {
             "type": "neko",
-            "amount": 16
+            "amount": 48
           },
           "fromItems": [],
           "toItems": [
@@ -366,195 +503,12 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-full-3dacdecc3483",
+          "id": "gtit-ae-basic-full-c3944934b9fb",
           "tabId": 4,
           "orderId": 4,
           "currency": {
             "type": "neko",
-            "amount": 6
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCondenser",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 7200,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-f4966c833a76",
-          "tabId": 4,
-          "orderId": 5,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:item.ItemBasicStorageCell.1k",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-20bb3840f858",
-          "tabId": 4,
-          "orderId": 6,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:item.ItemBasicStorageCell.1k",
-              "meta": 0,
-              "amount": 6,
-              "nbtBase64": null
-            }
-          ],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:item.ItemBasicStorageCell.4k",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-540f9c58df1a",
-          "tabId": 4,
-          "orderId": 7,
-          "currency": {
-            "type": "neko",
-            "amount": 4
-          },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:item.ItemBasicStorageCell.4k",
-              "meta": 0,
-              "amount": 6,
-              "nbtBase64": null
-            }
-          ],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:item.ItemBasicStorageCell.16k",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-3de2d4d1eb24",
-          "tabId": 4,
-          "orderId": 8,
-          "currency": {
-            "type": "neko",
-            "amount": 8
-          },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:item.ItemBasicStorageCell.16k",
-              "meta": 0,
-              "amount": 6,
-              "nbtBase64": null
-            }
-          ],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:item.ItemBasicStorageCell.64k",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 7200,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-5cac4bee9b5f",
-          "tabId": 4,
-          "orderId": 9,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:item.ItemViewCell",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-c3944934b9fb",
-          "tabId": 4,
-          "orderId": 10,
-          "currency": {
-            "type": "neko",
-            "amount": 3
+            "amount": 48
           },
           "fromItems": [],
           "toItems": [
@@ -562,7 +516,7 @@
               "item": "appliedenergistics2:item.ToolPortableCell",
               "meta": 0,
               "amount": 1,
-              "nbtBase64": null
+              "nbtBase64": "CgAABgAUaW50ZXJuYWxDdXJyZW50UG93ZXJBCGoAAAAAAAYAEGludGVybmFsTWF4UG93ZXJBCGoAAAAAAAA="
             }
           ],
           "cooldown": 0,
@@ -576,23 +530,53 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-full-f3fae19df10e",
+          "id": "gtit-ae-basic-housing",
           "tabId": 4,
-          "orderId": 11,
+          "orderId": 5,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 39,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "appliedenergistics2",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-meteor-chest",
+          "tabId": 4,
+          "orderId": 6,
           "currency": {
             "type": "neko",
-            "amount": 6
+            "amount": 3
           },
           "fromItems": [],
           "toItems": [
             {
-              "item": "appliedenergistics2:item.ItemVoidStorageCell",
+              "item": "appliedenergistics2:tile.BlockSkyChest",
               "meta": 0,
-              "amount": 2,
+              "amount": 1,
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -607,10 +591,10 @@
     {
       "page": {
         "id": 5,
-        "name": "自动合成与接口",
-        "iconItem": "appliedenergistics2:tile.BlockMolecularAssembler",
+        "name": "接口与合成监控",
+        "iconItem": "appliedenergistics2:tile.BlockInterface",
         "iconMeta": 0,
-        "iconNbt": null,
+        "iconNbt": "",
         "isDefault": false
       },
       "trades": [
@@ -620,7 +604,7 @@
           "orderId": 0,
           "currency": {
             "type": "neko",
-            "amount": 12
+            "amount": 48
           },
           "fromItems": [],
           "toItems": [
@@ -642,39 +626,12 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-full-9363299114d8",
+          "id": "gtit-ae-basic-full-a5624a3dcaf7",
           "tabId": 5,
           "orderId": 1,
           "currency": {
             "type": "neko",
-            "amount": 8
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockMolecularAssembler",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 7200,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-a5624a3dcaf7",
-          "tabId": 5,
-          "orderId": 2,
-          "currency": {
-            "type": "neko",
-            "amount": 4
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -696,186 +653,39 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-full-986bc4ddf05e",
+          "id": "gtit-ae-basic-network-monitor",
           "tabId": 5,
-          "orderId": 3,
+          "orderId": 2,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 52
           },
           "fromItems": [],
           "toItems": [
             {
-              "item": "appliedenergistics2:tile.BlockCraftingUnit",
+              "item": "IC2NuclearControl:networkLink",
               "meta": 0,
-              "amount": 2,
+              "amount": 1,
               "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-64d1ea3224b9",
-          "tabId": 5,
-          "orderId": 4,
-          "currency": {
-            "type": "neko",
-            "amount": 6
-          },
-          "fromItems": [],
-          "toItems": [
+            },
             {
-              "item": "appliedenergistics2:tile.BlockCraftingUnit",
-              "meta": 1,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-62b56d73fd58",
-          "tabId": 5,
-          "orderId": 5,
-          "currency": {
-            "type": "neko",
-            "amount": 4
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCraftingStorage",
+              "item": "IC2NuclearControl:KitAppeng",
               "meta": 0,
-              "amount": 2,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "IC2NuclearControl:blockNuclearControlMain",
+              "meta": 4,
+              "amount": 1,
               "nbtBase64": null
             }
           ],
-          "cooldown": 0,
+          "cooldown": 14400,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
           "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-33e48110351f",
-          "tabId": 5,
-          "orderId": 6,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCraftingStorage",
-              "meta": 0,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCraftingStorage",
-              "meta": 1,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-280d884f55b2",
-          "tabId": 5,
-          "orderId": 7,
-          "currency": {
-            "type": "neko",
-            "amount": 4
-          },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCraftingStorage",
-              "meta": 1,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCraftingStorage",
-              "meta": 2,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-505fb5a7f927",
-          "tabId": 5,
-          "orderId": 8,
-          "currency": {
-            "type": "neko",
-            "amount": 8
-          },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCraftingStorage",
-              "meta": 2,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:tile.BlockCraftingStorage",
-              "meta": 3,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 7200,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
+            "IC2NuclearControl"
           ]
         }
       ]
@@ -896,7 +706,7 @@
           "orderId": 0,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -923,7 +733,7 @@
           "orderId": 1,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -945,39 +755,12 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-003",
+          "id": "gtit-ae-basic-004",
           "tabId": 1,
           "orderId": 2,
           "currency": {
             "type": "neko",
             "amount": 4
-          },
-          "fromItems": [],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:item.ItemMultiPart",
-              "meta": 140,
-              "amount": 32,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-004",
-          "tabId": 1,
-          "orderId": 3,
-          "currency": {
-            "type": "neko",
-            "amount": 2
           },
           "fromItems": [],
           "toItems": [
@@ -1001,10 +784,10 @@
         {
           "id": "gtit-ae-basic-005",
           "tabId": 1,
-          "orderId": 4,
+          "orderId": 3,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -1028,10 +811,10 @@
         {
           "id": "gtit-ae-basic-008",
           "tabId": 1,
-          "orderId": 5,
+          "orderId": 4,
           "currency": {
-            "type": "neko",
-            "amount": 16
+            "type": "shimmeringNeko",
+            "amount": 2
           },
           "fromItems": [],
           "toItems": [
@@ -1055,10 +838,10 @@
         {
           "id": "gtit-ae-basic-009",
           "tabId": 1,
-          "orderId": 6,
+          "orderId": 5,
           "currency": {
             "type": "neko",
-            "amount": 12
+            "amount": 40
           },
           "fromItems": [],
           "toItems": [
@@ -1082,10 +865,10 @@
         {
           "id": "gtit-ae-basic-010",
           "tabId": 1,
-          "orderId": 7,
+          "orderId": 6,
           "currency": {
             "type": "neko",
-            "amount": 12
+            "amount": 40
           },
           "fromItems": [],
           "toItems": [
@@ -1109,10 +892,10 @@
         {
           "id": "gtit-ae-basic-011",
           "tabId": 1,
-          "orderId": 8,
+          "orderId": 7,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -1131,6 +914,98 @@
             "appliedenergistics2",
             "betterquesting",
             "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-sleeve",
+          "tabId": 1,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 16,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 36,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-signal",
+          "tabId": 1,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 36,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 56,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-quartz-fiber",
+          "tabId": 1,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 140,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 3600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "appliedenergistics2"
           ]
         }
       ]
@@ -1151,7 +1026,7 @@
           "orderId": 0,
           "currency": {
             "type": "neko",
-            "amount": 6
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -1178,7 +1053,7 @@
           "orderId": 1,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1205,7 +1080,7 @@
           "orderId": 2,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -1232,7 +1107,7 @@
           "orderId": 3,
           "currency": {
             "type": "neko",
-            "amount": 6
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1259,7 +1134,7 @@
           "orderId": 4,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 8
           },
           "fromItems": [],
           "toItems": [
@@ -1286,7 +1161,7 @@
           "orderId": 5,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 8
           },
           "fromItems": [],
           "toItems": [
@@ -1313,7 +1188,7 @@
           "orderId": 6,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -1338,16 +1213,86 @@
           "id": "gtit-ae-basic-017",
           "tabId": 2,
           "orderId": 7,
-          "currency": {
-            "type": "neko",
-            "amount": 4
-          },
-          "fromItems": [],
-          "toItems": [
+          "currency": null,
+          "fromItems": [
             {
               "item": "appliedenergistics2:item.ItemMultiMaterial",
               "meta": 52,
               "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "appliedenergistics2",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-018",
+          "tabId": 2,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 56
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 340,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 52,
+              "amount": 16,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-terminal-refit",
+          "tabId": 2,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 380,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 360,
+              "amount": 2,
               "nbtBase64": null
             }
           ],
@@ -1362,23 +1307,30 @@
           ]
         },
         {
-          "id": "gtit-ae-basic-018",
+          "id": "gtit-ae-basic-monitor-refit",
           "tabId": 2,
-          "orderId": 8,
+          "orderId": 10,
           "currency": {
             "type": "neko",
-            "amount": 12
+            "amount": 8
           },
-          "fromItems": [],
-          "toItems": [
+          "fromItems": [
             {
               "item": "appliedenergistics2:item.ItemMultiPart",
-              "meta": 340,
+              "meta": 400,
               "amount": 2,
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiPart",
+              "meta": 420,
+              "amount": 2,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1386,6 +1338,30 @@
             "appliedenergistics2",
             "betterquesting",
             "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-pattern-stock",
+          "tabId": 2,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 52,
+              "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "appliedenergistics2"
           ]
         }
       ]
@@ -1406,7 +1382,7 @@
           "orderId": 0,
           "currency": {
             "type": "neko",
-            "amount": 16
+            "amount": 72
           },
           "fromItems": [],
           "toItems": [
@@ -1433,7 +1409,7 @@
           "orderId": 1,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -1460,7 +1436,7 @@
           "orderId": 2,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -1487,7 +1463,7 @@
           "orderId": 3,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -1514,7 +1490,7 @@
           "orderId": 4,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -1541,7 +1517,7 @@
           "orderId": 5,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -1568,7 +1544,7 @@
           "orderId": 6,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 64
           },
           "fromItems": [],
           "toItems": [
@@ -1595,7 +1571,7 @@
           "orderId": 7,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -1622,7 +1598,7 @@
           "orderId": 8,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 48
           },
           "fromItems": [],
           "toItems": [
@@ -1649,7 +1625,7 @@
           "orderId": 9,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -1676,7 +1652,7 @@
           "orderId": 10,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1703,7 +1679,7 @@
           "orderId": 11,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1730,7 +1706,7 @@
           "orderId": 12,
           "currency": {
             "type": "neko",
-            "amount": 24
+            "amount": 96
           },
           "fromItems": [],
           "toItems": [
@@ -1757,7 +1733,7 @@
           "orderId": 13,
           "currency": {
             "type": "neko",
-            "amount": 16
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1768,7 +1744,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 0,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1784,7 +1760,7 @@
           "orderId": 14,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1795,7 +1771,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1811,7 +1787,7 @@
           "orderId": 15,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1822,7 +1798,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1838,7 +1814,7 @@
           "orderId": 16,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1849,7 +1825,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1865,7 +1841,7 @@
           "orderId": 17,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1876,7 +1852,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1892,7 +1868,7 @@
           "orderId": 18,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1903,7 +1879,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1919,7 +1895,7 @@
           "orderId": 19,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1930,7 +1906,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -1946,7 +1922,7 @@
           "orderId": 20,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -1972,8 +1948,8 @@
           "tabId": 6,
           "orderId": 21,
           "currency": {
-            "type": "neko",
-            "amount": 8
+            "type": "shimmeringNeko",
+            "amount": 2
           },
           "fromItems": [],
           "toItems": [
@@ -2000,7 +1976,7 @@
           "orderId": 22,
           "currency": {
             "type": "neko",
-            "amount": 8
+            "amount": 24
           },
           "fromItems": [],
           "toItems": [
@@ -2011,7 +1987,7 @@
               "nbtBase64": null
             }
           ],
-          "cooldown": 7200,
+          "cooldown": 300,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,
@@ -2026,8 +2002,8 @@
           "tabId": 6,
           "orderId": 23,
           "currency": {
-            "type": "neko",
-            "amount": 8
+            "type": "shimmeringNeko",
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -2054,7 +2030,7 @@
           "orderId": 24,
           "currency": {
             "type": "neko",
-            "amount": 12
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -2080,7 +2056,7 @@
           "tabId": 6,
           "orderId": 25,
           "currency": {
-            "type": "neko",
+            "type": "shimmeringNeko",
             "amount": 6
           },
           "fromItems": [],
@@ -2108,7 +2084,7 @@
           "orderId": 26,
           "currency": {
             "type": "neko",
-            "amount": 12
+            "amount": 56
           },
           "fromItems": [],
           "toItems": [
@@ -2116,6 +2092,60 @@
               "item": "appliedenergistics2:item.ItemMultiPart",
               "meta": 536,
               "amount": 32,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-detector",
+          "tabId": 6,
+          "orderId": 27,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:tile.BlockLightDetector",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-quartz-torches",
+          "tabId": 6,
+          "orderId": 28,
+          "currency": {
+            "type": "neko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:tile.BlockQuartzTorch",
+              "meta": 0,
+              "amount": 16,
               "nbtBase64": null
             }
           ],
@@ -2142,39 +2172,84 @@
       },
       "trades": [
         {
-          "id": "gtit-ae-basic-full-aeb326f85c56",
+          "id": "gtit-ae-basic-cards-sort",
           "tabId": 7,
           "orderId": 0,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
             {
               "item": "appliedenergistics2:item.ItemMultiMaterial",
-              "meta": 25,
+              "meta": 29,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 31,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 64,
               "amount": 2,
               "nbtBase64": null
             }
           ],
-          "cooldown": 0,
+          "cooldown": 14400,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
           "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
+            "appliedenergistics2"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-cards-start",
+          "tabId": 7,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 44
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 26,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 27,
+              "amount": 2,
+              "nbtBase64": null
+            },
+            {
+              "item": "appliedenergistics2:item.ItemMultiMaterial",
+              "meta": 30,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "appliedenergistics2"
           ]
         },
         {
           "id": "gtit-ae-basic-full-8fd79e23808c",
           "tabId": 7,
-          "orderId": 1,
+          "orderId": 2,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 8
           },
           "fromItems": [
             {
@@ -2195,7 +2270,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2205,10 +2280,10 @@
         {
           "id": "gtit-ae-basic-full-2ab7f304acbf",
           "tabId": 7,
-          "orderId": 2,
+          "orderId": 3,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 12
           },
           "fromItems": [
             {
@@ -2229,41 +2304,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
-          "requiresMods": [
-            "appliedenergistics2",
-            "betterquesting",
-            "gtit"
-          ]
-        },
-        {
-          "id": "gtit-ae-basic-full-0cf65bda9dbb",
-          "tabId": 7,
-          "orderId": 3,
-          "currency": {
-            "type": "neko",
-            "amount": 2
-          },
-          "fromItems": [
-            {
-              "item": "appliedenergistics2:item.ItemMultiMaterial",
-              "meta": 25,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "toItems": [
-            {
-              "item": "appliedenergistics2:item.ItemMultiMaterial",
-              "meta": 28,
-              "amount": 2,
-              "nbtBase64": null
-            }
-          ],
-          "cooldown": 0,
-          "maxTrades": -1,
-          "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2276,7 +2317,7 @@
           "orderId": 4,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 16
           },
           "fromItems": [
             {
@@ -2297,7 +2338,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2310,7 +2351,7 @@
           "orderId": 5,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 24
           },
           "fromItems": [
             {
@@ -2331,7 +2372,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2344,7 +2385,7 @@
           "orderId": 6,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 12
           },
           "fromItems": [
             {
@@ -2365,7 +2406,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2378,7 +2419,7 @@
           "orderId": 7,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 16
           },
           "fromItems": [
             {
@@ -2399,7 +2440,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2411,7 +2452,7 @@
           "tabId": 7,
           "orderId": 8,
           "currency": {
-            "type": "neko",
+            "type": "shimmeringNeko",
             "amount": 4
           },
           "fromItems": [
@@ -2433,7 +2474,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2445,8 +2486,8 @@
           "tabId": 7,
           "orderId": 9,
           "currency": {
-            "type": "neko",
-            "amount": 4
+            "type": "shimmeringNeko",
+            "amount": 2
           },
           "fromItems": [
             {
@@ -2467,7 +2508,7 @@
           "cooldown": 7200,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2480,7 +2521,7 @@
           "orderId": 10,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 8
           },
           "fromItems": [
             {
@@ -2501,7 +2542,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2514,7 +2555,7 @@
           "orderId": 11,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 24
           },
           "fromItems": [
             {
@@ -2535,7 +2576,7 @@
           "cooldown": 7200,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2548,7 +2589,7 @@
           "orderId": 12,
           "currency": {
             "type": "neko",
-            "amount": 4
+            "amount": 32
           },
           "fromItems": [
             {
@@ -2569,7 +2610,7 @@
           "cooldown": 7200,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2581,7 +2622,7 @@
           "tabId": 7,
           "orderId": 13,
           "currency": {
-            "type": "neko",
+            "type": "shimmeringNeko",
             "amount": 2
           },
           "fromItems": [
@@ -2603,7 +2644,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2615,8 +2656,8 @@
           "tabId": 7,
           "orderId": 14,
           "currency": {
-            "type": "neko",
-            "amount": 4
+            "type": "shimmeringNeko",
+            "amount": 6
           },
           "fromItems": [
             {
@@ -2637,7 +2678,7 @@
           "cooldown": 7200,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2650,7 +2691,7 @@
           "orderId": 15,
           "currency": {
             "type": "neko",
-            "amount": 1
+            "amount": 16
           },
           "fromItems": [
             {
@@ -2671,7 +2712,7 @@
           "cooldown": 0,
           "maxTrades": -1,
           "bqQuestId": "",
-          "recordNBT": false,
+          "recordNBT": true,
           "requiresMods": [
             "appliedenergistics2",
             "betterquesting",
@@ -2684,7 +2725,7 @@
           "orderId": 16,
           "currency": {
             "type": "neko",
-            "amount": 1
+            "amount": 32
           },
           "fromItems": [],
           "toItems": [
@@ -2711,7 +2752,7 @@
           "orderId": 17,
           "currency": {
             "type": "neko",
-            "amount": 1
+            "amount": 4
           },
           "fromItems": [],
           "toItems": [
@@ -2737,13 +2778,19 @@
           "tabId": 7,
           "orderId": 18,
           "currency": {
-            "type": "neko",
-            "amount": 8
+            "type": "shimmeringNeko",
+            "amount": 3
           },
           "fromItems": [],
           "toItems": [
             {
               "item": "appliedenergistics2:item.ToolWirelessTerminal",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAABgAUaW50ZXJuYWxDdXJyZW50UG93ZXJBOGoAAAAAAAYAEGludGVybmFsTWF4UG93ZXJBOGoAAAAAAAA="
+            },
+            {
+              "item": "appliedenergistics2:tile.BlockWireless",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -2873,7 +2920,7 @@
           "orderId": 23,
           "currency": {
             "type": "neko",
-            "amount": 2
+            "amount": 16
           },
           "fromItems": [],
           "toItems": [
@@ -2885,6 +2932,87 @@
             }
           ],
           "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-compass",
+          "tabId": 7,
+          "orderId": 24,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:tile.BlockSkyCompass",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 300,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-paint",
+          "tabId": 7,
+          "orderId": 25,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ToolColorApplicator",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "appliedenergistics2",
+            "betterquesting",
+            "gtit"
+          ]
+        },
+        {
+          "id": "gtit-ae-basic-colorizer",
+          "tabId": 7,
+          "orderId": 26,
+          "currency": {
+            "type": "neko",
+            "amount": 12
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "appliedenergistics2:item.ToolColorizer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 900,
           "maxTrades": -1,
           "bqQuestId": "",
           "recordNBT": false,

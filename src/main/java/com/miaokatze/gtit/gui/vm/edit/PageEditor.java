@@ -17,7 +17,6 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
@@ -107,6 +106,7 @@ public final class PageEditor {
      * @param syncManager 面板同步管理器
      */
     public void registerSyncValues(PanelSyncManager syncManager) {
+        overlay.registerSlots(syncManager, EditOverlayType.PAGE, editPageItemHandler);
         // --- page 编辑目标（C2S：客户端设置 pageId 或 "@new"，服务端加载 page 图标到编辑缓冲区，v1.7.6 G3④）---
         editPageTargetSync = new StringSyncValue(() -> "", val -> {
             if (syncManager != null && !syncManager.isClient() && val != null && !val.isEmpty()) {
@@ -208,7 +208,7 @@ public final class PageEditor {
         editPanel.child(
             new TextWidget<>(IKey.str("图标:")).left(8)
                 .top(fieldY + 2));
-        PhantomItemSlot iconSlot = new PhantomItemSlot().slot(new ModularSlot(editPageItemHandler, 0));
+        PhantomItemSlot iconSlot = new PhantomItemSlot().syncHandler(overlay.slot(EditOverlayType.PAGE, 0));
         iconSlot.left(labelWidth)
             .top(fieldY - 2);
         iconSlot.tooltipBuilder(t -> {

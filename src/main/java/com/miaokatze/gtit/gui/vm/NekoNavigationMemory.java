@@ -63,7 +63,7 @@ final class NekoNavigationMemory {
         }
         browsing.mainTab = loaded.mainTab >= 0 && loaded.mainTab < 4 ? loaded.mainTab : 0;
         browsing.scope = loaded.scope >= 0 && loaded.scope < 3 ? loaded.scope : 0;
-        browsing.signInTab = loaded.signInTab >= 0 && loaded.signInTab < 4 ? loaded.signInTab : 0;
+        browsing.signInTab = loaded.signInTab >= 0 && loaded.signInTab < 5 ? loaded.signInTab : 0;
         browsing.mailTab = loaded.mailTab >= 0 && loaded.mailTab < 5 ? loaded.mailTab : 0;
         browsing.poolId = loaded.poolId;
         System.arraycopy(loaded.tabIds, 0, browsing.tabIds, 0, loaded.tabIds.length);

@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -29,6 +30,8 @@ public class NekoTradeGroup {
     private final CopyOnWriteArrayList<NekoTrade> trades = new CopyOnWriteArrayList<>();
     /** 冷却时间（秒）；0 无时间限制，-1 为仅允许一次成功兑换。 */
     private volatile int cooldown = 0;
+    private NekoMarketWindow market;
+    private UUID sharedHistory;
     /** 最大交易次数，-1 表示无限制 */
     private int maxTrades = -1;
     /** 交易分类 */
@@ -97,7 +100,7 @@ public class NekoTradeGroup {
      * @return 无条件返回 true
      */
     public boolean hasNoConditions() {
-        return requirementSet.isEmpty();
+        return requirementSet.isEmpty() && sharedHistory == null;
     }
 
     /**
@@ -123,6 +126,7 @@ public class NekoTradeGroup {
         nbt.setLong("idLsb", id.getLeastSignificantBits());
         // 写入基本字段
         nbt.setInteger("cooldown", cooldown);
+        if (market != null) market.write(nbt);
         nbt.setInteger("maxTrades", maxTrades);
         nbt.setString("category", category.getKey());
         nbt.setInteger("tabId", tabId);
@@ -166,7 +170,9 @@ public class NekoTradeGroup {
         // 读取 UUID
         id = new UUID(nbt.getLong("idMsb"), nbt.getLong("idLsb"));
         // 读取基本字段
+        market = null;
         setCooldown(nbt.getInteger("cooldown"));
+        setMarket(NekoMarketWindow.read(nbt));
         maxTrades = nbt.getInteger("maxTrades");
         category = NekoTradeCategory.ofString(nbt.getString("category"));
         tabId = nbt.getInteger("tabId");
@@ -210,6 +216,23 @@ public class NekoTradeGroup {
 
     public List<NekoTrade> getTrades() {
         return trades;
+    }
+
+    public NekoMarketWindow getMarket() {
+        return market;
+    }
+
+    void setMarket(NekoMarketWindow market) {
+        if (market != null) market.validateCooldown(cooldown);
+        this.market = market;
+        // Variants retain their own display ID and fingerprint. A single history owns the whole stop.
+        sharedHistory = market == null || market.order() == null ? null
+            : UUID.nameUUIDFromBytes(
+                ("gtit:caravan:" + market.slot() + ":" + market.order()).getBytes(StandardCharsets.UTF_8));
+    }
+
+    public UUID getHistoryId() {
+        return sharedHistory == null ? id : sharedHistory;
     }
 
     public int getCooldown() {
@@ -268,6 +291,7 @@ public class NekoTradeGroup {
 
     public void setCooldown(int cooldown) {
         com.miaokatze.gtit.trade.NekoTradeEntry.validateCooldown(cooldown);
+        if (market != null) market.validateCooldown(cooldown);
         if (this.cooldown == cooldown) return;
         this.cooldown = cooldown;
         NekoTradeDatabase.INSTANCE.cooldownChanged(this);

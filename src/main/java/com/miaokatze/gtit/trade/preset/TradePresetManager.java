@@ -43,9 +43,10 @@ public final class TradePresetManager {
     public static synchronized void recoverPendingChanges() {
         try {
             new PresetFileTransaction(TradeConfigPaths.gameRoot()).recover();
-            new TradePresetStore(TradeConfigPaths.gameRoot());
+            TradePresetStore startup = new TradePresetStore(TradeConfigPaths.gameRoot());
+            for (String notice : startup.builtinNotices()) LOG.info("[TradePreset] {}", notice);
         } catch (IOException | RuntimeException failure) {
-            throw new IllegalStateException("贸易预设事务恢复失败；请先保留并检查 preset_transaction.json", failure);
+            throw new IllegalStateException("贸易预设恢复或迁移失败，请保留 config/gtit/trade 并检查错误详情", failure);
         }
     }
 
@@ -97,7 +98,8 @@ public final class TradePresetManager {
             requireServer();
             result.revision = store.revision();
             result.appliedIds.addAll(store.selectedIds());
-            result.appliedTradeCount = store.installedTradeCount();
+            TradePresetStore.Installed installed = store.new Installed();
+            result.appliedTradeCount = installed.installedTradeCount();
             for (TradePresetDefinition definition : store.definitions()) {
                 PresetSummary summary = new PresetSummary();
                 summary.id = definition.id;
@@ -118,10 +120,10 @@ public final class TradePresetManager {
                 summary.defaultUpdateAvailable = store.defaultUpdateAvailable(definition.id);
                 summary.empty = definition.tabs.stream()
                     .allMatch(tab -> tab.trades.isEmpty());
-                summary.tabIds = store.installedTabs(definition.id);
+                summary.tabIds = installed.installedTabs(definition.id);
                 result.presets.add(summary);
             }
-            for (NekoPageEntry page : store.pages()) {
+            for (NekoPageEntry page : installed.pages()) {
                 TabSummary tab = new TabSummary();
                 tab.id = page.getId();
                 tab.name = page.getName();

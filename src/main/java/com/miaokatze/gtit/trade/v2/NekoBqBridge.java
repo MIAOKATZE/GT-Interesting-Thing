@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtit.trade.v2;
 
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -16,6 +17,7 @@ import org.apache.logging.log4j.Logger;
 
 import betterquesting.api.events.QuestEvent;
 import betterquesting.api.questing.IQuest;
+import betterquesting.handlers.SaveLoadHandler;
 import betterquesting.questing.QuestDatabase;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Optional;
@@ -69,6 +71,30 @@ public class NekoBqBridge {
         try {
             return betterquesting.questing.QuestDatabase.INSTANCE.get(questId) != null;
         } catch (LinkageError | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    /** Older BQ builds do not expose the per-player load failure flag. Resolve it once, only if BQ is loaded. */
+    private static final class ProgressRead {
+
+        private static final Method FAILED = findFailureFlag();
+
+        private static Method findFailureFlag() {
+            try {
+                return SaveLoadHandler.class.getMethod("hasFailedProgressRead", UUID.class);
+            } catch (NoSuchMethodException olderBq) {
+                return null;
+            }
+        }
+    }
+
+    public static boolean progressAvailable(UUID playerId) {
+        if (!bqLoaded || playerId == null) return false;
+        try {
+            return ProgressRead.FAILED == null
+                || Boolean.FALSE.equals(ProgressRead.FAILED.invoke(SaveLoadHandler.INSTANCE, playerId));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException unavailable) {
             return false;
         }
     }
@@ -300,8 +326,15 @@ public class NekoBqBridge {
                 }
                 break;
             default:
-                // 其他事件类型（如 UPDATED）不处理
-                break;
+                return;
+        }
+        if (com.miaokatze.gtit.reward.StageRewards.isEntrance(questIds)) {
+            var player = com.miaokatze.gtit.util.PlayerLookup.getOnlinePlayerByUuid(playerId);
+            if (player == null) return;
+            com.miaokatze.gtit.signin.SignInNetworkManager.sendSyncToClient(
+                player,
+                com.miaokatze.gtit.signin.DailySignInManager.INSTANCE.getSignInData(playerId));
+            com.miaokatze.gtit.lottery.LotteryNetworkManager.syncTeamChange(player);
         }
     }
 

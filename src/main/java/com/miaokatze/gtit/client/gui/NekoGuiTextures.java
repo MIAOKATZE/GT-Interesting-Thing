@@ -168,6 +168,10 @@ public final class NekoGuiTextures {
         .name("signin_paw_stamp")
         .build();
 
+    // Sidebar icons keep their own 16 px latch and rim at the native tab size.
+    public static final UITexture SIGNIN_STREAK = icon("signin/streak", 16);
+    public static final UITexture SIGNIN_TOTAL = icon("signin/total", 16);
+
     /** 7天连续签到小宝箱（24x24） */
     public static final UITexture SIGNIN_CHEST_7 = UITexture.builder()
         .location("gtit", "gui/signin/chest_7")

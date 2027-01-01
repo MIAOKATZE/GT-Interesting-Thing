@@ -17,6 +17,7 @@ import org.apache.logging.log4j.Logger;
 import com.miaokatze.gtit.common.items.terminal.RemoteVendingContainer;
 import com.miaokatze.gtit.common.machine.v2.AuthorizedVendingMachine;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
+import com.miaokatze.gtit.trade.v2.NekoEditModeManager;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
@@ -55,6 +56,7 @@ public class LotteryRequestPacket implements IMessage {
 
     private String poolId = "";
     private String team = "";
+    private String preview = "";
     private int count = 1;
     /** 触发机器坐标（出货槽定位） */
     private int machineX;
@@ -75,6 +77,8 @@ public class LotteryRequestPacket implements IMessage {
         this.machineZ = z;
         this.machineDim = dim;
         this.team = LotteryClientData.currentTeam();
+        LotteryClientData.PoolSummary pool = LotteryClientData.getPool(this.poolId);
+        if (pool != null) preview = pool.preview;
     }
 
     @Override
@@ -86,6 +90,7 @@ public class LotteryRequestPacket implements IMessage {
         this.machineZ = buf.readInt();
         this.machineDim = buf.readInt();
         this.team = buf.isReadable() ? ByteBufUtils.readUTF8String(buf) : "";
+        this.preview = buf.isReadable() ? ByteBufUtils.readUTF8String(buf) : "";
     }
 
     @Override
@@ -97,6 +102,7 @@ public class LotteryRequestPacket implements IMessage {
         buf.writeInt(this.machineZ);
         buf.writeInt(this.machineDim);
         ByteBufUtils.writeUTF8String(buf, team);
+        ByteBufUtils.writeUTF8String(buf, preview);
     }
 
     public String getPoolId() {
@@ -105,6 +111,11 @@ public class LotteryRequestPacket implements IMessage {
 
     public int getCount() {
         return count;
+    }
+
+    boolean matchesPreview(LotteryPool pool) {
+        return pool.previewKey()
+            .equals(preview);
     }
 
     public static class Handler implements IMessageHandler<LotteryRequestPacket, IMessage> {
@@ -145,19 +156,33 @@ public class LotteryRequestPacket implements IMessage {
                 return;
             }
 
-            // 1. 卡池校验
-            LotteryPool pool = LotteryManager.INSTANCE.getPool(poolId);
-            if (pool == null || !pool.validate()) {
-                sendFailure(player, poolId, LotteryClientData.RESULT_POOL_MISSING, "卡池不存在或暂不可用");
+            // 1. 校验编辑状态和机器，按当前玩家的 BQ 进度读取奖池前先确认会话有效。
+            if (NekoEditModeManager.INSTANCE.isInEditMode(playerId)) {
+                sendFailure(player, poolId, LotteryClientData.RESULT_ERROR, "退出编辑模式后才能抽奖");
                 return;
             }
-
-            // 2. 定位触发机器（B2-01：坐标客户端可控，命中前须通过同维度/距离/GUI 会话三重校验；
+            // 定位触发机器（B2-01：坐标客户端可控，命中前须通过同维度/距离/GUI 会话三重校验；
             // 校验失败或机器无效时整包拒绝——不退化为"无机器直接给玩家"（该退化路径对纯货币池
             // 保留绕过面，物品池本就被 canAfford 的 machine==null 分支拦截，正常流程无感）
             MTENekoVendingMachineV2 machine = findMachine(player, request);
             if (machine == null) {
                 sendFailure(player, poolId, LotteryClientData.RESULT_ERROR, "抽奖请求无效（未找到可用机器）");
+                return;
+            }
+
+            // 2. 预览、校验和整次连抽使用同一份奖池。
+            LotteryPool pool = LotteryManager.INSTANCE.poolForDraw(playerId, poolId);
+            if (pool == null || !pool.validate()) {
+                sendFailure(player, poolId, LotteryClientData.RESULT_POOL_MISSING, "卡池不存在或暂不可用");
+                return;
+            }
+            if (!request.matchesPreview(pool)) {
+                LotteryNetworkManager.sendSyncToClient(player);
+                sendFailure(
+                    player,
+                    poolId,
+                    LotteryClientData.RESULT_ERROR,
+                    request.preview.isEmpty() ? "未收到奖池预览，本次未扣费。请确认客户端版本与服务器一致。" : "奖池已更新，本次未扣费。请确认奖品后再抽。");
                 return;
             }
 
@@ -174,7 +199,7 @@ public class LotteryRequestPacket implements IMessage {
             }
 
             // 4. 服务端权威抽取（扣费分流 → 逐抽含保底 → 记历史 → 落盘 → 调度延迟出货）
-            List<LotteryDrawResult> results = LotteryManager.INSTANCE.drawLottery(playerId, poolId, count, machine);
+            List<LotteryDrawResult> results = LotteryManager.INSTANCE.drawSnapshot(playerId, pool, count, machine);
             if (results.isEmpty()) {
                 sendFailure(player, poolId, LotteryClientData.RESULT_ERROR, "抽奖失败，请稍后再试");
                 return;

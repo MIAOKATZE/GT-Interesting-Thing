@@ -8,6 +8,7 @@ import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
 
@@ -16,6 +17,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.RewardDeliveryTestPlayer;
@@ -30,6 +32,7 @@ public final class SignInRewardConservationTest {
 
     public static void main(String[] args) throws Exception {
         if (!MinecraftTestBootstrap.enter(SignInRewardConservationTest.class, args)) return;
+        SignInCarouselTest.main(new String[0]);
         calendarLabelsMatchRewardTargets();
         // These focused fixtures bind a temporary save directory instead of starting a server.
         try {
@@ -53,6 +56,7 @@ public final class SignInRewardConservationTest {
                 .toFile());
         walletReady.setBoolean(NekoWalletManager.INSTANCE, true);
         try {
+            stageGrantsFollowOriginalTemplates();
             configure(new SignInReward("neko", 7, Collections.singletonList(item(256))));
             String[] cases = args.length > 0 && "baseline".equals(args[0])
                 ? new String[] { "canceledDropRetainsOnlyRemainingQuantity", "malformedRewardsDoNotConsumeClaims",
@@ -129,6 +133,371 @@ public final class SignInRewardConservationTest {
         set(DailySignInConfig.class, "cumulativeTiers", Collections.emptyList());
         set(DailySignInConfig.class, "dayOverrides", Collections.emptyMap());
         set(DailySignInConfig.class, "incrementEnabled", false);
+    }
+
+    private static void verifyPool(SignInReward preview) {
+        SignInPool pool = preview.getPool();
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            preview.writeToByteBuf(buf);
+            SignInReward client = SignInReward.readFromByteBuf(buf);
+            check(
+                !buf.isReadable() && client.getPool()
+                    .revision() == pool.revision(),
+                "complete pool on wire");
+        } finally {
+            buf.release();
+        }
+        int ticket = 0;
+        for (StageRewards.Bundle option : pool.claim.pool) {
+            for (int j = 0; j < option.weight; j++) {
+                int draw = ticket++;
+                int[] calls = { 0 };
+                java.util.Random rng = new java.util.Random(0L) {
+
+                    @Override
+                    public int nextInt(int bound) {
+                        if (calls[0]++ == 0) {
+                            check(bound == pool.total, "weight sum");
+                            return draw;
+                        }
+                        check(bound > 0 && bound <= pool.total - option.weight, "remove previous weight");
+                        return bound - 1;
+                    }
+                };
+                SignInReward settled = StageSignIn.collect(preview, rng);
+                check(
+                    StageSignIn.collect(settled, rng) == settled && calls[0] == pool.draws(),
+                    "no reroll on settled delivery");
+                check(
+                    settled.getCurrencyAmount() == preview.getCurrencyAmount() && settled.getCurrencyId()
+                        .equals(preview.getCurrencyId()),
+                    "fixed payout");
+                check(
+                    settled.getItems()
+                        .size() == pool.draws(),
+                    "configured draw count");
+                java.util.Set<String> chosen = new java.util.HashSet<>();
+                for (RewardItem item : settled.getItems())
+                    check(chosen.add(item.getItemId() + "@" + item.getMeta()), "unique rolls");
+                for (int k = 0; k < option.items.size(); k++) {
+                    RewardItem actual = settled.getItems()
+                        .get(k);
+                    StageRewards.Stack expected = option.items.get(k);
+                    check(
+                        actual.getAmount() == expected.amount && actual.getItemId()
+                            .equals(expected.item) && actual.getMeta() == expected.meta,
+                        "weighted contents");
+                }
+            }
+        }
+        check(ticket == pool.total && !preview.hasItems(), "all tickets, stable preview");
+    }
+
+    private static void syncReceipts(SignInSyncPacket server) {
+        io.netty.buffer.ByteBuf wire = io.netty.buffer.Unpooled.buffer();
+        try {
+            server.toBytes(wire);
+            SignInSyncPacket received = new SignInSyncPacket();
+            received.fromBytes(wire);
+            check(!wire.isReadable(), "complete claim packet");
+            received.applyStatus();
+        } finally {
+            wire.release();
+        }
+    }
+
+    private static void exactClaim(String key, SignInReward selected) {
+        java.util.List<RewardItem> actual = SignInClientData.claimedItems(key);
+        check(
+            actual.size() == selected.getItems()
+                .size(),
+            "all items in the awarded bundle");
+        for (int i = 0; i < actual.size(); i++) {
+            check(
+                actual.get(i)
+                    .toJson()
+                    .equals(
+                        selected.getItems()
+                            .get(i)
+                            .toJson()),
+                "awarded item, quantity and metadata");
+        }
+    }
+
+    private static void sessionClaims(StageRewards.Tier stage, SignInReward day, SignInPool online) {
+        String today = "2027-01-01";
+        DailySignInData data = new DailySignInData();
+        data.recordSignIn(today, "2026-12-31", 1);
+        java.util.Random rng = new java.util.Random(344);
+        SignInReward selected = StageSignIn.collect(day, rng);
+        data.rememberClaim(today, day.getPool(), selected);
+        SignInSyncPacket first = new SignInSyncPacket(data, today, SignInClientData.RESULT_SUCCESS, 8, 0, stage);
+        data.addOnlineSeconds(today, 7200);
+        data.claimOnlineTier(today, 7200);
+        SignInReward second = online.pick(rng);
+        data.rememberClaim(today, online, second);
+        syncReceipts(first);
+        exactClaim("weekday", selected);
+        check(
+            SignInClientData.claimedItems("online7200")
+                .isEmpty(),
+            "queued packet is an immutable snapshot");
+        syncReceipts(new SignInSyncPacket(data, today, 0, 0, 0, stage));
+        exactClaim("weekday", selected);
+        exactClaim("online7200", second);
+        SignInClientData.clearResult();
+        exactClaim("weekday", selected);
+        check(
+            SignInClientData.claimedItems("online1800")
+                .isEmpty(),
+            "an unclaimed row has no receipt");
+        DailySignInData loaded = new DailySignInData();
+        loaded.readFromNBT(data.writeToNBT());
+        check(
+            loaded.claimedToday(today)
+                .isEmpty() && loaded.hasSignedToday(today),
+            "only entitlement state persists");
+        syncReceipts(new SignInSyncPacket(new DailySignInData(), today, 0, 0, 0, stage));
+        check(
+            SignInClientData.claimedItems("weekday")
+                .isEmpty(),
+            "another player has no previous claims");
+        syncReceipts(first);
+        SignInClientData.resetSession();
+        check(
+            SignInClientData.claimedItems("weekday")
+                .isEmpty(),
+            "logout clears claims");
+        syncReceipts(first);
+        syncReceipts(new SignInSyncPacket(data, "2027-01-02", 0, 0, 0, stage));
+        check(
+            SignInClientData.claimedItems("weekday")
+                .isEmpty()
+                && SignInClientData.claimedItems("online7200")
+                    .isEmpty(),
+            "midnight clears both claim types");
+        SignInClientData.resetSession();
+    }
+
+    private static void editorShowsActualRewards(StageRewards.Tier stage) {
+        SignInReward weekday = new SignInReward("neko", 10, null);
+        SignInReward weekend = new SignInReward("neko", 20, null);
+        SignInReward override = new SignInReward("neko", 53, null);
+        SignInRewardTier week = new SignInRewardTier(7, new SignInReward("neko", 50, null));
+        SignInRewardTier total = new SignInRewardTier(30, new SignInReward("neko", 100, null));
+        java.util.List<OnlineTimeRewardTier> online = Arrays.asList(
+            new OnlineTimeRewardTier(1800, "neko", 5, "", 0, 0),
+            new OnlineTimeRewardTier(7200, "neko", 20, "", 0, 0),
+            new OnlineTimeRewardTier(18000, "neko", 50, "", 0, 0));
+        SignInClientData.update(new DailySignInData(), "2027-02-01", 0, 0, 0, true, stage.id);
+        SignInClientData.updateConfig(
+            false,
+            0,
+            weekday,
+            weekend,
+            Collections.singletonMap(2, override),
+            Collections.singletonList(week),
+            Collections.singletonList(total));
+        SignInClientData.updateOnlineConfig(online);
+        java.util.Map<String, java.util.List<SignInPool>> pools = new java.util.HashMap<>();
+        for (String key : Arrays
+            .asList("weekday", "weekend", "streak7", "total30", "online1800", "online7200", "online18000")) {
+            pools.put(key, Collections.singletonList(new SignInPool(stage.id, key, stage.claim(key))));
+        }
+        check(SignInClientData.todayReward() == weekday, "base preview before admin pool sync");
+        SignInClientData.updatePools(pools);
+        check(SignInClientData.getEffectiveDayReward("2027-02-02") == override, "day override unaffected");
+        SignInReward[] previews = { SignInClientData.getEffectiveDayReward("2027-02-01"),
+            SignInClientData.getEffectiveDayReward("2027-02-06"), SignInClientData.getTriggeredTier(7)
+                .getReward(),
+            SignInClientData.getTriggeredCumulativeTier(30)
+                .getReward() };
+        check(SignInClientData.todayReward() == previews[0], "projected preview replaces base cache");
+        SignInClientData.update(new DailySignInData(), "2027-02-02", 0, 0, 0, true, stage.id);
+        check(SignInClientData.todayReward() == override, "next day recomputes override");
+        SignInReward[] templates = { weekday, weekend, week.getReward(), total.getReward() };
+        int[] expected = { 8, 16, 40, 80 };
+        for (int i = 0; i < expected.length; i++) {
+            check(
+                previews[i].getCurrencyAmount() == expected[i] && previews[i].getPool()
+                    .size() == (i < 2 ? 30 : 20),
+                "admin preview matches player claim");
+            check(SignInClientData.template(previews[i]) == templates[i], "base form receives unmodified template");
+        }
+        int[] payouts = { 4, 16, 40 };
+        for (int i = 0; i < payouts.length; i++) {
+            OnlineTimeRewardTier display = SignInClientData.getOnlineRewardTiers()
+                .get(i);
+            check(
+                display.getCurrencyAmount() == payouts[i] && display.getPool()
+                    .size() == 30
+                    && display.getPool()
+                        .draws() == i + 1,
+                "online preview");
+            check(SignInClientData.template(display) == online.get(i), "raw online template");
+        }
+        SignInClientData.updateConfig(
+            false,
+            0,
+            weekday,
+            weekend,
+            Collections.emptyMap(),
+            Collections.emptyList(),
+            Collections.emptyList());
+        check(SignInClientData.todayReward() == weekday, "same day configuration reload clears cache");
+    }
+
+    private static void stageGrantsFollowOriginalTemplates() throws Exception {
+        check(StageRewards.load(java.nio.file.Paths.get("nonexistent-reward-test.json")), "bundled reward catalog");
+        try {
+            StageRewards.Tier stage = StageRewards.byId("HV");
+            check(stage != null, "HV stage present");
+            SignInReward blank = new SignInReward("neko", 10, null);
+            configure(blank);
+            SignInRewardTier week = new SignInRewardTier(7, new SignInReward("neko", 50, null));
+            SignInRewardTier fortnight = new SignInRewardTier(14, new SignInReward("neko", 150, null));
+            SignInRewardTier month = new SignInRewardTier(30, new SignInReward("shimmeringNeko", 5, null));
+            set(DailySignInConfig.class, "rewardTiers", Arrays.asList(week, fortnight, month));
+            for (int offset = 0; offset <= 360; offset += 30) {
+                check(DailySignInConfig.getTriggeredTier(offset + 7) == week, "week cycle");
+                check(DailySignInConfig.getTriggeredTier(offset + 14) == fortnight, "fortnight cycle");
+                check(DailySignInConfig.getTriggeredTier(offset + 30) == month, "month cycle");
+                check(DailySignInConfig.getTriggeredTier(offset + 1) == null, "no extra milestone");
+            }
+            check(
+                !StageSignIn.receiptPeriod("2027-01", 37, true)
+                    .equals(StageSignIn.receiptPeriod("2027-01", 7, true)),
+                "two week awards can fall in the same month");
+            check(!StageSignIn.repeats(Arrays.asList(week, fortnight)), "custom schedule must stay exact");
+            SignInReward day = StageSignIn.daily(stage, false, "2027-01-01");
+            check(
+                day.getPool()
+                    .size() == 30 && !day.hasItems()
+                    && !blank.hasItems()
+                    && day.getCurrencyAmount() == 8,
+                "stage addition is isolated");
+            SignInReward custom = new SignInReward("neko", 10, Collections.singletonList(item(2)));
+            set(DailySignInConfig.class, "weekendDefault", custom);
+            check(StageSignIn.daily(stage, true, "2027-01-01") == custom, "custom daily reward preserved");
+            OnlineTimeRewardTier online = new OnlineTimeRewardTier(7200, "neko", 20, "", 0, 0);
+            check(
+                StageSignIn.online(stage, online, "2027-01-01")
+                    .getPool()
+                    .size() == 30
+                    && StageSignIn.online(stage, online, "2027-01-01")
+                        .getCurrencyAmount() == 16
+                    && !online.hasItemReward(),
+                "online item");
+            OnlineTimeRewardTier edited = new OnlineTimeRewardTier(7200, "neko", 21, "", 0, 0);
+            check(StageSignIn.online(stage, edited, "2027-01-01") == edited, "edited online amount retained");
+            SignInSyncPacket packet = new SignInSyncPacket(new DailySignInData(), "2027-01-01", 0, 0, 0, stage);
+            check(
+                packet.getCfgWeekday()
+                    .getPool()
+                    .revision()
+                    == day.getPool()
+                        .revision(),
+                "daily preview agrees with server grant");
+            check(
+                packet.getCfgTiers()
+                    .get(2)
+                    .getReward()
+                    .getPool()
+                    .size() == 20,
+                "streak preview");
+            sessionClaims(
+                stage,
+                day,
+                StageSignIn.online(stage, online, "2027-01-01")
+                    .getPool());
+            verifyPool(day);
+            for (String age : StageRewards.stageIds()) {
+                StageRewards.Tier current = StageRewards.byId(age);
+                check(current.rewardPool.size() == 100, "one master per age");
+                String date = "2027-01-01";
+                StageRewards.Claim daily = current.claim("weekday", date);
+                check(
+                    daily.draws == 2 && daily.pool.size() == 30 && daily == current.claim("weekday", date),
+                    "today stable");
+                check(!daily.pool.equals(current.claim("weekday", "2027-01-02").pool), "new day");
+                check(daily.pool.equals(current.claim("weekday", date).pool), "replay from date");
+                for (String key : Arrays.asList("total30", "total100", "total365", "streak7", "streak14", "streak30")) {
+                    var reward = current.claim(key, date);
+                    check(
+                        reward.draws == 3 && reward.pool.size() == 20 && reward == current.claim(key, "2027-01-02"),
+                        "fixed milestone");
+                }
+                for (String key : Arrays
+                    .asList("weekday", "weekend", "online1800", "online7200", "online18000", "total365")) {
+                    var reward = current.claim(key, date);
+                    check(
+                        current.rewardPool.containsAll(reward.pool)
+                            && new java.util.HashSet<>(reward.pool).size() == reward.pool.size(),
+                        "distinct master rows");
+                    var rand = new java.util.Random(8431);
+                    for (int run = 0; run < 32; run++) {
+                        var results = reward.pick(rand);
+                        check(
+                            results.size() == reward.draws && new java.util.HashSet<>(results).size() == results.size(),
+                            "draw count without replacement");
+                    }
+                }
+            }
+            verifyPool(
+                packet.getCfgTiers()
+                    .get(2)
+                    .getReward());
+            check(
+                packet.getDataTag()
+                    .getBoolean("gtitStreakCycle"),
+                "show repeating calendar");
+            DailySignInData data = new DailySignInData();
+            data.recordSignIn("2027-01-24", "2027-01-23", 30);
+            data.claimTierReward(7, "2027-01");
+            SignInClientData.update(data, "2027-01-24", 0, 0, 0, true);
+            check(
+                SignInClientData.progressDays() == 30 && SignInClientData.hasClaimedTier(7),
+                "first round reads original monthly receipts");
+            SignInClientData.update(data, "2027-01-25", 0, 0, 0, true);
+            check(
+                SignInClientData.progressDays() == 0 && !SignInClientData.hasClaimedTier(7),
+                "next morning starts another round");
+            data.recordSignIn("2027-01-31", "2027-01-30", 37);
+            data.claimTierReward(7, "2027-01#1");
+            SignInClientData.update(data, "2027-02-01", 0, 0, 0, true);
+            check(
+                SignInClientData.progressDays() == 7 && SignInClientData.hasClaimedTier(7)
+                    && SignInClientData.getNextTier(37) == fortnight
+                    && SignInClientData.getTriggeredTier(37) == week,
+                "second round progress survives month rollover");
+            SignInClientData.updateConfig(
+                true,
+                1.5,
+                day,
+                custom,
+                Collections.emptyMap(),
+                Arrays.asList(week),
+                Collections.emptyList());
+            check(
+                SignInClientData.calculateDayCurrency("2027-01-01", 4) == day.getCurrencyAmount() + 4,
+                "increment starts at the pool payout");
+            set(DailySignInConfig.class, "rewardTiers", Arrays.asList(week, week, fortnight, month));
+            SignInSyncPacket admin = new SignInSyncPacket(data, "2027-02-01", 0, 0, 0);
+            admin.includeEditorPools(stage);
+            java.util.Map<?, ?> editPools = (java.util.Map<?, ?>) ReflectTestHelper
+                .field(SignInSyncPacket.class, "editPools")
+                .get(admin);
+            check(
+                ((java.util.List<?>) editPools.get("streak7")).size() == StageRewards.stageIds()
+                    .size(),
+                "one editor pool per stage, even if a legacy threshold repeats");
+            editorShowsActualRewards(stage);
+            set(DailySignInConfig.class, "rewardTiers", Arrays.asList(week, fortnight, month));
+        } finally {
+            SignInClientData.resetSession();
+            StageRewards.clear();
+        }
     }
 
     private static void offlineRewardsSurviveLogoutAndReload() throws Exception {

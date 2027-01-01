@@ -8,6 +8,7 @@ import unittest
 
 from tools.artgen_catalog.gift_icons.drawing import Package
 from tools.artgen_catalog.gift_icons.palette import WRAPS, labels
+from tools.artgen_catalog.gift_icons.technology import TIERS
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,9 +19,15 @@ CATALOG = ROOT / "src/main/java/com/miaokatze/gtit/gift/GiftIconCatalog.java"
 
 class ClassicGiftTests(unittest.TestCase):
     def test_registration_order_is_independent_of_review_board_order(self):
-        keys = re.search(r"\bKEYS\s*=\s*\{([^}]+)\}", CATALOG.read_text("utf-8")).group(1)
-        self.assertEqual(list(WRAPS), re.findall(r'"(\w+)"', keys)[:32])
-        self.assertEqual(list(range(1, 33)), sorted(wrap.cell for wrap in WRAPS.values()))
+        src = CATALOG.read_text("utf-8")
+        keys = re.findall(r'"(\w+)"', re.search(r"\bKEYS\s*=\s*\{([^}]+)\}", src).group(1))
+        defaults = re.findall(r'"(\w+)"', re.search(r"\bDEFAULT_KEYS\s*=\s*\{([^}]+)\}", src).group(1))
+        self.assertEqual(["starter", "steam", *TIERS], defaults)
+        self.assertEqual("cat_snack", keys[32])
+        self.assertEqual(list(WRAPS), keys[:32] + keys[33:])
+        cells = [wrap.cell for wrap in WRAPS.values()]
+        self.assertEqual(list(range(1, 33)), sorted(cells[:32]))
+        self.assertTrue(all(cell is None for cell in cells[32:]))
         self.assertEqual(9, WRAPS["ae"].cell)
         self.assertEqual(27, WRAPS["festival"].cell)
         self.assertNotIn("cat_snack", WRAPS)
@@ -49,9 +56,8 @@ class ClassicGiftTests(unittest.TestCase):
         self.assertEqual(len(WRAPS), len(reliefs))
 
     def test_voltage_letters_share_a_baseline_on_the_box_face(self):
-        for tier in ("LV", "MV", "HV", "EV", "IV", "LuV"):
+        for key, tier in TIERS.items():
             with self.subTest(tier=tier):
-                key = tier.lower()
                 model = Package().make(key, WRAPS[key])
                 letters = {}
                 for (part, _), points in model.faces.items():
@@ -59,7 +65,7 @@ class ClassicGiftTests(unittest.TestCase):
                         letters.setdefault(part.removeprefix("Letter"), []).extend(points)
                 self.assertEqual(list(tier), sorted(letters, key=lambda ch: min(x for x, _, _ in letters[ch])))
                 # Align in box coordinates. A screen-aligned label would slope across the paper.
-                reference = [y for _, y, _ in letters["V"]]
+                reference = [y for _, y, _ in letters[tier[0]]]
                 for ch, points in letters.items():
                     ys = [y for _, y, _ in points]
                     self.assertAlmostEqual(min(reference), min(ys), msg=ch)
@@ -82,7 +88,7 @@ class ClassicGiftTests(unittest.TestCase):
     def test_public_icons_and_starter_fallback_match_the_render_manifest(self):
         icons = json.loads((TOOL / "manifest.json").read_text("utf-8"))["icons"]
         self.assertEqual(list(WRAPS), [icon["key"] for icon in icons])
-        self.assertEqual(32, len({icon["sha256"] for icon in icons}))
+        self.assertEqual(len(WRAPS), len({icon["sha256"] for icon in icons}))
         self.assertEqual(set(WRAPS), {path.stem for path in GIFTS.glob("*.png")})
         zh, en = labels(ROOT, "zh_CN"), labels(ROOT, "en_US")
         for icon in icons:

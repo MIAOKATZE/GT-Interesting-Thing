@@ -48,6 +48,7 @@ public final class GiftSystemTest {
         defaultUpdateConsent(root);
         welcomeMigration(root);
         shellBindingMigration(root);
+        voltageShellUpgrade(root);
         malformedAndFailedWrites(root);
         itemAndEnergyTransactions();
         partialWithdrawalAcrossStackLimits();
@@ -186,9 +187,24 @@ public final class GiftSystemTest {
 
     private static void eraDefaultsAndUpgrade(Path root) throws Exception {
         java.util.List<GiftDefinition> defaults = GiftDefaults.create();
-        String[] names = { "新手礼包", "蒸汽礼盒", "低压礼盒", "中压礼盒", "高压礼盒", "超高压礼盒", "强导压礼盒", "剧差压礼盒" };
+        String[] names = { "新手礼包", "蒸汽礼盒", "低压礼盒", "中压礼盒", "高压礼盒", "超高压礼盒", "强导压礼盒", "剧差压礼盒", "零点压礼盒", "极限压礼盒", "极高压礼盒",
+            "超极限压礼盒", "极强导压礼盒", "极剧差压礼盒", "极上拓压礼盒" };
+        check(
+            GiftDefaults.IDS.length == names.length && GiftIconCatalog.DEFAULT_KEYS.length == names.length,
+            "Every era has a distinct default carrier");
         for (int i = 0; i < names.length; i++) {
-            check(names[i].equals(defaults.get(i).name), "Default gift name for " + GiftDefaults.IDS[i]);
+            GiftDefinition gift = defaults.get(i);
+            String shell = GiftIconCatalog.DEFAULT_KEYS[i];
+            check(
+                names[i].equals(gift.name) && gift.id.equals(i < 8 ? shell : "gtit.voltage." + shell)
+                    && shell.equals(gift.shellKey)
+                    && shell.equals(gift.iconKey)
+                    && GiftIconCatalog.labelKey(shell)
+                        .equals(GiftIconCatalog.defaultLabelKey(gift.id, gift.name))
+                    && GiftIconCatalog.defaultLabelKey(gift.id, gift.name + " · 小队") == null
+                    && GiftIconCatalog.defaultLabelKey("team." + gift.id, gift.name) == null
+                    && ("gtit:" + shell + "_gift").equals(GiftShellCatalog.registryName(gift.shellKey)),
+                "Gift name, ledger ID and carrier agree for " + GiftDefaults.IDS[i]);
         }
         GiftDefinition starter = defaults.get(0);
         check(
@@ -204,18 +220,44 @@ public final class GiftSystemTest {
         for (int i = 1; i < GiftDefaults.IDS.length; i++) {
             GiftDefinition era = defaults.get(i);
             check(
-                era.trigger == GiftDefinition.Trigger.BQ_COMPLETE && era.questId.equals("0:" + quests[i - 1])
-                    && era.id.equals(era.shellKey)
+                era.trigger == GiftDefinition.Trigger.BQ_COMPLETE
+                    && (i > quests.length || era.questId.equals("0:" + quests[i - 1]))
+                    && GiftDefaults.milestone(com.miaokatze.gtit.trade.v2.NekoBqQuestIdParser.parse(era.questId)) == i
+                    && GiftIconCatalog.contains(era.shellKey)
                     && era.updatePolicy == GiftDefinition.UpdatePolicy.RECOMMENDED
-                    && era.rewards.size() == 4
-                    && era.randomRewards.isEmpty()
-                    && era.randomCount == 0,
+                    && era.rewards.size() == (i == 1 ? 4 : 5)
+                    && era.randomRewards.size() >= 6
+                    && era.randomCount == 3
+                    && era.ringRewards.size() == Math.min(8, i + 5)
+                    && era.ringCount == 2,
                 "Era identity, completion quest, carrier and recommended policy are stable: " + era.id);
             check(
                 era.rewards.stream()
                     .allMatch(reward -> reward.itemId.startsWith("gregtech:")),
                 "Era materials replace every old food, torch, pearl and coin reward: " + era.id);
-            if (i > 1) {
+            era.validate();
+            check(
+                era.ringRewards.stream()
+                    .anyMatch(r -> r.itemId.equals("gtit:ring_gluttony")) == (i >= 2)
+                    && era.ringRewards.stream()
+                        .anyMatch(r -> r.itemId.equals("gtit:ring_windrider")) == (i >= 3),
+                "Ring gates");
+            for (int seed = 0; seed < 64; seed++) {
+                java.util.List<GiftConfig.ItemEntry> picked = era.draw(new java.util.Random(seed));
+                check(
+                    picked.size() == era.rewards.size() + 5 && picked.containsAll(era.rewards)
+                        && picked.stream()
+                            .filter(era.randomRewards::contains)
+                            .distinct()
+                            .count() == 3
+                        && picked.stream()
+                            .filter(era.ringRewards::contains)
+                            .distinct()
+                            .count() == 2,
+                    "Both pools draw independently and without replacement");
+            }
+            if (i == 6) reward(era, 4, "gregtech:gt.metaitem.01", 4, 32705);
+            if (i > 1 && i <= quests.length) {
                 int tier = i - 2;
                 reward(era, 0, "gregtech:gt.blockmachines", 4, 11 + tier);
                 reward(era, 1, "gregtech:gt.metaitem.01", 4, 32610 + tier);
@@ -263,10 +305,10 @@ public final class GiftSystemTest {
                 && "User edited LV".equals(registry.get("lv").name)
                 && oldStarter.equals(GiftFiles.JSON.toJson(registry.get("starter")))
                 && oldSteam.equals(GiftFiles.JSON.toJson(registry.get("steam"))),
-            "Skipping version-two materials survives restart without mutating old definitions");
+            "Skipping the material update survives restart without mutating old definitions");
         registry.resolveDefaultUpdate("APPLY", registry.snapshot().revision);
         check(
-            registry.snapshot().defaultVersion == 2 && registry.get("mv") != null
+            registry.snapshot().defaultVersion == GiftDefaults.VERSION && registry.get("mv") != null
                 && GiftFiles.JSON.toJson(registry.get("steam").rewards)
                     .equals(GiftFiles.JSON.toJson(defaults.get(1).rewards)),
             "Explicit acceptance installs era materials through existing whole-default replacement semantics");
@@ -277,9 +319,9 @@ public final class GiftSystemTest {
         Path file = root.resolve("era-names.json");
         registry.init(file);
         GiftRegistry.Snapshot old = registry.snapshot();
-        String[] tiers = { "蒸汽", "LV", "MV", "HV", "EV", "IV", "LuV" };
+        String[] tiers = { "蒸汽", "LV", "MV", "HV", "EV", "IV", "LuV", "ZPM", "UV", "UHV", "UEV", "UIV", "UMV", "UXV" };
         for (int i = 0; i < tiers.length; i++) {
-            old.definitions.get(i + 1).name = tiers[i] + "时代礼包";
+            old.definitions.get(i + 1).name = tiers[i] + (i < 7 ? "时代礼包" : " 礼盒");
         }
         old.definitions.get(3).rewards.set(0, new GiftConfig.ItemEntry("minecraft:diamond", 37, 0));
         GiftFiles.write(file, old);
@@ -304,6 +346,8 @@ public final class GiftSystemTest {
         old.definitions.get(3).name = "MV时代礼包";
         old.definitions.get(3).builtIn = false;
         old.definitions.get(4).name = "EV时代礼包";
+        old.definitions.get(8).name = "ZPM 礼盒 · 小队";
+        old.definitions.get(14).name = "UMV 礼盒";
         GiftFiles.write(file, old);
         registry.init(file);
         check(
@@ -328,10 +372,14 @@ public final class GiftSystemTest {
         GiftRegistry registry = new GiftRegistry();
         Path file = root.resolve("registry.json");
         registry.init(file);
-        check(registry.snapshot().definitions.size() == 9, "Eight tier definitions and one independent welcome grant");
+        check(
+            registry.snapshot().definitions.size() == GiftDefaults.IDS.length + 1,
+            "All tier definitions and one independent welcome grant");
         for (GiftDefinition definition : registry.snapshot().definitions) {
             if (GiftDefaults.isWelcomeLogin(definition)) continue;
-            check(definition.id.equals(definition.shellKey), "Each default era binds its matching physical carrier");
+            check(
+                GiftIconCatalog.contains(definition.shellKey) && definition.iconKey.equals(definition.shellKey),
+                "Each default era binds a registered physical carrier");
         }
         GiftDefinition starter = registry.get("starter");
         check(starter.rewards.size() == 1 && starter.rewards.get(0).amount == 7, "Legacy content migrates");
@@ -593,7 +641,7 @@ public final class GiftSystemTest {
                 && registry.get("starter").enabled
                 && packed.definitions.size() == GiftRegistry.MAX_DEFINITIONS
                 && before.equals(GiftFiles.JSON.toJson(packed.definitions.subList(0, customCount))),
-            "A full library accepts all eight tiers without evicting any of its 120 custom gifts");
+            "A full library accepts all tiers without evicting custom gifts");
         registry.delete("full-0", custom.revision);
         registry.init(file);
         check(registry.welcomeEnabled(), "A slot freed after the tier reset admits the deferred welcome");
@@ -604,7 +652,7 @@ public final class GiftSystemTest {
         Path file = root.resolve("shell-migration.json");
         registry.init(file);
         GiftRegistry.Snapshot old = registry.snapshot();
-        old.definitions.removeIf(GiftDefaults::isWelcomeLogin);
+        old.definitions.removeIf(g -> GiftDefaults.isWelcomeLogin(g) || g.id.startsWith("gtit.voltage."));
         old.welcomeInitialized = false;
         for (GiftDefinition definition : old.definitions) {
             definition.shellKey = null;
@@ -618,13 +666,16 @@ public final class GiftSystemTest {
         GiftFiles.write(file, old);
         registry.init(file);
         check(
-            registry.snapshot().definitions.size() == 7 && registry.get("steam") == null,
+            registry.snapshot().definitions.size() == old.definitions.size() && registry.get("steam") == null,
             "Binding migration does not restore deleted defaults");
         check(
             !registry.snapshot().defaultsEnabled && registry.snapshot().skippedVersion == GiftDefaults.VERSION,
             "Binding migration preserves the disabled library and the ignored legacy content version");
         for (GiftDefinition definition : registry.snapshot().definitions) {
-            check(definition.id.equals(definition.shellKey), "Every old era binds its physical item");
+            check(
+                GiftShellCatalog.effectiveKey(definition)
+                    .equals(definition.iconKey),
+                "Every old era binds its physical item");
             check(
                 definition.name.equals("User edited " + definition.id) && definition.rewards.size() == 1
                     && definition.rewards.get(0).amount == 37,
@@ -653,18 +704,65 @@ public final class GiftSystemTest {
             check(GiftIconCatalog.frameCount(key) == 1, "One static sprite per gift shell");
         }
         check(
-            names.size() == 33 && "cat_snack".equals(GiftIconCatalog.keys()[32])
+            names.size() == 40 && "cat_snack".equals(GiftIconCatalog.keys()[32])
                 && names.contains("gtit:cat_snack_gift")
                 && "gtit:latte/cat_snack_gift".equals(GiftIconCatalog.atlasResourcePath("cat_snack"))
                 && "gtit:gifts/starter".equals(GiftIconCatalog.atlasResourcePath("starter")),
-            "The new item is appended after all 32 old registry identities and uses its dedicated texture");
-        GiftDefinition legacy = simple("cat_snack");
-        legacy.iconKey = "festival";
-        check(
-            "festival".equals(GiftShellCatalog.effectiveKey(legacy)),
-            "Legacy unbound grants whose custom ID happens to match the new shell stay openable");
+            "The original shells keep their identity and the snack shell keeps its dedicated texture");
+        String[] keys = GiftIconCatalog.keys();
+        for (String key : Arrays.copyOfRange(keys, 32, keys.length)) {
+            GiftDefinition legacy = simple(key);
+            legacy.iconKey = "festival";
+            check(
+                "festival".equals(GiftShellCatalog.effectiveKey(legacy)),
+                "Unbound custom ID keeps its original icon");
+            legacy.iconKey = key;
+            check("starter".equals(GiftShellCatalog.effectiveKey(legacy)), "Old unknown icons retain the fallback");
+            legacy.shellKey = key;
+            check(key.equals(GiftShellCatalog.effectiveKey(legacy)), "An explicit binding uses the new shell");
+        }
         first.shellKey = "unknown";
         expectFailure(first::validate, "Unknown physical shell binding is rejected");
+    }
+
+    private static void voltageShellUpgrade(Path root) throws Exception {
+        Path file = root.resolve("voltage-shells-v3.json");
+        GiftRegistry.Snapshot old = new GiftRegistry.Snapshot();
+        old.revision = 1;
+        old.defaultsInitialized = old.welcomeInitialized = true;
+        old.defaultVersion = old.evaluatedDefaultVersion = 3;
+        old.definitions = GiftDefaults.create();
+        GiftDefinition custom = simple("zpm");
+        custom.shellKey = custom.iconKey = "festival";
+        old.definitions.add(custom);
+        List<String> expected = new java.util.ArrayList<>();
+        for (GiftDefinition gift : old.definitions) {
+            gift.revision = old.revision;
+            if (!gift.id.startsWith("gtit.voltage.")) continue;
+            gift.shellKey = gift.iconKey = "achievement";
+            expected.add(gift.id);
+        }
+        GiftFiles.write(file, old);
+        GiftRegistry registry = new GiftRegistry();
+        registry.init(file);
+        check(
+            expected.size() == 7 && expected.equals(registry.snapshot().pendingDefaultIds)
+                && "ASK".equals(registry.snapshot().updatePrompt),
+            "Only the seven shared v3 carriers are offered for upgrade");
+        GiftService.Grant issued = new GiftService.Grant();
+        issued.definition = registry.get("gtit.voltage.zpm");
+        check("achievement".equals(issued.definition.shellKey), "The v3 carrier survives until acceptance");
+        registry.resolveDefaultUpdate("APPLY", registry.snapshot().revision);
+        registry.init(file);
+        for (String id : expected) {
+            GiftDefinition gift = registry.get(id);
+            check(id.equals("gtit.voltage." + gift.shellKey), "Upgrade retains ledger ID and binds the tier shell");
+        }
+        check(
+            "achievement".equals(GiftShellCatalog.effectiveKey(issued.definition))
+                && "festival".equals(registry.get(custom.id).shellKey)
+                && registry.snapshot().updatePrompt.isEmpty(),
+            "Old issued grants and same-name custom gifts retain their respective carriers");
     }
 
     private static void capacityBoundaries(Path root) throws Exception {

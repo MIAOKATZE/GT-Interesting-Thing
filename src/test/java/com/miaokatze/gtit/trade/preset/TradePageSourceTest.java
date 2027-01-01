@@ -200,9 +200,19 @@ public final class TradePageSourceTest {
         TradePresetDefinition fingerprintDefinition = DefaultTradeSources.bundled(DefaultTradeSources.BASE_ID);
         JsonObject oldDefinition = TradePresetStore.GSON.toJsonTree(fingerprintDefinition)
             .getAsJsonObject();
-        for (com.google.gson.JsonElement tab : oldDefinition.getAsJsonArray("tabs")) tab.getAsJsonObject()
-            .getAsJsonObject("page")
-            .remove("source");
+        for (com.google.gson.JsonElement tab : oldDefinition.getAsJsonArray("tabs")) {
+            tab.getAsJsonObject()
+                .getAsJsonObject("page")
+                .remove("source");
+            for (com.google.gson.JsonElement trade : tab.getAsJsonObject()
+                .getAsJsonArray("trades")) {
+                if (trade.getAsJsonObject()
+                    .get("market")
+                    .isJsonNull())
+                    trade.getAsJsonObject()
+                        .remove("market");
+            }
+        }
         String legacyFingerprint = java.util.Base64.getEncoder()
             .encodeToString(
                 java.security.MessageDigest.getInstance("SHA-256")
@@ -210,7 +220,7 @@ public final class TradePageSourceTest {
         SimpleAssert.eq(
             legacyFingerprint,
             TradePresetStore.definitionFingerprint(fingerprintDefinition),
-            "additive source does not trigger destructive default refresh");
+            "additive source and unset market do not trigger destructive default refresh");
         fingerprintDefinition.tabs.get(0).page.setSource(NekoPageSource.DEFAULT);
         SimpleAssert.eq(
             legacyFingerprint,
@@ -299,6 +309,17 @@ public final class TradePageSourceTest {
             .get();
         SimpleAssert.eq(NekoPageSource.PRESET, page.getSource(), "installed custom preset is not CUSTOM");
         SimpleAssert.eq(definition.id, page.getSourcePresetId(), "preset badge identity retained");
+        String statePath = "config/gtit/trade/preset_state.json";
+        JsonObject oldState = read(root, statePath);
+        oldState.getAsJsonArray("ownedTabs")
+            .get(0)
+            .getAsJsonObject()
+            .getAsJsonObject("trades")
+            .getAsJsonArray("trades")
+            .get(0)
+            .getAsJsonObject()
+            .remove("market");
+        write(root, statePath, oldState.toString());
         store = new TradePresetStore(root);
         store.select(store.revision(), new ArrayList<>(), ignored -> {});
         SimpleAssert.that(

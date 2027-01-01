@@ -364,8 +364,8 @@ public final class TradePresetProbe {
             "base_fixed_special_namespace",
             store.selected(DefaultTradeSources.BASE_ID) && store.installedTabs(DefaultTradeSources.BASE_ID)
                 .contains(-400001)
-                && DefaultTradeSources.trades(root)
-                    .stream()
+                && DefaultTradeSources.installed(DefaultTradeSources.BASE_ID, root).tabs.stream()
+                    .flatMap(tab -> tab.trades.stream())
                     .allMatch(
                         trade -> trade.getId()
                             .startsWith("MIAO400")));
@@ -662,6 +662,8 @@ public final class TradePresetProbe {
         JsonObject orphanEntry = new JsonParser().parse(extra.toString())
             .getAsJsonObject();
         orphanEntry.addProperty("tabId", -200001);
+        orphanEntry.addProperty("presetBuiltin", true);
+        orphanEntry.addProperty("defaultEntry", false);
         orphanTrades.add("trades", TradePresetStore.GSON.toJsonTree(Arrays.asList(orphanEntry)));
         write(root.resolve(TradePresetLayout.tabPath(-200001)), orphanTrades.toString());
         List<JsonObject> owned = new ArrayList<>();

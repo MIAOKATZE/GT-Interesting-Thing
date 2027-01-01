@@ -14,6 +14,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.google.gson.JsonElement;
+import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.util.NbtBase64Util;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -34,6 +36,7 @@ public class NekoTradeEntry {
     private List<ItemEntry> fromItems;
     private List<ItemEntry> toItems;
     private int cooldown; // 秒；0 无时间限制，-1 仅限一次成功兑换。
+    private JsonElement market;
     private int maxTrades;
     private String bqQuestId; // BQ任务绑定ID，空字符串=不需要绑定
     // 是否严格匹配 NBT（v1.7.6 G3⑤）：true=需求按物品+NBT 精确匹配；false=仅按物品匹配。
@@ -119,12 +122,36 @@ public class NekoTradeEntry {
         this.toItems = toItems;
     }
 
+    public NekoMarketWindow getMarket() {
+        return NekoMarketWindow.parse(market, cooldown);
+    }
+
+    /** Patch only fields controlled by the caravan editor. Preserve admin extensions and the profit flag. */
+    public void editCaravan(JsonElement draft, int expectedSlot) {
+        NekoMarketWindow parsed = NekoMarketWindow.parse(draft, cooldown);
+        if (parsed == null || !parsed.isCaravan() || parsed.slot() != expectedSlot)
+            throw new IllegalArgumentException("商队档期与目标页不符");
+        if (market == null || market.isJsonNull()) market = new com.google.gson.JsonObject();
+        var target = market.getAsJsonObject();
+        var source = draft.getAsJsonObject();
+        for (String field : new String[] { "kind", "slot", "visit", "limit", "stage", "order" }) {
+            if (source.has(field)) target.add(field, source.get(field));
+            else target.remove(field);
+        }
+    }
+
+    public void validateSchedule() {
+        validateCooldown(cooldown);
+        getMarket();
+    }
+
     public int getCooldown() {
         return cooldown;
     }
 
     public void setCooldown(int cooldown) {
         validateCooldown(cooldown);
+        NekoMarketWindow.parse(market, cooldown);
         this.cooldown = cooldown;
     }
 

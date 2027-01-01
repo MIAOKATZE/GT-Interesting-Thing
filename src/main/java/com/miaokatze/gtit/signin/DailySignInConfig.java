@@ -396,19 +396,13 @@ public class DailySignInConfig {
      * @return 应发放的货币数量
      */
     public static int calculateDayCurrency(String date, int consecutiveDays) {
-        requireAvailable();
-        int day = parseDayOfMonth(date);
-        if (day > 0) {
-            SignInReward override = dayOverrides.get(day);
-            if (override != null) {
-                // 覆盖天：不递增
-                return override.getCurrencyAmount();
-            }
-        }
-        SignInReward def = isWeekend(date) ? weekendDefault : weekdayDefault;
-        int base = def.getCurrencyAmount();
-        if (!incrementEnabled || consecutiveDays <= 1) return base;
-        return base + (int) Math.floor((consecutiveDays - 1) * consecutiveIncrement);
+        return calculateDayCurrency(date, consecutiveDays, getEffectiveDayReward(date));
+    }
+
+    static int calculateDayCurrency(String date, int consecutiveDays, SignInReward reward) {
+        int base = reward.getCurrencyAmount();
+        if (!incrementEnabled || consecutiveDays <= 1 || hasDayOverride(date)) return base;
+        return (int) Math.min(Integer.MAX_VALUE, base + Math.floor((consecutiveDays - 1) * consecutiveIncrement));
     }
 
     /**
@@ -516,6 +510,7 @@ public class DailySignInConfig {
      */
     public static SignInRewardTier getTriggeredTier(int consecutiveDays) {
         requireAvailable();
+        consecutiveDays = StageSignIn.milestoneDay(consecutiveDays, StageSignIn.repeats(rewardTiers));
         for (SignInRewardTier tier : rewardTiers) {
             if (tier.getRequiredDays() == consecutiveDays) {
                 return tier;
@@ -532,6 +527,7 @@ public class DailySignInConfig {
      */
     public static SignInRewardTier getNextTier(int consecutiveDays) {
         requireAvailable();
+        consecutiveDays = StageSignIn.milestoneDay(consecutiveDays, StageSignIn.repeats(rewardTiers));
         SignInRewardTier next = null;
         for (SignInRewardTier tier : rewardTiers) {
             if (tier.getRequiredDays() > consecutiveDays) {

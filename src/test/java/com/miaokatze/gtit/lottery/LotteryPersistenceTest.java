@@ -34,8 +34,8 @@ public final class LotteryPersistenceTest {
         } catch (AssertionError legacyBaseline) { /* Pre-fence baseline comparison. */ }
         int failed = 0;
         for (String name : new String[] { "worldSwitchSavesBeforeClearing", "corruptPityFailsClosed",
-            "mergePreservesPoolMaxima", "mergeRecoversAtBothWriteBoundaries", "teamSnapshotOvertakesLogin",
-            "failedWorldSwitchNeverServesOldPity" }) {
+            "personalBoardsStayWithPlayer", "mergePreservesPoolMaxima", "mergeRecoversAtBothWriteBoundaries",
+            "teamSnapshotOvertakesLogin", "failedWorldSwitchNeverServesOldPity" }) {
             try {
                 LotteryPersistenceTest.class.getDeclaredMethod(name)
                     .invoke(null);
@@ -119,6 +119,38 @@ public final class LotteryPersistenceTest {
             record,
             path.resolve(id + ".dat")
                 .toFile());
+    }
+
+    private static void personalBoardsStayWithPlayer() throws Exception {
+        LotteryManager manager = LotteryManager.INSTANCE;
+        Path root = Files.createTempDirectory("gtit-boards-");
+        set(manager, "saveDir", root.toFile());
+        UUID source = UUID.randomUUID(), winner = UUID.randomUUID();
+        writePity(root, source, 2, 3);
+        writePity(root, winner, 1, 0);
+        Path file = root.resolve(source + ".dat");
+        NBTTagCompound saved = CompressedStreamTools.read(file.toFile());
+        NBTTagCompound boards = new NBTTagCompound();
+        NBTTagCompound board = new NBTTagCompound();
+        board.setInteger("round", 3);
+        NBTTagCompound choices = new NBTTagCompound();
+        choices.setInteger("bread", 2);
+        board.setTag("choices", choices);
+        boards.setTag("HV/neko", board);
+        saved.setTag("boards", boards);
+        CompressedStreamTools.write(saved, file.toFile());
+        manager.mergePity(winner, source);
+        check(
+            boards.equals(
+                CompressedStreamTools.read(file.toFile())
+                    .getCompoundTag("boards")),
+            "moving team progress preserves personal board choices");
+        check(
+            !CompressedStreamTools.read(
+                root.resolve(winner + ".dat")
+                    .toFile())
+                .hasKey("boards"),
+            "the receiving team does not inherit the player's board");
     }
 
     private static void mergePreservesPoolMaxima() throws Exception {

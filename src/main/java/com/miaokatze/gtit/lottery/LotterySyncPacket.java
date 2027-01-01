@@ -58,6 +58,11 @@ public class LotterySyncPacket implements IMessage {
      */
     public LotterySyncPacket(List<LotteryPool> pools, Map<String, Integer> pityCounters,
         Map<String, Integer> balances) {
+        this(pools, pityCounters, balances, false);
+    }
+
+    LotterySyncPacket(List<LotteryPool> pools, Map<String, Integer> pityCounters, Map<String, Integer> balances,
+        boolean editing) {
         NBTTagCompound root = new NBTTagCompound();
 
         // --- 卡池摘要 ---
@@ -68,6 +73,15 @@ public class LotterySyncPacket implements IMessage {
                 NBTTagCompound poolTag = new NBTTagCompound();
                 poolTag.setString("id", pool.getId() == null ? "" : pool.getId());
                 poolTag.setString("name", pool.getName() == null ? "" : pool.getName());
+                poolTag.setString("stage", pool.stageId());
+                if (pool.rotates()) {
+                    poolTag.setInteger("board", pool.getBoardNumber());
+                    poolTag.setString(
+                        "rotateOn",
+                        pool.top()
+                            .name());
+                }
+                poolTag.setString("preview", pool.previewKey());
                 poolTag.setString("currency", pool.getNekoCurrencyId() == null ? "" : pool.getNekoCurrencyId());
                 poolTag.setInteger("cost", pool.getCostPerDraw());
                 // page 图标（v1.7.6）
@@ -99,7 +113,14 @@ public class LotterySyncPacket implements IMessage {
                 for (int i = 0; i < entryLimit; i++) {
                     LotteryEntry entry = entries.get(i);
                     if (entry != null) {
-                        entryList.appendTag(entry.writeToNBT());
+                        NBTTagCompound slot = entry.writeToNBT();
+                        if (editing && pool.options(i)
+                            .size() > 1) {
+                            NBTTagList options = new NBTTagList();
+                            for (LotteryEntry option : pool.options(i)) options.appendTag(option.writeToNBT());
+                            slot.setTag("options", options);
+                        }
+                        entryList.appendTag(slot);
                     }
                 }
                 poolTag.setTag("entries", entryList);
@@ -161,6 +182,10 @@ public class LotterySyncPacket implements IMessage {
             LotteryClientData.PoolSummary summary = new LotteryClientData.PoolSummary();
             summary.id = poolTag.getString("id");
             summary.name = poolTag.getString("name");
+            summary.stage = poolTag.getString("stage");
+            summary.boardNumber = Math.max(1, poolTag.getInteger("board"));
+            if (poolTag.hasKey("rotateOn")) summary.rotateOn = LotteryRarity.fromString(poolTag.getString("rotateOn"));
+            summary.preview = poolTag.getString("preview");
             summary.currencyId = poolTag.getString("currency");
             summary.costPerDraw = poolTag.getInteger("cost");
             // page 图标（v1.7.6）
@@ -196,6 +221,13 @@ public class LotterySyncPacket implements IMessage {
                 LotteryEntry entry = LotteryEntry.fromNBT(entryList.getCompoundTagAt(j));
                 if (entry != null) {
                     summary.entries.add(entry);
+                    List<LotteryEntry> choices = new ArrayList<>();
+                    NBTTagList options = entryList.getCompoundTagAt(j)
+                        .getTagList("options", 10);
+                    for (int pos = 0; pos < options.tagCount() && pos < LotteryEntry.MAX_OPTIONS; pos++)
+                        choices.add(LotteryEntry.fromNBT(options.getCompoundTagAt(pos)));
+                    if (choices.isEmpty()) choices.add(entry);
+                    summary.options.add(choices);
                 }
             }
             result.add(summary);

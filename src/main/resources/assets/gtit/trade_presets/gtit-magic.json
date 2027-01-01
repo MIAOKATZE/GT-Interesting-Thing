@@ -1,0 +1,1545 @@
+{
+  "schemaVersion": 1,
+  "id": "gtit-magic",
+  "name": "秘术与林地",
+  "description": "六色碎片按单色整组出售，每半小时补货。法杖已充好魔力，装上核心就能用。使用印记前，先用气血宝珠把生命值存进自己的灵魂网络。",
+  "icon": {
+    "item": "Thaumcraft:ItemThaumometer",
+    "meta": 0,
+    "nbtBase64": ""
+  },
+  "mutuallyExclusiveIds": [],
+  "tabs": [
+    {
+      "page": {
+        "id": 17,
+        "name": "秘术与林地",
+        "iconItem": "Thaumcraft:ItemInkwell",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "MIAO751701",
+          "tabId": 17,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "TwilightForest:item.emptyMagicMap",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751702",
+          "tabId": 17,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "TwilightForest:item.emptyMazeMap",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751703",
+          "tabId": 17,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "TwilightForest:item.emptyOreMap",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751704",
+          "tabId": 17,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "TwilightForest:item.oreMagnet",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751705",
+          "tabId": 17,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "TwilightForest:item.peacockFan",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751706",
+          "tabId": 17,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemInkwell",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751707",
+          "tabId": 17,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemThaumometer",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "gtit-magic-shard-stack-0",
+          "tabId": 17,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemShard",
+              "meta": 0,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 1800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "gtit-magic-shard-stack-1",
+          "tabId": 17,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemShard",
+              "meta": 1,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 1800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "gtit-magic-shard-stack-2",
+          "tabId": 17,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemShard",
+              "meta": 2,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 1800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "gtit-magic-shard-stack-3",
+          "tabId": 17,
+          "orderId": 10,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemShard",
+              "meta": 3,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 1800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "gtit-magic-shard-stack-4",
+          "tabId": 17,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemShard",
+              "meta": 4,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 1800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "gtit-magic-shard-stack-5",
+          "tabId": 17,
+          "orderId": 12,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemShard",
+              "meta": 5,
+              "amount": 64,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 1800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO751711",
+          "tabId": 17,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemBathSalts",
+              "meta": 0,
+              "amount": 4,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO751712",
+          "tabId": 17,
+          "orderId": 14,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:lexicon",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        },
+        {
+          "id": "MIAO751713",
+          "tabId": 17,
+          "orderId": 15,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:flowerBag",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": ""
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 45,
+        "name": "奥术工具与收纳",
+        "iconItem": "Thaumcraft:ItemThaumonomicon",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-magic-wand",
+          "tabId": 45,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:WandCasting",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAwADYWVyAAAJxAMABGFxdWEAAAnEAwAFaWduaXMAAAnEAwAEb3JkbwAACcQDAAhwZXJkaXRpbwAACcQDAAV0ZXJyYQAACcQA"
+            }
+          ],
+          "cooldown": 10800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774501",
+          "tabId": 45,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemThaumonomicon",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774503",
+          "tabId": 45,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemResonator",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774504",
+          "tabId": 45,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 16
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:blockJar",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "cooldown": 7200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774509",
+          "tabId": 45,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:FocusPouch",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774510",
+          "tabId": 45,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:FocusExcavation",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774511",
+          "tabId": 45,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 56
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:FocusTrade",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774512",
+          "tabId": 45,
+          "orderId": 7,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:FocusPortableHole",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774513",
+          "tabId": 45,
+          "orderId": 8,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:blockStoneDevice",
+              "meta": 5,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774514",
+          "tabId": 45,
+          "orderId": 9,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:blockMirror",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774515",
+          "tabId": 45,
+          "orderId": 10,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:blockMirror",
+              "meta": 6,
+              "nbtBase64": null,
+              "amount": 2
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "MIAO774516",
+          "tabId": 45,
+          "orderId": 11,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:blockEssentiaReservoir",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 43200,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-2-maintenance",
+          "tabId": 45,
+          "orderId": 12,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EMT:MaintenanceFocus",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EMT"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-2-sanity",
+          "tabId": 45,
+          "orderId": 13,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Thaumcraft:ItemSanityChecker",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Thaumcraft"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-2-armour",
+          "tabId": 45,
+          "orderId": 14,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 5
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EMT:EMTBaubles",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EMT"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-2-pocket",
+          "tabId": 45,
+          "orderId": 15,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "EMT:EMTBaubles",
+              "meta": 1,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "EMT"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 46,
+        "name": "植物魔法与工具",
+        "iconItem": "Botania:hourglass",
+        "iconMeta": 0,
+        "iconNbt": null,
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-magic-mana",
+          "tabId": 46,
+          "orderId": 0,
+          "currency": {
+            "type": "neko",
+            "amount": 64
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:manaTablet",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": "CgAAAwAEbWFuYQAHoSAA"
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774601",
+          "tabId": 46,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 8
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:openCrate",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 4
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774602",
+          "tabId": 46,
+          "orderId": 2,
+          "currency": {
+            "type": "neko",
+            "amount": 10
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:hourglass",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774603",
+          "tabId": 46,
+          "orderId": 3,
+          "currency": {
+            "type": "neko",
+            "amount": 4
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:obedienceStick",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774604",
+          "tabId": 46,
+          "orderId": 4,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:waterRod",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774605",
+          "tabId": 46,
+          "orderId": 5,
+          "currency": {
+            "type": "neko",
+            "amount": 24
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:dirtRod",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774606",
+          "tabId": 46,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 28
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:cobbleRod",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774607",
+          "tabId": 46,
+          "orderId": 7,
+          "currency": {
+            "type": "neko",
+            "amount": 40
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:diviningRod",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774608",
+          "tabId": 46,
+          "orderId": 8,
+          "currency": {
+            "type": "neko",
+            "amount": 48
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:tornadoRod",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "MIAO774609",
+          "tabId": 46,
+          "orderId": 9,
+          "currency": {
+            "type": "neko",
+            "amount": 56
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:rainbowRod",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 1
+            }
+          ],
+          "cooldown": 28800,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": false,
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-3-magnet",
+          "tabId": 46,
+          "orderId": 10,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:magnetRingGreater",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Botania"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-3-swim",
+          "tabId": 46,
+          "orderId": 11,
+          "currency": {
+            "type": "neko",
+            "amount": 32
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "Botania:waterRing",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "Botania"
+          ]
+        }
+      ]
+    },
+    {
+      "page": {
+        "id": 47,
+        "name": "印记与仪式工具",
+        "iconItem": "AWWayofTime:divinationSigil",
+        "iconMeta": 0,
+        "iconNbt": "",
+        "isDefault": false
+      },
+      "trades": [
+        {
+          "id": "gtit-magic-orb",
+          "tabId": 47,
+          "orderId": 0,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:weakBloodOrb",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            },
+            {
+              "item": "AWWayofTime:divinationSigil",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-4-lp",
+          "tabId": 47,
+          "orderId": 1,
+          "currency": {
+            "type": "neko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:divinationSigil",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-4-keeper",
+          "tabId": 47,
+          "orderId": 2,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfHolding",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-4-bridge",
+          "tabId": 47,
+          "orderId": 3,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfTheBridge",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-4-draw",
+          "tabId": 47,
+          "orderId": 4,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:itemRitualDiviner",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-support-4-clear",
+          "tabId": 47,
+          "orderId": 5,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:ritualDismantler",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 0,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-seer",
+          "tabId": 47,
+          "orderId": 6,
+          "currency": {
+            "type": "neko",
+            "amount": 36
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:seerSigil",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-mining",
+          "tabId": 47,
+          "orderId": 7,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfTheFastMiner",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-air",
+          "tabId": 47,
+          "orderId": 8,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:airSigil",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-wind",
+          "tabId": 47,
+          "orderId": 9,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 4
+          },
+          "fromItems": [
+            {
+              "item": "AWWayofTime:airSigil",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfWind",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ],
+          "recordNBT": true
+        },
+        {
+          "id": "gtit-magic-haste",
+          "tabId": 47,
+          "orderId": 10,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 2
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfHaste",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-light",
+          "tabId": 47,
+          "orderId": 11,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 1
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:itemBloodLightSigil",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-magnetic",
+          "tabId": 47,
+          "orderId": 12,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 3
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfMagnetism",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-suppression",
+          "tabId": 47,
+          "orderId": 13,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 6
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfSupression",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "gtit-magic-elemental",
+          "tabId": 47,
+          "orderId": 14,
+          "currency": {
+            "type": "shimmeringNeko",
+            "amount": 7
+          },
+          "fromItems": [],
+          "toItems": [
+            {
+              "item": "AWWayofTime:sigilOfElementalAffinity",
+              "meta": 0,
+              "amount": 1,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 21600,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "requiresMods": [
+            "AWWayofTime"
+          ]
+        },
+        {
+          "id": "MIAO774701",
+          "tabId": 47,
+          "orderId": 15,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "AWWayofTime:AlchemicalWizardrybloodRune",
+              "meta": 0,
+              "nbtBase64": null,
+              "amount": 8
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 8,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "AWWayofTime",
+            "gtit"
+          ]
+        },
+        {
+          "id": "MIAO774710",
+          "tabId": 47,
+          "orderId": 16,
+          "currency": null,
+          "fromItems": [
+            {
+              "item": "AWWayofTime:bloodMagicBaseItems",
+              "meta": 2,
+              "nbtBase64": null,
+              "amount": 12
+            }
+          ],
+          "toItems": [
+            {
+              "item": "gtit:neko_coin",
+              "meta": 0,
+              "amount": 12,
+              "nbtBase64": null
+            }
+          ],
+          "cooldown": 14400,
+          "maxTrades": -1,
+          "bqQuestId": "",
+          "recordNBT": true,
+          "requiresMods": [
+            "AWWayofTime",
+            "gtit"
+          ]
+        }
+      ]
+    }
+  ]
+}

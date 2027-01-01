@@ -33,6 +33,12 @@ public class SignInReward {
 
     /** 货币 ID（空串 = 无货币部分） */
     private final String currencyId;
+    private final SignInPool pool;
+
+    public SignInPool getPool() {
+        return pool;
+    }
+
     /** 货币数量（≥0） */
     private final int currencyAmount;
     /** 物品条目列表（不为 null；可能含空条目，业务层以 {@link RewardItem#isEmpty()} 过滤） */
@@ -46,6 +52,11 @@ public class SignInReward {
      * @param items          物品条目列表（null 按空列表；内部做防御性拷贝）
      */
     public SignInReward(String currencyId, int currencyAmount, List<RewardItem> items) {
+        this(currencyId, currencyAmount, items, null);
+    }
+
+    SignInReward(String currencyId, int currencyAmount, List<RewardItem> items, SignInPool pool) {
+        this.pool = pool;
         this.currencyId = currencyId == null ? "" : currencyId;
         this.currencyAmount = Math.max(0, currencyAmount);
         this.items = items == null ? new ArrayList<RewardItem>() : new ArrayList<>(items);
@@ -138,6 +149,7 @@ public class SignInReward {
         for (RewardItem item : effective) {
             item.writeToByteBuf(buf);
         }
+        SignInPool.write(buf, pool);
     }
 
     /**
@@ -151,6 +163,6 @@ public class SignInReward {
         for (int i = 0; i < count; i++) {
             items.add(RewardItem.readFromByteBuf(buf));
         }
-        return new SignInReward(currencyId, currencyAmount, items);
+        return new SignInReward(currencyId, currencyAmount, items, SignInPool.read(buf));
     }
 }

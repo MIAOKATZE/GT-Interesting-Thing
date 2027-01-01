@@ -1,13 +1,45 @@
 {
-  "version": 1,
+  "version": 2,
   "pages": [
     {
       "id": 1,
-      "name": "猫猫币",
+      "name": "猫猫币·基础物资",
       "iconItem": "gtit:neko_coin",
       "iconMeta": 0,
       "iconNbt": "",
       "isDefault": true
+    },
+    {
+      "id": 81,
+      "name": "猫猫币·电路与元件",
+      "iconItem": "gregtech:gt.metaitem.03",
+      "iconMeta": 32054,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 72,
+      "name": "猫猫币·部件",
+      "iconItem": "gregtech:gt.metaitem.01",
+      "iconMeta": 32600,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 82,
+      "name": "猫猫币·金属与合金",
+      "iconItem": "gregtech:gt.metaitem.01",
+      "iconMeta": 11305,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 83,
+      "name": "猫猫币·化工与复材",
+      "iconItem": "gregtech:gt.metaitem.01",
+      "iconMeta": 17473,
+      "iconNbt": "",
+      "isDefault": false
     },
     {
       "id": 2,
@@ -21,6 +53,14 @@
       "id": 3,
       "name": "GTIT",
       "iconItem": "gtit:ring_distant_grasp",
+      "iconMeta": 0,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 80,
+      "name": "拿铁的行李",
+      "iconItem": "gtit:latte_box",
       "iconMeta": 0,
       "iconNbt": "",
       "isDefault": false
@@ -45,6 +85,70 @@
       "id": 6,
       "name": "基础物资",
       "iconItem": "minecraft:bed",
+      "iconMeta": 0,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 71,
+      "name": "常用粗矿",
+      "iconItem": "gregtech:gt.metaitem.03",
+      "iconMeta": 5855,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 73,
+      "name": "存储",
+      "iconItem": "avaritiaddons:CompressedChest",
+      "iconMeta": 0,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 76,
+      "name": "搬运与分拣",
+      "iconItem": "JABBA:mover",
+      "iconMeta": 0,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 77,
+      "name": "流体与经验",
+      "iconItem": "gregtech:gt.blockmachines",
+      "iconMeta": 130,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 74,
+      "name": "施工与检修",
+      "iconItem": "gregtech:gt.Item_Toolbox",
+      "iconMeta": 0,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 78,
+      "name": "机旁控制",
+      "iconItem": "gregtech:gt.metaitem.01",
+      "iconMeta": 32730,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 75,
+      "name": "出行与防护",
+      "iconItem": "OpenBlocks:hangglider",
+      "iconMeta": 0,
+      "iconNbt": "",
+      "isDefault": false
+    },
+    {
+      "id": 79,
+      "name": "农牧与炊事",
+      "iconItem": "ExtraUtilities:watering_can",
       "iconMeta": 0,
       "iconNbt": "",
       "isDefault": false

@@ -16,7 +16,6 @@ import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
-import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
@@ -57,6 +56,7 @@ public final class LotteryPoolEditor {
      * @param syncManager 面板同步管理器
      */
     public void registerSyncValues(PanelSyncManager syncManager) {
+        overlay.registerSlots(syncManager, EditOverlayType.LOTTERY_POOL, editPoolItemHandler);
         // --- 池编辑目标（C2S：客户端设置池 id 或 "@new"，服务端加载图标/消耗需求物品到编辑缓冲区）---
         editPoolTargetSync = new StringSyncValue(() -> "", val -> {
             if (syncManager != null && !syncManager.isClient() && val != null && !val.isEmpty()) {
@@ -285,7 +285,7 @@ public final class LotteryPoolEditor {
                 .left(8)
                 .top(fieldY + 2));
 
-        PhantomItemSlot iconSlot = new NekoGhostSlot().slot(new ModularSlot(editPoolItemHandler, 0));
+        PhantomItemSlot iconSlot = new NekoGhostSlot().syncHandler(overlay.slot(EditOverlayType.LOTTERY_POOL, 0));
         iconSlot.left(labelWidth)
             .top(fieldY - 2)
             .background(NekoVendingTheme.SLOT);
@@ -305,7 +305,8 @@ public final class LotteryPoolEditor {
                 .top(fieldY + 2));
 
         for (int i = 0; i < POOL_COST_SLOTS; i++) {
-            PhantomItemSlot costSlot = new NekoGhostSlot().slot(new ModularSlot(editPoolItemHandler, 1 + i));
+            PhantomItemSlot costSlot = new NekoGhostSlot()
+                .syncHandler(overlay.slot(EditOverlayType.LOTTERY_POOL, 1 + i));
             costSlot.left(labelWidth + i * 20)
                 .top(fieldY - 2)
                 .background(NekoVendingTheme.SLOT);

@@ -47,6 +47,7 @@ import com.miaokatze.gtit.trade.NekoPageSource;
 import com.miaokatze.gtit.trade.NekoTeamData;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoHistoryManager;
+import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
@@ -68,6 +69,7 @@ public final class StatusCodecSyncTest {
         NekoTradeDatabase.INSTANCE.clear();
         try {
             walletModePacketsAndIsolation();
+            closedMarketSkipsHistoryAndReopens();
             addGroup(COOLDOWN_GROUP, 60);
             addGroup(ONE_TIME_GROUP, -1);
             historyRemainsUnavailable();
@@ -78,7 +80,7 @@ public final class StatusCodecSyncTest {
             serverStillRequiresHistory();
             persistedFavouritesLoadOnRead();
             favouritePacketsAndScope();
-            System.out.println("StatusCodecSyncTest: 8 cases passed");
+            System.out.println("StatusCodecSyncTest: 9 cases passed");
         } finally {
             NekoTradeDatabase.INSTANCE.clear();
         }
@@ -207,6 +209,34 @@ public final class StatusCodecSyncTest {
             SimpleAssert.that(!packet.isReadable(), "wallet source consumes its S2C packet");
         } finally {
             packet.release();
+        }
+    }
+
+    private static void closedMarketSkipsHistoryAndReopens() throws Exception {
+        UUID id = UUID.randomUUID();
+        addGroup(id, 36000);
+        try {
+            int current = (int) Math.floorMod(Math.floorDiv(System.currentTimeMillis() + 14_400_000L, 36_000_000L), 6L);
+            NekoMarketWindow away = new NekoMarketWindow("caravan", (current + 2) % 6, false, 3);
+            ReflectTestHelper.set(NekoTradeGroup.class, NekoTradeDatabase.INSTANCE.getTradeGroup(id), "market", away);
+            SimpleAssert.that(
+                new StatusCodec(null, () -> {}).buildRows(PLAYER)
+                    .isEmpty(),
+                "no inactive reservations");
+            int[] refreshes = { 0 };
+            StatusCodec codec = new StatusCodec(null, () -> refreshes[0]++);
+            PanelSyncManager manager = manager(true);
+            codec.registerSyncValues(manager, PLAYER);
+            manager.initialize("market_shelf");
+            TradeKey key = new TradeKey(id, 0);
+            receiveRows(manager, Collections.singletonMap(key, failed("材料不足")));
+            receiveRows(manager, Collections.singletonMap(key, failed("余额不足")));
+            SimpleAssert.eq(1, refreshes[0], "only arrival rebuilds the shelf");
+            receiveRows(manager, Collections.singletonMap(key, null));
+            SimpleAssert.eq(2, refreshes[0], "departure removes expired rows");
+            SimpleAssert.that(codec.clientStatus(key) == null, "no stale offer after departure");
+        } finally {
+            NekoTradeDatabase.INSTANCE.removeTradeGroup(id);
         }
     }
 

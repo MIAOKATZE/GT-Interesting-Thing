@@ -62,6 +62,8 @@ public class LotteryResultPacket implements IMessage {
                 data.rarityName = draw.getEntry()
                     .getRarity()
                     .name();
+                data.prize = draw.getEntry();
+                data.rotated = draw.rotated;
                 data.amount = draw.getAmount();
                 data.isPity = draw.isPity();
                 data.isHighRarity = draw.isHighRarity();
@@ -88,6 +90,8 @@ public class LotteryResultPacket implements IMessage {
             data.isPity = entryTag.getBoolean("pity");
             data.isHighRarity = entryTag.getBoolean("high");
             data.slotIndex = entryTag.getInteger("slot");
+            if (entryTag.hasKey("prize")) data.prize = LotteryEntry.fromNBT(entryTag.getCompoundTag("prize"));
+            data.rotated = entryTag.getBoolean("rotated");
             this.results.add(data);
         }
     }
@@ -106,6 +110,8 @@ public class LotteryResultPacket implements IMessage {
             entryTag.setBoolean("pity", data.isPity);
             entryTag.setBoolean("high", data.isHighRarity);
             entryTag.setInteger("slot", data.slotIndex);
+            if (data.prize != null) entryTag.setTag("prize", data.prize.writeToNBT());
+            entryTag.setBoolean("rotated", data.rotated);
             list.appendTag(entryTag);
         }
         tag.setTag("results", list);

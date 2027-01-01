@@ -232,14 +232,10 @@ public class LotteryConfig {
                 }
             }
             Path path = Paths.get(CONFIG_PATH);
-            Files.createDirectories(path.getParent());
-            Files.write(
-                path,
-                GSON.toJson(data)
-                    .getBytes(StandardCharsets.UTF_8));
+            com.miaokatze.gtit.util.RewardConfigFile.write(path, GSON.toJson(data));
             LOG.info("抽奖配置已保存（{} 个卡池）", data.pools.size());
         } catch (Exception e) {
-            LOG.error("保存抽奖配置失败", e);
+            throw new IllegalStateException("保存抽奖配置失败", e);
         }
     }
 
@@ -275,24 +271,29 @@ public class LotteryConfig {
     /** Hide only unchanged shipped pools. An administrator's edits, even with the same ID, survive. */
     static void suppressBundledDefaults(LotteryConfigData data) {
         if (DefaultContentConfig.loadDefaultLottery() || data == null || data.pools == null) return;
-        LotteryPool neko = createDefaultNekoPool();
-        LotteryPool shimmering = createDefaultShimmeringPool();
-        data.pools.removeIf(pool -> {
-            if (pool == null) return false;
-            String actual = signature(pool);
-            if (pool.bundledDefaultSignature != null && !pool.bundledDefaultSignature.isEmpty()) {
-                return actual.equals(pool.bundledDefaultSignature);
-            }
-            // Pre-signature configurations are recognized by their complete semantic definition.
-            return ("neko".equals(pool.getId()) && actual.equals(signature(neko)))
-                || ("shimmering".equals(pool.getId()) && actual.equals(signature(shimmering)));
-        });
+        data.pools.removeIf(LotteryConfig::isBundledDefault);
     }
 
-    private static String signature(LotteryPool pool) {
+    static boolean isBundledDefault(LotteryPool pool) {
+        if (pool == null) return false;
+        String actual = signature(pool);
+        if (pool.bundledDefaultSignature != null && !pool.bundledDefaultSignature.isEmpty()) {
+            return actual.equals(pool.bundledDefaultSignature);
+        }
+        // Pre-signature configurations are recognized by their complete semantic definition.
+        return ("neko".equals(pool.getId()) && actual.equals(signature(createDefaultNekoPool())))
+            || ("shimmering".equals(pool.getId()) && actual.equals(signature(createDefaultShimmeringPool())));
+    }
+
+    static String signature(LotteryPool pool) {
+        return wheelSignature(pool, null);
+    }
+
+    static String wheelSignature(LotteryPool pool, List<LotteryEntry> options) {
         JsonObject json = GSON.toJsonTree(pool)
             .getAsJsonObject();
         json.remove("bundledDefaultSignature");
+        if (options != null) json.add("wheel", GSON.toJsonTree(options));
         try {
             byte[] bytes = java.security.MessageDigest.getInstance("SHA-256")
                 .digest(
@@ -328,6 +329,7 @@ public class LotteryConfig {
                 allValid = false;
                 continue;
             }
+            for (LotteryEntry entry : pool.getEntries()) LotteryWheel.validateDefinition(entry);
             if (!pool.validate()) LOG.warn("抽奖卡池 {} 尚未配置有效奖品，保留为可编辑草稿", pool.getId());
             valid.add(pool);
         }

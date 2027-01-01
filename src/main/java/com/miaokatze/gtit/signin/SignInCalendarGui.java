@@ -8,70 +8,41 @@ import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 
+import com.cleanroommc.modularui.api.UpOrDown;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.drawable.UITexture;
-import com.cleanroommc.modularui.drawable.text.TextRenderer;
 import com.cleanroommc.modularui.screen.RichTooltip;
 import com.cleanroommc.modularui.screen.viewport.GuiContext;
 import com.cleanroommc.modularui.theme.WidgetTheme;
 import com.cleanroommc.modularui.utils.Alignment;
-import com.cleanroommc.modularui.utils.NumberFormat;
 import com.cleanroommc.modularui.value.StringValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.Widget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
+import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
-import com.cleanroommc.modularui.widgets.layout.Flow;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoGuiTextures;
 import com.miaokatze.gtit.client.gui.NekoSingleLineTextWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.util.NbtBase64Util;
 
-/**
- * 签到「活跃」大页 GUI（v1.7.6 G2③ 重构：4 sub-pages）
- * <p>
- * 作为 {@code NekoVMGuiV2} 主内容 {@code PagedWidget} 的「签到」页嵌入（页索引 1）。
- * 页面结构（v1.7.6 重构）：
- * <ul>
- * <li>顶部公共标题行（「每日活跃」+ 编辑模式标识）</li>
- * <li>内层 {@code PagedWidget}（绑定 {@code NekoVMGuiV2#signInPageController}，4 个 sub-page）：
- * <ol>
- * <li>每月签到：月历 6 行 7 列 + 状态行 + 签到按钮（连续奖励预览拆至页 2）</li>
- * <li>连续签到：连续进度文本/进度条 + 阶梯宝箱预览（自 v1.7.5 日历页底部拆出，
- * 根除原签到按钮底 296/阶梯预览底 254 被背包行遮挡的问题）</li>
- * <li>每日在线：今日在线时长 + 档位奖励领取（{@link OnlineTimeConfig} 档位，
- * 默认 30min/2h/5h = 5/20/50 猫猫币）</li>
- * <li>纪念日：首次入服时间（只读）+ 生日配置 + 自定义纪念日列表（增删，最多
- * {@value DailySignInManager#MAX_ANNIVERSARIES} 条）</li>
- * </ol>
- * 左侧 sub-tab 标签列由 {@code NekoVMGuiV2#createSubTabColumn} 提供（与本 PagedWidget 同控制器）。</li>
- * </ul>
- * <p>
- * <b>布局约束</b>：背包行顶部在主内容区 Y≈231（G1 用户裁决），本页全部交互内容
- * 收进 Y≤{@value #CONTENT_BOTTOM}（内层 PagedWidget 高 {@value #INNER_HEIGHT}），
- * 避免被背包行遮挡拦截点击。
- * <p>
- * <b>双端安全</b>：本类整条调用链仅客户端构建（{@code NekoVMGuiV2} 仅客户端创建主内容
- * PagedWidget）；所有动态 Supplier 仅在客户端渲染时求值，服务端构建时读取到的
- * {@link SignInClientData} 为默认值，不影响服务端逻辑——签到判定/在线累计/纪念日存取
- * 完全由 {@link DailySignInManager} 在服务端权威执行（玩家 UUID 维度）。
- * <p>
- * <b>配置口径</b>：阶梯奖励/在线档位预览统一读取 {@link SignInClientData}
- * （其内部优先使用服务端同步的配置快照，未同步时回退本地配置）。
- */
+/** Client-side views of the server reward snapshot. Only explicit clicks submit claims. */
 public class SignInCalendarGui {
 
     // ==================== 编辑模式回调（v1.7.0 目标 4） ====================
@@ -133,90 +104,16 @@ public class SignInCalendarGui {
 
     // ==================== 布局常量 ====================
 
-    /** 页面宽度（主内容区 = PANEL_WIDTH - 8） */
-    private static final int PAGE_WIDTH = 170;
-    /** 页面高度（主内容区 = PANEL_HEIGHT - 8） */
-    private static final int PAGE_HEIGHT = 312;
-
-    /** 交互内容底部上限（背包行顶部 Y≈231，留 2px 余量；G1 用户裁决） */
-    private static final int CONTENT_BOTTOM = 229;
-    /** 内层 PagedWidget Y（标题行之下） */
-    private static final int INNER_Y = 16;
-    /** 内层 PagedWidget 高度（底部不超过 CONTENT_BOTTOM） */
-    private static final int INNER_HEIGHT = CONTENT_BOTTOM - INNER_Y;
-
-    // ---- 页 1「每月签到」布局（内层页面局部坐标，170 x INNER_HEIGHT） ----
-
-    /** 日期格边长（与 cell_*.png 素材一致） */
-    private static final int CELL_SIZE = 20;
-    /** 日期格间距 */
-    private static final int CELL_GAP = 2;
-    /** 日历列数（一周 7 天） */
-    private static final int CAL_COLS = 7;
-    /** 日历行数（最多 6 行覆盖所有月份） */
-    private static final int CAL_ROWS = 6;
-    /** 日期格总数 */
-    private static final int CAL_CELL_COUNT = CAL_COLS * CAL_ROWS;
-    /** 日历网格总宽：7*20 + 6*2 = 152 */
+    public static final int PAGE_WIDTH = 320, PAGE_HEIGHT = 228;
+    private static final int INNER_Y = 24, INNER_HEIGHT = PAGE_HEIGHT - INNER_Y;
+    private static final int CELL_SIZE = 20, CELL_GAP = 3, CAL_COLS = 7, CAL_ROWS = 6;
+    private static final int CAL_CELL_COUNT = CAL_COLS * CAL_ROWS, CAL_X = 6;
     private static final int CAL_WIDTH = CAL_COLS * CELL_SIZE + (CAL_COLS - 1) * CELL_GAP;
-    /** 日历网格左上角 X（水平居中） */
-    private static final int CAL_X = (PAGE_WIDTH - CAL_WIDTH) / 2;
-    /** 星期表头 Y（页内局部） */
-    private static final int WEEKDAY_Y = 24;
-    /** 日历网格 Y（页内局部；6 行结束于 35+132=167，底部为签到按钮留位） */
-    private static final int CAL_Y = 35;
-
-    /** 签到结果提示 Y（页内局部） */
-    private static final int RESULT_Y = 166;
-    /** 签到结果提示显示时长（毫秒） */
+    private static final int WEEKDAY_Y = 6, CAL_Y = 21;
+    private static final int BTN_W = 132, BTN_H = 22, BTN_Y = 173, BTN_X = 177;
     private static final long RESULT_DISPLAY_MS = 5000L;
-
-    /** 签到按钮宽（与 btn_claim.png 一致） */
-    private static final int BTN_W = 48;
-    /** 签到按钮高 */
-    private static final int BTN_H = 24;
-    /** 签到按钮 Y（页内局部；底部 184+24=208 不超过 INNER_HEIGHT） */
-    private static final int BTN_Y = 184;
-
-    // ---- 页 2「连续签到」布局（内层页面局部坐标） ----
-
-    /** 进度条宽度 */
-    private static final int PROGRESS_W = 150;
-    /** 进度条 X（水平居中） */
-    private static final int PROGRESS_X = (PAGE_WIDTH - PROGRESS_W) / 2;
-    /** 进度文本 Y */
-    private static final int PROGRESS_LABEL_Y = 14;
-    /** 进度条 Y */
-    private static final int PROGRESS_Y = 28;
-
-    private static final int TIER_Y = 36;
-    private static final int TIER_SLOT_SIZE = 18;
-    private static final int TIER_LABEL_H = 8;
-    private static final int TIER_SLOT_GAP = 2;
-    private static final int TIER_SLOTS_PER_ROW = 8;
-    private static final int TIER_ROWS = 2;
-    private static final int TIER_SLOT_COUNT = TIER_SLOTS_PER_ROW * TIER_ROWS;
-    private static final int TIER_GRID_H = TIER_ROWS * (TIER_SLOT_SIZE + TIER_LABEL_H) + TIER_SLOT_GAP;
-
-    private static final int CUM_TITLE_Y = TIER_Y + TIER_GRID_H + 6;
-    private static final int CUM_LABEL_Y = CUM_TITLE_Y + 13;
-    private static final int CUM_TIER_Y = CUM_LABEL_Y + 12;
-    private static final int NOTE_Y = CUM_TIER_Y + TIER_GRID_H + 10;
-
-    // ---- 页 3「每日在线」布局（内层页面局部坐标） ----
-
-    /** 在线状态行 Y */
-    private static final int ONLINE_STATUS_Y = 14;
-    /** 档位行起始 Y */
-    private static final int ONLINE_ROW_Y = 30;
-    /** 档位行行高 */
-    private static final int ONLINE_ROW_H = 31;
-    /** 档位最大显示行数（超出配置行数截断显示） */
-    private static final int ONLINE_MAX_ROWS = 5;
-    /** 档位领取按钮宽 */
-    private static final int ONLINE_CLAIM_W = 48;
-    /** 档位领取按钮高 */
-    private static final int ONLINE_CLAIM_H = 16;
+    private static final int ONLINE_MAX_ROWS = 5, ONLINE_ROW_H = 52, ONLINE_CLAIM_W = 53, ONLINE_CLAIM_H = 20;
+    private static final int ANNIV_W = 170;
 
     // ---- 页 4「纪念日」布局（内层页面局部坐标） ----
 
@@ -226,8 +123,6 @@ public class SignInCalendarGui {
     private static final int ANNIV_ROW_Y = 60;
     /** 条目行行高 */
     private static final int ANNIV_ROW_H = 18;
-    /** 添加区 Y */
-    private static final int ANNIV_ADD_Y = 165;
     /** 输入框高 */
     private static final int FIELD_H = 14;
 
@@ -253,7 +148,7 @@ public class SignInCalendarGui {
     /** 进度条填充（金色） */
     private static final int COLOR_PROGRESS_FILL = NekoVendingTheme.GOLD;
 
-    private static final IDrawable STAMP = NekoGuiTextures.SIGNIN_PAW_STAMP.withColorOverride(0x50ffffff);
+    private static final IDrawable STAMP = NekoGuiTextures.SIGNIN_PAW_STAMP.withColorOverride(0xc0ffffff);
     private static final IDrawable CELL_NORMAL = NekoVendingTheme.surface(0xffeee5ce, 0xffc5b694);
     private static final IDrawable CELL_SIGNED = NekoVendingTheme.surface(0xffffeac1, 0xffc09963);
     private static final IDrawable CELL_TODAY = NekoVendingTheme.surface(0xffffcc71, 0xff904718);
@@ -270,104 +165,266 @@ public class SignInCalendarGui {
 
     // ==================== 页面构建入口 ====================
 
-    /**
-     * 构建签到「活跃」大页（供 {@code NekoVMGuiV2} 主内容 PagedWidget 添加为页 1）
-     *
-     * @param editCallback  编辑模式回调（v1.7.0 目标 4）；null 表示不支持编辑模式
-     * @param subController 活跃 sub-page 分页控制器（{@code NekoVMGuiV2#signInPageController}，
-     *                      左侧 sub-tab 标签列与本 PagedWidget 共用）
-     * @return 活跃页根 Widget（170x312，绝对布局）
-     */
-    public static IWidget createSignInPage(SignInEditCallback editCallback, PagedWidget.Controller subController) {
+    public static IWidget createSignInPage(SignInEditCallback callback, PagedWidget.Controller controller) {
         ParentWidget<?> page = new ParentWidget<>().size(PAGE_WIDTH, PAGE_HEIGHT);
-
-        page.child(createContainerTitle(editCallback)); // 公共标题（「每日活跃」+ 编辑标识）
-        page.child(createSubPagedWidget(editCallback, subController)); // 内层 4 sub-page
-
+        page.child(
+            new IDrawable.DrawableWidget(NekoVendingTheme.WALLET).pos(3, 3)
+                .size(314, 19));
+        page.child(new IDrawable.DrawableWidget(new DynamicDrawable(() -> switch (controller.getActivePageIndex()) {
+            case 1 -> NekoGuiTextures.SIGNIN_STREAK;
+            case 4 -> NekoGuiTextures.SIGNIN_TOTAL;
+            case 2 -> NekoGuiTextures.POST_CLOCK;
+            case 3 -> NekoGuiTextures.POST_STAR;
+            default -> NekoGuiTextures.POST_CALENDAR;
+        })).pos(7, 5)
+            .size(16, 16));
+        page.child(line(() -> switch (controller.getActivePageIndex()) {
+            case 1 -> NekoVendingTheme.text("signin.streak_title");
+            case 4 -> NekoVendingTheme.text("signin.cum_title");
+            case 2 -> NekoVendingTheme.text("signin.online_title");
+            case 3 -> NekoVendingTheme.text("signin.anniv_title");
+            default -> NekoVendingTheme.text("signin.month_title", getMonthInfo().year, getMonthInfo().month);
+        }, 26, 6, 160, 12, 1f, Alignment.CenterLeft));
+        page.child(
+            line(
+                () -> editing(callback) ? NekoVendingTheme.text("signin.edit_tag") : "",
+                191,
+                6,
+                67,
+                12,
+                .85f,
+                Alignment.CenterRight));
+        page.child(
+            new IDrawable.DrawableWidget(NekoVendingTheme.PRESSED).pos(264, 5)
+                .size(50, 15));
+        page.child(
+            line(
+                () -> SignInClientData.rewardStage()
+                    .isEmpty() ? NekoVendingTheme.text("signin.title") : SignInClientData.rewardStage(),
+                265,
+                5,
+                48,
+                15,
+                .95f,
+                Alignment.Center));
+        PagedWidget<?> tabs = new PagedWidget<>().name("signInSubPaged")
+            .pos(0, INNER_Y)
+            .size(PAGE_WIDTH, INNER_HEIGHT)
+            .controller(controller);
+        tabs.addPage(createCalendarPage(callback));
+        tabs.addPage(new Milestones(callback, false).page());
+        tabs.addPage(createOnlinePage(callback));
+        tabs.addPage(createAnniversaryPage());
+        tabs.addPage(new Milestones(callback, true).page());
+        page.child(tabs);
         return page;
     }
 
-    /**
-     * 内层 sub-page PagedWidget：页 0=每月签到，页 1=连续签到，页 2=每日在线，页 3=纪念日
-     */
-    private static IWidget createSubPagedWidget(SignInEditCallback editCallback, PagedWidget.Controller subController) {
-        PagedWidget<?> subPaged = new PagedWidget<>().name("signInSubPaged")
-            .pos(0, INNER_Y)
-            .size(PAGE_WIDTH, INNER_HEIGHT)
-            .controller(subController);
-
-        subPaged.addPage(createCalendarPage(editCallback)); // 页 0：每月签到
-        subPaged.addPage(createConsecutivePage(editCallback)); // 页 1：连续签到
-        subPaged.addPage(createOnlinePage(editCallback)); // 页 2：每日在线（v1.7.7 G5② 支持编辑回调）
-        subPaged.addPage(createAnniversaryPage()); // 页 3：纪念日
-
-        return subPaged;
+    private static boolean editing(SignInEditCallback callback) {
+        return callback != null && callback.isEditMode();
     }
 
-    // ==================== 公共标题 ====================
-
-    /** 公共标题行：「每日活跃」（金色居中；编辑模式附加红色标识） */
-    private static IWidget createContainerTitle(SignInEditCallback editCallback) {
-        return new TextWidget<>(IKey.dynamic(() -> {
-            String text = NekoVendingTheme.text("signin.title");
-            if (editCallback != null && editCallback.isEditMode()) {
-                text += EnumChatFormatting.RED + NekoVendingTheme.text("signin.edit_tag");
-            }
-            return text;
-        })).pos(0, 2)
-            .size(PAGE_WIDTH, 12)
-            .textAlign(Alignment.Center)
+    private static NekoSingleLineTextWidget line(Supplier<String> text, int x, int y, int width, int height,
+        float scale, Alignment alignment) {
+        return new NekoSingleLineTextWidget(IKey.dynamic(text)).pos(x, y)
+            .size(width, height)
+            .scale(scale)
+            .textAlign(alignment)
+            .color(NekoVendingTheme.INK)
             .shadow(false);
     }
 
-    // ==================== 页 0：每月签到 ====================
+    private static SignInReward today() {
+        return SignInClientData.todayReward();
+    }
 
-    /**
-     * 每月签到页：月历（6 行 7 列）+ 状态行 + 签到按钮 + 结果提示
-     * <p>
-     * v1.7.6 拆页后本页只保留日历与签到按钮（连续奖励预览移至页 1），
-     * 全部内容收进页内 Y≤{@link #INNER_HEIGHT}，不再被背包行遮挡。
-     */
-    private static IWidget createCalendarPage(SignInEditCallback editCallback) {
+    private static String coins(String id, int amount) {
+        return amount <= 0 ? "" : "+" + amount + " " + NekoVendingTheme.coinName(id, id);
+    }
+
+    private static IWidget createCalendarPage(SignInEditCallback callback) {
         ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
+        SignInCarousel clock = new SignInCarousel();
+        view.child(createWeekdayHeader());
+        view.child(createCalendarGrid(callback, clock));
+        view.child(
+            new IDrawable.DrawableWidget(NekoVendingTheme.WALLET).pos(5, 169)
+                .size(160, 28));
+        view.child(
+            line(
+                () -> NekoVendingTheme.text("signin.status_streak", SignInClientData.getConsecutiveDays()),
+                8,
+                170,
+                69,
+                26,
+                .93f,
+                Alignment.Center));
+        view.child(
+            line(
+                () -> NekoVendingTheme.text("signin.status_total", SignInClientData.getTotalDays()),
+                80,
+                170,
+                82,
+                26,
+                .93f,
+                Alignment.Center));
+        // Foreground drawables would paint over the MUI button backgrounds.
+        view.background((ctx, x, y, w, h, theme) -> {
+            clock.frame(Minecraft.getSystemTime());
+            NekoVendingTheme.FRAME.draw(ctx, x + 171, y + 2, 145, 199, theme);
+        });
+        view.child(line(() -> NekoVendingTheme.text("signin.today_title"), 178, 6, 54, 15, .94f, Alignment.CenterLeft));
+        view.child(line(() -> {
+            int streak = SignInClientData.getConsecutiveDays() + (SignInClientData.hasSignedToday() ? 0 : 1);
+            return coins(
+                today().getCurrencyId(),
+                SignInClientData.calculateDayCurrency(SignInClientData.getToday(), streak));
+        }, 232, 6, 77, 15, .93f, Alignment.CenterRight).color(NekoVendingTheme.GOLD));
+        view.child(line(() -> {
+            SignInReward reward = today();
+            SignInPool pool = reward.getPool();
+            if (pool == null)
+                return reward.hasItems() ? NekoVendingTheme.text("signin.fixed") : buildRewardText(reward);
+            if (!receipt(pool).isEmpty()) return NekoVendingTheme.text("signin.received");
+            return pickLabel(pool);
+        }, 178, 22, 76, 12, .85f, Alignment.CenterLeft).color(NekoVendingTheme.MUTED));
+        view.child(line(() -> {
+            SignInPool pool = today().getPool();
+            return pool == null || !receipt(pool).isEmpty() ? "" : NekoVendingTheme.text("signin.first_odds");
+        }, 254, 22, 54, 12, .82f, Alignment.CenterRight).color(NekoVendingTheme.MUTED));
 
-        view.child(createMonthTitle()); // 月份标题（yyyy年M月）
-        view.child(createStatusInfo()); // 累计/连续天数
-        view.child(createWeekdayHeader()); // 星期表头
-        view.child(createCalendarGrid(editCallback)); // 42 日期格（编辑模式可点击逐日编辑）
-        view.child(createResultMessage()); // 签到结果提示（限时）
-        view.child(createSignInButton(editCallback)); // 签到按钮（编辑模式拦截）
-        view.child(createGlobalEditButton(editCallback)); // 全局配置按钮（仅编辑模式显示）
-
+        for (int i = 0; i < SignInCarousel.WIDTH; i++) view.child(choiceRow(i, clock, SignInCalendarGui::today, false));
+        // The first four rows can hold every awarded item, including a legacy bundle.
+        // Keep the preview separate so a later configuration edit cannot change the receipt.
+        ParentWidget<?> preview = new ParentWidget<>().pos(177, 116)
+            .size(131, 39)
+            .setEnabledIf(w -> !receipt(today().getPool()).isEmpty());
+        preview.child(line(() -> {
+            SignInPool pool = today().getPool();
+            return pool == null ? "" : NekoVendingTheme.text("signin.first_odds");
+        }, 1, 0, 129, 10, .82f, Alignment.CenterLeft).color(NekoVendingTheme.MUTED));
+        preview.child(
+            new IDrawable.DrawableWidget(poolStrip(() -> today().getPool(), clock, false)).pos(3, 11)
+                .size(126, 28));
+        preview.child(
+            new ButtonWidget<>().size(131, 39)
+                .background(IDrawable.EMPTY)
+                .hoverBackground(IDrawable.EMPTY)
+                .tooltipBuilder(t -> addPoolLines(t, today().getPool(), clock, false))
+                .tooltipAutoUpdate(true));
+        view.child(preview);
+        view.child(createResultMessage());
+        view.child(createSignInButton(callback, clock));
+        view.child(createGlobalEditButton(callback));
         return view;
     }
 
-    /** 月份标题：「签到日历 yyyy年M月」（随服务端日期跨月自动刷新） */
-    private static IWidget createMonthTitle() {
-        return new TextWidget<>(IKey.dynamic(() -> {
-            MonthInfo mi = getMonthInfo();
-            return NekoVendingTheme.text("signin.month_title", mi.year, mi.month);
-        })).pos(0, 0)
-            .color(0xff814519)
-            .size(PAGE_WIDTH, 10)
-            .textAlign(Alignment.Center)
-            .shadow(false);
+    private static List<RewardItem> receipt(SignInPool pool) {
+        return pool == null ? java.util.Collections.emptyList() : SignInClientData.claimedItems(pool.key);
     }
 
-    /** 状态行：累计签到 X 天 · 连续签到 Y 天 */
-    private static IWidget createStatusInfo() {
-        return new NekoSingleLineTextWidget(
-            IKey.dynamic(
-                () -> NekoVendingTheme.text("signin.status_total", SignInClientData.getTotalDays()) + " · "
-                    + NekoVendingTheme.text("signin.status_streak", SignInClientData.getConsecutiveDays()))).pos(0, 12)
-                        .color(0xff6c411d)
-                        .scale(0.9f)
-                        .size(PAGE_WIDTH, 10)
-                        .textAlign(Alignment.Center)
-                        .shadow(false);
+    private static String pickLabel(SignInPool pool) {
+        return NekoVendingTheme.text("signin.pick", pool.draws());
     }
 
-    /** 星期表头：一~日，逐列对齐日期格（v1.7.6 G4：深灰替代 GRAY，浅灰面板上 GRAY 过淡不可读） */
+    /** Only resolve a new icon and name when the visible choice, snapshot or language changes. */
+    private static IWidget choiceRow(int slot, SignInCarousel clock, Supplier<SignInReward> source, boolean milestone) {
+        class Choice {
+
+            SignInReward previous;
+            List<RewardItem> delivered;
+            String language;
+            int index;
+            ItemStack icon;
+            RewardItem fixed;
+            String name = "", quantity = "", odds = "";
+
+            boolean present() {
+                SignInReward reward = source.get();
+                SignInPool pool = reward.getPool();
+                if (pool == null) return slot < reward.getItems()
+                    .size();
+                List<RewardItem> sent = receipt(pool);
+                return slot < (sent.isEmpty() ? pool.size() : sent.size());
+            }
+
+            Choice get() {
+                SignInReward reward = source.get();
+                SignInPool pool = reward.getPool();
+                List<RewardItem> sent = receipt(pool);
+                int current = slot + (pool == null || !sent.isEmpty() ? 0 : clock.first(pool.size()));
+                String locale = Minecraft.getMinecraft().gameSettings.language;
+                if (previous == reward && index == current && delivered == sent && locale.equals(language)) return this;
+                previous = reward;
+                index = current;
+                delivered = sent;
+                language = locale;
+                icon = null;
+                fixed = null;
+                name = quantity = odds = "";
+                if (!present()) return this;
+                String fallback;
+                if (pool == null || !sent.isEmpty()) {
+                    fixed = (sent.isEmpty() ? reward.getItems() : sent).get(slot);
+                    icon = resolveRewardItemStack(fixed);
+                    fallback = fixed.getItemId();
+                    quantity = "×" + fixed.getAmount();
+                    if (!sent.isEmpty()) odds = NekoVendingTheme.text("signin.won");
+                } else {
+                    List<StageRewards.Stack> items = pool.claim.pool.get(index).items;
+                    StageRewards.Stack first = items.get(0);
+                    icon = resolvePoolStack(first);
+                    fallback = first.item;
+                    quantity = items.size() > 1 ? "+" + (items.size() - 1) : "×" + first.amount;
+                    odds = pool.chance(index);
+                }
+                name = icon == null ? fallback : icon.getDisplayName();
+                return this;
+            }
+        }
+        Choice choice = new Choice();
+        ParentWidget<?> row = new ParentWidget<>().pos(milestone ? 6 : 177, (milestone ? 38 : 36) + slot * 20)
+            .size(milestone ? 141 : 131, 20);
+        row.setEnabledIf(w -> choice.present());
+        row.child(new IDrawable.DrawableWidget((ctx, x, y, width, height, theme) -> {
+            Choice item = choice.get();
+            if (!item.delivered.isEmpty()) NekoVendingTheme.PRESSED.draw(ctx, x, y, width, height, theme);
+            else if (slot % 2 == 0) GuiDraw.drawRect(x, y, width, height, 0x13633d12);
+            if (item.icon != null) GuiDraw.drawItem(item.icon, x + 2, y + 2, 16, 16, ctx.getCurrentDrawingZ());
+        }).size(milestone ? 141 : 131, 19));
+        row.child(line(() -> choice.get().name, 20, 0, milestone ? 69 : 59, 19, .84f, Alignment.CenterLeft));
+        row.child(line(() -> choice.get().quantity, milestone ? 89 : 79, 0, 19, 19, .78f, Alignment.CenterRight));
+        row.child(
+            line(() -> choice.get().odds, milestone ? 111 : 101, 0, 27, 19, .78f, Alignment.CenterRight)
+                .color(() -> choice.get().delivered.isEmpty() ? NekoVendingTheme.GOLD : NekoVendingTheme.GREEN));
+        if (milestone) return row;
+        row.child(
+            new ButtonWidget<>().size(131, 19)
+                .background(IDrawable.EMPTY)
+                .hoverBackground((ctx, x, y, w, h, t) -> {
+                    clock.hold();
+                    GuiDraw.drawRect(x, y, w, h, 0x20ffae30);
+                })
+                .tooltipBuilder(t -> {
+                    if (!choice.present()) return;
+                    Choice item = choice.get();
+                    if (item.fixed != null) {
+                        addRewardItemLine(t, item.fixed);
+                    } else {
+                        SignInPool pool = item.previous.getPool();
+                        t.addLine(
+                            IKey.str(
+                                EnumChatFormatting.GOLD + NekoVendingTheme.text("signin.first_odds")
+                                    + "  "
+                                    + pool.chance(item.index)));
+                        for (StageRewards.Stack stack : pool.claim.pool.get(item.index).items)
+                            addRewardItemLine(t, new RewardItem(stack.item, stack.amount, stack.meta, ""));
+                    }
+                })
+                .tooltipAutoUpdate(true));
+        return row;
+    }
+
     private static IWidget createWeekdayHeader() {
         ParentWidget<?> header = new ParentWidget<>().pos(0, WEEKDAY_Y)
             .size(PAGE_WIDTH, 9);
@@ -378,8 +435,8 @@ public class SignInCalendarGui {
                 new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text(WEEKDAY_KEYS[col]))).pos(x, 0)
                     .size(CELL_SIZE, 9)
                     .textAlign(Alignment.Center)
-                    .scale(0.75f)
-                    .color(NekoVendingTheme.INK)
+                    .scale(0.9f)
+                    .color(col >= 5 ? NekoVendingTheme.GOLD : NekoVendingTheme.INK)
                     .shadow(false));
         }
         return header;
@@ -393,7 +450,7 @@ public class SignInCalendarGui {
      * 日期分配依赖当月 1 号的星期偏移，
      * 不属于当月的格子渲染为空（无纹理、无数字、无热区）。
      */
-    private static IWidget createCalendarGrid(SignInEditCallback editCallback) {
+    private static IWidget createCalendarGrid(SignInEditCallback editCallback, SignInCarousel clock) {
         ParentWidget<?> grid = new ParentWidget<>().pos(0, 0)
             .size(PAGE_WIDTH, CAL_Y + CAL_ROWS * (CELL_SIZE + CELL_GAP));
         for (int i = 0; i < CAL_CELL_COUNT; i++) {
@@ -409,8 +466,8 @@ public class SignInCalendarGui {
                     .size(CELL_SIZE, CELL_SIZE));
 
             // 第 2 层：猫爪印章（仅已签到格显示，淡印不遮挡日期）
-            Widget<?> stamp = new IDrawable.DrawableWidget(STAMP).pos(x + 2, y + 2)
-                .size(16, 16);
+            Widget<?> stamp = new IDrawable.DrawableWidget(STAMP).pos(x + 12, y + 12)
+                .size(8, 8);
             stamp.setEnabledIf(w -> {
                 String date = cellDate(index);
                 return !date.isEmpty() && SignInClientData.hasSigned(date);
@@ -436,7 +493,7 @@ public class SignInCalendarGui {
                     GuiDraw.drawRect(dx, dy + 1, 1, h - 2, NekoVendingTheme.GOLD);
                     GuiDraw.drawRect(dx + w - 1, dy + 1, 1, h - 2, NekoVendingTheme.GOLD);
                 })
-                .tooltipBuilder(t -> buildDayCellTooltip(t, index, editCallback))
+                .tooltipBuilder(t -> buildDayCellTooltip(t, index, editCallback, clock))
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
                     if (mouse == 0 && editCallback != null && editCallback.isEditMode()) {
@@ -465,7 +522,8 @@ public class SignInCalendarGui {
      * @param index        格子索引（0..41）
      * @param editCallback 编辑模式回调
      */
-    private static void buildDayCellTooltip(RichTooltip t, int index, SignInEditCallback editCallback) {
+    private static void buildDayCellTooltip(RichTooltip t, int index, SignInEditCallback editCallback,
+        SignInCarousel clock) {
         String date = cellDate(index);
         if (date.isEmpty()) return;
         MonthInfo mi = getMonthInfo();
@@ -492,8 +550,15 @@ public class SignInCalendarGui {
                 t.addLine(IKey.str(EnumChatFormatting.DARK_GRAY + NekoVendingTheme.text("signin.increment_hint")));
             }
         }
-        // v1.7.29 物品奖励逐行列出明细
-        addRewardItemLines(t, reward);
+        // Only today's projection was sent. A future weekday is not a promised copy of today's sample.
+        boolean sameDay = date.equals(SignInClientData.getToday());
+        SignInPool pool = reward.getPool();
+        if (!sameDay && pool != null && pool.claim.shared) {
+            t.addLine(
+                IKey.str(EnumChatFormatting.GOLD + pickLabel(pool) + " · " + NekoVendingTheme.text("signin.by_day")));
+        } else {
+            addRewardItemLines(t, reward, clock, sameDay);
+        }
         if (editCallback != null && editCallback.isEditMode()) {
             t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.edit_day_hint")));
         }
@@ -527,8 +592,8 @@ public class SignInCalendarGui {
                     return NekoVendingTheme.text("signin.result_failed");
                 }
             }
-        })).pos(0, RESULT_Y)
-            .size(PAGE_WIDTH, BTN_Y - RESULT_Y)
+        })).pos(BTN_X, 155)
+            .size(BTN_W, 17)
             .scale(0.75f)
             .textAlign(Alignment.Center)
             .shadow(false);
@@ -546,11 +611,12 @@ public class SignInCalendarGui {
      *
      * @param editCallback 编辑模式回调；null 表示不支持编辑模式
      */
-    private static IWidget createSignInButton(SignInEditCallback editCallback) {
-        return new ButtonWidget<>().pos((PAGE_WIDTH - BTN_W) / 2, BTN_Y)
+    private static IWidget createSignInButton(SignInEditCallback editCallback, SignInCarousel clock) {
+        return new ButtonWidget<>().pos(BTN_X, BTN_Y)
+            .setEnabledIf(w -> !editing(editCallback))
             .size(BTN_W, BTN_H)
-            .background(NekoVendingTheme.face(() -> false, () -> signInAvailable(editCallback), false))
-            .hoverBackground(NekoVendingTheme.face(() -> false, () -> signInAvailable(editCallback), true))
+            .background(NekoVendingTheme.face(() -> true, () -> signInAvailable(editCallback), false))
+            .hoverBackground(NekoVendingTheme.face(() -> true, () -> signInAvailable(editCallback), true))
             .overlay(
                 IKey.dynamic(
                     () -> SignInClientData.hasSignedToday() ? NekoVendingTheme.text("signin.signed_btn")
@@ -558,6 +624,7 @@ public class SignInCalendarGui {
                     .color(() -> signInAvailable(editCallback) ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
                     .shadow(false))
             .tooltipBuilder(t -> {
+                clock.hold();
                 // 编辑模式：仅提示，不展示奖励预览
                 if (editCallback != null && editCallback.isEditMode()) {
                     t.addLine(IKey.str(EnumChatFormatting.RED + NekoVendingTheme.text("signin.edit_disabled")));
@@ -583,7 +650,7 @@ public class SignInCalendarGui {
                                     + NekoVendingTheme.text("signin.daily_reward_preview", reward, coin, nextConsec)));
                     }
                     // 当日物品奖励预览（覆盖/默认奖励中的物品列表）
-                    addRewardItemLines(t, dayReward);
+                    addRewardItemLines(t, dayReward, clock, false);
                     // 连续阶梯触发提示
                     SignInRewardTier tier = SignInClientData.getTriggeredTier(nextConsec);
                     if (tier != null && !SignInClientData.hasClaimedTier(tier.getRequiredDays())) {
@@ -631,8 +698,8 @@ public class SignInCalendarGui {
      * @param editCallback 编辑模式回调；null 时按钮恒隐藏
      */
     private static IWidget createGlobalEditButton(SignInEditCallback editCallback) {
-        ButtonWidget<?> button = new ButtonWidget<>().pos((PAGE_WIDTH - BTN_W) / 2 + BTN_W + 6, BTN_Y)
-            .size(46, BTN_H)
+        ButtonWidget<?> button = new ButtonWidget<>().pos(BTN_X, BTN_Y)
+            .size(BTN_W, BTN_H)
             .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
             .overlay(IKey.dynamic(() -> NekoVendingTheme.text("signin.global_btn")))
             .tooltipBuilder(t -> {
@@ -652,64 +719,174 @@ public class SignInCalendarGui {
         return button;
     }
 
-    // ==================== 页 1：连续签到 ====================
+    // The stable page indexes for playtime and anniversaries are persisted by NekoNavigationMemory.
+    private static final class Milestones {
 
-    /**
-     * 连续签到页：连续进度文本/进度条 + 连续阶梯预览 + 累计签到区块（v1.7.8 任务5）
-     * <p>
-     * v1.7.6 自日历页底部拆出独立成页（原区域底 254 被背包行遮挡），
-     * 领取逻辑不变：达成连续/累计天数后签到自动发放，无需手动领取。
-     * <p>
-     * 布局（页内局部 Y）：连续标题 0 → 连续进度文本 {@value #PROGRESS_LABEL_Y} → 进度条
-     * {@value #PROGRESS_Y} → 连续阶梯网格 {@value #TIER_Y} → 累计标题 {@value #CUM_TITLE_Y}
-     * → 累计进度文本 {@value #CUM_LABEL_Y} → 累计阶梯网格 {@value #CUM_TIER_Y}
-     * → 规则说明 {@link #NOTE_Y} 起两行。
-     */
-    private static IWidget createConsecutivePage(SignInEditCallback editCallback) {
-        ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
+        final SignInEditCallback callback;
+        final boolean cumulative;
+        final IDrawable coin = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.NEKO_ID);
+        final IDrawable shimmer = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.SHIMMERING_NEKO_ID);
+        final SignInCarousel clock = new SignInCarousel();
+        int offset;
 
-        view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.streak_title"))).pos(0, 0)
-                .size(PAGE_WIDTH, 10)
-                .textAlign(Alignment.Center)
-                .shadow(false));
-        view.child(createProgressLabel()); // 连续进度文本
-        view.child(createProgressBar()); // 连续进度条
-        view.child(createTierGrid(editCallback, false)); // 连续阶梯预览（编辑模式可点击）
+        Milestones(SignInEditCallback callback, boolean cumulative) {
+            this.callback = callback;
+            this.cumulative = cumulative;
+        }
 
-        // ---- v1.7.8 任务5：累计签到区块（连续区块下方） ----
-        view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.cum_title"))).pos(0, CUM_TITLE_Y)
-                .size(PAGE_WIDTH, 10)
-                .textAlign(Alignment.Center)
-                .shadow(false));
-        view.child(createCumulativeProgressLabel()); // 累计进度文本
-        view.child(createTierGrid(editCallback, true)); // 累计阶梯预览（编辑模式可点击）
+        int count() {
+            int n = (cumulative ? SignInClientData.getCumulativeTiers() : SignInClientData.getRewardTiers()).size();
+            return n + (editing(callback) && n < 16 ? 1 : 0);
+        }
 
-        // 规则说明（静态；v1.7.6 G4 自 GRAY 调深为 0xff674627，浅灰面板上 GRAY 过淡）
-        view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.tier_rule_1"))).pos(0, NOTE_Y)
-                .size(PAGE_WIDTH, 9)
-                .textAlign(Alignment.Center)
-                .scale(0.75f)
-                .color(0xff674627)
-                .shadow(false));
-        view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.tier_rule_2"))).pos(0, NOTE_Y + 10)
-                .size(PAGE_WIDTH, 9)
-                .textAlign(Alignment.Center)
-                .scale(0.75f)
-                .color(0xff674627)
-                .shadow(false));
+        int first() {
+            return SignInCarousel.tierOffset(offset, 0, count());
+        }
 
-        return view;
+        void move(int delta) {
+            offset = SignInCarousel.tierOffset(offset, delta, count());
+        }
+
+        boolean scroll(UpOrDown direction, int amount) {
+            move(direction == UpOrDown.UP ? -1 : 1);
+            return true;
+        }
+
+        IWidget page() {
+            ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
+            view.background((ctx, x, y, w, h, theme) -> {
+                clock.frame(Minecraft.getSystemTime());
+                int progress = cumulative ? SignInClientData.getTotalDays() : SignInClientData.progressDays();
+                SignInRewardTier next = cumulative ? SignInClientData.getNextCumulativeTier(progress)
+                    : SignInClientData.getNextTier(progress);
+                int fill = next == null ? 250
+                    : Math.round(250 * Math.min(1f, progress / (float) Math.max(1, next.getRequiredDays())));
+                GuiDraw.drawRect(x + 35, y + 15, 250, 3, COLOR_PROGRESS_BG);
+                if (fill > 0 && tierAt(0, cumulative) != null)
+                    GuiDraw.drawRect(x + 35, y + 15, fill, 3, COLOR_PROGRESS_FILL);
+            });
+            view.child(cumulative ? createCumulativeProgressLabel() : createProgressLabel());
+            for (int delta : new int[] { -1, 1 }) {
+                ButtonWidget<?> arrow = NekoVendingTheme
+                    .button(
+                        () -> delta < 0 ? "<" : ">",
+                        () -> move(delta),
+                        () -> false,
+                        () -> delta < 0 ? first() > 0 : first() + 2 < count())
+                    .pos(delta < 0 ? 6 : 293, 1)
+                    .size(21, 16)
+                    .onMouseScrolled(this::scroll);
+                view.child(arrow.setEnabledIf(w -> count() > 2));
+            }
+            view.child(card(0));
+            view.child(card(1));
+            view.child(
+                line(() -> NekoVendingTheme.text("signin.no_tier_reward"), 6, 85, 308, 18, 1f, Alignment.Center)
+                    .setEnabledIf(w -> count() == 0));
+            view.child(
+                line(
+                    () -> NekoVendingTheme.text(cumulative ? "signin.tier_rule_2" : "signin.tier_rule_1"),
+                    6,
+                    187,
+                    308,
+                    15,
+                    .85f,
+                    Alignment.Center).color(NekoVendingTheme.MUTED));
+            return view;
+        }
+
+        IWidget card(int column) {
+            Supplier<SignInRewardTier> tier = () -> tierAt(first() + column, cumulative);
+            Supplier<SignInReward> reward = () -> tier.get() == null ? SignInReward.EMPTY
+                : tier.get()
+                    .getReward();
+            BooleanSupplier claimed = () -> tier.get() != null && isTierClaimed(
+                tier.get()
+                    .getRequiredDays(),
+                cumulative);
+            ParentWidget<?> card = new ParentWidget<>().pos(5 + column * 157, 22)
+                .size(153, 164);
+            card.setEnabledIf(w -> first() + column < count());
+            card.background(NekoVendingTheme.row(() -> {
+                SignInRewardTier next = cumulative
+                    ? SignInClientData.getNextCumulativeTier(SignInClientData.getTotalDays())
+                    : SignInClientData.getNextTier(SignInClientData.progressDays());
+                return next != null && next == tier.get();
+            }));
+            card.child(
+                new IDrawable.DrawableWidget(new DynamicDrawable(() -> onlineChestFor(first() + column))).pos(7, 6)
+                    .size(24, 24)
+                    .setEnabledIf(w -> tier.get() != null));
+            card.child(
+                line(
+                    () -> tier.get() == null ? ""
+                        : NekoVendingTheme.text(
+                            "signin.days",
+                            tier.get()
+                                .getRequiredDays()),
+                    35,
+                    4,
+                    42,
+                    14,
+                    .96f,
+                    Alignment.CenterLeft));
+            card.child(line(() -> {
+                SignInReward value = reward.get();
+                return value.hasCurrency() ? "+" + value.getCurrencyAmount() : "";
+            }, 77, 4, 53, 14, .96f, Alignment.CenterRight).color(NekoVendingTheme.GOLD));
+            card.child(
+                new IDrawable.DrawableWidget(
+                    new DynamicDrawable(
+                        () -> NekoCurrencyRegistrar.SHIMMERING_NEKO_ID.equals(
+                            reward.get()
+                                .getCurrencyId()) ? shimmer : coin)).pos(132, 3)
+                                    .size(16, 16)
+                                    .setEnabledIf(
+                                        w -> reward.get()
+                                            .hasCurrency()));
+            card.child(line(() -> {
+                if (tier.get() == null) return "";
+                if (claimed.getAsBoolean()) return NekoVendingTheme.text("signin.btn_claimed");
+                SignInPool pool = reward.get()
+                    .getPool();
+                return pool != null ? pickLabel(pool) : NekoVendingTheme.text("signin.fixed");
+            }, 35, 20, 64, 13, .82f, Alignment.CenterLeft)
+                .color(() -> claimed.getAsBoolean() ? NekoVendingTheme.GREEN : NekoVendingTheme.MUTED));
+            card.child(
+                line(
+                    () -> reward.get()
+                        .getPool() != null
+                        && receipt(
+                            reward.get()
+                                .getPool()).isEmpty() ? NekoVendingTheme.text("signin.first_odds") : "",
+                    99,
+                    20,
+                    48,
+                    13,
+                    .8f,
+                    Alignment.CenterRight).color(NekoVendingTheme.MUTED));
+            card.child(line(() -> "+", 5, 65, 143, 30, 1.3f, Alignment.Center).setEnabledIf(w -> tier.get() == null));
+            for (int i = 0; i < SignInCarousel.WIDTH; i++) card.child(choiceRow(i, clock, reward, true));
+            card.child(
+                new ButtonWidget<>().size(153, 164)
+                    .background(IDrawable.EMPTY)
+                    .hoverBackground((ctx, x, y, w, h, t) -> {
+                        clock.hold();
+                        if (editing(callback)) GuiDraw.drawRect(x, y, w, h, 0x20ffae30);
+                    })
+                    .tooltipBuilder(t -> buildTierSlotTooltip(t, first() + column, callback, cumulative, clock))
+                    .tooltipAutoUpdate(true)
+                    .onMouseScrolled(this::scroll)
+                    .onMouseTapped(button -> {
+                        if (button != 0 || !editing(callback)) return false;
+                        if (cumulative) callback.onEditCumulativeTierRequested(tier.get());
+                        else callback.onEditTierRequested(tier.get());
+                        return true;
+                    }));
+            return card;
+        }
     }
 
-    /**
-     * 累计进度文本：当前累计天数与下一累计阶梯差距（v1.7.8 任务5）
-     * <p>
-     * 配色与 {@link #createProgressLabel()} 一致（主体深灰 + 差距天数 GOLD 高亮）。
-     */
     private static IWidget createCumulativeProgressLabel() {
         return new NekoSingleLineTextWidget(IKey.dynamic(() -> {
             int total = SignInClientData.getTotalDays();
@@ -722,9 +899,9 @@ public class SignInCalendarGui {
             }
             String remain = String.valueOf(next.getRequiredDays() - total);
             return NekoVendingTheme.text("signin.cum_progress", total, next.getRequiredDays(), remain);
-        })).pos(0, CUM_LABEL_Y)
-            .size(PAGE_WIDTH, 10)
-            .scale(.8f)
+        })).pos(32, 0)
+            .size(256, 14)
+            .scale(.92f)
             .textAlign(Alignment.Center)
             .color(NekoVendingTheme.INK)
             .shadow(false);
@@ -738,187 +915,30 @@ public class SignInCalendarGui {
      */
     private static IWidget createProgressLabel() {
         return new NekoSingleLineTextWidget(IKey.dynamic(() -> {
-            int consecutive = SignInClientData.getConsecutiveDays();
+            int consecutive = SignInClientData.progressDays();
             // 读客户端缓存（服务端同步快照优先），不直接读本地配置
             SignInRewardTier next = SignInClientData.getNextTier(consecutive);
             if (SignInClientData.getRewardTiers()
                 .isEmpty()) return NekoVendingTheme.text("signin.status_streak", consecutive);
             if (next == null) {
+                if (SignInClientData.repeatsStreak()) return NekoVendingTheme.text("signin.round_complete");
                 return NekoVendingTheme.text("signin.streak_all_done", consecutive);
             }
             String remain = String.valueOf(next.getRequiredDays() - consecutive);
+            if (SignInClientData.repeatsStreak()) {
+                return NekoVendingTheme.text("signin.round_progress", consecutive, next.getRequiredDays(), remain);
+            }
             return NekoVendingTheme.text("signin.streak_progress", consecutive, next.getRequiredDays(), remain);
-        })).pos(0, PROGRESS_LABEL_Y)
-            .size(PAGE_WIDTH, 10)
-            .scale(.8f)
+        })).pos(32, 0)
+            .size(256, 14)
+            .scale(.92f)
             .textAlign(Alignment.Center)
             .color(NekoVendingTheme.INK)
             .shadow(false);
     }
 
-    /**
-     * 连续进度条（GuiDraw 自绘：深色底 + 金色填充）
-     * <p>
-     * 全部阶梯达成后恒为满格。
-     */
-    private static IWidget createProgressBar() {
-        return new IDrawable.DrawableWidget((context, x, y, w, h, theme) -> {
-            int consecutive = SignInClientData.getConsecutiveDays();
-            // 读客户端缓存（服务端同步快照优先）
-            SignInRewardTier next = SignInClientData.getNextTier(consecutive);
-            if (SignInClientData.getRewardTiers()
-                .isEmpty()) return;
-            float progress = next == null ? 1f : Math.min(1f, consecutive / (float) next.getRequiredDays());
-            GuiDraw.drawRect(x, y, w, h, COLOR_PROGRESS_BG);
-            int fillW = Math.round((w - 2) * progress);
-            if (fillW > 0) {
-                GuiDraw.drawRect(x + 1, y + 1, fillW, h - 2, COLOR_PROGRESS_FILL);
-            }
-        }).pos(PROGRESS_X, PROGRESS_Y)
-            .size(PROGRESS_W, 5);
-    }
-
-    /**
-     * 阶梯奖励预览网格：8×2 共 16 个物品槽（v1.7.8 任务5 泛化：连续/累计共用）
-     * <p>
-     * 每个槽位实时读取 {@link SignInClientData#getRewardTiers()}（连续）或
-     * {@link SignInClientData#getCumulativeTiers()}（累计）动态渲染对应阶梯的第一个物品奖励；
-     * 纯货币档使用原物品图标，悬停列出全部奖励内容。
-     * <p>
-     * <b>编辑模式</b>：已有阶梯槽点击打开编辑面板；空槽点击打开新增面板（null 回调）。
-     *
-     * @param editCallback 编辑模式回调
-     * @param cumulative   true=累计阶梯网格（{@link #CUM_TIER_Y}）；false=连续阶梯网格（{@link #TIER_Y}）
-     */
-    private static IWidget createTierGrid(SignInEditCallback editCallback, boolean cumulative) {
-        // 图标、日期和热区一起居中，配置同步或切换编辑态时由 MUI 重排。
-        Flow grid = Flow.row()
-            .pos(0, cumulative ? CUM_TIER_Y : TIER_Y)
-            .size(PAGE_WIDTH, TIER_GRID_H)
-            .mainAxisAlignment(Alignment.MainAxis.CENTER)
-            .childPadding(TIER_SLOT_GAP)
-            .wrap()
-            .crossAxisChildPadding(TIER_SLOT_GAP)
-            .collapseDisabledChild();
-        IDrawable coin = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.NEKO_ID);
-        IDrawable shimmer = NekoGuiTextures.coinIcon(NekoCurrencyRegistrar.SHIMMERING_NEKO_ID);
-        for (int i = 0; i < TIER_SLOT_COUNT; i++) {
-            grid.child(createTierSlot(i, editCallback, cumulative, coin, shimmer));
-        }
-        return grid;
-    }
-
-    private static IWidget createTierSlot(int slotIndex, SignInEditCallback editCallback, boolean cumulative,
-        IDrawable coin, IDrawable shimmer) {
-        ParentWidget<?> slot = new ParentWidget<>().size(TIER_SLOT_SIZE, TIER_SLOT_SIZE + TIER_LABEL_H);
-        // 只在档位替换时解析注册名、NBT，缓存生命周期与当前槽位一致。
-        class TierPreview implements IDrawable {
-
-            private SignInRewardTier previous;
-            private ItemStack stack;
-            private String amountLabel;
-
-            @Override
-            public void draw(GuiContext context, int x, int y, int w, int h, WidgetTheme theme) {
-                SignInRewardTier tier = tierAt(slotIndex, cumulative);
-                if (tier != previous) {
-                    previous = tier;
-                    SignInReward reward = tier == null ? SignInReward.EMPTY : tier.getReward();
-                    stack = resolveFirstItemStack(reward);
-                    int amount = stack == null ? reward.getCurrencyAmount() : stack.stackSize;
-                    amountLabel = amount > 1 ? NumberFormat.AMOUNT_TEXT.format(amount) : null;
-                }
-                if (tier == null) {
-                    NekoVendingTheme.BUTTON.draw(context, x, y, w, h, theme);
-                    GuiDraw.drawText("+", x + 6, y + 5, 1f, NekoVendingTheme.INK, false);
-                    return;
-                }
-                boolean claimed = isTierClaimed(tier.getRequiredDays(), cumulative);
-                (claimed ? CELL_NORMAL : CELL_SIGNED).draw(context, x, y, w, h, theme);
-                SignInReward reward = tier.getReward();
-                if (stack != null) {
-                    GuiDraw.drawItem(stack, x + 1, y + 1, 16, 16, context.getCurrentDrawingZ());
-                } else if (reward.hasCurrency()) {
-                    IDrawable icon = NekoCurrencyRegistrar.SHIMMERING_NEKO_ID.equals(reward.getCurrencyId()) ? shimmer
-                        : coin;
-                    icon.draw(context, x + 1, y + 1, 16, 16, theme);
-                } else {
-                    GuiDraw.drawText("-", x + 6, y + 5, 1f, NekoVendingTheme.MUTED, false);
-                    return;
-                }
-                if (amountLabel != null) {
-                    int width = Math.max(
-                        1,
-                        TextRenderer.getFontRenderer()
-                            .getStringWidth(amountLabel));
-                    float scale = Math.min(.75f, (w - 2f) / width);
-                    int pixels = (int) Math.ceil(width * scale);
-                    GuiDraw.drawRect(x + w - pixels - 2, y + h - 8, pixels + 2, 8, 0xde3b3026);
-                    GuiDraw.drawText(amountLabel, x + w - pixels - 1, y + h - 7, scale, 0xffffffff, false);
-                }
-            }
-        }
-        slot.child(
-            new IDrawable.DrawableWidget(new TierPreview()).pos(0, 0)
-                .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE));
-        BooleanSupplier claimed = () -> {
-            SignInRewardTier tier = tierAt(slotIndex, cumulative);
-            return tier != null && isTierClaimed(tier.getRequiredDays(), cumulative);
-        };
-        slot.child(new NekoSingleLineTextWidget(IKey.dynamic(() -> {
-            SignInRewardTier tier = tierAt(slotIndex, cumulative);
-            return tier == null ? "" : String.valueOf(tier.getRequiredDays());
-        })).pos(0, TIER_SLOT_SIZE)
-            .size(TIER_SLOT_SIZE, TIER_LABEL_H)
-            .textAlign(Alignment.Center)
-            .scale(0.9f)
-            .background(
-                (context, x, y, w, h, theme) -> {
-                    if (claimed.getAsBoolean()) GuiDraw.drawRect(x + 1, y, w - 2, h, 0xff835228);
-                })
-            .color(() -> claimed.getAsBoolean() ? 0xfffff1d2 : 0xff69411f)
-            .shadow(false));
-
-        // 点击区域（编辑模式：已有阶梯→编辑面板，空槽→新增面板；非编辑模式仅 tooltip）
-        ButtonWidget<?> hitbox = new ButtonWidget<>().pos(0, 0)
-            .size(TIER_SLOT_SIZE, TIER_SLOT_SIZE + TIER_LABEL_H)
-            .background(IDrawable.EMPTY)
-            .hoverBackground((context, x, y, w, h, theme) -> GuiDraw.drawRect(x, y, w, h, 0x40ffbf54))
-            .tooltipBuilder(t -> buildTierSlotTooltip(t, slotIndex, editCallback, cumulative))
-            .tooltipAutoUpdate(true)
-            .onMouseTapped(mouse -> {
-                if (mouse == 0 && editCallback != null && editCallback.isEditMode()) {
-                    SignInRewardTier tier = tierAt(slotIndex, cumulative);
-                    // tier 为 null 时表示「+」新增槽（回调 null 打开新增面板）
-                    if (cumulative) {
-                        editCallback.onEditCumulativeTierRequested(tier);
-                    } else {
-                        editCallback.onEditTierRequested(tier);
-                    }
-                    return true;
-                }
-                return false;
-            });
-        slot.child(hitbox);
-        slot.setEnabledIf(w -> {
-            int count = cumulative ? SignInClientData.getCumulativeTiers()
-                .size()
-                : SignInClientData.getRewardTiers()
-                    .size();
-            return slotIndex < count || (slotIndex == count && editCallback != null && editCallback.isEditMode());
-        });
-        return slot;
-    }
-
-    /**
-     * 构建阶梯槽位的 Tooltip（v1.7.8 任务5 泛化：连续/累计共用 + 奖励明细逐行列出）
-     *
-     * @param slotIndex    槽位索引
-     * @param editCallback 编辑模式回调
-     * @param cumulative   true=累计阶梯槽；false=连续阶梯槽
-     */
     private static void buildTierSlotTooltip(RichTooltip t, int slotIndex, SignInEditCallback editCallback,
-        boolean cumulative) {
+        boolean cumulative, SignInCarousel clock) {
         SignInRewardTier tier = tierAt(slotIndex, cumulative);
         if (tier == null) {
             if (editCallback != null && editCallback.isEditMode()) {
@@ -937,14 +957,13 @@ public class SignInCalendarGui {
                     cumulative ? "signin.cum_tier_header" : "signin.streak_tier_header",
                     tier.getRequiredDays())));
         // 奖励明细：货币一行 + 物品逐行（统一奖励模型）
-        addRewardLines(t, tier.getReward());
+        addRewardLines(t, tier.getReward(), clock);
         if (editCallback != null && editCallback.isEditMode()) {
             t.addLine(IKey.str(EnumChatFormatting.YELLOW + NekoVendingTheme.text("signin.edit_tier_hint")));
         } else if (isTierClaimed(tier.getRequiredDays(), cumulative)) {
-            t.addLine(
-                IKey.str(
-                    EnumChatFormatting.GOLD
-                        + NekoVendingTheme.text(cumulative ? "signin.cum_claimed" : "signin.streak_claimed")));
+            String key = cumulative ? "signin.cum_claimed"
+                : SignInClientData.repeatsStreak() ? "signin.round_claimed" : "signin.streak_claimed";
+            t.addLine(IKey.str(EnumChatFormatting.GOLD + NekoVendingTheme.text(key)));
         } else {
             t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.tier_auto_grant")));
         }
@@ -957,27 +976,9 @@ public class SignInCalendarGui {
         return index >= 0 && index < tiers.size() ? tiers.get(index) : null;
     }
 
-    /** 指定阶梯天数是否已领取（连续=当月口径；累计=永久口径） */
+    /** 指定阶梯天数是否已领取（连续按本轮或自定义月度规则，累计按永久记录） */
     private static boolean isTierClaimed(int days, boolean cumulative) {
         return cumulative ? SignInClientData.hasClaimedCumulativeTier(days) : SignInClientData.hasClaimedTier(days);
-    }
-
-    /**
-     * 将奖励中的首个有效物品解析为显示用 ItemStack（v1.7.8 统一奖励模型）
-     * <p>
-     * 遍历 {@link SignInReward#getItems()} 取第一个非空条目解析；无有效物品或解析失败返回 null。
-     *
-     * @param reward 统一奖励模型
-     * @return 物品栈（含 NBT），无物品/解析失败返回 null
-     */
-    private static ItemStack resolveFirstItemStack(SignInReward reward) {
-        if (reward == null) return null;
-        for (RewardItem item : reward.getItems()) {
-            if (item == null || item.isEmpty()) continue;
-            ItemStack stack = resolveRewardItemStack(item);
-            if (stack != null) return stack;
-        }
-        return null;
     }
 
     /**
@@ -1019,109 +1020,104 @@ public class SignInCalendarGui {
      */
     private static IWidget createOnlinePage(SignInEditCallback editCallback) {
         ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
-
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.online_title"))).pos(0, 0)
-                .size(PAGE_WIDTH, 10)
-                .textAlign(Alignment.Center)
-                .shadow(false));
-
-        // 今日在线时长（动态：服务端每分钟累计同步）
+            line(
+                () -> NekoVendingTheme
+                    .text("signin.online_today", formatDuration(SignInClientData.getOnlineSecondsToday())),
+                10,
+                0,
+                161,
+                19,
+                1f,
+                Alignment.CenterLeft));
+        SignInCarousel clock = new SignInCarousel();
+        view.background((ctx, x, y, w, h, theme) -> clock.frame(Minecraft.getSystemTime()));
         view.child(
-            new TextWidget<>(
-                IKey.dynamic(
-                    () -> NekoVendingTheme
-                        .text("signin.online_today", formatDuration(SignInClientData.getOnlineSecondsToday()))))
-                            .pos(0, ONLINE_STATUS_Y)
-                            .size(PAGE_WIDTH, 10)
-                            .textAlign(Alignment.Center)
-                            .shadow(false));
-
-        view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.no_tier_reward")))
-                .pos(0, INNER_HEIGHT / 2 - 5)
-                .size(PAGE_WIDTH, 10)
-                .textAlign(Alignment.Center)
+            line(() -> NekoVendingTheme.text("signin.rotation"), 173, 0, 133, 19, .83f, Alignment.CenterRight)
                 .color(NekoVendingTheme.MUTED)
-                .shadow(false)
+                .setEnabledIf(w -> hasOnlinePool()));
+        view.child(
+            line(() -> NekoVendingTheme.text("signin.no_tier_reward"), 10, 74, 300, 25, 1f, Alignment.Center)
                 .setEnabledIf(
                     w -> SignInClientData.getOnlineRewardTiers()
                         .isEmpty()));
-
-        Flow rows = Flow.column()
-            .pos(0, ONLINE_ROW_Y)
-            .size(PAGE_WIDTH, ONLINE_MAX_ROWS * ONLINE_ROW_H)
-            .mainAxisAlignment(Alignment.MainAxis.CENTER)
-            .collapseDisabledChild();
-        for (int i = 0; i < ONLINE_MAX_ROWS; i++) {
-            rows.child(createOnlineTierRow(i, editCallback));
-        }
+        ListWidget<IWidget, ?> rows = new ListWidget<>().pos(6, 21)
+            .size(308, 156)
+            .collapseDisabledChild(true);
+        for (int i = 0; i < ONLINE_MAX_ROWS; i++) rows.child(createOnlineTierRow(i, editCallback, clock));
         view.child(rows);
-
-        // 规则说明（静态灰字）
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.online_rule"))).pos(0, INNER_HEIGHT - 22)
-                .size(PAGE_WIDTH, 20)
-                .textAlign(Alignment.Center)
-                .scale(0.75f)
-                .shadow(false));
-
+            line(() -> NekoVendingTheme.text("signin.online_rule"), 6, 178, 308, 22, .9f, Alignment.Center)
+                .color(NekoVendingTheme.MUTED));
         return view;
     }
 
-    /**
-     * 在线档位行：宝箱图标 + 条件/奖励文本 + 领取按钮
-     * <p>
-     * <b>v1.7.7 G5②</b>：编辑模式下整行变为可点击编辑入口；非编辑模式下领取按钮行为不变。
-     *
-     * @param index        档位索引（{@link SignInClientData#getOnlineRewardTiers()} 列表序）
-     * @param editCallback 编辑模式回调；null 表示不支持编辑模式
-     */
-    private static IWidget createOnlineTierRow(final int index, SignInEditCallback editCallback) {
-        ParentWidget<?> row = new ParentWidget<>().size(PAGE_WIDTH, ONLINE_ROW_H)
+    private static boolean hasOnlinePool() {
+        List<OnlineTimeRewardTier> tiers = SignInClientData.getOnlineRewardTiers();
+        for (int i = 0; i < tiers.size(); i++) if (tiers.get(i)
+            .getPool() != null) return true;
+        return false;
+    }
+
+    private static IWidget createOnlineTierRow(int index, SignInEditCallback editCallback, SignInCarousel clock) {
+        ParentWidget<?> row = new ParentWidget<>().size(302, ONLINE_ROW_H)
             .setEnabledIf(w -> onlineTier(index) != null);
-        BooleanSupplier editing = () -> editCallback != null && editCallback.isEditMode();
+        BooleanSupplier editing = () -> editing(editCallback);
         BooleanSupplier active = () -> editing.getAsBoolean() || canClaimOnline(onlineTier(index));
-
-        // 宝箱图标（按档位序选取小/中/大宝箱）
+        Supplier<SignInPool> pool = () -> onlineTier(index) == null ? null : onlineTier(index).getPool();
+        IDrawable card = NekoVendingTheme.row(() -> canClaimOnline(onlineTier(index)));
+        row.background((ctx, x, y, w, h, theme) -> card.draw(ctx, x, y, w, 48, theme));
         row.child(
-            new IDrawable.DrawableWidget(onlineChestFor(index)).pos(4, 2)
+            new IDrawable.DrawableWidget(onlineChestFor(index)).pos(7, 10)
                 .size(24, 24));
-
-        // 条件文本（在线 X 时间）
-        row.child(new TextWidget<>(IKey.dynamic(() -> {
+        row.child(line(() -> {
             OnlineTimeRewardTier tier = onlineTier(index);
-            return tier == null ? ""
-                : NekoVendingTheme.text("signin.online_req", formatDuration(tier.getRequiredSeconds()));
-        })).pos(32, 1)
-            .size(82, 9)
-            .scale(0.8f)
-            .color(NekoVendingTheme.INK)
-            .shadow(false));
-
-        // 奖励文本（+N 猫猫币 / +物品）
-        row.child(new TextWidget<>(IKey.dynamic(() -> {
+            return tier == null ? "" : formatDuration(tier.getRequiredSeconds());
+        }, 37, 7, 74, 13, 1f, Alignment.CenterLeft));
+        row.child(line(() -> {
             OnlineTimeRewardTier tier = onlineTier(index);
-            return tier == null ? "" : buildOnlineRewardText(tier);
-        })).pos(32, 11)
-            .size(82, 16)
-            .scale(0.7f)
-            .color(0xff824614)
-            .shadow(false));
+            return tier == null ? "" : coins(tier.getCurrencyId(), tier.getCurrencyAmount());
+        }, 37, 23, 74, 12, .90f, Alignment.CenterLeft).color(NekoVendingTheme.GOLD));
+        row.child(new IDrawable.DrawableWidget((ctx, x, y, w, h, t) -> {
+            OnlineTimeRewardTier tier = onlineTier(index);
+            if (tier == null) return;
+            int width = (int) Math
+                .min(w, (long) SignInClientData.getOnlineSecondsToday() * w / Math.max(1, tier.getRequiredSeconds()));
+            GuiDraw.drawRect(x, y, w, h, COLOR_PROGRESS_BG);
+            if (width > 0) GuiDraw.drawRect(x, y, width, h, width == w ? NekoVendingTheme.GREEN : COLOR_PROGRESS_FILL);
+        }).pos(9, 40)
+            .size(98, 3));
+        row.child(
+            new IDrawable.DrawableWidget(poolStrip(pool, clock, true)).pos(114, 7)
+                .size(120, 34));
+        row.child(line(() -> {
+            SignInPool choices = pool.get();
+            if (choices == null) return "";
+            return receipt(choices).isEmpty() ? pickLabel(choices) : NekoVendingTheme.text("signin.received");
+        }, 239, 5, 59, 12, .83f, Alignment.Center).color(NekoVendingTheme.INK));
+        row.child(
+            line(
+                () -> onlineTier(index) == null || pool.get() != null ? "" : buildOnlineRewardText(onlineTier(index)),
+                114,
+                8,
+                119,
+                30,
+                .83f,
+                Alignment.CenterLeft));
 
         // 领取按钮（达成且未领取时可点击；文字随状态变化）
         row.child(
-            new ButtonWidget<>().pos(PAGE_WIDTH - ONLINE_CLAIM_W - 4, 6)
+            new ButtonWidget<>().pos(242, 20)
                 .size(ONLINE_CLAIM_W, ONLINE_CLAIM_H)
-                .background(NekoVendingTheme.face(() -> false, active, false))
-                .hoverBackground(NekoVendingTheme.face(() -> false, active, true))
+                .background(NekoVendingTheme.face(() -> !editing.getAsBoolean(), active, false))
+                .hoverBackground(NekoVendingTheme.face(() -> !editing.getAsBoolean(), active, true))
                 .overlay(
                     IKey.dynamic(
                         () -> editing.getAsBoolean() ? NekoVendingTheme.text("signin.btn_edit")
                             : onlineClaimButtonText(index))
                         .color(() -> active.getAsBoolean() ? NekoVendingTheme.INK : NekoVendingTheme.MUTED)
                         .shadow(false))
-                .tooltipBuilder(t -> buildOnlineTierTooltip(t, index, editCallback))
+                .tooltipBuilder(t -> buildOnlineTierTooltip(t, index, editCallback, clock))
                 .tooltipAutoUpdate(true)
                 .onMouseTapped(mouse -> {
                     OnlineTimeRewardTier tier = onlineTier(index);
@@ -1143,13 +1139,13 @@ public class SignInCalendarGui {
 
         // 领取按钮外的区域也可查看完整奖励，仅在编辑态响应点击
         ButtonWidget<?> rowHitbox = new ButtonWidget<>().pos(0, 0)
-            .size(PAGE_WIDTH - ONLINE_CLAIM_W - 4, ONLINE_ROW_H)
+            .size(242, 48)
             .background(IDrawable.EMPTY)
             .hoverBackground(
                 (context, x, y, w, h, theme) -> {
                     if (editing.getAsBoolean()) GuiDraw.drawRect(x, y, w, h, 0x30ffbf54);
                 })
-            .tooltipBuilder(t -> buildOnlineTierTooltip(t, index, editCallback))
+            .tooltipBuilder(t -> buildOnlineTierTooltip(t, index, editCallback, clock))
             .tooltipAutoUpdate(true)
             .onMouseTapped(mouse -> {
                 if (mouse == 0 && editCallback != null && editCallback.isEditMode()) {
@@ -1178,7 +1174,8 @@ public class SignInCalendarGui {
      * @param index        档位索引
      * @param editCallback 编辑模式回调
      */
-    private static void buildOnlineTierTooltip(RichTooltip t, int index, SignInEditCallback editCallback) {
+    private static void buildOnlineTierTooltip(RichTooltip t, int index, SignInEditCallback editCallback,
+        SignInCarousel clock) {
         OnlineTimeRewardTier tier = onlineTier(index);
         if (tier == null) return;
         t.addLine(
@@ -1186,6 +1183,7 @@ public class SignInCalendarGui {
                 EnumChatFormatting.GOLD
                     + NekoVendingTheme.text("signin.online_tier_header", formatDuration(tier.getRequiredSeconds()))));
         t.addLine(IKey.str(buildOnlineRewardText(tier)));
+        addPoolLines(t, tier.getPool(), clock, true);
         if (tier.hasItemReward()) {
             RewardItem item = new RewardItem(
                 tier.getItemRewardId(),
@@ -1215,6 +1213,7 @@ public class SignInCalendarGui {
         if (tier.hasItemReward()) {
             text += (text.isEmpty() ? "" : " ") + NekoVendingTheme.text("signin.plus_item");
         }
+        if (tier.getPool() != null && text.isEmpty()) text = pickLabel(tier.getPool());
         return text.isEmpty() ? NekoVendingTheme.text("signin.no_reward") : text;
     }
 
@@ -1255,46 +1254,35 @@ public class SignInCalendarGui {
      */
     private static IWidget createAnniversaryPage() {
         ParentWidget<?> view = new ParentWidget<>().size(PAGE_WIDTH, INNER_HEIGHT);
-
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.anniv_title"))).pos(0, 0)
-                .size(PAGE_WIDTH, 10)
-                .textAlign(Alignment.Center)
-                .shadow(false));
-
-        // 首次入服时间（只读，服务端首次登录自动记录）
-        view.child(new TextWidget<>(IKey.dynamic(() -> {
-            String firstJoin = SignInClientData.getFirstJoinDate();
-            String dateText = (firstJoin.isEmpty() ? NekoVendingTheme.text("signin.unknown") : firstJoin);
-            return NekoVendingTheme.text("signin.first_join", dateText);
-        })).pos(0, 14)
-            .size(PAGE_WIDTH, 10)
-            .textAlign(Alignment.Center)
-            .shadow(false));
-
-        view.child(createBirthdayRow()); // 生日配置行
-        view.child(createAnniversaryList()); // 自定义纪念日列表（5 行 + 删除）
-        view.child(createAnniversaryAddRow()); // 添加行（名称/日期/年份 + 添加按钮）
-
-        // 格式说明（静态灰字）
+            new IDrawable.DrawableWidget(NekoVendingTheme.FRAME).pos(5, 6)
+                .size(130, 165));
         view.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.anniv_rule"))).pos(0, INNER_HEIGHT - 22)
-                .size(PAGE_WIDTH, 20)
-                .textAlign(Alignment.Center)
-                .scale(0.75f)
-                .shadow(false));
-
+            new IDrawable.DrawableWidget(NekoGuiTextures.POST_STAR).pos(56, 20)
+                .size(28, 28));
+        view.child(line(() -> {
+            String joined = SignInClientData.getFirstJoinDate();
+            return NekoVendingTheme
+                .text("signin.first_join", joined.isEmpty() ? NekoVendingTheme.text("signin.unknown") : joined);
+        }, 10, 56, 120, 20, .86f, Alignment.Center));
+        view.child(createBirthdayRow());
+        ParentWidget<?> dates = new ParentWidget<>().pos(141, 5)
+            .size(174, 167)
+            .background(NekoVendingTheme.FRAME);
+        dates.child(createAnniversaryList());
+        dates.child(createAnniversaryAddRow());
+        view.child(dates);
+        view.child(line(() -> NekoVendingTheme.text("signin.anniv_rule"), 5, 177, 310, 18, .85f, Alignment.Center));
         return view;
     }
 
-    /** 生日配置行：标签 + 输入框（MM-dd）+ 保存按钮 */
     private static IWidget createBirthdayRow() {
-        ParentWidget<?> row = new ParentWidget<>().pos(0, 30)
-            .size(PAGE_WIDTH, FIELD_H + 2);
+        ParentWidget<?> row = new ParentWidget<>().pos(11, 84)
+            .size(118, 65);
 
         row.child(
-            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.birthday_label"))).pos(18, 3)
-                .size(42, 9)
+            new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.birthday_label"))).pos(0, 3)
+                .size(118, 12)
                 .scale(0.8f)
                 .shadow(false));
 
@@ -1306,8 +1294,8 @@ public class SignInCalendarGui {
                     () -> draft.getValue() == null ? SignInClientData.getBirthday() : draft.getValue(),
                     draft::setValue))
             .setMaxLength(MAX_BIRTHDAY_LENGTH);
-        birthdayField.pos(62, 0)
-            .size(44, FIELD_H);
+        birthdayField.pos(5, 26)
+            .size(58, 18);
         birthdayField.tooltipBuilder(t -> {
             t.addLine(IKey.str(NekoVendingTheme.text("signin.birthday_tip_1")));
             t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.birthday_tip_2")));
@@ -1319,8 +1307,8 @@ public class SignInCalendarGui {
                 .trim());
 
         row.child(
-            new ButtonWidget<>().pos(112, 0)
-                .size(40, FIELD_H)
+            new ButtonWidget<>().pos(67, 26)
+                .size(46, 18)
                 .background(NekoVendingTheme.face(() -> false, valid, false))
                 .hoverBackground(NekoVendingTheme.face(() -> false, valid, true))
                 .overlay(
@@ -1352,13 +1340,13 @@ public class SignInCalendarGui {
      * 空槽位整体隐藏（setEnabledIf 折叠）。
      */
     private static IWidget createAnniversaryList() {
-        ParentWidget<?> list = new ParentWidget<>().pos(0, 48)
-            .size(PAGE_WIDTH, ANNIV_ROW_Y - 48 + ANNIV_MAX_ROWS * ANNIV_ROW_H);
+        ParentWidget<?> list = new ParentWidget<>().pos(2, 8)
+            .size(ANNIV_W, ANNIV_ROW_Y - 48 + ANNIV_MAX_ROWS * ANNIV_ROW_H);
 
         list.child(
             new TextWidget<>(IKey.dynamic(() -> NekoVendingTheme.text("signin.custom_anniv_label", ANNIV_MAX_ROWS)))
                 .pos(4, 0)
-                .size(PAGE_WIDTH - 8, 9)
+                .size(ANNIV_W - 8, 9)
                 .scale(0.8f)
                 .shadow(false));
 
@@ -1387,7 +1375,7 @@ public class SignInCalendarGui {
 
             // 删除按钮（垃圾桶图标，点击发服务端删除请求）
             list.child(
-                new ButtonWidget<>().pos(PAGE_WIDTH - 18, y + 2)
+                new ButtonWidget<>().pos(ANNIV_W - 18, y + 2)
                     .size(12, 12)
                     .background(NekoGuiTextures.MAIL_TRASH)
                     .disableHoverBackground()
@@ -1418,8 +1406,8 @@ public class SignInCalendarGui {
 
     /** 添加行：名称输入 + 日期输入（MM-dd）+ 年份输入（可选）+ 添加按钮 */
     private static IWidget createAnniversaryAddRow() {
-        ParentWidget<?> row = new ParentWidget<>().pos(0, ANNIV_ADD_Y - 12)
-            .size(PAGE_WIDTH, FIELD_H + 12);
+        ParentWidget<?> row = new ParentWidget<>().pos(2, 127)
+            .size(ANNIV_W, FIELD_H + 12);
         row.child(fieldLabel("signin.field_name", 4, 62));
         row.child(fieldLabel("signin.field_date", 70, 38));
         row.child(fieldLabel("signin.field_year", 112, 30));
@@ -1599,6 +1587,7 @@ public class SignInCalendarGui {
         if (itemCount > 0) {
             text += (text.isEmpty() ? "" : " ") + NekoVendingTheme.text("signin.plus_items", itemCount);
         }
+        if (reward.getPool() != null && text.isEmpty()) text = pickLabel(reward.getPool());
         return text.isEmpty() ? NekoVendingTheme.text("signin.no_reward") : text;
     }
 
@@ -1610,7 +1599,7 @@ public class SignInCalendarGui {
      * @param t      Tooltip 对象
      * @param reward 统一奖励模型（null 按空奖励）
      */
-    private static void addRewardLines(RichTooltip t, SignInReward reward) {
+    private static void addRewardLines(RichTooltip t, SignInReward reward, SignInCarousel clock) {
         if (reward == null || (!reward.hasCurrency() && !reward.hasItems())) {
             t.addLine(IKey.str(EnumChatFormatting.GRAY + NekoVendingTheme.text("signin.no_reward")));
             return;
@@ -1620,7 +1609,7 @@ public class SignInCalendarGui {
                 .coinName(reward.getCurrencyId(), NekoCurrencyRegistrar.getDisplayName(reward.getCurrencyId()));
             t.addLine(IKey.str(EnumChatFormatting.GRAY + "+" + reward.getCurrencyAmount() + " " + coin));
         }
-        addRewardItemLines(t, reward);
+        addRewardItemLines(t, reward, clock, true);
     }
 
     /**
@@ -1631,11 +1620,105 @@ public class SignInCalendarGui {
      * @param t      Tooltip 对象
      * @param reward 统一奖励模型（null 或无物品时不追加任何行）
      */
-    private static void addRewardItemLines(RichTooltip t, SignInReward reward) {
+    private static void addRewardItemLines(RichTooltip t, SignInReward reward, SignInCarousel clock,
+        boolean showReceipt) {
         if (reward == null) return;
+        addPoolLines(t, reward.getPool(), clock, showReceipt);
         for (RewardItem item : reward.getItems()) {
             if (item == null || item.isEmpty()) continue;
             addRewardItemLine(t, item);
+        }
+    }
+
+    /** The preview and the recorded payout are separate. Rendering never rolls an item. */
+    private static IDrawable poolStrip(Supplier<SignInPool> source, SignInCarousel clock, boolean showReceipt) {
+        return new IDrawable() {
+
+            private SignInPool previous;
+            private List<RewardItem> delivered;
+            private int start;
+            private final ItemStack[] icons = new ItemStack[SignInCarousel.WIDTH];
+            private final String[] labels = new String[icons.length];
+            private final int[] widths = new int[icons.length];
+
+            @Override
+            public void draw(GuiContext context, int x, int y, int w, int h, WidgetTheme theme) {
+                SignInPool pool = source.get();
+                if (pool == null) return;
+                List<RewardItem> sent = showReceipt ? receipt(pool) : java.util.Collections.emptyList();
+                int first = sent.isEmpty() ? clock.first(pool.size()) : 0;
+                int count = Math.min(icons.length, sent.isEmpty() ? pool.size() : sent.size());
+                if (previous != pool || start != first || delivered != sent) {
+                    previous = pool;
+                    delivered = sent;
+                    start = first;
+                    for (int i = 0; i < count; i++) {
+                        if (sent.isEmpty()) {
+                            icons[i] = resolvePoolStack(pool.claim.pool.get(first + i).items.get(0));
+                            labels[i] = compactChance(pool.chance(first + i));
+                        } else {
+                            RewardItem item = sent.get(i);
+                            icons[i] = resolveRewardItemStack(item);
+                            labels[i] = "×" + item.getAmount();
+                        }
+                        widths[i] = Minecraft.getMinecraft().fontRenderer.getStringWidth(labels[i]);
+                    }
+                }
+                int step = w / count;
+                int size = Math.min(h - 10, step - 1);
+                int color = sent.isEmpty() ? NekoVendingTheme.MUTED : NekoVendingTheme.GREEN;
+                for (int i = 0; i < count; i++) {
+                    int left = x + i * step + (step - size) / 2;
+                    NekoVendingTheme.SLOT.draw(context, left, y, size, size, theme);
+                    if (icons[i] != null)
+                        GuiDraw.drawItem(icons[i], left + 1, y + 1, size - 2, size - 2, context.getCurrentDrawingZ());
+                    float scale = Math.min(.78f, (step - 2.5f) / Math.max(1, widths[i]));
+                    int offset = Math.round((size - widths[i] * scale) / 2);
+                    GuiDraw.drawText(labels[i], left + offset, y + size + (h - size - 7) / 2, scale, color, false);
+                }
+            }
+        };
+    }
+
+    // A compact label fits below a 14 px icon. The tooltip always shows full precision.
+    private static String compactChance(String exact) {
+        int dot = exact.indexOf('.');
+        if (dot < 0 || dot + 3 == exact.length()) return exact;
+        if (exact.startsWith("<") || exact.startsWith("0.0")) return "<0.1%";
+        return new java.math.BigDecimal(exact.substring(0, exact.length() - 1))
+            .setScale(1, java.math.RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString() + "%";
+    }
+
+    private static ItemStack resolvePoolStack(StageRewards.Stack stack) {
+        return resolveRewardItemStack(new RewardItem(stack.item, stack.amount, stack.meta, ""));
+    }
+
+    private static void addPoolLines(RichTooltip t, SignInPool pool, SignInCarousel clock, boolean showReceipt) {
+        if (pool == null) return;
+        clock.hold();
+        List<RewardItem> sent = receipt(pool);
+        if (showReceipt && !sent.isEmpty()) {
+            t.addLine(IKey.str(EnumChatFormatting.GREEN + NekoVendingTheme.text("signin.received")));
+            for (RewardItem item : sent) addRewardItemLine(t, item);
+            return;
+        }
+        t.addLine(
+            IKey.str(
+                EnumChatFormatting.GOLD + pool.stage
+                    + " · "
+                    + pickLabel(pool)
+                    + " · "
+                    + NekoVendingTheme.text("signin.first_odds")));
+        int first = clock.first(pool.size());
+        for (int i = first; i < Math.min(pool.size(), first + SignInCarousel.WIDTH); i++) {
+            java.util.StringJoiner parts = new java.util.StringJoiner(" + ");
+            for (StageRewards.Stack stack : pool.claim.pool.get(i).items) {
+                ItemStack icon = resolvePoolStack(stack);
+                parts.add((icon == null ? stack.item : icon.getDisplayName()) + " ×" + stack.amount);
+            }
+            t.addLine(IKey.str(EnumChatFormatting.YELLOW + pool.chance(i) + "  " + EnumChatFormatting.RESET + parts));
         }
     }
 

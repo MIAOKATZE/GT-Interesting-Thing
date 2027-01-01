@@ -70,7 +70,7 @@ public class NekoNotificationScheduler {
     }
 
     private void deliver(NotificationQueue queue, Notice notice) {
-        NekoTradeGroup group = NekoTradeDatabase.INSTANCE.getTradeGroup(notice.group);
+        NekoTradeGroup group = NekoTradeDatabase.INSTANCE.forHistory(notice.group);
         if (group == null || group.getCooldown() <= 0) {
             queue.retry(notice);
             return;

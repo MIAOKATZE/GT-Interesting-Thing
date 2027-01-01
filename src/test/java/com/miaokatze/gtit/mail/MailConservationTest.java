@@ -5,6 +5,7 @@ package com.miaokatze.gtit.mail;
 
 import java.lang.reflect.Field;
 import java.nio.file.Files;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
@@ -26,7 +27,8 @@ public class MailConservationTest {
             Field ready = ReflectTestHelper.field(MailManager.class, "sessionUnavailable");
             ready.setBoolean(MailManager.INSTANCE, false);
         } catch (AssertionError legacyBaseline) { /* Pre-fence baseline comparison. */ }
-        String[] cases = { "largeAttachmentCountsAndTagsSurviveNbt", "legacyByteCountRemainsReadable",
+        String[] cases = { "holidayWindowsAndOriginalTemplates", "festivalReceiptsFollowSealedParcels",
+            "largeAttachmentCountsAndTagsSurviveNbt", "legacyByteCountRemainsReadable",
             "fullMailboxNeverEvictsExistingAttachments", "fullMailboxDefersFirstAndOnceRewardsWithoutConsumingReceipts",
             "rejectedAndPartialDeliverySurviveReloadWithoutReplay", "completedRowsDoNotReplayWhenLaterRowIsRejected",
             "managerRetainsRejectedDropAfterPartialInsertion", "managerSplitsAcceptedDropsIntoLegalStacks",
@@ -85,6 +87,66 @@ public class MailConservationTest {
         tag.setString("owner", "exact-original-nbt");
         stack.setTagCompound(tag);
         return new Mail("reward", "content", "sender", Collections.singletonList(stack));
+    }
+
+    public static void holidayWindowsAndOriginalTemplates() {
+        int defaults = 0;
+        for (BlessingConfig.FestivalBlessing festival : BlessingConfig.defaultFestivals()) {
+            defaults++;
+            assertTrue(BlessingConfig.isOriginal(festival));
+            if (festival.name.equals("春节") || festival.name.equals("除夕") || festival.name.equals("圣诞")) {
+                LocalDate day = LocalDate.parse(
+                    festival.name.equals("圣诞") ? "2024-12-25"
+                        : festival.name.equals("除夕") ? "2025-01-28" : "2025-01-29");
+                for (int window = 1; window <= 7; window++) {
+                    for (int offset = 0; offset < window; offset++)
+                        assertEquals(day, BlessingManager.occurrence(festival, day.plusDays(offset), window));
+                    assertEquals(null, BlessingManager.occurrence(festival, day.plusDays(window), window));
+                }
+            }
+            festival.items.get(0).amount++;
+            assertFalse(BlessingConfig.isOriginal(festival));
+        }
+        assertEquals(18, defaults);
+    }
+
+    public static void festivalReceiptsFollowSealedParcels() {
+        String key = "festival_春节_2025-01-29";
+        MailData data = new MailData();
+        try {
+            data.commitBlessing(key, reward(4), true, () -> { throw new IllegalStateException("disk full"); });
+            fail("unwritable receipt");
+        } catch (IllegalStateException expected) {
+            assertFalse(data.hasClaimedBlessing(key));
+            assertTrue(
+                data.getMails()
+                    .isEmpty());
+        }
+        for (int i = 0; i < MailManager.MAX_MAILS; i++) assertTrue(data.addMail(reward(1)));
+        Mail frozen = reward(16);
+        NBTTagCompound[] saved = new NBTTagCompound[1];
+        assertFalse(data.commitBlessing(key, frozen, true, () -> saved[0] = data.writeToNBT()));
+        assertFalse(
+            data.writeToNBT(false)
+                .hasKey("deferredFestivals"));
+        MailData reopened = new MailData();
+        reopened.readFromNBT(saved[0]);
+        assertTrue(reopened.hasClaimedBlessing(key));
+        assertFalse(reopened.commitBlessing(key, reward(64), true, () -> fail("replayed on tier change")));
+        assertTrue(
+            reopened.removeMail(
+                reopened.getMails()
+                    .get(0)
+                    .getId()));
+        reopened.fillVacancy();
+        assertEquals(
+            MailManager.MAX_MAILS,
+            reopened.getMails()
+                .size());
+        assertTrue(reopened.findMail(frozen.getId()) != null);
+        assertFalse(
+            reopened.writeToNBT()
+                .hasKey("deferredFestivals"));
     }
 
     public static void largeAttachmentCountsAndTagsSurviveNbt() {

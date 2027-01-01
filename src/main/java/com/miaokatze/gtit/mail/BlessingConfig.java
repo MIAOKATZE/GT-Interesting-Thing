@@ -342,7 +342,24 @@ public class BlessingConfig {
      */
     private static void applyDefaults() {
         sender = "猫猫售货机";
-        festivals = new ArrayList<>();
+        festivals = defaultFestivals();
+        birthday = new BirthdayBlessing();
+        birthday.items.add(new BlessingItem("minecraft:cake", 0, 1));
+    }
+
+    // Keep a private pristine copy, never the mutable administrator list.
+    private static final List<FestivalBlessing> ORIGINALS = defaultFestivals();
+
+    static boolean isOriginal(FestivalBlessing festival) {
+        for (FestivalBlessing initial : ORIGINALS) {
+            if (initial.name.equals(festival.name)) return GSON.toJsonTree(initial)
+                .equals(GSON.toJsonTree(festival));
+        }
+        return false;
+    }
+
+    static List<FestivalBlessing> defaultFestivals() {
+        List<FestivalBlessing> festivals = new ArrayList<>();
 
         // ---- 公历节日 ----
 
@@ -572,7 +589,6 @@ public class BlessingConfig {
                 NekoCurrencyRegistrar.NEKO_ID,
                 8));
 
-        birthday = new BirthdayBlessing();
-        birthday.items.add(new BlessingItem("minecraft:cake", 0, 1));
+        return festivals;
     }
 }

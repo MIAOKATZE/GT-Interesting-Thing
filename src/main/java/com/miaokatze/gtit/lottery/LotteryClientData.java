@@ -78,12 +78,16 @@ public final class LotteryClientData {
     private static volatile String team = "";
     private static long pityRevision;
     private static long poolRevision;
+    private static PoolSummary previousWheel;
+    private static volatile int refreshes;
 
     private LotteryClientData() {}
 
     /** Connection boundary: old pools, pity and unconsumed animations must not appear on the next server. */
     public static synchronized void resetSession() {
         team = "";
+        previousWheel = null;
+        refreshes = 0;
         pityRevision = poolRevision = 0;
         pools = new LinkedHashMap<>();
         pityCounters = new LinkedHashMap<>();
@@ -108,6 +112,11 @@ public final class LotteryClientData {
         public String id = "";
         /** 显示名称 */
         public String name = "";
+        public String stage = "";
+        public int boardNumber = 1;
+        public LotteryRarity rotateOn;
+        public final List<List<LotteryEntry>> options = new ArrayList<>();
+        String preview = "";
         /** 消耗货币 ID（neko / shimmeringNeko）——旧字段，图标/消耗展示的兼容回退 */
         public String currencyId = "";
         /** 单抽价格——旧字段，兼容回退 */
@@ -218,6 +227,9 @@ public final class LotteryClientData {
 
         /** 条目 ID */
         public String entryId = "";
+        /** Pin the winning slot before a later BQ sync can change its item during the wheel animation. */
+        LotteryEntry prize;
+        public boolean rotated;
         /** 稀有度名（{@link LotteryRarity#name()}） */
         public String rarityName = "";
         /** 实际出货数量 */
@@ -272,6 +284,12 @@ public final class LotteryClientData {
                     map.put(pool.id, pool);
                 }
             }
+            PoolSummary before = pools.get(selectedPoolId);
+            PoolSummary after = map.get(selectedPoolId);
+            if (before != null && after != null
+                && before.boardNumber < after.boardNumber
+                && before.stage.equals(after.stage)) previousWheel = before;
+            else if (after == null || before == null || !before.stage.equals(after.stage)) previousWheel = null;
             pools = map;
             // 当前选中池被移除时回退到第一个池
             if (!map.containsKey(selectedPoolId)) {
@@ -295,7 +313,21 @@ public final class LotteryClientData {
      */
     public static synchronized void updateDrawResult(String poolId, List<DrawResult> results, int resultCode) {
         lastResultPoolId = poolId == null ? "" : poolId;
+        PoolSummary pool = getPool(poolId);
+        if (pool != null && results != null) {
+            for (DrawResult result : results) {
+                if (result == null || result.prize != null) continue;
+                for (LotteryEntry entry : pool.entries) {
+                    if (entry != null && result.entryId.equals(entry.getId())) {
+                        result.prize = entry;
+                        break;
+                    }
+                }
+            }
+        }
         lastResults = results == null ? new ArrayList<>() : new ArrayList<>(results);
+        refreshes = 0;
+        for (DrawResult result : lastResults) if (result != null && result.rotated) refreshes++;
         lastResultCode = resultCode;
         lastResultTimeMs = System.currentTimeMillis();
     }
@@ -305,6 +337,7 @@ public final class LotteryClientData {
      */
     public static synchronized void consumeDrawResult() {
         consumedResultTimeMs = lastResultTimeMs;
+        previousWheel = null;
     }
 
     // ==================== 读取（GUI 调用） ====================
@@ -340,11 +373,18 @@ public final class LotteryClientData {
         }
     }
 
+    static int refreshCount() {
+        return refreshes;
+    }
+
     /**
      * 当前选中卡池摘要（无则 null）
      */
     public static PoolSummary getSelectedPool() {
-        return pools.get(selectedPoolId);
+        return previousWheel != null && selectedPoolId.equals(previousWheel.id)
+            && selectedPoolId.equals(lastResultPoolId)
+            && hasUnconsumedResult()
+            && refreshes > 0 ? previousWheel : pools.get(selectedPoolId);
     }
 
     /**

@@ -1,9 +1,11 @@
-"""Validate a complete ToolGT run before publishing the 32 public items."""
+"""Validate the complete set of 3D gift wraps before publishing the item sprites."""
 
 import hashlib
 import json
 import struct
 from pathlib import Path
+
+from .palette import WRAPS
 
 
 def sha256(data):
@@ -12,7 +14,7 @@ def sha256(data):
 
 def publish(root, out, catalog, inspected, records, recipe, offset):
     assets = root / "src/main/resources/assets/gtit/textures/items/gifts"
-    if len(catalog) != 32 or len(records) != 32 or len(inspected) != 32:
+    if [e["key"] for e in catalog] != list(WRAPS) or len(records) != len(WRAPS) or len(inspected) != len(WRAPS):
         raise ValueError("Classic gift catalog incomplete")
 
     files, icons = {}, []
@@ -55,12 +57,12 @@ def publish(root, out, catalog, inspected, records, recipe, offset):
             }
         )
 
-    if len(set(files.values())) != 32:
+    if len(set(files.values())) != len(WRAPS):
         raise ValueError("Duplicate classic gift icon")
     files[assets.parent / "starter_gift.png"] = files[assets / "starter.png"]
     manifest = {
         "generator": "ToolGT classic gifts",
-        "provenance": "R4 paper colours. Folded gift wrap with individual enamel reliefs, rendered from geometry in ToolGT.",
+        "provenance": "R4 paper colours and GTValues tier colours for ZPM through UXV. Folded gift wrap with individual enamel reliefs, rendered from geometry in ToolGT.",
         "recipe": recipe,
         "offset": offset,
         "icons": icons,

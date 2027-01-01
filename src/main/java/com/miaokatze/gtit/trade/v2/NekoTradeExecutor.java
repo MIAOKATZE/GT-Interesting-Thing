@@ -70,6 +70,11 @@ public class NekoTradeExecutor {
             return getMEItems();
         }
 
+        /** Optional live probe for one fixed, strict price. A miss falls back to the ordinary diagnostic search. */
+        default ItemStack probeExactMEItem(ItemStack price) {
+            return null;
+        }
+
         default ItemStack extractExactFromME(ItemStack stack) {
             return null;
         }
@@ -208,6 +213,14 @@ public class NekoTradeExecutor {
 
     private NekoTradeExecutor() {}
 
+    private static NekoTradeResult marketClosed(NekoTradeGroup group) {
+        NekoMarketWindow market = group.getMarket();
+        if (market == null) return null;
+        long now = System.currentTimeMillis();
+        return market.isOpen(now) ? null
+            : NekoTradeResult.fail(NekoTradeResult.Status.MARKET_CLOSED, market.description(now));
+    }
+
     /**
      * 检查交易是否可以执行（不实际执行，纯读操作）
      * <p>
@@ -223,11 +236,17 @@ public class NekoTradeExecutor {
      */
     public NekoTradeResult checkTrade(UUID playerId, UUID groupId, int tradeIndex, InputSlotAccessor inputSlots,
         OutputSlotAccessor outputSlots) {
-        return checkTrade(playerId, groupId, tradeIndex, inputSlots, outputSlots, null);
+        return checkTrade(playerId, groupId, tradeIndex, inputSlots, outputSlots, null, null);
+    }
+
+    /** Only the read-only catalog may share a stage lookup. Payments always re-read the live BQ stage. */
+    public NekoTradeResult checkPreview(UUID playerId, UUID groupId, int tradeIndex, InputSlotAccessor inputSlots,
+        OutputSlotAccessor outputSlots, String stage) {
+        return checkTrade(playerId, groupId, tradeIndex, inputSlots, outputSlots, null, stage);
     }
 
     private NekoTradeResult checkTrade(UUID playerId, UUID groupId, int tradeIndex, InputSlotAccessor inputSlots,
-        OutputSlotAccessor outputSlots, NekoTradeHistory resolvedHistory) {
+        OutputSlotAccessor outputSlots, NekoTradeHistory resolvedHistory, String stage) {
         // 1. 查找交易组
         NekoTradeGroup group = NekoTradeDatabase.INSTANCE.getTradeGroup(groupId);
         if (group == null) {
@@ -244,15 +263,29 @@ public class NekoTradeExecutor {
         NekoTrade trade = group.getTrades()
             .get(tradeIndex);
 
+        // Both preview and each paid unit check server time, even when the catalog stayed open overnight.
+        NekoTradeResult closed = marketClosed(group);
+        if (closed != null) return closed;
+
         // 4. 检查 BQ 前置条件
+        NekoMarketWindow market = group.getMarket();
+        if (market != null && market.stage() != null
+            && !market.matches(stage == null ? NekoMarketWindow.playerStage(playerId) : stage)) {
+            return NekoTradeResult.fail(NekoTradeResult.Status.CONDITION_NOT_SATISFIED);
+        }
         if (!group.isConditionsSatisfied(playerId)) {
             return NekoTradeResult.fail(NekoTradeResult.Status.CONDITION_NOT_SATISFIED);
         }
 
         // 5. 检查历史/冷却
         NekoTradeHistory history = resolvedHistory != null ? resolvedHistory
-            : NekoHistoryManager.INSTANCE.getHistory(playerId, groupId);
+            : NekoHistoryManager.INSTANCE.getHistory(playerId, group.getHistoryId());
         int maxTradesInCooldown = getTeamMaxTrades(playerId);
+        if (market != null && market.isCaravan()) {
+            long shift = NekoMarketWindow.shiftId(System.currentTimeMillis());
+            if (history.isPastVisit(shift) || history.getVisitCount(shift) >= market.teamLimit(maxTradesInCooldown))
+                return NekoTradeResult.fail(NekoTradeResult.Status.VISIT_SOLD_OUT);
+        }
         if (!history.canTrade(group.getCooldown(), maxTradesInCooldown, group.getMaxTrades())) {
             if (group.getCooldown() == -1 && history.getTradeCount() > 0) {
                 return NekoTradeResult.fail(NekoTradeResult.Status.ONE_TIME_REDEEMED, "已兑换（仅限一次）");
@@ -324,13 +357,37 @@ public class NekoTradeExecutor {
                 .size()) {
             return checkTrade(playerId, groupId, tradeIndex, inputSlots, outputSlots);
         }
-        NekoTradeHistory history = NekoHistoryManager.INSTANCE.getHistory(playerId, groupId);
+        // Reject expired clicks before allocating a history. Recheck after acquiring the owner lock.
+        NekoTradeResult closed = marketClosed(group);
+        if (closed != null) return closed;
+        NekoMarketWindow market = group.getMarket();
+        String stage = market != null && market.stage() != null ? NekoMarketWindow.playerStage(playerId) : null;
+        if (market != null && !market.matches(stage))
+            return NekoTradeResult.fail(NekoTradeResult.Status.CONDITION_NOT_SATISFIED);
+        NekoTradeHistory history = NekoHistoryManager.INSTANCE.getHistory(playerId, group.getHistoryId());
         synchronized (history) {
             // 1. 预检查（v1.7.8 A2：传入输出槽访问器，扣款前预检输出空间）
-            NekoTradeResult checkResult = checkTrade(playerId, groupId, tradeIndex, inputSlots, outputSlots, history);
+            NekoTradeResult checkResult = checkTrade(
+                playerId,
+                groupId,
+                tradeIndex,
+                inputSlots,
+                outputSlots,
+                history,
+                stage);
             if (!checkResult.isSuccess()) {
                 return checkResult;
             }
+
+            // Pin the actual visit before taking inventory. The owner lock covers check, payment and history.
+            long commitTime = System.currentTimeMillis();
+            if (market != null && !market.isOpen(commitTime))
+                return NekoTradeResult.fail(NekoTradeResult.Status.MARKET_CLOSED);
+            boolean caravan = market != null && market.isCaravan();
+            long shift = NekoMarketWindow.shiftId(commitTime);
+            int visitLimit = caravan ? market.teamLimit(getTeamMaxTrades(playerId)) : 0;
+            if (caravan && (history.isPastVisit(shift) || history.getVisitCount(shift) >= visitLimit))
+                return NekoTradeResult.fail(NekoTradeResult.Status.VISIT_SOLD_OUT);
 
             // 2. 获取交易组和交易
             NekoTrade trade = group.getTrades()
@@ -418,10 +475,11 @@ public class NekoTradeExecutor {
             }
 
             // 6. 记录历史
-            history.recordTrade(group.getCooldown());
+            if (caravan) history.recordMarketTrade(group.getCooldown(), shift);
+            else history.recordTrade(group.getCooldown());
             // v1.6.28: 若有冷却，标记需要播报冷却完毕通知（由 NekoNotificationScheduler 定时检查并播报）
             if (group.getCooldown() > 0) {
-                history.setNotificationQueued(true);
+                history.setNotificationQueued(!caravan || history.getVisitCount(shift) < visitLimit);
             }
 
             // O2-17 钱包落盘口径统一：写路径只管改余额（第 3 步扣款走 tryDeduct/addCount，

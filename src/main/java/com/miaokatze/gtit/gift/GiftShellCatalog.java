@@ -45,10 +45,7 @@ public final class GiftShellCatalog {
     /** Missing fields in pre-binding configurations and already-saved grants get a stable compatibility binding. */
     public static String effectiveKey(GiftDefinition definition) {
         if (definition.shellKey != null && !definition.shellKey.isEmpty()) return definition.shellKey;
-        // Unbound snapshots predate the snack shell. A matching custom ID must keep its original carrier.
-        if (!GiftIconCatalog.CAT_SNACK.equals(definition.id) && GiftIconCatalog.contains(definition.id))
-            return definition.id;
-        if (GiftIconCatalog.CAT_SNACK.equals(definition.iconKey)) return "starter";
-        return GiftIconCatalog.normalize(definition.iconKey);
+        if (GiftIconCatalog.legacyKey(definition.id)) return definition.id;
+        return GiftIconCatalog.legacyKey(definition.iconKey) ? definition.iconKey : "starter";
     }
 }

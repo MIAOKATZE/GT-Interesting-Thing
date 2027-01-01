@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import net.minecraft.nbt.NBTTagCompound;
@@ -20,10 +21,12 @@ import net.minecraftforge.event.world.WorldEvent;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtit.util.ServerTaskScheduler;
 
 import betterquesting.api.properties.NativeProps;
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
+import betterquesting.api2.utils.BQThreadedIO;
 import betterquesting.handlers.SaveLoadHandler;
 import betterquesting.questing.QuestDatabase;
 import betterquesting.questing.QuestInstance;
@@ -35,6 +38,7 @@ import bq_standard.tasks.TaskCheckbox;
 import bq_standard.tasks.factory.FactoryTaskCheckbox;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Native BQ completion/claim/task recovery through the complete production inject entry point. */
 public final class BqProgressRecoveryRegression {
@@ -64,6 +68,8 @@ public final class BqProgressRecoveryRegression {
                 BqQuestInjector.CommitVerifier.class.getMethod("saved", WorldEvent.Save.class)
                     .getAnnotation(SubscribeEvent.class).priority() == EventPriority.LOWEST);
             writeResources();
+            ownedCommit();
+            deferredCommit();
             recreate(false);
             recreate(true);
             precedence(false);
@@ -385,6 +391,142 @@ public final class BqProgressRecoveryRegression {
         check("failed stamp publication preserves destination and leaves no temp", diskEquals(disk));
     }
 
+    private static void ownedCommit() throws Exception {
+        reset("selective-commit");
+        writeWorld("gtit-injected.json", "{\"miao\":\"keep\"}");
+        seed(FOREIGN, true);
+        QuestLineDatabase.INSTANCE.put(FOREIGN, new QuestLine());
+        BqQuestInjector.inject();
+        nativeSaveDefinitions();
+        Path file = BQ_Settings.curWorldDir.toPath().resolve("QuestDatabase.json");
+        String saved = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        JsonObject root = new com.google.gson.JsonParser().parse(saved).getAsJsonObject();
+        JsonObject rows = root.getAsJsonObject("questDatabase:9");
+        root.addProperty("questLines:8", "ambiguous");
+        writeWorld("QuestDatabase.json", root.toString());
+        BqQuestInjector.verifyCommit();
+        check("conflicting list type rejects commit", !stampCurrent());
+        root.remove("questLines:8");
+        JsonObject owned = null;
+        for (Map.Entry<String, com.google.gson.JsonElement> entry : rows.entrySet()) {
+            JsonObject row = entry.getValue().getAsJsonObject();
+            if (row.get("questIDHigh:4").getAsLong() == HIGH) {
+                owned = row;
+                break;
+            }
+        }
+        if (owned == null) throw new AssertionError("expected owned native record");
+        rows.add("999:10", owned);
+        writeWorld("QuestDatabase.json", root.toString());
+        BqQuestInjector.verifyCommit();
+        check("duplicate owned record cannot advance stamp", !stampCurrent());
+        rows.remove("999:10");
+        rows.add("999:10", new JsonObject());
+        writeWorld("QuestDatabase.json", root.toString());
+        BqQuestInjector.verifyCommit();
+        check("missing identity in skipped record rejects commit", !stampCurrent());
+        writeWorld("QuestDatabase.json", saved + "{}");
+        BqQuestInjector.verifyCommit();
+        check("trailing data rejects commit", !stampCurrent());
+        writeWorld("QuestDatabase.json", saved);
+        seed(UNLISTED, false);
+        BqQuestInjector.verifyCommit();
+        check("unexpected live GTIT quest rejects commit", !stampCurrent());
+        QuestDatabase.INSTANCE.remove(UNLISTED);
+        QuestDatabase.INSTANCE.put(FOREIGN, new QuestInstance() {
+            @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
+                throw new AssertionError("foreign live definitions must not be serialized twice");
+            }
+        });
+        BqQuestInjector.verifyCommit();
+        check("owned commit leaves native database and sibling keys unchanged", stampCurrent()
+            && "keep".equals(readStamp().get("miao").getAsString())
+            && Arrays.equals(saved.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(file)));
+    }
+
+    private static void prepareCommit(String name) throws Exception {
+        reset(name);
+        writeWorld("gtit-injected.json", "{\"miao\":\"keep\"}");
+        BqQuestInjector.inject();
+        nativeSaveDefinitions();
+    }
+
+    private static void queueCheck() throws Exception {
+        Future<?> job = BqQuestInjector.verifyCommit(true);
+        if (job == null) throw new AssertionError("expected a deferred BQ read");
+        job.get(10, TimeUnit.SECONDS);
+    }
+
+    private static void endTick() {
+        ServerTaskScheduler.INSTANCE.onServerTick(new TickEvent.ServerTickEvent(TickEvent.Phase.END));
+    }
+
+    private static void deferredCommit() throws Exception {
+        prepareCommit("deferred-commit");
+        File owner = BQ_Settings.curWorldDir;
+        Path database = owner.toPath().resolve("QuestDatabase.json");
+        queueCheck();
+        check("worker cannot publish before the server tick", !stampCurrent());
+        BQ_Settings.curWorldDir = new File(owner.getPath());
+        endTick();
+        check("same path with a different world identity rejects late publication", !stampCurrent());
+        BQ_Settings.curWorldDir = owner;
+
+        queueCheck();
+        SaveLoadHandler.INSTANCE = new SaveLoadHandler();
+        endTick();
+        check("replaced native save handler rejects late publication", !stampCurrent());
+
+        queueCheck();
+        BqQuestInjector.inject();
+        endTick();
+        check("reinjection rejects a previous generation even with identical definitions", !stampCurrent());
+        nativeSaveDefinitions();
+        String saved = new String(Files.readAllBytes(database), StandardCharsets.UTF_8);
+        queueCheck();
+        String edited = saved.replaceFirst(" ", "\t");
+        if (edited.equals(saved)) throw new AssertionError("expected formatted native database");
+        writeWorld("QuestDatabase.json", edited);
+        endTick();
+        check("same-size disk changes invalidate a queued snapshot", !stampCurrent());
+        writeWorld("QuestDatabase.json", saved);
+
+        queueCheck();
+        current().setProperty(NativeProps.NAME, "edited while reading");
+        endTick();
+        check("live quest changes during read reject the old snapshot", !stampCurrent());
+        current().setProperty(NativeProps.NAME, "progress fixture");
+
+        queueCheck();
+        writeWorld("QuestDatabase.json", saved + "{}");
+        queueCheck();
+        writeWorld("QuestDatabase.json", saved);
+        endTick();
+        check("newer failed save supersedes a queued valid save", !stampCurrent());
+        queueCheck();
+        writeWorld("gtit-injected.json", "{\"miao\":\"newer\"}");
+        endTick();
+        check("server tick publishes only GTIT after a successful retry",
+            stampCurrent() && "newer".equals(readStamp().get("miao").getAsString()));
+        check("completed verification queues no later work", BqQuestInjector.verifyCommit(true) == null);
+
+        prepareCommit("shutdown-commit");
+        queueCheck();
+        ServerTaskScheduler.clear();
+        check("cleared callback leaves stamp pending for shutdown", !stampCurrent());
+        BqQuestInjector.verifyCommit(false);
+        check("shutdown save commits synchronously without another tick", stampCurrent());
+
+        prepareCommit("rejected-commit");
+        BQThreadedIO.DISK_IO.shutdown();
+        try {
+            check("unavailable native pool falls back to synchronous verification",
+                BqQuestInjector.verifyCommit(true) == null && stampCurrent());
+        } finally {
+            BQThreadedIO.DISK_IO.init();
+        }
+    }
+
     private static void sameVersionDefinitionCommit() throws Exception {
         for (boolean claim : new boolean[] { false, true }) {
             String name = "same-version-definition-commit-claimed-" + claim;
@@ -512,6 +654,7 @@ public final class BqProgressRecoveryRegression {
         Method save = SaveLoadHandler.class.getDeclaredMethod("saveProgress"); save.setAccessible(true);
         for (java.util.concurrent.Future<Void> future : (java.util.List<java.util.concurrent.Future<Void>>) save.invoke(handler)) future.get();
         check(name + " native save writes offline per-player file", Files.isRegularFile(BQ_Settings.curWorldDir.toPath().resolve(playerFile())));
+        checkPlayerRecord(name);
         QuestDatabase.INSTANCE.clear();
         quest = new QuestInstance(); quest.readFromNBT(definition); QuestDatabase.INSTANCE.put(QUEST, quest);
         nativeLoadProgress();
@@ -562,6 +705,7 @@ public final class BqProgressRecoveryRegression {
         for (java.util.concurrent.Future<Void> future : futures) future.get();
         Path perPlayer = BQ_Settings.curWorldDir.toPath().resolve(playerFile());
         check(name + " native save creates offline per-player file", Files.isRegularFile(perPlayer));
+        checkPlayerRecord(name);
         QuestDatabase.INSTANCE.clear();
         QuestDatabase.INSTANCE.put(QUEST, definition());
         nativeLoadProgress();
@@ -576,6 +720,14 @@ public final class BqProgressRecoveryRegression {
         } catch (NoSuchMethodException legacy) {
             return null;
         }
+    }
+
+    private static void checkPlayerRecord(String name) throws Exception {
+        if (LOAD_PLAYER == null) return;
+        Path file = BQ_Settings.curWorldDir.toPath().resolve(playerFile());
+        JsonObject record = new com.google.gson.JsonParser().parse(
+            new String(Files.readAllBytes(file), StandardCharsets.UTF_8)).getAsJsonObject();
+        check(name + " native save writes version 3 progress", record.get("version").getAsInt() == 3);
     }
 
     private static SaveLoadHandler nativeLoadProgress() throws Exception {
@@ -619,16 +771,25 @@ public final class BqProgressRecoveryRegression {
     }
 
     /** Same native snapshot/reload/restore operations used by QuestCommandDefaults. */
-    private static void nativeDefaultReload(boolean retainOwned) {
+    private static void nativeDefaultReload(boolean retainOwned) throws Exception {
         NBTTagList definitions = QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
         NBTTagList selected = new NBTTagList();
         for (int i = 0; i < definitions.tagCount(); i++) {
             NBTTagCompound entry = definitions.getCompoundTagAt(i);
             if (retainOwned || !QUEST.equals(NBTConverter.UuidValueType.QUEST.readId(entry))) selected.appendTag(entry);
         }
-        NBTTagList progress = QuestDatabase.INSTANCE.writeProgressToNBT(new NBTTagList(), null);
-        QuestDatabase.INSTANCE.readFromNBT(selected, false);
-        QuestDatabase.INSTANCE.readProgressFromNBT(progress, false);
+        if (LOAD_PLAYER != null) {
+            NBTTagList progress = (NBTTagList) QuestDatabase.class
+                .getMethod("writeLoadedProgressToNBT", NBTTagList.class, java.util.List.class)
+                .invoke(QuestDatabase.INSTANCE, new NBTTagList(), null);
+            QuestDatabase.INSTANCE.readFromNBT(selected, false);
+            QuestDatabase.class.getMethod("readLoadedProgressFromNBT", NBTTagList.class, boolean.class)
+                .invoke(QuestDatabase.INSTANCE, progress, false);
+        } else {
+            NBTTagList progress = QuestDatabase.INSTANCE.writeProgressToNBT(new NBTTagList(), null);
+            QuestDatabase.INSTANCE.readFromNBT(selected, false);
+            QuestDatabase.INSTANCE.readProgressFromNBT(progress, false);
+        }
         QuestLineDatabase.INSTANCE.clear();
     }
 

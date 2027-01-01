@@ -15,6 +15,7 @@ import net.minecraft.nbt.NBTTagCompound;
  * <li>lastTradeTime：上次交易时间（系统毫秒）</li>
  * <li>tradeCount：累计交易次数</li>
  * <li>cooldownTradeCount：冷却周期内的交易次数</li>
+ * <li>visitShift 和 visitCount：最近一趟商队的班次和成交次数，独立于滚动冷却</li>
  * </ul>
  */
 public class NekoTradeHistory {
@@ -29,6 +30,9 @@ public class NekoTradeHistory {
     // Both counters share the same prefixes until the first cooldown expires.
     private HistoryCounter lifetime = new HistoryCounter();
     private HistoryCounter window = lifetime;
+    // Ordinary histories allocate no visit ledger. A shift is an absolute server interval, not a recurring slot.
+    private long visitShift;
+    private HistoryCounter visit;
     // v1.6.28: 冷却完毕播报标记，true 表示有待发出的冷却完毕通知
     private boolean notificationQueued = false;
 
@@ -123,13 +127,33 @@ public class NekoTradeHistory {
             successor.recordTrade(cooldown);
             return;
         }
+        recordPurchase(cooldown);
+        changed(false);
+    }
+
+    /** Charge both limits on one successful order, publishing a single consistent revision. */
+    public synchronized void recordMarketTrade(int cooldown, long shiftId) {
+        if (successor != null) {
+            successor.recordMarketTrade(cooldown, shiftId);
+            return;
+        }
+        recordPurchase(cooldown);
+        // A delayed completion from a previous visit must never clear a newer team's usage.
+        if (visit == null || shiftId > visitShift) {
+            visitShift = shiftId;
+            visit = new HistoryCounter();
+        }
+        if (shiftId == visitShift) visit.increment();
+        changed(false);
+    }
+
+    private void recordPurchase(int cooldown) {
         com.miaokatze.gtit.trade.NekoTradeEntry.validateCooldown(cooldown);
         long now = System.currentTimeMillis();
         if (expired(cooldown, now)) window = new HistoryCounter();
         lastTradeTime = now;
         lifetime.increment();
         if (window != lifetime) window.increment();
-        changed(false);
     }
 
     /**
@@ -143,6 +167,7 @@ public class NekoTradeHistory {
         if (lastTradeTime == -1 && lifetime.total() == 0 && !notificationQueued) return;
         lastTradeTime = -1;
         lifetime = window = new HistoryCounter();
+        visit = null;
         boolean queued = notificationQueued;
         notificationQueued = false;
         changed(queued);
@@ -157,6 +182,8 @@ public class NekoTradeHistory {
         result.lastTradeTime = lastTradeTime;
         result.lifetime = lifetime.fork();
         result.window = window == lifetime ? result.lifetime : window.fork();
+        result.visitShift = visitShift;
+        result.visit = visit == null ? null : visit.fork();
         result.notificationQueued = notificationQueued;
         return result;
     }
@@ -182,6 +209,8 @@ public class NekoTradeHistory {
             lastTradeTime = snapshot.lastTradeTime;
             lifetime = snapshot.lifetime;
             window = snapshot.window;
+            visitShift = snapshot.visitShift;
+            visit = snapshot.visit;
             boolean queued = notificationQueued;
             notificationQueued = snapshot.notificationQueued;
             changed(queued);
@@ -223,6 +252,7 @@ public class NekoTradeHistory {
                     target.mergeSnapshot(this, groupId);
                     lastTradeTime = -1;
                     lifetime = window = new HistoryCounter();
+                    visit = null;
                     notificationQueued = false;
                     successor = target;
                     changed(true);
@@ -248,6 +278,12 @@ public class NekoTradeHistory {
         else if (window == lifetime && (!incoming || source.window != source.lifetime)) window = lifetime.fork();
         if (window != lifetime && incoming) window.merge(source.window);
         lifetime.merge(source.lifetime);
+        if (source.visit != null) {
+            if (visit == null || source.visitShift > visitShift) {
+                visitShift = source.visitShift;
+                visit = source.visit.fork();
+            } else if (source.visitShift == visitShift) visit.merge(source.visit);
+        }
         lastTradeTime = Math.max(lastTradeTime, source.lastTradeTime);
         notificationQueued |= source.notificationQueued;
         changed(false);
@@ -270,6 +306,11 @@ public class NekoTradeHistory {
         nbt.setLong("cooldownTradeCount", window.total());
         lifetime.write(nbt, "tradeOrigins");
         if (window != lifetime) window.write(nbt, "cooldownOrigins");
+        if (visit != null) {
+            nbt.setLong("visitShift", visitShift);
+            nbt.setLong("visitCount", visit.total());
+            visit.write(nbt, "visitOrigins");
+        }
         // v1.6.28: 持久化冷却完毕通知标记
         nbt.setBoolean("notificationQueued", notificationQueued);
         return nbt;
@@ -305,9 +346,20 @@ public class NekoTradeHistory {
         HistoryCounter loaded = HistoryCounter.read(nbt, "tradeOrigins", count);
         HistoryCounter active = cooldownCount == count && !distinctWindow ? loaded
             : HistoryCounter.read(nbt, "cooldownOrigins", cooldownCount);
+        HistoryCounter currentVisit = null;
+        if (nbt.hasKey("visitShift") || nbt.hasKey("visitCount") || nbt.hasKey("visitOrigins")) {
+            if (!nbt.hasKey("visitShift", 4) || !nbt.hasKey("visitCount", 4)
+                || !nbt.hasKey("visitOrigins", 10)
+                || !nbt.hasKey("tradeOrigins", 10)) throw new IllegalArgumentException("Incomplete market visit");
+            long purchases = nbt.getLong("visitCount");
+            if (purchases <= 0 || purchases > count) throw new IllegalArgumentException("Invalid market visit count");
+            currentVisit = HistoryCounter.read(nbt, "visitOrigins", purchases);
+        }
         lastTradeTime = time;
         lifetime = loaded;
         window = active;
+        visitShift = nbt.getLong("visitShift");
+        visit = currentVisit;
         boolean queued = notificationQueued;
         notificationQueued = nbt.getBoolean("notificationQueued");
         changed(queued);
@@ -326,6 +378,18 @@ public class NekoTradeHistory {
     public synchronized long getCooldownTradeCount() {
         if (successor != null) return successor.getCooldownTradeCount();
         return window.total();
+    }
+
+    /** Merely viewing an upcoming visit does not reset usage or dirty the history. */
+    public synchronized long getVisitCount(long shiftId) {
+        if (successor != null) return successor.getVisitCount(shiftId);
+        return visit != null && visitShift == shiftId ? visit.total() : 0;
+    }
+
+    /** A server clock rollback must not reopen a visit whose ledger has already been retired. */
+    public synchronized boolean isPastVisit(long shiftId) {
+        if (successor != null) return successor.isPastVisit(shiftId);
+        return visit != null && shiftId < visitShift;
     }
 
     /** v1.6.28: 是否有待发出的冷却完毕通知 */
