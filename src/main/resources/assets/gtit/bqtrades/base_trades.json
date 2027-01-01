@@ -13203,14 +13203,14 @@
       "tabId": 77,
       "orderId": 15,
       "currency": {
-        "type": "neko",
-        "amount": 24
+        "type": "shimmeringNeko",
+        "amount": 16
       },
       "fromItems": [
         {
           "item": "minecraft:water_bucket",
           "meta": 0,
-          "amount": 1,
+          "amount": 16,
           "nbtBase64": null
         }
       ],
@@ -13220,12 +13220,6 @@
           "meta": 0,
           "amount": 4,
           "nbtBase64": null
-        },
-        {
-          "item": "minecraft:bucket",
-          "meta": 0,
-          "amount": 1,
-          "nbtBase64": null
         }
       ],
       "cooldown": 0,
@@ -13233,30 +13227,6 @@
       "bqQuestId": "",
       "requiresMods": [
         "EnderIO"
-      ]
-    },
-    {
-      "id": "MIAO867702",
-      "tabId": 77,
-      "orderId": 16,
-      "currency": {
-        "type": "neko",
-        "amount": 16
-      },
-      "fromItems": [],
-      "toItems": [
-        {
-          "item": "Railcraft:machine.alpha",
-          "meta": 14,
-          "amount": 26,
-          "nbtBase64": null
-        }
-      ],
-      "cooldown": 0,
-      "maxTrades": -1,
-      "bqQuestId": "",
-      "requiresMods": [
-        "Railcraft"
       ]
     },
     {
@@ -15648,8 +15618,8 @@
       "tabId": 79,
       "orderId": 21,
       "currency": {
-        "type": "neko",
-        "amount": 6
+        "type": "shimmeringNeko",
+        "amount": 8
       },
       "fromItems": [],
       "toItems": [

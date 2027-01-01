@@ -67,7 +67,7 @@ public final class GtmbProjectorCompatibilityTest {
         check(
             JarAssetManifest.readJsonResource("assets/gtit/bqtrades/base_trades.json")
                 .getAsJsonArray("trades")
-                .size() == 583,
+                .size() == 582,
             "base catalog includes all permanent offers");
         check(
             !JarAssetManifest.readJsonResource("assets/gtit/bqquests/index.json")
