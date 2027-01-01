@@ -37,11 +37,13 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.24`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.24) |
+| **Source version** | [`v2.2.27`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.27) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
 | **Required Dependencies** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, VendingMachine `0.4.103+` |
+
+Install the regular GTIT and Core JARs from the release on both the client and the server. If you already have a newer compatible Core, keep just that copy.
 
 ---
 
@@ -57,8 +59,10 @@ Check your backpack when you first join. Set **Latte’s Cat Box** on level grou
 </p>
 
 - **Say hello.** Right-click Latte with an empty hand to pet her. A little “…” means she wants your attention. Use **Answer Latte** if your hands are full. Missing a cue won’t hurt her mood. She needs time with you to grow.
-- **Watch her grow.** Sneak and right-click her or press `L` to open the handbook. At 100 XP, give her a Kitty Biscuit. Reach 100 XP again and bring another biscuit and a Sentinel Badge to unlock Latte the Soldier.
-- **Head out together.** Pack her bag and choose a weapon under **Gear**. She’ll defend you while following. Leave her at home and travel more than 12 blocks away or into another dimension, and her totem can save you from a fatal fall, a falling block or a mob attack. Turn off **Protection** in **Settings** to disable both interception and totem rescues.
+- **Make a memory.** Sneak and right-click her or press `L` to open the handbook. Spend an hour together and try any two of **Play**, **Share** and **Tasks** to make a memory. Each one gives Little Latte 10 XP or Regular Latte 5 XP. Open the album to discover her favorite treats and little wishes.
+- **Watch her grow.** At 100 XP, give her a Kitty Biscuit on the growth tree. Any unused time and activities carry over. Reach 100 XP again and bring another biscuit and a Sentinel Badge to unlock Latte the Soldier.
+- **Head out together.** Pack her bag and choose a weapon under **Gear**. She’ll defend you while following, even if you turn off **Totem Rescue** in **Settings**.
+- **Totem Rescue.** This is on by default. Choose **Stay**, travel more than 12 blocks away or into another dimension, then look for **Totem ready** in the handbook. Latte can teleport to you to save you from a fatal fall, falling block or mob attack. She must return to her post and the 120-second cooldown must end before she can rescue you again.
 - **Ask her to stay.** While you’re online, Latte keeps her chunk loaded and lets you know if the server is out of tickets. She never loses health. If a mob hits her at her post, she comes back to you.
 - **Log out and back in.** Latte stays behind and stops loading chunks. When someone is nearby, she fights hostile mobs and returns to her post. When you log back in, she follows you unless you asked her to stay.
 - **Meet another player’s Latte.** Sneak and right-click to see her owner, form and current activity. Only her owner can open her bag or give orders.
@@ -75,7 +79,7 @@ Even when she stays home, Latte can keep you company in the corner of your scree
 
 ### Cursor Cat
 
-Open **Settings** and turn on **Cursor Cat**. Match Latte’s current look or pick Block Cat. Try the left, right and middle mouse buttons and watch her paws.
+Open **Settings** and turn on **Cursor Cat**. Match Latte’s current look or pick Block Cat. Under **Placement**, drag the square to position her beside the pointer or drag a corner to resize her. Cursor Cat and the portrait each scale independently from 25% to 200%.
 
 <p align="center">
   <a href="README/latte/cursors.webp"><img src="README/latte/cursors.webp" width="888" alt="Block Cat and all three looks for Latte tap along with you"></a>
@@ -119,13 +123,17 @@ Standalone GT5U `5×4×2` multiblock shop with an **ME Uplink Hatch** for direct
   <em>Neko Coin · Neko Trading Machine Portable Terminal</em>
 </p>
 
-The team wallet keeps **Neko Coins** and **Shimmering Neko Coins** separate. You can fish up both currencies or earn them by selling goods from your factory.
+Your GTNHLib team shares a wallet with separate balances for **Neko Coins** and **Shimmering Neko Coins**. You can fish up both currencies or earn them by selling goods from your factory.
 
 - **Earn coins.** Permanent orders cover basic supplies, circuits and electronics, components, metals and alloys, and chemicals and composites. Complete the first LV quest in BetterQuesting to sell 16 LV motors for 8 Neko Coins in the components category. Some high-tier parts earn Shimmering Neko Coins.
-- **Buy equipment.** The Technology and Faraway caravans rotate every 10 hours. Look for orders at your tier and tools you can use before you can craft them. The Logistics and Automation preset includes an OpenComputers starter kit with the parts and system disk you need to boot your first computer.
+- **Buy equipment.** With management access, use `/gtit presets` to enable the Technology and Faraway caravans. They rotate every 10 hours. Advancing a tier during a visit keeps your purchase limits and cooldowns. The Logistics and Automation preset includes an OpenComputers starter kit with the parts and system disk you need to boot your first computer.
 - **Trade in bulk.** Select an offer and Shift-click the trade button at the bottom to trade up to 10 times. Each trade checks your balance, purchase limit and output space. NEI lists cooldowns in seconds.
 
 Use the **Neko Trading Machine Portable Terminal** to access the shop across dimensions. Administrators can edit shelves, quest requirements and Ore Dictionary matches in game.
+
+**Before leaving or disbanding.** If you leave, the team keeps its coins and lottery pity. Empty the wallet before disbanding. If you have any pity left, use it first or confirm disbanding 1–30 seconds after the prompt. **Disbanding discards any remaining pity.**
+
+**If ME trades pause.** Load the controller’s chunk. The singleplayer world owner or a level 4 operator can run `/gtit nekovm recovery <dimension> <x> <y> <z>`. After checking the ME inventory and server log, append `accept <id>` to close the case. This leaves the inventory unchanged. Turn ME output back on to resume automatic delivery.
 
 **Start from scratch.** Hover over **Clear** to check the scope. Click again within five seconds to confirm or move away to cancel. Trade pages and lottery pools change immediately. A cleared pool keeps its costs and pity settings. Each slot holds one Neko Coin at zero weight until you add a valid prize. For sign-in and playtime tiers, greeting attachments and gift pools, clear the selected target and save the draft to apply it.
 
@@ -163,7 +171,7 @@ Streak and Total each draw from weighted pools of 40, 30 and 20 items in that or
   <em>The HV Shimmering Neko Coin wheel changes after a Legendary prize.</em>
 </p>
 
-- **Lottery.** Default prizes match your tier. Winning a prize of the highest rarity in the pool reshuffles the wheel. Any remaining draws in a batch of ten use the new wheel. Draws use coins from the team wallet first. A connected ME network can cover the difference in the same currency. Administrators can add pools and edit prizes in game.
+- **Lottery.** Default prizes match your tier. Winning a prize of the highest rarity in the pool reshuffles the wheel. Any remaining draws in a batch of ten use the new wheel. Draws use wallet coins first. A connected ME network can cover the difference in the same currency even with ME output off. Put other required items in the input slots. Administrators can add pools and edit prizes in game.
 - **Holiday mail.** Gifts for 18 holidays match your tier. Log in during the three- or seven-day window that starts on the holiday. If your mailbox is full, the letter waits for space.
 - **Sending mail.** Mail takes items from the first five occupied input slots. Clear the slots before sending a text-only letter. Administrators can set up first-login mail and server-wide event rewards that each player can claim once.
 
@@ -254,7 +262,9 @@ Expands Baubles ring slots from **2 to 10** (5 per hand) and adds eight utility 
   <em>Spring Blossom · Summer Lime · Autumn Pumpkin · Winter Snowflake</em>
 </p>
 
-On your first login, you receive a **Starter Gift** with fixed supplies and random rewards. Complete the first BetterQuesting quest of each tier from Steam to UXV to receive its gift box, for **14 tier gifts** in all.
+Leave three slots free on your first login for the **Starter Gift**, **Latte’s Cat Box** and **Cat Snack Gift Bag**. Use `/gifts` to check pending gifts. If your inventory fills up, make room and reopen the box to claim the rest.
+
+Complete the first BetterQuesting quest of each tier from Steam to UXV to receive its gift box, for **14 tier gifts** in all. Everyone in the party at completion qualifies, including offline members. Joining later won’t grant past rewards.
 
 Each box contains 3 random machines for its tier and 2 different rings. From LV onward, it also includes circuits and components for that tier. The Ring of Gluttony joins the pool at LV and the Ring of Windrider at MV. Administrators can update default gifts in **Gift Management** without resetting claims in existing worlds.
 
@@ -286,7 +296,7 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 
 ## BetterQuesting
 
-**61 bilingual quests across two chapters**
+**62 bilingual quests across two chapters**. Learn how purchase limits and restocking work in **Rotating Offers &amp; Caravans**, or open **A Totem from Afar** to see when Latte can rescue you.
 
 <p align="center">
   <a href="README/quests/main-en.webp"><img src="README/quests/main-en.webp" width="900" alt="Interesting Thing · 39 quests"></a><br>
@@ -294,8 +304,8 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 </p>
 
 <p align="center">
-  <a href="README/quests/latte-en.webp"><img src="README/quests/latte-en.webp" width="900" alt="Latte the Cat · 22 quests"></a><br>
-  <em>Latte the Cat · 22 quests</em>
+  <a href="README/quests/latte-en.webp"><img src="README/quests/latte-en.webp" width="900" alt="Latte the Cat quest preview"></a><br>
+  <em>Latte the Cat · 23 quests, including A Totem from Afar (not pictured)</em>
 </p>
 
 ---
