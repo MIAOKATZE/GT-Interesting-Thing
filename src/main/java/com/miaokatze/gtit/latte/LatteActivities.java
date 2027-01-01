@@ -72,7 +72,11 @@ final class LatteActivities {
             s.interactDaily(action != Action.INTERACT);
             return;
         }
-        if (action == Action.MOUNT || action == Action.VOICE || action == Action.CAMERA || action == Action.PICKUP) {
+        if (action == Action.MOUNT || action == Action.VOICE
+            || action == Action.CAMERA
+            || action == Action.PICKUP
+            || action == Action.WARD) {
+            if (action == Action.WARD) s.toggleWard();
             if (action == Action.PICKUP) bond.pickup = !bond.pickup;
             if (action == Action.MOUNT) bond.mounted = !bond.mounted;
             if (action == Action.CAMERA) bond.camera = !bond.camera;

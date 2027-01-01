@@ -3,12 +3,15 @@
 
 package com.miaokatze.gtit.lottery;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -23,12 +26,12 @@ import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonSerializer;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.util.NbtBase64Util;
+import com.miaokatze.gtit.util.RewardConfigFile;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 
@@ -136,6 +139,23 @@ public class LotteryConfig {
         /** 卡池列表 */
         public List<LotteryPool> pools = new ArrayList<>();
         private transient boolean loadFailed;
+        // Hidden pools are absent from editor lookups, but still belong to the file.
+        private final transient Map<Integer, LotteryPool> hiddenPools = new LinkedHashMap<>();
+
+        private LotteryConfigData forSave() {
+            if (hiddenPools.isEmpty()) return this;
+            LotteryConfigData complete = new LotteryConfigData();
+            complete.pools.addAll(pools);
+            hiddenPools.forEach((index, hidden) -> {
+                for (LotteryPool pool : pools) {
+                    if (pool != null && hidden.getId()
+                        .equals(pool.getId()))
+                        throw new IllegalArgumentException("Duplicate lottery pool ID: " + hidden.getId());
+                }
+                complete.pools.add(Math.min(index, complete.pools.size()), hidden);
+            });
+            return complete;
+        }
 
         /** A failed read is not an intentionally empty, editable configuration. */
         public boolean isLoadFailed() {
@@ -149,16 +169,10 @@ public class LotteryConfig {
         return data;
     }
 
-    private static LotteryConfigData parseConfig(String json) {
-        JsonElement root = new JsonParser().parse(json);
-        if (!root.isJsonObject() || !root.getAsJsonObject()
-            .has("pools")
-            || !root.getAsJsonObject()
-                .get("pools")
-                .isJsonArray())
-            throw new JsonParseException("Lottery configuration requires a pools array");
-        for (JsonElement element : root.getAsJsonObject()
-            .getAsJsonArray("pools")) {
+    private static LotteryConfigData parseConfig(JsonObject root) {
+        if (!root.has("pools") || !root.get("pools")
+            .isJsonArray()) throw new JsonParseException("Lottery configuration requires a pools array");
+        for (JsonElement element : root.getAsJsonArray("pools")) {
             if (!element.isJsonObject()) continue;
             JsonObject pool = element.getAsJsonObject();
             if (exactInt(pool, "costPerDraw", 0) < 0)
@@ -185,8 +199,7 @@ public class LotteryConfig {
         Path path = Paths.get(CONFIG_PATH);
         if (Files.exists(path)) {
             try {
-                String json = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
-                LotteryConfigData data = parseConfig(json);
+                LotteryConfigData data = parseConfig(RewardConfigFile.readObject(path));
                 if (data != null && data.pools != null) {
                     // An explicitly empty configuration must never regenerate bundled pools.
                     if (data.pools.isEmpty()) return data;
@@ -217,6 +230,37 @@ public class LotteryConfig {
         return data;
     }
 
+    /** Update only the prize fields in the selected definition, preserving the rest of the file. */
+    public static boolean clearPrizes(String poolId, String expectedRevision) throws IOException {
+        Path path = Paths.get(CONFIG_PATH);
+        JsonObject root = RewardConfigFile.readObject(path);
+        LotteryConfigData data = parseConfig(root);
+        int target = -1;
+        for (int i = 0; i < data.pools.size(); i++) {
+            LotteryPool pool = data.pools.get(i);
+            if (pool == null) continue;
+            migratePool(pool);
+            if (!poolId.equals(pool.getId())) continue;
+            if (target >= 0 || !signature(pool).equals(expectedRevision)
+                || (!DefaultContentConfig.loadDefaultLottery() && isBundledDefault(pool))) return false;
+            target = i;
+        }
+        if (target < 0 || !validateAll(data)) return false;
+        List<LotteryEntry> entries = data.pools.get(target)
+            .getEntries();
+        entries.replaceAll(
+            entry -> LotteryEntry
+                .createNekoPrize(entry.getId(), NekoCurrencyRegistrar.NEKO_ID, 1, 1, 0, LotteryRarity.COMMON));
+        JsonObject selected = root.getAsJsonArray("pools")
+            .get(target)
+            .getAsJsonObject();
+        selected.add("entries", GSON.toJsonTree(entries));
+        // Later edits of a cleared slot must not resurrect its shipped per-tier prizes.
+        selected.addProperty("useStageRewards", false);
+        RewardConfigFile.write(path, GSON.toJson(root));
+        return true;
+    }
+
     /**
      * 将配置数据写回 JSON 文件
      */
@@ -232,8 +276,9 @@ public class LotteryConfig {
                 }
             }
             Path path = Paths.get(CONFIG_PATH);
-            com.miaokatze.gtit.util.RewardConfigFile.write(path, GSON.toJson(data));
-            LOG.info("抽奖配置已保存（{} 个卡池）", data.pools.size());
+            LotteryConfigData complete = data.forSave();
+            RewardConfigFile.write(path, GSON.toJson(complete));
+            LOG.info("抽奖配置已保存（{} 个卡池）", complete.pools.size());
         } catch (Exception e) {
             throw new IllegalStateException("保存抽奖配置失败", e);
         }
@@ -271,7 +316,13 @@ public class LotteryConfig {
     /** Hide only unchanged shipped pools. An administrator's edits, even with the same ID, survive. */
     static void suppressBundledDefaults(LotteryConfigData data) {
         if (DefaultContentConfig.loadDefaultLottery() || data == null || data.pools == null) return;
-        data.pools.removeIf(LotteryConfig::isBundledDefault);
+        List<LotteryPool> visible = new ArrayList<>();
+        for (int i = 0; i < data.pools.size(); i++) {
+            LotteryPool pool = data.pools.get(i);
+            if (isBundledDefault(pool)) data.hiddenPools.put(i, pool);
+            else visible.add(pool);
+        }
+        data.pools = visible;
     }
 
     static boolean isBundledDefault(LotteryPool pool) {

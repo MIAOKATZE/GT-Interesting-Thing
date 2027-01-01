@@ -163,6 +163,19 @@ final class LatteCombat {
         s.weapons.cancelAim();
     }
 
+    void stopGuarding(long time) {
+        if (otherReason >= GUARD) alternative = null;
+        if (focus == null || reason < GUARD) return;
+        if (s.body != null && valid(alternative, otherHit, time)) {
+            select(alternative, otherReason, otherHit, time, 20);
+            alternative = null;
+        } else {
+            clear();
+            if (s.body != null) s.body.getNavigator()
+                .clearPathEntity();
+        }
+    }
+
     void check(long time) {
         if (s.threat == null) {
             if (focus != null) clear();

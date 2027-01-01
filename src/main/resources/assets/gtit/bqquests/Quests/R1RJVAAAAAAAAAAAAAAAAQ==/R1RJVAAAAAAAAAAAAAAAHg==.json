@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 4
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "Spotted a locked offer in the shop? Find it in NEI's §3Neko Trades§r tab and §3left-click the Quest line§r to jump straight to its prerequisite. Once unlocked, claim each cycle yourself.\n\nFor regular trades with a cooldown, your team shares §6one use per GTNHLib member (including offline)§r per cycle, and cooldown restarts from the §llast trade§r—swapping machines or crossing midnight won't reset it.\n\n§5§lCustom supply example§r: say you want a solo player to claim 16 torches every hour after completing the Telekinesis Ore Scanner Core quest (not pre-installed; editing single trades requires level-2 command permission, separate from the I preset menu, so solo saves without cheats lack it):\n1. Right-click Telekinesis Ore Scanner Core on the quest graph to copy its full ID, then enable edit mode:\n§3/gtit nekovm edit on§r\n2. Open or create a Custom tab in the shop and click New trade: leave inputs empty, output 16 Torches, set the upper cooldown box (in seconds) to §63600§r (0 = none, -1 = one-time), paste the ID into the lower BQ-binding box (hint: UUID / Base64URL), and save.\n3. Exit edit mode (§csaved trades apply server-wide§r or across solo saves sharing the config folder):\n§3/gtit nekovm edit off§r",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "minecraft:book"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Quest Supplies & Custom Trades",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 30,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

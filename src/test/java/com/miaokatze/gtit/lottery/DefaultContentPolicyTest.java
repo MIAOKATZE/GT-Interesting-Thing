@@ -5,6 +5,7 @@ package com.miaokatze.gtit.lottery;
 
 import static com.miaokatze.gtit.testutil.SimpleAssert.check;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -156,8 +157,59 @@ public final class DefaultContentPolicyTest {
             flags(true, true, true);
             check(LotteryConfig.load().pools.size() == 2, "reenabled from unchanged saved definitions");
         });
+        cases.put("rebuildWithHiddenPools", DefaultContentPolicyTest::rebuildWithHiddenPools);
         cases.put("stageLottery", DefaultContentPolicyTest::stageLottery);
         TestRunner.run(DefaultContentPolicyTest.class, cases);
+    }
+
+    private static void rebuildWithHiddenPools() {
+        flags(true, true, true);
+        LotteryConfig.LotteryConfigData before = LotteryConfig.getDefaultConfig();
+        LotteryPool custom = new LotteryPool("custom", "custom", "", 0, PityConfig.createDefault());
+        custom.getEntries()
+            .add(LotteryEntry.createItemPrize("x", "minecraft:bread", 0, 1, 1, 1, LotteryRarity.COMMON));
+        LotteryPoolSlots.resize(custom, 10);
+        before.pools.add(1, custom);
+        LotteryConfig.save(before);
+        flags(true, false, true);
+        try {
+            LotteryConfig.LotteryConfigData visible = LotteryConfig.load();
+            check(visible.pools.size() == 1, "only the custom pool is editable");
+            LotteryPool hidden = before.pools.get(0);
+            check(!LotteryConfig.clearPrizes(hidden.getId(), LotteryConfig.signature(hidden)), "hidden pool protected");
+            check(
+                LotteryConfig.clearPrizes("custom", LotteryConfig.signature(visible.pools.get(0))),
+                "clear custom pool");
+            LotteryConfig.LotteryConfigData draft = LotteryConfig.load();
+            draft.pools.get(0)
+                .getEntries()
+                .set(0, LotteryEntry.createItemPrize("x", "minecraft:stick", 0, 1, 1, 1, LotteryRarity.COMMON));
+            LotteryConfig.save(draft);
+            draft = LotteryConfig.load();
+            check(draft.pools.size() == 1, "refilling does not reveal or replace hidden pools");
+            LotteryPoolSlots.resize(draft.pools.get(0), 4);
+            LotteryConfig.save(draft);
+            check(draft.pools.size() == 1, "saving preserves the editor view");
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        } finally {
+            flags(true, true, true);
+        }
+        LotteryConfig.LotteryConfigData after = LotteryConfig.load();
+        check(after.pools.size() == 3, "both hidden pools restored when reenabled");
+        for (int i : new int[] { 0, 2 }) {
+            check(
+                LotteryConfig.signature(before.pools.get(i))
+                    .equals(LotteryConfig.signature(after.pools.get(i))),
+                "hidden pool definition and position retained");
+        }
+        List<LotteryEntry> rebuilt = after.pools.get(1)
+            .getEntries();
+        check(
+            rebuilt.size() == 4 && "minecraft:stick".equals(
+                rebuilt.get(0)
+                    .getItem()),
+            "custom pool rebuilt");
     }
 
     private static void stageLottery() {
@@ -365,6 +417,67 @@ public final class DefaultContentPolicyTest {
         } finally {
             buffer.release();
         }
+        clearPool(data, hv);
+    }
+
+    private static void clearPool(LotteryConfig.LotteryConfigData before, LotteryPool displayed) {
+        LotterySyncPacket packet = new LotterySyncPacket(Collections.singletonList(displayed), null, null, true);
+        LotteryClientData.PoolSummary editor = packet.parsePools()
+            .get(0);
+        LotteryPool original = before.pools.get(0);
+        check(editor.editRevision.equals(LotteryConfig.signature(original)), "confirm against all tiers");
+        String saved = read(LOTTERY);
+        flags(true, false, true);
+        try {
+            check(!LotteryConfig.clearPrizes("custom", editor.editRevision), "different pool rejected");
+            check(!LotteryConfig.clearPrizes(editor.id, "stale"), "stale editor rejected");
+            check(saved.equals(read(LOTTERY)), "rejected clear leaves file intact");
+            check(LotteryConfig.clearPrizes(editor.id, editor.editRevision), "clear selected prize pool");
+            check(!LotteryConfig.clearPrizes(editor.id, editor.editRevision), "reject replay of obsolete clear");
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        } finally {
+            flags(true, true, true);
+        }
+        LotteryConfig.LotteryConfigData after = LotteryConfig.load();
+        check(before.pools.size() == after.pools.size(), "hidden pools retained");
+        for (int i = 1; i < before.pools.size(); i++) {
+            check(
+                LotteryConfig.signature(before.pools.get(i))
+                    .equals(LotteryConfig.signature(after.pools.get(i))),
+                "sibling pool unchanged");
+        }
+        LotteryPool draft = after.pools.get(0);
+        draft.bindStageRewards();
+        check(!draft.validate() && draft.getPityPrizeEntry() == null, "no paid draws or pity on an empty pool");
+        check(
+            draft.getEntries()
+                .size()
+                == original.getEntries()
+                    .size()
+                && draft.getCostPerDraw() == original.getCostPerDraw()
+                && draft.getPityConfig()
+                    .getHardPityThreshold()
+                    == original.getPityConfig()
+                        .getHardPityThreshold(),
+            "slots, price and pity retained");
+        for (LotteryEntry entry : draft.getEntries()) {
+            check(
+                entry.isEmptyPlaceholder() && entry.isNekoPrize()
+                    && entry.randomAmount() == 1
+                    && entry.stageWheel == null
+                    && entry.wheel == null,
+                "one disabled coin per slot, no alternate rewards");
+        }
+        LotteryPoolSlots.resize(draft, 4);
+        draft.getEntries()
+            .set(0, LotteryEntry.createItemPrize("bread", "minecraft:stick", 0, 1, 1, 1, LotteryRarity.COMMON));
+        LotteryConfig.save(after);
+        LotteryPool rebuilt = LotteryConfig.load().pools.get(0);
+        rebuilt.bindStageRewards();
+        check(
+            rebuilt.validate() && rebuilt.forStage(StageRewards.byId("HV")) == rebuilt && !rebuilt.rotates(),
+            "freshly edited pools never restore the bundled tier wheel");
     }
 
     private static void stagePreview(LotteryPool first, LotteryPool next) {

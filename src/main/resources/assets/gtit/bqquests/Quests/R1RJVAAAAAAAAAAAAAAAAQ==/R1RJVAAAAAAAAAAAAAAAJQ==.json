@@ -1,0 +1,81 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 36
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "Works without ME, packing §6207 item slots and 30 fluid tanks§r (20,000 buckets each base). §3Right-click without sneaking§r in hand, or wear it as a Bauble and §3press B§r (default). Local storage lives on the pocket itself.\n\nPick one free module now—all three have separate slots and can be fitted together later. §cInstalled modules are permanent§r even when toggled off, so match what you haul most:\n§5Stacking Upgrade Module§r: one module shrinks 1,024 cobble from 16 slots into §61 slot§r (1,024/slot for stackables; 4,096/aspect for essentia). Unstackable gear stays 1 per slot.\n§5Capacity Upgrade Module§r: for bulk liquids—the first module lifts each tank from 20,000 to §650,000 buckets§r (still 30 distinct tanks).\n§5Magnet Upgrade Module§r: pulls drops within §68 blocks§r into your pocket or inventory, with filters.\n\n§lSiphoning GT machines§r: §3Sneak + Right-click§r with the pocket in hand, or §3Alt + Right-click§r empty-handed while worn (bring over-limit slots back under base caps before toggling Stacking or Capacity off).",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtit:neko_dimension_pocket"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "§3§lNeko Dimensional Pocket§r",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 37,
+  "rewards:9": {
+    "0:10": {
+      "index:3": 0,
+      "rewardID:8": "bq_standard:choice",
+      "choices:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtit:neko_pocket_upgrade_capacity"
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtit:neko_pocket_upgrade_stack"
+        },
+        "2:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtit:neko_pocket_upgrade_magnet"
+        }
+      }
+    }
+  },
+  "tasks:9": {
+    "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "index:3": 0,
+      "partialMatch:1": 0,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtit:neko_dimension_pocket"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
+    }
+  }
+}

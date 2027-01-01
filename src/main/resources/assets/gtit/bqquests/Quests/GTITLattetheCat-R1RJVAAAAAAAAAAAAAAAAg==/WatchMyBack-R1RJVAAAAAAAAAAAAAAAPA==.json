@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With §6Follow§r on, look for §3Guarding§r in Settings. She'll rush to your aid, but §cthe totem is inactive§r. Keep a water bucket handy.\n\nStay within §512 blocks§r and hit the same mob within six seconds of each other. When that moment goes into a memory, you gain an extra point of bond.",
+      "desc:8": "When Latte tags along on §6Follow§r, §3Protection§r in the handbook's Settings is on by default—one toggle covering both close-range guarding here and remote totem rescues while staying. With §3Guarding§r lit, she rushes in to fight back whenever a mob hits you, though §cremote rescues stay off§r while following, no matter how far you run.\n\nTry taking down a mob together: stay in the same dimension within §512 blocks§r and both land a hit within §56 seconds§r. It counts toward §3Tasks§r and adds §2+1 Bond§r when that memory settles.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

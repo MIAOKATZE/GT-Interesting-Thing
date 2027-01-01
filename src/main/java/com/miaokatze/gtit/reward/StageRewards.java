@@ -111,7 +111,11 @@ public final class StageRewards {
     }
 
     private static List<Bundle> bundles(JsonArray array, int maxOptions, int maxItems, boolean distinctItems) {
-        check(array != null && array.size() >= 2 && array.size() <= maxOptions, "pool size");
+        return bundles(array, 2, maxOptions, maxItems, distinctItems);
+    }
+
+    private static List<Bundle> bundles(JsonArray array, int min, int maxOptions, int maxItems, boolean distinctItems) {
+        check(array != null && array.size() >= min && array.size() <= maxOptions, "pool size");
         List<Bundle> result = new ArrayList<>(array.size());
         Set<List<String>> unique = new HashSet<>();
         for (JsonElement option : array) {
@@ -132,7 +136,7 @@ public final class StageRewards {
         public final String currency;
         public final int amount, draws;
         public final List<Bundle> pool;
-        public final boolean shared, uniform;
+        public final boolean shared, uniform, local;
         private final int totalWeight;
         private final int[] positions;
 
@@ -156,18 +160,25 @@ public final class StageRewards {
                     sharedDraws != 0),
                 sharedDraws,
                 null,
-                uniform);
+                uniform,
+                false);
         }
 
-        private Claim(String key, JsonObject payout, List<Bundle> options, int sharedDraws, int[] positions,
-            boolean uniform) {
+        /** An isolated stage/threshold can pay just coins, or grow back one weighted prize at a time. */
+        public static Claim local(String key, JsonObject payout, JsonArray pool, int draws) {
+            return new Claim(key, payout, bundles(pool, 0, MAX_CLAIM_OPTIONS, 1, true), draws, null, false, true);
+        }
+
+        private Claim(String key, JsonObject payout, List<Bundle> options, int count, int[] positions, boolean uniform,
+            boolean local) {
             check(CLAIM_KEYS.contains(key) && payout != null, key);
             currency = string(payout, "currency");
             check("neko".equals(currency) || "shimmeringNeko".equals(currency), key);
             amount = number(payout, "amount", 1, Integer.MAX_VALUE);
-            shared = sharedDraws != 0;
-            draws = shared ? sharedDraws : 1;
-            check(draws >= 1 && draws <= MAX_CLAIM_DRAWS && draws <= options.size(), key);
+            this.local = local;
+            shared = !local && count != 0;
+            draws = shared || local ? count : 1;
+            check(draws >= (options.isEmpty() ? 0 : 1) && draws <= MAX_CLAIM_DRAWS && draws <= options.size(), key);
             check(!uniform || shared, key + " uniform");
             this.uniform = uniform;
             if (uniform) {
@@ -183,6 +194,7 @@ public final class StageRewards {
 
         /** Draw only at settlement. Subsequent draws exclude both the chosen item and its weight. */
         public List<Stack> pick(Random random) {
+            if (draws == 0) return Collections.emptyList();
             int remaining = totalWeight;
             long used = 0L;
             List<Stack> result = draws == 1 ? Collections.emptyList() : new ArrayList<>(draws);
@@ -266,7 +278,7 @@ public final class StageRewards {
                 Bundle option = rewardPool.get(positions[i]);
                 options.add(weights == null ? option : new Bundle(option, number(weights.get(i), "weight", 1, 10000)));
             }
-            return new Claim(key, payout, Collections.unmodifiableList(options), draws, positions, uniform);
+            return new Claim(key, payout, Collections.unmodifiableList(options), draws, positions, uniform, false);
         }
 
         private final class Rotation {
@@ -376,6 +388,22 @@ public final class StageRewards {
                         pools.get(key));
                 }
             } else check(!spec.has("claimPools"), "missing claimCoins");
+            if (spec.has("claimOverrides")) {
+                for (Map.Entry<String, JsonElement> entry : spec.getAsJsonObject("claimOverrides")
+                    .entrySet()) {
+                    String key = entry.getKey();
+                    check(coins != null && coins.has(key), id + "/" + key);
+                    JsonObject override = entry.getValue()
+                        .getAsJsonObject();
+                    Claim local = Claim.local(
+                        key,
+                        override.getAsJsonObject("payout"),
+                        override.getAsJsonArray("pool"),
+                        number(override, "draws", 0, MAX_CLAIM_DRAWS));
+                    rotations.remove(key);
+                    claims.put(key, local);
+                }
+            }
             if (rotating) {
                 JsonObject choices = spec.getAsJsonObject("wheel");
                 check(choices != null, id + "/wheel");
@@ -644,6 +672,11 @@ public final class StageRewards {
 
     public static synchronized void saveClaim(String stageId, String key, JsonObject payout, JsonArray pool,
         Claim expected, int draws) throws IOException {
+        saveClaim(stageId, key, payout, pool, expected, draws, false);
+    }
+
+    public static synchronized void saveClaim(String stageId, String key, JsonObject payout, JsonArray pool,
+        Claim expected, int draws, boolean local) throws IOException {
         StageRewards active = current;
         check(active != null && active.path != null && isStageId(stageId) && CLAIM_KEYS.contains(key), key);
         Claim existing = byId(stageId).claim(key);
@@ -656,12 +689,25 @@ public final class StageRewards {
         try (Reader reader = reader(active.source)) {
             root = readCatalog(reader);
         }
-        root.getAsJsonObject("claimCoins")
-            .add(key, payout);
         JsonObject tier = root.getAsJsonArray("tiers")
             .get(IDS.indexOf(stageId))
             .getAsJsonObject();
-        if (existing.shared) {
+        // Never replace global coins or shared item rows when clearing a single stage and reward.
+        if (local) {
+            check(expected != null, "missing claim revision");
+            JsonObject override = new JsonObject();
+            override.add("payout", payout);
+            override.add("pool", pool);
+            override.addProperty("draws", draws);
+            if (!tier.has("claimOverrides")) tier.add("claimOverrides", new JsonObject());
+            tier.getAsJsonObject("claimOverrides")
+                .add(key, override);
+        } else {
+            check(!existing.local, "local claim");
+            root.getAsJsonObject("claimCoins")
+                .add(key, payout);
+        }
+        if (!local && existing.shared) {
             // Change exactly the visible source rows without converting a daily sample into a static list.
             check(pool.size() == existing.positions.length, "edit pool membership in BQIT");
             JsonObject rule = tier.getAsJsonObject("claimPools")
@@ -680,7 +726,7 @@ public final class StageRewards {
                 row.add("items", edit.get("items"));
             }
             if (weights != null) rule.add("weights", weights);
-        } else tier.getAsJsonObject("claimPools")
+        } else if (!local) tier.getAsJsonObject("claimPools")
             .add(key, pool);
         StageRewards next = new StageRewards(root);
         String json = new GsonBuilder().disableHtmlEscaping()

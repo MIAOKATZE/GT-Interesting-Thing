@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 4
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "Default pulls cost §65 Neko Coins§r (Neko pool) or §61 Shimmering Coin§r (Shimmering pool), paid wallet-first with ME covering same-coin shortfalls. Pity is shared §3per team and per pool§r—switching pools or tiers never resets it—while the §3current wheel§r is saved per player, tier, and pool, so your board can differ from a teammate's.\n\nPity tracks consecutive misses below Epic: §6soft pity starts at 30/50§r, raising Rare+ odds (Rare §ldoes not§r reset pity); at §650/50§r, your §lnext pull§r guarantees Epic or better.\n\nResetting pity isn't the same as refreshing the wheel: in the Neko pool, Epic does both; in the Shimmering pool, Epic resets pity §lwithout§r refreshing, and only Legendary swaps the wheel. Even at 50/50 in the Shimmering pool, the §6Legendary slot is only ~9.52%§r—fun for surprises, not a factory supply line.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "minecraft:dispenser"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Lottery Pools & Pity",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 9,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

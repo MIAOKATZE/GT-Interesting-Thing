@@ -31,6 +31,7 @@ import io.netty.buffer.ByteBuf;
 public final class LatteChannel {
 
     public enum Action {
+
         OPEN,
         PET,
         FEED,
@@ -71,7 +72,15 @@ public final class LatteChannel {
         REMOVE_PAGE,
         ACCEPT,
         LATER,
-        SKIP
+        SKIP,
+        WARD;
+
+        boolean journal() {
+            return switch (this) {
+                case SAVE_PAGE, REMOVE_PAGE, ACCEPT, LATER, SKIP -> true;
+                default -> false;
+            };
+        }
     }
 
     /** Owner-initiated chat may refer to one recent interaction without storing text or chat history. */
@@ -333,6 +342,7 @@ public final class LatteChannel {
         v.mounted = b.mounted;
         v.voice = b.voice;
         v.camera = b.camera;
+        v.wardDisabled = b.wardDisabled;
         v.loading = session.ticketed();
         v.rescue = remaining(b.rescue, session.now());
         v.meal = remaining(b.meal, session.now());
@@ -421,15 +431,16 @@ public final class LatteChannel {
         public void fromBytes(ByteBuf buf) {
             if (buf.readableBytes() != 1 && buf.readableBytes() != 5) return;
             int id = buf.readUnsignedByte();
-            if (id >= Action.values().length || (id >= Action.SAVE_PAGE.ordinal()) != buf.isReadable()) return;
-            action = Action.values()[id];
+            Action[] actions = Action.values();
+            if (id >= actions.length || actions[id].journal() != buf.isReadable()) return;
+            action = actions[id];
             if (buf.isReadable()) number = buf.readInt();
         }
 
         @Override
         public void toBytes(ByteBuf buf) {
             buf.writeByte(action.ordinal());
-            if (action.ordinal() >= Action.SAVE_PAGE.ordinal()) buf.writeInt(number);
+            if (action.journal()) buf.writeInt(number);
         }
     }
 
@@ -440,7 +451,7 @@ public final class LatteChannel {
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (msg.action != null) {
                 ServerTaskScheduler.trySchedulePlayerRequest(player, () -> {
-                    if (msg.action.ordinal() < Action.SAVE_PAGE.ordinal()) LatteService.request(player, msg.action);
+                    if (!msg.action.journal()) LatteService.request(player, msg.action);
                     else {
                         LatteSession s = LatteService.active(player);
                         if (s != null) s.journal(msg.action, msg.number);
@@ -617,10 +628,11 @@ public final class LatteChannel {
         public boolean busy;
         public boolean together;
         public boolean returning;
-        public boolean stationed, arrived, sheltered;
+        public boolean stationed, arrived, sheltered, wardDisabled;
 
         /** Cooldown expiry alone never promises a rescue. Shared with the handbook and its tooltip. */
         String protection(int remainingSeconds) {
+            if (wardDisabled) return "off";
             if (trial.busy()) return "unavailable";
             if (returning) return "support";
             if (actor < 0) return stay ? "asleep" : "unavailable";
@@ -713,7 +725,8 @@ public final class LatteChannel {
                     | (near ? 4 : 0)
                     | (camera ? 8 : 0)
                     | (loading ? 16 : 0)
-                    | (pending ? 32 : 0));
+                    | (pending ? 32 : 0)
+                    | (wardDisabled ? 64 : 0));
             if (bookUpdate()) {
                 b.writeLong(lockedSlots);
                 b.writeByte(album.size());
@@ -781,6 +794,7 @@ public final class LatteChannel {
             camera = (options & 8) != 0;
             loading = (options & 16) != 0;
             pending = (options & 32) != 0;
+            wardDisabled = (options & 64) != 0;
             if (bookUpdate()) {
                 lockedSlots = b.readLong();
                 int size = b.readUnsignedByte();

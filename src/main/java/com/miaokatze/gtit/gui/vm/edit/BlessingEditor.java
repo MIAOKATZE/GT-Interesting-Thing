@@ -19,8 +19,12 @@ import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
+import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.gui.vm.edit.EditOverlayController.EditOverlayType;
+import com.miaokatze.gtit.trade.v2.NekoEditNetworkManager;
 
 /**
  * 祝福预设编辑器（v1.7.6 G5；A01 蓝图 G4 抽取自 NekoVMGuiV2，方法体逐字搬移）
@@ -33,6 +37,7 @@ import com.miaokatze.gtit.gui.vm.edit.EditOverlayController.EditOverlayType;
 public final class BlessingEditor {
 
     private static final Logger LOG = LogManager.getLogger("gtit");
+    private static final String CLEAR_ATTACHMENTS = "nekoV2ClearBlessingAttachments";
 
     /** 覆盖层控制器（BLESSING 位注册与显隐状态） */
     private final EditOverlayController overlay;
@@ -59,6 +64,8 @@ public final class BlessingEditor {
         });
         editBlessingTargetSync.allowC2S();
         syncManager.syncValue("nekoV2EditBlessingTarget", editBlessingTargetSync);
+        syncManager.registerSyncedAction(CLEAR_ATTACHMENTS, false, true, packet -> clearSlots());
+        clearServerSlots = () -> syncManager.callSyncedAction(CLEAR_ATTACHMENTS);
     }
 
     // --- 祝福预设编辑（v1.7.6 G5：节日表 + 生日模板 + 发件人编辑） ---
@@ -84,9 +91,16 @@ public final class BlessingEditor {
     private String editBlessingCurrency = "";
     /** 祝福编辑：猫猫币数量（作为附件物品发放） */
     private int editBlessingCurrencyAmount = 0;
+    private Runnable clearServerSlots;
+    private String originalSender;
+    private JsonObject originalMessage;
+    private long generation;
 
     public void beginEdit(String target) {
         fillBlessingFieldsFromConfig(target);
+        originalSender = editBlessingSender;
+        originalMessage = messageFields();
+        generation++;
         // 通知服务端加载该目标的附件物品到编辑缓冲区（用归一化后的目标，索引越界时已回退 birthday）
         if (editBlessingTargetSync != null) {
             editBlessingTargetSync.setValue(editBlessingTarget);
@@ -144,12 +158,21 @@ public final class BlessingEditor {
         editBlessingCurrencyAmount = birthday.currencyAmount;
     }
 
+    private void clearSlots() {
+        for (int i = 0; i < BLESSING_ITEM_SLOTS; i++) {
+            editBlessingItemHandler.setStackInSlot(i, null);
+        }
+    }
+
+    void clearAttachments() {
+        editBlessingCurrency = "";
+        editBlessingCurrencyAmount = 0;
+        clearSlots();
+    }
+
     private void loadBlessingIntoEditBuffer(String target) {
         try {
-            // 先清空全部槽位（目标切换/物品减少时防残留）
-            for (int i = 0; i < BLESSING_ITEM_SLOTS; i++) {
-                editBlessingItemHandler.setStackInSlot(i, null);
-            }
+            clearSlots();
             java.util.List<com.miaokatze.gtit.mail.BlessingConfig.BlessingItem> specs;
             if ("birthday".equals(target)) {
                 specs = com.miaokatze.gtit.mail.BlessingConfig.getBirthday().items;
@@ -180,7 +203,12 @@ public final class BlessingEditor {
         if (editBlessingTarget != null && editBlessingTarget.startsWith("festival:")) {
             return "节日：" + editBlessingName + "（" + editBlessingMonthDay + "）";
         }
-        return "生日模板";
+        return NekoVendingTheme.text("blessing.birthday");
+    }
+
+    private String clearScope() {
+        String target = "birthday".equals(editBlessingTarget) ? blessingTargetDisplayName() : editBlessingName;
+        return NekoVendingTheme.text("blessing.attachments", target);
     }
 
     public NekoDraggableEditPanel buildEditPanel() {
@@ -366,6 +394,12 @@ public final class BlessingEditor {
                 .top(fieldY - 2);
             editPanel.child(slot);
         }
+        editPanel.child(ClearPageButton.draft("blessing_clear", this::clearScope, () -> generation, () -> {
+            clearAttachments();
+            clearServerSlots.run();
+        })
+            .pos(151, fieldY - 2)
+            .size(50, 18));
 
         // v1.7.19：延迟添加的 TextFieldWidget（在所有 PhantomItemSlot 之后，确保渲染层位于物品槽之上）
         editPanel.child(senderField);
@@ -400,36 +434,49 @@ public final class BlessingEditor {
         return editPanel;
     }
 
+    private JsonObject messageFields() {
+        JsonObject json = new JsonObject();
+        if (editBlessingTarget.startsWith("festival:")) {
+            json.addProperty("name", editBlessingName);
+            json.addProperty("monthDay", editBlessingMonthDay);
+        }
+        json.addProperty("title", editBlessingTitle);
+        json.addProperty("content", editBlessingContent);
+        return json;
+    }
+
+    JsonObject draftChanges() {
+        // Preserve unchanged server text and dates. Lunar templates have no Gregorian monthDay.
+        JsonObject json = messageFields();
+        json.entrySet()
+            .removeIf(
+                entry -> entry.getValue()
+                    .equals(originalMessage.get(entry.getKey())));
+        if (originalMessage.has("name")) json.add("expectedFestival", originalMessage.get("name"));
+        json.addProperty("currency", editBlessingCurrency);
+        json.addProperty("currencyAmount", editBlessingCurrencyAmount);
+        JsonArray items = new JsonArray();
+        for (int i = 0; i < BLESSING_ITEM_SLOTS; i++) {
+            ItemStack stack = editBlessingItemHandler.getStackInSlot(i);
+            if (stack == null || stack.getItem() == null) continue;
+            JsonObject itemJson = new JsonObject();
+            itemJson.addProperty("item", net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem()));
+            itemJson.addProperty("meta", stack.getItemDamage());
+            itemJson.addProperty("amount", stack.stackSize);
+            items.add(itemJson);
+        }
+        json.add("items", items);
+        return json;
+    }
+
     private void saveBlessingEdit() {
         try {
-            // ---- 1. 发件人（随任意保存一并提交）----
-            com.google.gson.JsonObject senderJson = new com.google.gson.JsonObject();
-            senderJson.addProperty("sender", editBlessingSender);
-            com.miaokatze.gtit.trade.v2.NekoEditNetworkManager.sendSaveBlessing("sender", senderJson.toString());
-
-            // ---- 2. 当前祝福目标 ----
-            com.google.gson.JsonObject json = new com.google.gson.JsonObject();
-            if (editBlessingTarget != null && editBlessingTarget.startsWith("festival:")) {
-                json.addProperty("name", editBlessingName);
-                json.addProperty("monthDay", editBlessingMonthDay);
+            if (!editBlessingSender.equals(originalSender)) {
+                JsonObject senderJson = new JsonObject();
+                senderJson.addProperty("sender", editBlessingSender);
+                NekoEditNetworkManager.sendSaveBlessing("sender", senderJson.toString());
             }
-            json.addProperty("title", editBlessingTitle);
-            json.addProperty("content", editBlessingContent);
-            json.addProperty("currency", editBlessingCurrency);
-            json.addProperty("currencyAmount", editBlessingCurrencyAmount);
-            com.google.gson.JsonArray items = new com.google.gson.JsonArray();
-            for (int i = 0; i < BLESSING_ITEM_SLOTS; i++) {
-                ItemStack stack = editBlessingItemHandler.getStackInSlot(i);
-                if (stack == null || stack.getItem() == null) continue;
-                com.google.gson.JsonObject itemJson = new com.google.gson.JsonObject();
-                itemJson.addProperty("item", net.minecraft.item.Item.itemRegistry.getNameForObject(stack.getItem()));
-                itemJson.addProperty("meta", stack.getItemDamage());
-                itemJson.addProperty("amount", stack.stackSize);
-                items.add(itemJson);
-            }
-            json.add("items", items);
-            com.miaokatze.gtit.trade.v2.NekoEditNetworkManager
-                .sendSaveBlessing(editBlessingTarget == null ? "birthday" : editBlessingTarget, json.toString());
+            NekoEditNetworkManager.sendSaveBlessing(editBlessingTarget, draftChanges().toString());
         } catch (Exception e) {
             LOG.error("[NekoEdit] 保存祝福预设编辑失败", e);
         }

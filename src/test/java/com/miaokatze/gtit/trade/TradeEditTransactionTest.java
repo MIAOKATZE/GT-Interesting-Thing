@@ -11,10 +11,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
+import java.util.stream.Collectors;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
+import com.miaokatze.gtit.trade.preset.DefaultTradeSources;
 import com.miaokatze.gtit.trade.preset.PresetFileTransaction;
 import com.miaokatze.gtit.trade.preset.TradePresetLayout;
 
@@ -157,12 +162,108 @@ public final class TradeEditTransactionTest {
                 copied instanceof com.miaokatze.gtit.trade.api.NekoTradeGroupDef
                     && ((com.miaokatze.gtit.trade.api.NekoTradeGroupDef) copied).getVersion() == 1,
                 "later caller mutation cannot change queued registration snapshot");
-            System.out.println(
-                "TradeEditTransactionTest: PASS (combined edit, preflight failure, memory publication, delete/move, bad journal, watermark)");
+            checkClearPage(root);
+            defaults.setBoolean(null, true);
+            Files.write(
+                root.resolve("config/gtit/trade/preset_state.json"),
+                "{\"selectedIds\":[\"gtit-caravan-tech\",\"gtit-ae-basic\"]}".getBytes(StandardCharsets.UTF_8));
+            checkClearBuiltin(-400001, true);
+            Path override = root.resolve("config/gtit/trade/default_overrides/gtit-base.json");
+            JsonObject raw = new JsonParser().parse(new String(Files.readAllBytes(override), StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            JsonObject sibling = raw.getAsJsonArray("tabs")
+                .get(0)
+                .getAsJsonObject();
+            sibling.addProperty("futureExtension", 888);
+            Files.write(
+                override,
+                raw.toString()
+                    .getBytes(StandardCharsets.UTF_8));
+            checkClearBuiltin(-400081, true);
+            check(
+                sibling.equals(
+                    new JsonParser().parse(new String(Files.readAllBytes(override), StandardCharsets.UTF_8))
+                        .getAsJsonObject()
+                        .getAsJsonArray("tabs")
+                        .get(0)),
+                "clearing another built-in page preserves sibling extension fields");
+            checkClearBuiltin(-100008, false);
+            if (TradePresetLayout.builtinId(-10001) != null) checkClearBuiltin(-10001, true);
+            System.out.println("TradeEditTransactionTest: PASS (combined edit, rollback, move, journal, scoped clear)");
         } finally {
             config.set(Loader.instance(), previous);
             defaults.setBoolean(null, previousDefaults);
         }
+    }
+
+    private static void checkClearPage(Path root) throws Exception {
+        NekoPageConfig.NekoPageData pages = new NekoPageConfig.NekoPageData();
+        pages.getPages()
+            .add(new NekoPageEntry(7, "left", "minecraft:book", 0, false));
+        pages.getPages()
+            .add(new NekoPageEntry(8, "right", "minecraft:book", 0, false));
+        NekoTradeEntry a = NekoTradeEntry.createDefault();
+        NekoTradeEntry b = NekoTradeEntry.createDefault();
+        NekoTradeEntry c = NekoTradeEntry.createDefault();
+        a.setTabId(7);
+        b.setTabId(7);
+        b.setOrderId(37);
+        c.setTabId(8);
+        NekoTradeConfig.NekoTradeData data = new NekoTradeConfig.NekoTradeData();
+        data.setTrades(Arrays.asList(a, b, c));
+        NekoPageConfig.saveWithTrades(pages, data);
+        Path left = root.resolve(TradePresetLayout.tabPath(7));
+        Path right = root.resolve(TradePresetLayout.tabPath(8));
+        Path watermark = root.resolve("config/gtit/trade/order_watermark.json");
+        byte[] before = Files.readAllBytes(left), sibling = Files.readAllBytes(right),
+            saved = Files.readAllBytes(watermark);
+        String token = NekoTradeConfig.offerRevision(Arrays.asList(a, b));
+        a.setCooldown(123);
+        String stale = NekoTradeConfig.offerRevision(Arrays.asList(a, b));
+        check(
+            NekoTradeConfig.clearOffers(8, token) == 0 && NekoTradeConfig.clearOffers(7, stale) == 0,
+            "wrong page or changed definition cannot clear");
+        Files.write(watermark, new byte[] { '{' });
+        boolean failed = false;
+        try {
+            NekoTradeConfig.clearOffers(7, token);
+        } catch (IllegalStateException expected) {
+            failed = true;
+        } finally {
+            Files.write(watermark, saved);
+        }
+        check(failed && Arrays.equals(before, Files.readAllBytes(left)), "preflight failure retains every offer");
+        check(
+            NekoTradeConfig.clearOffers(7, token) == 2 && NekoTradeConfig.clearOffers(7, token) == 0,
+            "clear is scoped and cannot be replayed");
+        check(
+            Arrays.equals(sibling, Files.readAllBytes(right)) && NekoTradeConfig.load()
+                .getTrades()
+                .size() == 1
+                && NekoPageConfig.load()
+                    .getPages()
+                    .stream()
+                    .anyMatch(p -> p.getId() == 7 && p.canAddOffer())
+                && NekoTradeConfig.allocateOrderId(7, -1) == 38,
+            "empty tab remains editable with intact history");
+    }
+
+    private static void checkClearBuiltin(int id, boolean editable) throws Exception {
+        List<NekoTradeEntry> all = DefaultTradeSources.trades();
+        List<NekoTradeEntry> target = all.stream()
+            .filter(t -> t.getTabId() == id)
+            .collect(Collectors.toList());
+        check(!target.isEmpty(), "nonempty fixture " + id);
+        int count = NekoTradeConfig.clearOffers(id, NekoTradeConfig.offerRevision(target));
+        check(count == (editable ? target.size() : 0), "honor built-in editing rights " + id);
+        if (editable) all.removeAll(target);
+        check(
+            NekoTradeConfig.offerRevision(all)
+                .equals(NekoTradeConfig.offerRevision(DefaultTradeSources.trades()))
+                && DefaultTradeSources.pages()
+                    .stream()
+                    .anyMatch(p -> p.getId() == id && p.canAddOffer() == editable),
+            "only this tab changes, including hidden rotations, and survives reload " + id);
     }
 
 }

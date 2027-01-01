@@ -21,6 +21,7 @@ import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
 import com.cleanroommc.modularui.value.sync.GenericSyncValue;
 import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.InteractionSyncHandler;
+import com.cleanroommc.modularui.value.sync.LongSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncHandler;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
@@ -45,6 +46,7 @@ import com.miaokatze.gtit.gift.GiftNbt;
 import com.miaokatze.gtit.gift.GiftRegistry;
 import com.miaokatze.gtit.gift.GiftService;
 import com.miaokatze.gtit.gift.GiftShellCatalog;
+import com.miaokatze.gtit.gui.vm.edit.ClearPageButton;
 import com.miaokatze.gtit.gui.vm.edit.NekoGhostSlot;
 import com.miaokatze.gtit.util.ServerTaskScheduler;
 import com.miaokatze.miaoui.core.UiBehaviors;
@@ -471,6 +473,14 @@ final class GiftPanel {
                 .size(270, 23)
                 .scale(.8f));
         PagedWidget.Controller pages = new PagedWidget.Controller();
+        LongSyncValue generation = new LongSyncValue(() -> session.editGeneration);
+        sm.syncValue("gift_edit_generation", generation);
+        sm.registerSyncedAction("gift_clear_pool", false, true, packet -> {
+            if (packet.readableBytes() != 1 + Long.BYTES) return;
+            int pool = packet.readUnsignedByte();
+            long expected = packet.readLong();
+            action(sm, session, true, () -> session.clearPool(pool, expected));
+        });
         String[] titles = { "general", "required", "random", "rings" };
         for (int i = 0; i < titles.length; i++) panel.child(
             new UtilityControls.Page(i, pages).leftRel((float) i / titles.length, 12, 0f)
@@ -484,9 +494,9 @@ final class GiftPanel {
                 .heightRelOffset(1f, -150)
                 .controller(pages)
                 .addPage(general(sm, session))
-                .addPage(items(sm, session, 0))
-                .addPage(items(sm, session, 1))
-                .addPage(items(sm, session, 2)));
+                .addPage(items(sm, session, 0, generation))
+                .addPage(items(sm, session, 1, generation))
+                .addPage(items(sm, session, 2, generation)));
         panel.child(
             SlotGroupWidget.playerInventory(false)
                 .right(12)
@@ -930,11 +940,26 @@ final class GiftPanel {
         return root;
     }
 
-    private static ParentWidget<?> items(PanelSyncManager sm, GiftEditorSession session, int pool) {
+    private static ParentWidget<?> items(PanelSyncManager sm, GiftEditorSession session, int pool,
+        LongSyncValue generation) {
         boolean rings = pool == 2;
         boolean random = pool == 1;
         String prefix = rings ? "gift_ring" : random ? "gift_random" : "gift_required";
         ParentWidget<?> root = new ParentWidget<>().sizeRel(1f);
+        IKey tab = IKey.lang("gtit.gift.ui." + (rings ? "rings" : random ? "random" : "required"));
+        IKey scope = IKey.lang(pool == 0 ? "gtit.gift.ui.clear_pool" : "gtit.gift.ui.clear_draw_pool", tab);
+        root.child(
+            ClearPageButton.draft(
+                prefix + "_clear_pool",
+                scope::get,
+                generation::getLongValue,
+                () -> sm.callSyncedAction("gift_clear_pool", packet -> {
+                    packet.writeByte(pool);
+                    packet.writeLong(generation.getLongValue());
+                }))
+                .left(92)
+                .bottom(5)
+                .size(78, 18));
         if (rings) {
             StringSyncValue count = write(
                 sm,

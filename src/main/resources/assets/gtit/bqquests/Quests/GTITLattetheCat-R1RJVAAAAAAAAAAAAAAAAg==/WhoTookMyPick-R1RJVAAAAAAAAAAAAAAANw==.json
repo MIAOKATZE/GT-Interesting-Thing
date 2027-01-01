@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Put a sword in Little Latte's §6melee slot§r and a §3Padded Buckler§r in her off hand. She §2never loses health§r, but a heavy hit can still send her back to your side.\n\nA frontal block §2halves the impact§r of a physical hit. §3Armor§r helps her hold her ground, too. She'll pick a sword or axe from her bag. Hand her a pick yourself if you want her to use one.",
+      "desc:8": "Latte §2never loses health§r, so why give her a shield and armor? Because a heavy hit can still §cforce her to back off§r to your side.\n\nPut a §3Padded Buckler§r in her §6off hand§r to §2halve the impact§r of frontal physical hits (it won't block magic, fire, or blasts), and add §3armor§r to help her hold her ground.\n\nShe'll grab swords or axes straight from her satchel; if you want her swinging a §3pickaxe§r or other tool, place it in her §6melee slot§r yourself.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

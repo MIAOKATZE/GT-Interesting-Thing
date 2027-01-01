@@ -35,6 +35,8 @@ final class EditActionRegistry {
             (player, targetId, targetIndex, jsonPayload) -> TradeEditActions
                 .createTrade(player, targetId, jsonPayload));
         register(NekoEditPacket.ACTION_DELETE_TRADE, TradeEditActions::deleteTrade);
+        register(NekoEditPacket.ACTION_CLEAR_TRADES, TradeEditActions::clearPage);
+        register(NekoEditPacket.ACTION_CLEAR_LOTTERY, LotteryEditActions::clearPool);
         // ---- 标签页域（O2-05 E2 迁入 PageEditActions） ----
         register(
             NekoEditPacket.ACTION_CREATE_PAGE,

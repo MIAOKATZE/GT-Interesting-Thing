@@ -1,0 +1,19 @@
+{
+  "properties:10": {
+    "betterquesting:10": {
+      "bg_image:8": "",
+      "bg_size:3": 256,
+      "desc:8": "One pipe on top of your multiblock is just out of reach. Or you're halfway through a vein, your inventory is jammed with ore, and your last torch just went out. GTIT packs a handful of §3inexpensive gadgets§r built to take the sting out of moments like those.\n\nSome recipes are fun once, less so by the tenth batch. Solo world owners and server admins can slip them into §6milestone gifts§r or regular §5Neko Vending Machine§r supplies to nudge the pace a little. On a multiplayer server, check what's on the shelf.\n\nWant some company along the long GregTech road? Check the box beside the gifts—§5Latte§r is waiting for you.",
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtit:neko_coin"
+      },
+      "name:8": "§6§lGTIT§r · Interesting Thing",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questLineIDHigh:4": 5139813699862659072,
+  "questLineIDLow:4": 1
+}

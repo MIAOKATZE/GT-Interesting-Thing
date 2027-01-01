@@ -46,10 +46,16 @@ public final class TradeEditPreconditionTest {
         NekoTradeConfig.NekoTradeData data = new NekoTradeConfig.NekoTradeData();
         data.setTrades(Collections.singletonList(entry));
         NekoTradeRegistryV2.applySyncedTrades(data);
+        String pageToken = NekoTradeRegistryV2.offerRevision(3);
+        check(
+            NekoTradeConfig.offerRevision(data.getTrades())
+                .equals(pageToken),
+            "full page snapshot");
         UUID id = NekoTradeRegistryV2.parseTradeGroupId(entry.getId());
         String expected = NekoTradeDefinition.editFingerprint(NekoTradeDatabase.INSTANCE.getTradeGroup(id));
         check(expected.length() == 64, "registered original " + defaults);
         NekoTradeRegistryV2.applySyncedTrades(NekoTradeConfig.fromJson(NekoTradeConfig.toJson(data)));
+        check(pageToken.equals(NekoTradeRegistryV2.offerRevision(3)), "page token survives config sync");
         NekoTradeGroup copy = NekoTradeDatabase.INSTANCE.getTradeGroup(id);
         check(copy != null && copy.isDefaultEntry() == defaults, "source flag survives actual config sync");
         check(NekoTradeDefinition.matchesEdit(id, 0, expected), "valid copied draft accepted " + defaults);
@@ -79,6 +85,11 @@ public final class TradeEditPreconditionTest {
         check(!NekoTradeDefinition.matchesEdit(id, 0, expected), "changed item NBT rejected");
         NekoTradeDatabase.INSTANCE.removeTradeGroup(id);
         check(!NekoTradeDefinition.matchesEdit(id, 0, expected), "deleted entry rejected");
+        entry.setCooldown(45);
+        NekoTradeRegistryV2.applySyncedTrades(data);
+        check(!pageToken.equals(NekoTradeRegistryV2.offerRevision(3)), "changed offer invalidates confirmation");
+        NekoTradeRegistryV2.applySyncedTrades(new NekoTradeConfig.NekoTradeData());
+        check(NekoTradeRegistryV2.offerRevision(3) == null, "empty tab no longer offers clear");
     }
 
 }

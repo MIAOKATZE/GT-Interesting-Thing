@@ -103,8 +103,12 @@ final class BlessingEditActions {
                     return;
                 }
                 BlessingConfig.FestivalBlessing festival = festivals.get(index);
-                if (json.has("name")) festival.name = json.get("name")
-                    .getAsString();
+                if (json.has("expectedFestival") && !json.get("expectedFestival")
+                    .getAsString()
+                    .equals(festival.name)) {
+                    sendError(player, "节日预设已更换，请核对当前模板后重试");
+                    return;
+                }
                 if (json.has("monthDay")) {
                     String monthDay = json.get("monthDay")
                         .getAsString();
@@ -115,6 +119,8 @@ final class BlessingEditActions {
                     }
                     festival.monthDay = monthDay;
                 }
+                if (json.has("name")) festival.name = json.get("name")
+                    .getAsString();
                 applyFestivalEditJson(festival, json);
                 BlessingConfig.saveConfig();
                 sendSuccess(player, "节日祝福已保存（" + festival.name + " " + festival.monthDay + "）");

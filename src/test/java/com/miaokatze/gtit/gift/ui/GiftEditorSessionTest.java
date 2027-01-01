@@ -33,6 +33,7 @@ public final class GiftEditorSessionTest {
         nullableItemSync();
         boundedGhostAndTextSync();
         manualClaimRules();
+        clearOnlySelectedRewardPool();
         GiftRegistry registry = GiftRegistry.INSTANCE;
         Path registryFile = Files.createTempDirectory("gtit-gift-editor-")
             .resolve("gifts.json");
@@ -115,6 +116,41 @@ public final class GiftEditorSessionTest {
             "A new draft must invalidate earlier editor packets and clear every reward page");
         System.out.println(
             "GiftEditorSessionTest: null/1/16/127/128/4096 counts, bounded ghost/text codecs, binary/long NBT preservation, cursor isolation, final pages and stale revisions passed");
+    }
+
+    private static void clearOnlySelectedRewardPool() {
+        for (int pool = 0; pool < 3; pool++) {
+            GiftEditorSession editor = new GiftEditorSession(null);
+            editor.editing = true;
+            editor.draft.randomCount = 3;
+            editor.draft.ringCount = 2;
+            editor.requiredPage = editor.randomPage = editor.ringPage = 31;
+            int count = GiftEditorSession.MAX_ITEMS;
+            for (int i = 0; i <= count * 3; i++) {
+                if (i % 2 == 0) editor.items.setStackInSlot(i, new ItemStack(Items.diamond));
+                else editor.unresolved[i] = new ItemEntry("missing:reward", 1, 0);
+            }
+            long generation = editor.editGeneration;
+            editor.clearPool(pool, generation);
+            check(editor.dirty && editor.items.getStackInSlot(0) != null, "retain the gift icon");
+            for (int i = 1; i <= count * 3; i++) {
+                boolean empty = editor.items.getStackInSlot(i) == null && editor.unresolved[i] == null;
+                check(empty == ((i - 1) / count == pool), "clear every page of one tab, including missing items");
+            }
+            check(
+                editor.draft.randomCount == (pool == 1 ? 0 : 3) && editor.draft.ringCount == (pool == 2 ? 0 : 2),
+                "only reset draws for the cleared pool");
+            check(
+                editor.requiredPage == (pool == 0 ? 0 : 31) && editor.randomPage == (pool == 1 ? 0 : 31)
+                    && editor.ringPage == (pool == 2 ? 0 : 31),
+                "only rewind the cleared tab");
+            try {
+                editor.clearPool((pool + 1) % 3, generation);
+                throw new AssertionError("Stale confirmation cleared another pool");
+            } catch (IllegalStateException expected) {
+                check(editor.editGeneration == generation + 1, "ignore stale confirmation");
+            }
+        }
     }
 
     private static void iconInheritanceAndPersistence(GiftRegistry registry, Path registryFile) throws Exception {

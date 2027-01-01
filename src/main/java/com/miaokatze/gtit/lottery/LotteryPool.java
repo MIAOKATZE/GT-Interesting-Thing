@@ -65,6 +65,7 @@ public class LotteryPool {
     private transient Map<String, LotteryPool> views;
     private transient StageRewards.Tier stage;
     private transient String preview;
+    private transient String editRevision;
     private Boolean useStageRewards;
     private transient LotteryWheel wheel;
     private transient int[] choices;
@@ -86,6 +87,7 @@ public class LotteryPool {
 
     /** Called once after migration. The editor always reads the original definition. */
     void bindStageRewards() {
+        editRevision = LotteryConfig.signature(this);
         views = usesStageRewards() ? new HashMap<>() : null;
         preview = null;
         wheel = null;
@@ -101,8 +103,14 @@ public class LotteryPool {
         if (usesStageRewards()) useStageRewards = true;
     }
 
+    /** All tier views share the same editable pool, including its alternate prizes. */
+    public String editRevision() {
+        return editRevision;
+    }
+
     private LotteryPool copySettings() {
         LotteryPool view = new LotteryPool(id, name, nekoCurrencyId, costPerDraw, pityConfig);
+        view.editRevision = editRevision;
         view.stage = stage;
         view.iconItem = iconItem;
         view.iconMeta = iconMeta;

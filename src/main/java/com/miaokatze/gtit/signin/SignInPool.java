@@ -62,6 +62,7 @@ public final class SignInPool {
     /** Optimistic edit check over this exact payout, ordered alternatives and item quantities. */
     public int revision() {
         int value = java.util.Objects.hash(stage, key, claim.currency, claim.amount, claim.draws, claim.shared);
+        if (claim.local) value ^= 0x40000000;
         for (StageRewards.Bundle bundle : claim.pool) {
             value = value * 31 + bundle.weight;
             for (StageRewards.Stack item : bundle.items) {
@@ -77,17 +78,24 @@ public final class SignInPool {
     private static final int FOUR_DRAWS = 1;
     // A nonzero draw count with zero options was also invalid. Prefix the normal header and omit unit weights.
     private static final int UNIFORM = 1 << 6;
+    // Also formerly invalid. Standalone overrides allow both zero and one item.
+    private static final int LOCAL = 2 << 6;
 
     static void write(ByteBuf buf, SignInPool pool) {
         if (pool == null) {
             buf.writeByte(0);
             return;
         }
-        if (pool.claim.uniform) buf.writeByte(UNIFORM);
-        int draws = pool.claim.shared ? pool.draws() : 0;
-        if (draws == 4) buf.writeByte(FOUR_DRAWS)
+        if (pool.claim.local) buf.writeByte(LOCAL)
+            .writeByte(pool.draws())
             .writeByte(pool.size());
-        else buf.writeByte(pool.size() | draws << 6);
+        else {
+            if (pool.claim.uniform) buf.writeByte(UNIFORM);
+            int draws = pool.claim.shared ? pool.draws() : 0;
+            if (draws == 4) buf.writeByte(FOUR_DRAWS)
+                .writeByte(pool.size());
+            else buf.writeByte(pool.size() | draws << 6);
+        }
         ByteBufUtils.writeUTF8String(buf, pool.stage);
         ByteBufUtils.writeUTF8String(buf, pool.key);
         ByteBufUtils.writeUTF8String(buf, pool.claim.currency);
@@ -106,11 +114,12 @@ public final class SignInPool {
     static SignInPool read(ByteBuf buf) {
         int header = buf.readUnsignedByte();
         if (header == 0) return null;
+        boolean local = header == LOCAL;
         boolean uniform = header == UNIFORM;
         if (uniform) header = buf.readUnsignedByte();
-        int draws = header == FOUR_DRAWS ? 4 : header >>> 6;
-        int n = header == FOUR_DRAWS ? buf.readUnsignedByte() : header & 63;
-        if ((uniform && draws == 0) || n < Math.max(2, draws) || n > StageRewards.MAX_CLAIM_OPTIONS)
+        int draws = local ? buf.readUnsignedByte() : header == FOUR_DRAWS ? 4 : header >>> 6;
+        int n = local || header == FOUR_DRAWS ? buf.readUnsignedByte() : header & 63;
+        if (uniform && draws == 0 || n < Math.max(local ? 0 : 2, draws) || n > StageRewards.MAX_CLAIM_OPTIONS)
             throw new IllegalArgumentException("Invalid claim pool size");
         String stage = ByteBufUtils.readUTF8String(buf);
         String key = ByteBufUtils.readUTF8String(buf);
@@ -134,6 +143,10 @@ public final class SignInPool {
             bundle.add("items", items);
             pool.add(bundle);
         }
-        return new SignInPool(stage, key, new StageRewards.Claim(key, payout, pool, draws, uniform));
+        return new SignInPool(
+            stage,
+            key,
+            local ? StageRewards.Claim.local(key, payout, pool, draws)
+                : new StageRewards.Claim(key, payout, pool, draws, uniform));
     }
 }

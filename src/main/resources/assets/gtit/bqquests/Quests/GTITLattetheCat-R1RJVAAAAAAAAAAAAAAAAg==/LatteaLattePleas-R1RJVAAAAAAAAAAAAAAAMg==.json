@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Every time you order a latte, I turn around.\n\nEquip her with a §3Portable Coffee Maker§r and choose §6Coffee§r from the Tray on the Latte tab. Leave room for the empty bottle. Careful, it's hot!",
+      "desc:8": "“Every time you order a latte, I turn around.”\n\nEquip Latte with a §3Portable Coffee Maker§r, keep the ingredients in §lyour own inventory§r, and order under §6Latte → Tray → Coffee§r. Brewing coffee counts as a §3Share§r too.\n\nWith §3coffee dust§r on hand you can §2skip the grinder§r; she only needs a §3Hand Crank Grinder§r for roasted beans, plus a §3Mini Milk Frother§r for milk drinks. Careful, it's hot!",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

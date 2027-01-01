@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 30
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "Out of the box, timed trades come from optional server §3caravans§r (daily rotating offers require custom setup), swapping every §610 hours§r on a 6-shift cycle. The §ldeparture timer, per-visit limit, and restock cooldown§r run separately—once a shift leaves, that visit ends regardless of cooldowns.\n\nSome orders swap goods as your BQ tier climbs, but §cadvancing a tier never resets your used limit or cooldown on the same order that shift§r. Buy a once-per-visit order in Stone and you can't buy it again in Steam on the same shift—if you want the next tier's stock, §2clear the entry quest first§r.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "minecraft:clock"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Rotating Offers & Caravans",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 63,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

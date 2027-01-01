@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want Latte by the door when you log back in? Take her there and choose §6Stay§r. Otherwise she'll wait where she is and §2follow you again§r when you return.\n\nShe §cstops loading her chunk§r while you're offline. If it stays loaded, she'll fight nearby monsters, then come back to her spot.\n\nAfter a §3totem rescue§r, she needs to be back at her post and the §5120-second cooldown§r must be over before she can save you again. A §3Homeward Star§r raises your health on rescue from 30% to half. A §3Heartguard Knot§r buys two more seconds of resistance.",
+      "desc:8": "Want Latte waiting by the door next time you log in? Lead her there and choose §6Stay§r. If you log off while she's on §6Follow§r, she'll wait where you left her and §2fall back into step§r when you return.\n\nOnce you're offline, she §cstops loading her chunk§r. As long as the server keeps that area loaded, she'll chase off monsters near her post and settle back into her spot when it's quiet.\n\nNo matter how long you're away, there's a little cat by the door waiting for you to come home.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

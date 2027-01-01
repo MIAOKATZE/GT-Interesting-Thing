@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§6Right-click§r her with a §3Paw Wafer§r, some dried fish or a bit of bread. The §3Tray§r on the Latte tab lists food in your pack that she likes.\n\nFull already? Leave food in her off hand or satchel for later. She'll help herself when hungry. §2Hand-feeding§r counts as sharing a meal.",
+      "desc:8": "Still have a §3Paw Wafer§r handy? §6Right-click§r Latte with food in hand, or serve her from the §3Tray§r on the §6Latte§r tab. She likes dried fish and bread too.\n\nFood left in her off hand or satchel is her own stash for when she gets hungry. §2Hand-feeding or serving from the Tray§r counts as a §3Share§r, while snacking on her own doesn't. If she turns a bite down, she's probably just §ostill full§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -82,6 +82,7 @@ public class LotterySyncPacket implements IMessage {
                             .name());
                 }
                 poolTag.setString("preview", pool.previewKey());
+                if (editing && pool.editRevision() != null) poolTag.setString("editRevision", pool.editRevision());
                 poolTag.setString("currency", pool.getNekoCurrencyId() == null ? "" : pool.getNekoCurrencyId());
                 poolTag.setInteger("cost", pool.getCostPerDraw());
                 // page 图标（v1.7.6）
@@ -186,6 +187,7 @@ public class LotterySyncPacket implements IMessage {
             summary.boardNumber = Math.max(1, poolTag.getInteger("board"));
             if (poolTag.hasKey("rotateOn")) summary.rotateOn = LotteryRarity.fromString(poolTag.getString("rotateOn"));
             summary.preview = poolTag.getString("preview");
+            summary.editRevision = poolTag.getString("editRevision");
             summary.currencyId = poolTag.getString("currency");
             summary.costPerDraw = poolTag.getInteger("cost");
             // page 图标（v1.7.6）

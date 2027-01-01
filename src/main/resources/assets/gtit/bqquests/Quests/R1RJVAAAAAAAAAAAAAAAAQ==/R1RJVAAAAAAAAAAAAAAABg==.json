@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 4
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "Neko Coins and Shimmering Coins keep §6separate ledgers§r and never cross-cover. An active GTNHLib team wallet §3takes priority§r and won't fall back to your personal wallet if short.\n\n§2Wallet pays first; with an active ME Uplink Hatch, single-currency trades and Lottery draws (1x & 10x) auto-pull same-coin shortfalls from ME§r—no pre-importing, and ME output can stay off. For a 50-coin 10-pull with 48 in wallet and 16 in ME, it pulls just 2 from ME and leaves 14 untouched. Loose backpack coins don't pay directly, and custom pool non-coin items must sit in machine input slots.\n\nDropping physical coins into an empty input slot auto-deposits them—§cshared immediately under a team wallet§r. Withdraw via the eject icon beside a currency (§3Ctrl + click up to 64§r, §3Shift + click to fill output space§r); if ME output is on, ejected coins may get swept back into ME.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtit:neko_coin"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Wallet & Payment Sources",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 6,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

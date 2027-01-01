@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -119,8 +120,12 @@ public final class DefaultTradeSources {
         TradePresetDefinition result = installedBaseline(id);
         Path override = new PresetFileTransaction(root).checked(OVERRIDES + id + ".json");
         if (!Files.exists(override)) return result;
-        TradePresetDefinition edited = TradePresetStore.GSON.fromJson(read(override), TradePresetDefinition.class);
-        validateOverride(id, edited);
+        applyOverride(result, TradePresetStore.GSON.fromJson(read(override), TradePresetDefinition.class));
+        return result;
+    }
+
+    private static void applyOverride(TradePresetDefinition result, TradePresetDefinition edited) throws IOException {
+        validateOverride(result.id, edited);
         for (TradePresetDefinition.Tab tab : edited.tabs) {
             sourceMetadata(tab.page, result, true);
             tab.page.ensureSource();
@@ -131,7 +136,6 @@ public final class DefaultTradeSources {
             }
         }
         result.tabs = edited.tabs;
-        return result;
     }
 
     static void validateOverride(String id, TradePresetDefinition edited) throws IOException {
@@ -201,6 +205,38 @@ public final class DefaultTradeSources {
     /** Stage overrides together with ordinary tab files in the same existing rollback journal. */
     public static Map<String, byte[]> planTradeChanges(List<NekoTradeEntry> trades) throws IOException {
         return planTradeChanges(TradeConfigPaths.gameRoot(), trades);
+    }
+
+    /** Keep the installed tab and neighbouring tabs intact, including inactive caravan slots. */
+    public static List<NekoTradeEntry> planClearOffers(int tabId, Map<String, byte[]> changes) throws IOException {
+        Path root = TradeConfigPaths.gameRoot();
+        String id = TradePresetLayout.builtinId(tabId);
+        if (!DefaultContentConfig.loadDefaultTradeGroups() || !selected(root).contains(id))
+            return java.util.Collections.emptyList();
+        String relative = OVERRIDES + id + ".json";
+        Path override = new PresetFileTransaction(root).checked(relative);
+        TradePresetDefinition edited = installedBaseline(id);
+        JsonObject raw;
+        if (Files.exists(override)) {
+            raw = new JsonParser().parse(read(override))
+                .getAsJsonObject();
+            applyOverride(edited, TradePresetStore.GSON.fromJson(raw, TradePresetDefinition.class));
+        } else {
+            raw = TradePresetStore.GSON.toJsonTree(edited)
+                .getAsJsonObject();
+        }
+        // Patch the original document so even extension fields on sibling tabs survive.
+        for (int i = 0; i < edited.tabs.size(); i++) {
+            TradePresetDefinition.Tab tab = edited.tabs.get(i);
+            if (tab.page.getId() != tabId || !tab.page.canAddOffer()) continue;
+            raw.getAsJsonArray("tabs")
+                .get(i)
+                .getAsJsonObject()
+                .add("trades", new JsonArray());
+            changes.put(relative, bytes(raw));
+            return tab.trades;
+        }
+        return java.util.Collections.emptyList();
     }
 
     private static Map<String, byte[]> planTradeChanges(Path root, List<NekoTradeEntry> trades) throws IOException {

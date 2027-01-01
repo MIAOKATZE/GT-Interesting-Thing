@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 22
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "Scan data saves client-side per dimension. A successful scan doesn't guarantee a brand-new vein nearby—back at base, open your Navigator fullscreen map on the scanned dimension and check that the matching layer is on.\n\n§lOre veins§r: enable §3GT Ore Veins§r, hover for composition, and §3double-click a vein icon§r to pin or clear a waypoint. Waypoints always sit at §6Y = 65§r for horizontal X/Z only—check actual vein depth separately.\n§lUnderground fluids§r: enable §3GT Underground Fluids§r and §3zoom in§r for fluid types and yield ranges (no double-click waypoints).",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "minecraft:iron_ore"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Finding Veins on the Map",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 23,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

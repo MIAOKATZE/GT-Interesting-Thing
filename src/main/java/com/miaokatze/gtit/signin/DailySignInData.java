@@ -79,7 +79,8 @@ public class DailySignInData {
     private Map<String, List<RewardItem>> claims = Collections.emptyMap();
 
     void rememberClaim(String day, SignInPool pool, SignInReward awarded) {
-        if (pool == null) return;
+        // Coin-only claims have no item receipt. Their paid flags still live in the normal daily ledger.
+        if (pool == null || !awarded.hasItems()) return;
         // A packet may still be queued for encoding when the next reward is claimed.
         Map<String, List<RewardItem>> next = new HashMap<>(claimedToday(day));
         next.put(pool.key, Collections.unmodifiableList(new ArrayList<>(awarded.getItems())));

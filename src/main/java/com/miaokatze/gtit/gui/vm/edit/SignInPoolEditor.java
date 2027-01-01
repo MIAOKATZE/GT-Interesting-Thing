@@ -32,6 +32,7 @@ import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
 import com.miaokatze.gtit.client.gui.NekoSingleLineTextWidget;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.reward.StageRewards;
+import com.miaokatze.gtit.signin.SignInCalendarGui;
 import com.miaokatze.gtit.signin.SignInClientData;
 import com.miaokatze.gtit.signin.SignInPool;
 import com.miaokatze.gtit.trade.v2.NekoEditActionHandler;
@@ -53,7 +54,7 @@ final class SignInPoolEditor {
     private SignInPool source;
     private int index, amount, draws;
     private String currency = "neko";
-    private boolean editing, dirty;
+    private boolean editing, dirty, local;
     private String error = "";
     private NekoDraggableEditPanel panel;
     private int x, y, width = 280, height = 220;
@@ -79,6 +80,7 @@ final class SignInPoolEditor {
 
     private void select(SignInPool pool) {
         source = pool;
+        local = pool.claim.local;
         draws = pool.draws();
         currency = pool.claim.currency;
         amount = pool.claim.amount;
@@ -102,11 +104,39 @@ final class SignInPoolEditor {
     }
 
     private boolean shared() {
-        return source != null && source.claim.shared;
+        return !local && source != null && source.claim.shared;
     }
 
     private boolean uniform() {
-        return source != null && source.claim.uniform;
+        return !local && source != null && source.claim.uniform;
+    }
+
+    private boolean multiDraw() {
+        return local || shared();
+    }
+
+    private String scope() {
+        if (source == null) return "";
+        String key = source.key;
+        String title;
+        if (key.startsWith("online")) title = text(
+            "signin.online_tier_header",
+            SignInCalendarGui.formatDuration(Integer.parseInt(key.substring(6))));
+        else if (key.startsWith("streak")) title = text("signin.streak_tier_header", key.substring(6));
+        else if (key.startsWith("total")) title = text("signin.cum_tier_header", key.substring(5));
+        else title = text("signin.pool_" + key);
+        return source.stage + " · " + title;
+    }
+
+    private void clear() {
+        if (source == null) return;
+        local = true;
+        currency = "neko";
+        amount = 1;
+        entries.clear();
+        index = draws = 0;
+        dirty = true;
+        error = "";
     }
 
     private void move(int offset) {
@@ -201,7 +231,7 @@ final class SignInPoolEditor {
             button(() -> ">", () -> move(1), () -> false, () -> !dirty).pos(250, 6)
                 .size(22, 17));
         view.child(
-            label(() -> text("signin.pool_coin")).pos(6, 31)
+            label(() -> text(local ? "signin.pool_local_coin" : "signin.pool_coin")).pos(6, 31)
                 .size(75, 13));
         view.child(button(() -> NekoVendingTheme.coinName(currency, ""), () -> {
             currency = "neko".equals(currency) ? "shimmeringNeko" : "neko";
@@ -216,7 +246,7 @@ final class SignInPoolEditor {
             button(() -> "<", () -> change(-1)).pos(8, 53)
                 .size(22, 18));
         view.child(
-            label(() -> (index + 1) + " / " + entries.size()).pos(31, 55)
+            label(() -> entries.isEmpty() ? "0 / 0" : (index + 1) + " / " + entries.size()).pos(31, 55)
                 .size(50, 14));
         view.child(
             button(() -> ">", () -> change(1)).pos(82, 53)
@@ -224,15 +254,18 @@ final class SignInPoolEditor {
         view.child(
             label(() -> text("signin.pool_weight")).pos(106, 55)
                 .size(50, 14)
-                .setEnabledIf(w -> !uniform()));
+                .setEnabledIf(w -> !uniform() && current() != null));
         view.child(
             label(() -> text("signin.pool_uniform")).pos(106, 55)
                 .size(105, 14)
                 .setEnabledIf(w -> uniform()));
         view.child(
-            number(() -> current() == null ? 0 : current().weight, v -> current().weight = v, 10000).pos(157, 53)
-                .size(54, 18)
-                .setEnabledIf(w -> !uniform()));
+            number(
+                () -> current() == null ? 1 : current().weight,
+                v -> { if (current() != null) current().weight = v; },
+                10000).pos(157, 53)
+                    .size(54, 18)
+                    .setEnabledIf(w -> !uniform() && current() != null));
         view.child(
             label(this::probability).pos(213, 55)
                 .size(58, 14));
@@ -240,37 +273,45 @@ final class SignInPoolEditor {
             view.child(
                 new PrizeSlot(i).pos(140 - slots * 13 + i * 26, 77)
                     .size(22, 22)
-                    .setEnabledIf(w -> !shared()));
+                    .setEnabledIf(w -> !multiDraw()));
 
         }
         view.child(
             new PrizeSlot(0).pos(129, 77)
                 .size(22, 22)
-                .setEnabledIf(w -> shared()));
+                .setEnabledIf(w -> multiDraw() && current() != null));
         view.child(
-            label(() -> text("signin.pool_help")).pos(6, 102)
+            label(() -> text(entries.isEmpty() ? "signin.pool_coins_only" : "signin.pool_help")).pos(6, 102)
                 .size(268, 12));
         view.child(
             label(() -> text("signin.pool_draws")).pos(8, 120)
                 .size(107, 14)
-                .setEnabledIf(w -> shared()));
+                .setEnabledIf(w -> multiDraw() && current() != null));
         view.child(
-            number(() -> draws, n -> draws = n, StageRewards.MAX_CLAIM_DRAWS).pos(120, 118)
+            number(() -> Math.max(1, draws), n -> draws = Math.min(n, entries.size()), StageRewards.MAX_CLAIM_DRAWS)
+                .pos(120, 118)
                 .size(58, 17)
-                .setEnabledIf(w -> shared()));
+                .setEnabledIf(w -> multiDraw() && current() != null));
+        view.child(
+            ClearPageButton
+                .draft(slots == 1 ? "online-clear-pool" : "signin-clear-pool", this::scope, () -> source, this::clear)
+                .pos(8, 140)
+                .size(80, 17));
         view.child(button(() -> text("signin.pool_add"), () -> {
             entries.add(new Entry());
             index = entries.size() - 1;
+            if (draws == 0) draws = 1;
             dirty = true;
-        }, () -> false, () -> entries.size() < StageRewards.MAX_CLAIM_OPTIONS).pos(8, 118)
+        }, () -> false, () -> entries.size() < StageRewards.MAX_CLAIM_OPTIONS).pos(98, 140)
             .size(80, 17)
             .setEnabledIf(w -> !shared()));
         view.child(button(() -> text("signin.pool_remove"), () -> {
             entries.remove(index);
-            index = Math.min(index, entries.size() - 1);
+            index = Math.max(0, Math.min(index, entries.size() - 1));
+            draws = Math.min(draws, entries.size());
             dirty = true;
-        }, () -> false, () -> entries.size() > 2).pos(98, 118)
-            .size(80, 17)
+        }, () -> false, () -> entries.size() > (local ? 0 : 2)).pos(188, 140)
+            .size(84, 17)
             .setEnabledIf(w -> !shared()));
         view.child(
             button(
@@ -284,14 +325,17 @@ final class SignInPoolEditor {
                             w -> source != null && ("weekday".equals(source.key) || "weekend".equals(source.key))));
         view.child(
             label(() -> error).color(0xffba4335)
-                .pos(6, 139)
-                .size(268, 13));
+                .pos(6, 161)
+                .size(268, 14)
+                .setEnabledIf(w -> !error.isEmpty()));
         view.child(
             label(
                 () -> text(
-                    uniform() ? "signin.pool_uniform_help" : shared() ? "signin.pool_shared" : "signin.pool_template"))
-                        .pos(6, 161)
-                        .size(268, 14));
+                    local ? "signin.pool_local"
+                        : uniform() ? "signin.pool_uniform_help"
+                            : shared() ? "signin.pool_shared" : "signin.pool_template")).pos(6, 161)
+                                .size(268, 14)
+                                .setEnabledIf(w -> error.isEmpty()));
         view.child(
             button(() -> text("signin.pool_base"), () -> editing = false, () -> false, () -> !dirty).pos(8, 185)
                 .size(84, 21));
@@ -329,10 +373,12 @@ final class SignInPoolEditor {
         payload.addProperty("revision", source.revision());
         payload.add("payout", payout);
         payload.add("pool", pool);
-        if (shared()) payload.addProperty("draws", draws);
+        if (multiDraw()) payload.addProperty("draws", draws);
+        if (local) payload.addProperty("local", true);
         String body = payload.toString();
         try {
-            new StageRewards.Claim(source.key, payout, pool, shared() ? draws : 0, uniform());
+            if (local) StageRewards.Claim.local(source.key, payout, pool, draws);
+            else new StageRewards.Claim(source.key, payout, pool, shared() ? draws : 0, uniform());
             if (body.length() > NekoEditActionHandler.MAX_JSON_PAYLOAD_LENGTH) throw new IllegalArgumentException();
         } catch (IllegalArgumentException invalid) {
             error = text("signin.pool_item_error");

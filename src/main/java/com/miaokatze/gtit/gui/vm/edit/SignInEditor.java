@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm.edit;
 
+import static com.miaokatze.gtit.client.gui.NekoVendingTheme.text;
+
 import java.util.List;
 
 import net.minecraft.item.Item;
@@ -22,6 +24,7 @@ import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.cleanroommc.modularui.widgets.TextWidget;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
+import com.google.gson.JsonObject;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
 import com.miaokatze.gtit.client.gui.NekoGuiTextures;
 import com.miaokatze.gtit.gui.vm.edit.EditOverlayController.EditOverlayType;
@@ -96,6 +99,7 @@ public final class SignInEditor {
     private boolean editSignInMonthlyWeekend = false;
     /** 签到编辑：每月全局-非激活子模式的物品暂存（4 槽；激活子模式直接读写编辑缓冲区） */
     private final ItemStack[] editSignInMonthlyStash = new ItemStack[4];
+    private JsonObject monthlyBaseline;
 
     /**
      * 注册签到编辑目标同步值（由宿主 registerSyncValues 在原位调用，命名通道不受树序影响）
@@ -175,6 +179,7 @@ public final class SignInEditor {
         editSignInMonthlyWeekend = false;
         stashSignInMonthlyItems(weekend);
         fillSignInItemBuffer(editSignInItemHandler, weekday);
+        monthlyBaseline = monthlyFields();
         poolEditor.begin("weekday");
         overlay.open(EditOverlayType.SIGNIN);
     }
@@ -214,6 +219,35 @@ public final class SignInEditor {
     private void clearSignInItemBuffer(ItemStackHandler handler) {
         for (int i = 0; i < 4; i++) {
             handler.setStackInSlot(i, null);
+        }
+    }
+
+    private String baseKey() {
+        if ("monthly".equals(editSignInMode)) return editSignInMonthlyWeekend ? "weekend" : "weekday";
+        return ("cumtier".equals(editSignInMode) ? "total" : "streak") + editSignInOriginalDays;
+    }
+
+    private String baseScope() {
+        String name = "monthly".equals(editSignInMode) ? text("signin.pool_" + baseKey())
+            : text(
+                "cumtier".equals(editSignInMode) ? "signin.cum_tier_header" : "signin.streak_tier_header",
+                editSignInDays);
+        return text("signin.pool_base_scope", name);
+    }
+
+    private void clearReward(boolean day) {
+        clearSignInItemBuffer(day ? editSignInDayItemHandler : editSignInItemHandler);
+        // An unresolved item may already look empty. Explicit clear still targets that side.
+        if (!day && "monthly".equals(editSignInMode)) monthlyBaseline.remove(baseKey());
+        if (day || !"monthly".equals(editSignInMode)) {
+            editSignInCurrency = "neko";
+            editSignInAmount = 1;
+        } else if (editSignInMonthlyWeekend) {
+            editSignInWeekendCurrency = "neko";
+            editSignInWeekendAmount = 1;
+        } else {
+            editSignInWeekdayCurrency = "neko";
+            editSignInWeekdayAmount = 1;
         }
     }
 
@@ -471,6 +505,15 @@ public final class SignInEditor {
         editPanel.child(currencyField);
         editPanel.child(amountField);
 
+        // A stage pool owns its own clear operation. Do not replace every stage from its base form.
+        editPanel.child(
+            ClearPageButton.draft("signin-clear-base", this::baseScope, this::baseKey, () -> clearReward(false))
+                .pos(65, 136)
+                .size(80, 16)
+                .setEnabledIf(
+                    w -> SignInClientData.pools(baseKey())
+                        .isEmpty()));
+
         // ---- 阶梯模式：保存 / 删除 / 取消 / 新增（增删改三件套，照搬在线档位面板） ----
         ButtonWidget<?> saveBtn = new ButtonWidget<>().size(40, 16)
             .left(14)
@@ -549,31 +592,51 @@ public final class SignInEditor {
         return dock;
     }
 
+    private JsonObject monthlyFields() {
+        JsonObject json = new JsonObject();
+        double increment;
+        try {
+            increment = Double.parseDouble(editSignInIncrement);
+        } catch (NumberFormatException e) {
+            increment = 0.0;
+        }
+        json.addProperty("incrementEnabled", editSignInIncrementEnabled);
+        json.addProperty("consecutiveIncrement", increment);
+        ItemStack[] active = signInBufferSnapshot();
+        json.add(
+            "weekday",
+            buildSignInRewardJson(
+                editSignInWeekdayCurrency,
+                editSignInWeekdayAmount,
+                editSignInMonthlyWeekend ? editSignInMonthlyStash : active));
+        json.add(
+            "weekend",
+            buildSignInRewardJson(
+                editSignInWeekendCurrency,
+                editSignInWeekendAmount,
+                editSignInMonthlyWeekend ? active : editSignInMonthlyStash));
+        return json;
+    }
+
+    private JsonObject monthlyChanges() {
+        // Compare the visible slots, not the full templates. An untouched side may have more items on the server.
+        JsonObject changes = monthlyFields();
+        changes.entrySet()
+            .removeIf(
+                entry -> entry.getValue()
+                    .equals(monthlyBaseline.get(entry.getKey())));
+        return changes;
+    }
+
     private void saveSignInEdit(String operation) {
         try {
-            com.google.gson.JsonObject json = new com.google.gson.JsonObject();
             if ("monthly".equals(editSignInMode)) {
-                // 每月全局：递增参数 + 工作日/周末默认奖励（字符串解析，非法回退 0）
-                double increment;
-                try {
-                    increment = Double.parseDouble(editSignInIncrement);
-                } catch (NumberFormatException e) {
-                    increment = 0.0;
-                }
-                json.addProperty("incrementEnabled", editSignInIncrementEnabled);
-                json.addProperty("consecutiveIncrement", increment);
-                // 激活子模式物品在编辑缓冲区，非激活子模式物品在暂存
-                ItemStack[] bufferSnap = signInBufferSnapshot();
-                ItemStack[] weekdayStacks = editSignInMonthlyWeekend ? editSignInMonthlyStash : bufferSnap;
-                ItemStack[] weekendStacks = editSignInMonthlyWeekend ? bufferSnap : editSignInMonthlyStash;
-                json.add(
-                    "weekday",
-                    buildSignInRewardJson(editSignInWeekdayCurrency, editSignInWeekdayAmount, weekdayStacks));
-                json.add(
-                    "weekend",
-                    buildSignInRewardJson(editSignInWeekendCurrency, editSignInWeekendAmount, weekendStacks));
+                JsonObject json = monthlyChanges();
+                if (json.entrySet()
+                    .isEmpty()) return;
                 com.miaokatze.gtit.trade.v2.NekoEditNetworkManager.sendSaveSignInReward("monthly", json.toString());
             } else {
+                JsonObject json = new JsonObject();
                 // 连续/累计阶梯：增删改（days 字段携带新天数，targetId 用原天数定位）
                 json.addProperty("operation", operation);
                 json.addProperty("days", editSignInDays);
@@ -672,6 +735,12 @@ public final class SignInEditor {
         // v1.7.19：延迟添加的 TextFieldWidget（在所有 PhantomItemSlot 之后，确保渲染层位于物品槽之上）
         editPanel.child(currencyField);
         editPanel.child(amountField);
+
+        editPanel.child(
+            ClearPageButton
+                .draft("signin-clear-day", () -> text("signin.pool_month_day", editSignInDay), () -> clearReward(true))
+                .pos(65, 85)
+                .size(80, 16));
 
         // ---- 保存 / 清除覆盖 / 取消 ----
         editPanel.child(

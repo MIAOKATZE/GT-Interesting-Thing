@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "I asked for ore and got half a bag of cobble. Now I fit a §3Sorting Basket§r and leave a sample of each ore in her satchel. Even the tags have to match.\n\nFor volume, a §3Glimmer Magnet§r reaches §5four blocks§r and a §3Quickdraw Pouch§r lets her gather eight stacks per pass.",
+      "desc:8": "Asked for ore and got half a bag of cobble? Three pickup charms solve three different problems:\n§3§lSorting Basket§r: matches items already in her satchel, tags and all. §cEmpty bags pick up nothing§r, and taking the last sample §cstops that item§r.\n§3§lGlimmer Magnet§r: widens her reach from 2.5 to §54 blocks§r.\n§3§lQuickdraw Pouch§r: doubles her pickup rate from 4 to §58 item drops§r per pass.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

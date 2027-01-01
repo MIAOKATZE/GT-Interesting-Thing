@@ -85,7 +85,8 @@ final class LatteRescue {
     /** Two local observations per rescue. No proximity targeting or forced changes to other mobs' AI. */
     static void survey(LatteSession s, long time, boolean landing) {
         LatteActor body = s.body;
-        if (!s.together() || LatteSession.missing(body) || s.bond.stay || s.growth.trial.busy()) return;
+        if (s.bond.wardDisabled || !s.together() || LatteSession.missing(body) || s.bond.stay || s.growth.trial.busy())
+            return;
         int range = s.bond.charm(Kind.LENS) ? 24 : 18;
         var area = body.boundingBox.func_111270_a(s.owner.boundingBox)
             .expand(range, range, range);

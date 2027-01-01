@@ -63,6 +63,8 @@ public class NekoEditPacket implements IMessage {
     public static final int ACTION_SAVE_ONLINE_TIER = 14;
     /** 删除交易条目（targetId=交易组 UUID 字符串，删除后不可恢复） */
     public static final int ACTION_DELETE_TRADE = 15;
+    public static final int ACTION_CLEAR_TRADES = 16;
+    public static final int ACTION_CLEAR_LOTTERY = 17;
 
     // ==================== 字段 ====================
 

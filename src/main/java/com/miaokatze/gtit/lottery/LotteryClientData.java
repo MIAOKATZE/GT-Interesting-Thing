@@ -117,6 +117,7 @@ public final class LotteryClientData {
         public LotteryRarity rotateOn;
         public final List<List<LotteryEntry>> options = new ArrayList<>();
         String preview = "";
+        public String editRevision = "";
         /** 消耗货币 ID（neko / shimmeringNeko）——旧字段，图标/消耗展示的兼容回退 */
         public String currencyId = "";
         /** 单抽价格——旧字段，兼容回退 */

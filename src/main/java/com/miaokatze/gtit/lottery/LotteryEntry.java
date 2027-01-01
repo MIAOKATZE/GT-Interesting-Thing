@@ -168,10 +168,12 @@ public class LotteryEntry {
         return minAmount + new java.util.Random().nextInt(maxAmount - minAmount + 1);
     }
 
-    /** 仅无奖品、无 NBT 且权重为 0 的槽可缩掉。 */
+    /** Empty slots and disabled one-coin placeholders can be removed when resizing a draft. */
     public boolean isEmptyPlaceholder() {
         return weight == 0 && (item == null || item.isEmpty())
-            && !isNekoPrize()
+            && (!isNekoPrize() || NekoCurrencyRegistrar.NEKO_ID.equals(nekoCurrencyId) && minAmount == 1
+                && maxAmount == 1
+                && rarity == LotteryRarity.COMMON)
             && (wheel == null || wheel.isEmpty())
             && (stageWheel == null || stageWheel.isEmpty())
             && (nbtBase64 == null || nbtBase64.isEmpty());

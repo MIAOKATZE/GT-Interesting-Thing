@@ -176,6 +176,7 @@ public final class LatteLedger extends WorldSavedData {
         float seatYaw;
         boolean mounted = true;
         boolean camera;
+        boolean wardDisabled;
         int voice;
         int dimension;
         double x;
@@ -288,6 +289,7 @@ public final class LatteLedger extends WorldSavedData {
             tag.setFloat("SeatYaw", heading(seatYaw));
             tag.setBoolean("Mounted", mounted);
             tag.setBoolean("Camera", camera);
+            if (wardDisabled) tag.setBoolean("WardDisabled", true);
             tag.setInteger("Voice", voice);
             tag.setInteger("Dim", dimension);
             tag.setDouble("X", x);
@@ -356,6 +358,7 @@ public final class LatteLedger extends WorldSavedData {
             seatYaw = heading(tag.getFloat("SeatYaw"));
             mounted = tag.getBoolean("Mounted");
             camera = tag.getBoolean("Camera");
+            wardDisabled = tag.getBoolean("WardDisabled");
             voice = tag.getInteger("Voice") == 2 ? 2 : 0;
             dimension = tag.getInteger("Dim");
             x = tag.getDouble("X");

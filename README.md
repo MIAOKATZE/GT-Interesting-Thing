@@ -58,7 +58,7 @@ Check your backpack when you first join. Set **Latte’s Cat Box** on level grou
 
 - **Say hello.** Right-click Latte with an empty hand to pet her. A little “…” means she wants your attention. Use **Answer Latte** if your hands are full. Missing a cue won’t hurt her mood. She needs time with you to grow.
 - **Watch her grow.** Sneak and right-click her or press `L` to open the handbook. At 100 XP, give her a Kitty Biscuit. Reach 100 XP again and bring another biscuit and a Sentinel Badge to unlock Latte the Soldier.
-- **Head out together.** Pack her bag and choose a weapon under **Gear**. She’ll defend you while following. Leave her at home and travel more than 12 blocks away or into another dimension, and her totem can save you from a fatal fall, a falling block or a mob attack.
+- **Head out together.** Pack her bag and choose a weapon under **Gear**. She’ll defend you while following. Leave her at home and travel more than 12 blocks away or into another dimension, and her totem can save you from a fatal fall, a falling block or a mob attack. Turn off **Protection** in **Settings** to disable both interception and totem rescues.
 - **Ask her to stay.** While you’re online, Latte keeps her chunk loaded and lets you know if the server is out of tickets. She never loses health. If a mob hits her at her post, she comes back to you.
 - **Log out and back in.** Latte stays behind and stops loading chunks. When someone is nearby, she fights hostile mobs and returns to her post. When you log back in, she follows you unless you asked her to stay.
 - **Meet another player’s Latte.** Sneak and right-click to see her owner, form and current activity. Only her owner can open her bag or give orders.
@@ -126,6 +126,8 @@ The team wallet keeps **Neko Coins** and **Shimmering Neko Coins** separate. You
 - **Trade in bulk.** Select an offer and Shift-click the trade button at the bottom to trade up to 10 times. Each trade checks your balance, purchase limit and output space. NEI lists cooldowns in seconds.
 
 Use the **Neko Trading Machine Portable Terminal** to access the shop across dimensions. Administrators can edit shelves, quest requirements and Ore Dictionary matches in game.
+
+**Start from scratch.** Hover over **Clear** to check the scope. Click again within five seconds to confirm or move away to cancel. Trade pages and lottery pools change immediately. A cleared pool keeps its costs and pity settings. Each slot holds one Neko Coin at zero weight until you add a valid prize. For sign-in and playtime tiers, greeting attachments and gift pools, clear the selected target and save the draft to apply it.
 
 ### Sign-In, Playtime, Lottery &amp; Mail
 
@@ -284,11 +286,11 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 
 ## BetterQuesting
 
-**60 bilingual quests across two chapters**
+**61 bilingual quests across two chapters**
 
 <p align="center">
-  <a href="README/quests/main-en.webp"><img src="README/quests/main-en.webp" width="900" alt="Interesting Thing · 38 quests"></a><br>
-  <em>Interesting Thing · 38 quests</em>
+  <a href="README/quests/main-en.webp"><img src="README/quests/main-en.webp" width="900" alt="Interesting Thing · 39 quests"></a><br>
+  <em>Interesting Thing · 39 quests</em>
 </p>
 
 <p align="center">

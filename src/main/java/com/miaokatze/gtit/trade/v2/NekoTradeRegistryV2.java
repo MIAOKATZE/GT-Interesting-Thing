@@ -5,7 +5,10 @@ package com.miaokatze.gtit.trade.v2;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.item.ItemStack;
@@ -14,8 +17,10 @@ import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.google.gson.JsonObject;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.NekoTradeConfig;
 import com.miaokatze.gtit.trade.NekoTradeEntry;
@@ -35,6 +40,26 @@ public class NekoTradeRegistryV2 {
 
     /** 统一 logger（O2-B02 去中心化：与主类同用 "gtit" logger 名，日志过滤口径不变） */
     private static final Logger LOG = LogManager.getLogger("gtit");
+
+    // Snapshot the full, unfiltered definitions once per catalog change, not as the list scrolls.
+    private static volatile Map<Integer, String> pageRevisions = Collections.emptyMap();
+
+    public static String offerRevision(int tabId) {
+        return pageRevisions.get(tabId);
+    }
+
+    public static String clearRequest(NekoPageEntry page, String revision) {
+        JsonObject request = new JsonObject();
+        request.addProperty("tabId", page.getId());
+        request.addProperty("name", page.getName());
+        request.addProperty(
+            "source",
+            page.getSource()
+                .name());
+        request.addProperty("preset", page.getSourcePresetId());
+        request.addProperty("offers", revision);
+        return request.toString();
+    }
 
     /**
      * 默认贸易条目语义 ID 形态（v1.8.20 ID 隔离）：{@code MIAO<序号>}（如 {@code MIAO1}）。
@@ -137,18 +162,27 @@ public class NekoTradeRegistryV2 {
      * @param data 交易配置数据（null 或 trades 为 null 时仅告警）
      */
     private static void registerTradesFromData(NekoTradeConfig.NekoTradeData data, boolean defaultsGate) {
+        pageRevisions = Collections.emptyMap();
         if (data == null || data.getTrades() == null) {
             LOG.warn("V2 交易配置为空");
             return;
         }
+        Map<Integer, List<NekoTradeEntry>> pages = new HashMap<>();
         int successCount = 0;
         for (NekoTradeEntry entry : data.getTrades()) {
             if (entry == null) continue;
             if (defaultsGate && !DefaultContentConfig.loadDefaultTradeGroups()
                 && NekoTradeConfig.isBuiltInDefaultEntry(entry)) continue;
+            pages.computeIfAbsent(entry.getTabId(), ignored -> new ArrayList<>())
+                .add(entry);
             if (registerTradeFromEntry(entry)) {
                 successCount++;
             }
+        }
+        if (data.isComplete()) {
+            Map<Integer, String> revisions = new HashMap<>();
+            pages.forEach((id, offers) -> revisions.put(id, NekoTradeConfig.offerRevision(offers)));
+            pageRevisions = revisions;
         }
         LOG.log(
             defaultsGate ? Level.INFO : Level.DEBUG,

@@ -33,6 +33,7 @@ import com.miaokatze.gtit.latte.LatteChannel.Action;
 import com.miaokatze.gtit.latte.LatteChannel.View;
 import com.miaokatze.gtit.latte.LatteGrowth.Form;
 import com.miaokatze.gtit.latte.LatteSupply.Kind;
+import com.miaokatze.miaoui.widget.MiaoControls.MiaoSwitch;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -489,21 +490,32 @@ final class LatteHandbookPanel {
                 this::freeHand,
                 () -> nav.setPage(LatteCursorPage.PAGE))
             .addTooltipLine(IKey.lang("gtit.latte.cursor.hint.title"));
-        surface(c, 13, 124, 198, 22, (ctx, x, y, w, h, t) -> {
+        ParentWidget<?> ward = surface(c, 13, 123, 198, 23, (ctx, x, y, w, h, t) -> {
             panel.style.rule(x, y, w);
-            text(tr("gestures"), x + 3, y + 3, 65, 19, panel.style.ink);
-            TOTEM.at(x + w - 115, y + 4);
+            TOTEM.at(x + 2, y + 4);
+            text(tr("ward"), x + 23, y, 58, h, panel.style.ink);
+            int seconds = LattePortrait.seconds(v().rescue);
             text(
-                tr("ward." + v().protection(LattePortrait.seconds(v().rescue)), LattePortrait.seconds(v().rescue)),
-                x + w - 94,
-                y + 2,
-                91,
-                20,
+                tr("ward." + v().protection(seconds), seconds),
+                x + 82,
+                y,
+                83,
+                h,
                 panel.style.muted,
                 Alignment.CenterRight);
-        }).addTooltipLine(IKey.dynamic(() -> tr("hint.ward." + v().protection(LattePortrait.seconds(v().rescue)))))
-            .addTooltipLine(IKey.dynamic(() -> tr("ward.time", timer(v().rescue, tr("ready")))))
-            .addTooltipLine(IKey.lang(KEY + "hint.rescue"));
+        });
+        MiaoSwitch toggle = new MiaoSwitch(panel.skin, () -> !v().wardDisabled, ignored -> send(Action.WARD))
+            .name("latte-ward")
+            .pos(169, 5)
+            .size(26, 13);
+        ward.child(toggle);
+        for (var widget : new com.cleanroommc.modularui.widget.Widget<?>[] { ward, toggle }) {
+            widget.tooltipAutoUpdate(true)
+                .addTooltipLine(
+                    IKey.dynamic(() -> tr("hint.ward." + v().protection(LattePortrait.seconds(v().rescue)))))
+                .addTooltipLine(IKey.dynamic(() -> tr("ward.time", timer(v().rescue, tr("ready")))))
+                .addTooltipLine(IKey.lang(KEY + "hint.ward"));
+        }
         action(c, 13, 149, 96, PAW, Action.WAVE, LatteHandbookPanel::close);
         action(c, 115, 149, 96, BOW, Action.BOW, LatteHandbookPanel::close);
         action(c, 13, 176, 96, FEATHER, Action.STRETCH, LatteHandbookPanel::close);

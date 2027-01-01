@@ -199,6 +199,34 @@ public final class SignInRewardConservationTest {
         JsonArray options = new JsonArray();
         io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
         try {
+            JsonObject coin = new JsonObject();
+            coin.addProperty("currency", "neko");
+            coin.addProperty("amount", 1);
+            SignInPool cleared = new SignInPool(
+                "HV",
+                "online21600",
+                StageRewards.Claim.local("online21600", coin, options, 0));
+            SignInPool.write(buf, cleared);
+            SignInPool.write(buf, null);
+            SignInPool empty = SignInPool.read(buf);
+            check(
+                empty.claim.local && empty.revision() == cleared.revision()
+                    && empty.draws() == 0
+                    && SignInPool.read(buf) == null
+                    && !buf.isReadable(),
+                "coin-only pool distinct from absent pool");
+            SignInReward reward = empty.pick(null);
+            check(
+                reward.getCurrencyId()
+                    .equals("neko") && reward.getCurrencyAmount() == 1
+                    && !reward.hasItems(),
+                "cleared multi-draw tier pays one coin");
+            DailySignInData data = new DailySignInData();
+            data.rememberClaim("2027-01-01", empty, reward);
+            check(
+                data.claimedToday("2027-01-01")
+                    .isEmpty(),
+                "no empty item receipt on wire");
             for (int n = 1; n <= 40; n++) {
                 JsonObject item = new JsonObject();
                 item.addProperty("item", "minecraft:stone");
@@ -210,6 +238,16 @@ public final class SignInRewardConservationTest {
                 option.addProperty("weight", 1);
                 option.add("items", items);
                 options.add(option);
+                SignInPool local = new SignInPool(
+                    "HV",
+                    "weekday",
+                    StageRewards.Claim.local("weekday", payout, options, Math.min(4, n)));
+                buf.clear();
+                SignInPool.write(buf, local);
+                SignInPool roundTrip = SignInPool.read(buf);
+                check(
+                    roundTrip.claim.local && roundTrip.revision() == local.revision() && !buf.isReadable(),
+                    "independent pool survives sync at every size");
                 if (n < 2) continue;
                 for (int draws = 0; draws <= Math.min(n, 4); draws++) {
                     StageRewards.Claim claim = new StageRewards.Claim("weekday", payout, options, draws);

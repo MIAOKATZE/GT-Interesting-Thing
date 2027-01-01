@@ -320,6 +320,22 @@ final class GiftEditorSession {
         dirty = true;
     }
 
+    /** One reward tab spans 32 pages. Slot zero is the separate gift icon. */
+    void clearPool(int pool, long generation) {
+        if (!editing || generation != editGeneration || pool < 0 || pool > 2)
+            throw new IllegalStateException("Editor page changed; retry the action");
+        int start = 1 + pool * MAX_ITEMS;
+        for (int i = start; i < start + MAX_ITEMS; i++) {
+            items.setStackInSlot(i, null);
+            unresolved[i] = null;
+        }
+        if (pool == 0) requiredPage = 0;
+        if (pool == 1) randomPage = draft.randomCount = 0;
+        if (pool == 2) ringPage = draft.ringCount = 0;
+        editGeneration++;
+        dirty = true;
+    }
+
     String amount(int slot) {
         ItemStack stack = visibleItems.getStackInSlot(slot);
         return stack == null ? "1" : Integer.toString(stack.stackSize);

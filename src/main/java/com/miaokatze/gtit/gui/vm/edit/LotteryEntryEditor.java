@@ -94,7 +94,8 @@ public final class LotteryEntryEditor {
         // 记录条目标识（保存时原样发回服务端定位）
         editLotteryEntryKey = pool.id + ":" + entry.getId();
         // 数值字段从客户端缓存条目填充
-        editLotteryCurrency = entry.getNekoCurrencyId() != null ? entry.getNekoCurrencyId() : "";
+        // A newly dropped item must take precedence over a cleared slot's one-coin placeholder.
+        editLotteryCurrency = entry.isNekoPrize() && !entry.isEmptyPlaceholder() ? entry.getNekoCurrencyId() : "";
         editStage = pool.stage;
         editing = 0;
         Arrays.fill(minimum, 1);

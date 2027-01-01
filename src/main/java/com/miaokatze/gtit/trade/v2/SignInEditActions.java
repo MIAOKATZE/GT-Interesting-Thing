@@ -116,12 +116,15 @@ final class SignInEditActions {
         }
         JsonObject payout = json.getAsJsonObject("payout");
         com.google.gson.JsonArray pool = json.getAsJsonArray("pool");
-        int draws = original.shared ? json.get("draws")
+        boolean local = original.local || json.has("local") && json.get("local")
+            .getAsBoolean();
+        int draws = local || original.shared ? json.get("draws")
             .getAsBigDecimal()
             .intValueExact() : 0;
-        if (original.shared && (draws < 1 || draws > StageRewards.MAX_CLAIM_DRAWS))
+        if (!local && original.shared && (draws < 1 || draws > StageRewards.MAX_CLAIM_DRAWS))
             throw new IllegalArgumentException("抽取数量须为 1 到 " + StageRewards.MAX_CLAIM_DRAWS);
-        StageRewards.Claim claim = new StageRewards.Claim(key, payout, pool, draws, original.uniform);
+        StageRewards.Claim claim = local ? StageRewards.Claim.local(key, payout, pool, draws)
+            : new StageRewards.Claim(key, payout, pool, draws, original.uniform);
         for (StageRewards.Bundle bundle : claim.pool) {
             for (StageRewards.Stack stack : bundle.items) {
                 String[] parts = stack.item.split(":", 2);
@@ -133,26 +136,32 @@ final class SignInEditActions {
                 }
             }
         }
-        StageRewards.saveClaim(id, key, payout, pool, original, draws);
+        StageRewards.saveClaim(id, key, payout, pool, original, draws, local);
         SignInNetworkManager.sendSyncToAll();
-        sendSuccess(player, id + " 奖励池已保存，各时代共用该档币额。");
+        sendSuccess(player, id + (local ? " 本时代此档奖励已保存。" : " 奖励池与共用币额已保存。"));
     }
 
     /**
      * 保存每月签到全局参数（targetId="monthly"）
      * <p>
      * 载荷：{@code {"incrementEnabled":false,"consecutiveIncrement":1.0,"weekday":{奖励},"weekend":{奖励}}}；
-     * weekday/weekend 缺省时保持原值（{@link DailySignInConfig#setMonthlyGlobal} 对 null 忽略）。
+     * 各字段缺省时保持服务端现值。
      */
-    private static void saveSignInMonthly(EntityPlayerMP player, JsonObject json) {
-        boolean incrementEnabled = json.has("incrementEnabled") && json.get("incrementEnabled")
-            .getAsBoolean();
+    private static void applyMonthlyChanges(JsonObject json) {
+        boolean incrementEnabled = json.has("incrementEnabled") ? json.get("incrementEnabled")
+            .getAsBoolean() : DailySignInConfig.isIncrementEnabled();
         double increment = json.has("consecutiveIncrement") ? json.get("consecutiveIncrement")
-            .getAsDouble() : 1.0;
+            .getAsDouble() : DailySignInConfig.getConsecutiveIncrement();
         SignInReward weekday = parseReward(json, "weekday");
         SignInReward weekend = parseReward(json, "weekend");
 
         DailySignInConfig.setMonthlyGlobal(incrementEnabled, increment, weekday, weekend);
+    }
+
+    private static void saveSignInMonthly(EntityPlayerMP player, JsonObject json) {
+        applyMonthlyChanges(json);
+        boolean incrementEnabled = DailySignInConfig.isIncrementEnabled();
+        double increment = DailySignInConfig.getConsecutiveIncrement();
         DailySignInConfig.saveConfig();
         // 广播签到同步包（携带最新配置快照），刷新全服客户端配置缓存
         SignInNetworkManager.sendSyncToAll();

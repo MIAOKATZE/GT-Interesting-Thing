@@ -64,16 +64,19 @@ import com.miaokatze.gtit.client.gui.NekoWorkbenchStyle;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.gui.vm.edit.ClearPageButton;
 import com.miaokatze.gtit.lottery.LotteryClientData;
 import com.miaokatze.gtit.mail.MailClientData;
 import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.NekoPageSource;
 import com.miaokatze.gtit.trade.preset.TradePresetManager;
+import com.miaokatze.gtit.trade.v2.NekoEditNetworkManager;
 import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
+import com.miaokatze.gtit.trade.v2.NekoTradeRegistryV2;
 import com.miaokatze.miaoui.core.UiBehaviors;
 
 import codegt.mui2.v7.modules.EmptyTelemetryState;
@@ -1619,10 +1622,23 @@ public final class TradePage {
         private final Flow grid = new NekoTradeGrid().widthRelOffset(1f, -4)
             .marginLeft(2);
         private int firstListRow;
+        private String clearRequest;
 
         TradeListPage(NekoTradeCategory category) {
             this.category = category;
             grid.setEnabledIf(w -> getDisplayType() == NekoDisplayType.TILE);
+        }
+
+        // Confirm and send the same snapshot, even if a sync replaces this page between taps.
+        String captureClearRequest() {
+            int tabId = category.getTabId();
+            NekoPageEntry page = NekoPageRegistry.getPage(tabId);
+            String revision = NekoTradeRegistryV2.offerRevision(tabId);
+            clearRequest = gui.isEditModeActive() && selectedTabId == tabId
+                && page != null
+                && page.canAddOffer()
+                && revision != null ? NekoTradeRegistryV2.clearRequest(page, revision) : null;
+            return clearRequest;
         }
 
         void bindSnapshot() {
@@ -1728,7 +1744,18 @@ public final class TradePage {
                 IKey.lang("gtit.vending.ui.new_offer_hint")
                     .style(IKey.GRAY));
         });
+        int tabId = category.getTabId();
+        newTradeRow.childPadding(4);
         newTradeRow.child(newTradeButton);
+        newTradeRow.child(
+            ClearPageButton
+                .create(
+                    "vending_clear_trades_" + tabId,
+                    () -> StatusCodec.getCategoryName(category),
+                    tradeList::captureClearRequest,
+                    () -> NekoEditNetworkManager.sendClearTrades(String.valueOf(tabId), tradeList.clearRequest))
+                .size(78, 20)
+                .setEnabledIf(w -> NekoTradeRegistryV2.offerRevision(tabId) != null));
         newTradeRow.setEnabledIf(
             w -> gui.isEditModeActive() && NekoPageRegistry.getPage(category.getTabId()) != null
                 && NekoPageRegistry.getPage(category.getTabId())

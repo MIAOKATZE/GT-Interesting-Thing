@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Still tiny at full bond? Wait for §5100 XP§r, take a §3Kitty Biscuit§r and lead her out into the open.\n\nChoose §6Grow up§r on the growth tree. XP resets. She keeps her bond, skills, banked time and unused moments.",
+      "desc:8": "Still tiny at max Bond? Growing up checks §3Growth§r. Reach §5100§r and you can choose whether to let her grow, or keep her small.\n\nBring a §3Kitty Biscuit§r (the two Neko Coins from the last quest cover one at the default §3Neko Vending Machine§r trade). Stand beside her in open ground out of combat and pick §6Grow up§r on the Growth tree.\n\nGrowth resets to zero, while her Bond, stats, banked time, and unfinished moments all stay.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

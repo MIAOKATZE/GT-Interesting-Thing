@@ -16,6 +16,7 @@ import com.cleanroommc.modularui.widget.WidgetTree;
 import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtit.gui.vm.edit.EditOverlayController.EditOverlayType;
+import com.miaokatze.gtit.mail.BlessingConfig;
 import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.trade.NekoTradeEntry;
@@ -166,6 +167,15 @@ public final class TradeEditorDraftContractTest {
         LotteryPoolEditor pool = new LotteryPoolEditor(overlay, overlay::close);
         PageEditor page = new PageEditor(overlay, overlay::close);
         BlessingEditor blessing = new BlessingEditor(overlay, overlay::close);
+        var festivals = BlessingConfig.getFestivals();
+        var lunar = new BlessingConfig.FestivalBlessing("Spring", "", "1-1", "title", "body", null, "neko", 8);
+        festivals.add(lunar);
+        try {
+            blessing.beginEdit("festival:" + (festivals.size() - 1));
+            overlay.close();
+        } finally {
+            festivals.remove(lunar);
+        }
         trade.registerSyncValues(sync);
         signIn.registerSyncValues(sync);
         online.registerSyncValues(sync);
@@ -224,5 +234,29 @@ public final class TradeEditorDraftContractTest {
         check(
             total == 20 + com.miaokatze.gtit.lottery.LotteryEntry.MAX_OPTIONS,
             "all native editor phantom slots registered on each side");
+        check(
+            blessing.draftChanges()
+                .getAsJsonArray("items")
+                .size() == 5,
+            "all five blessing attachments loaded before clearing");
+        blessing.clearAttachments();
+        JsonObject cleared = blessing.draftChanges();
+        check(
+            cleared.getAsJsonArray("items")
+                .size() == 0 && cleared.get("currency")
+                    .getAsString()
+                    .isEmpty()
+                && cleared.get("currencyAmount")
+                    .getAsInt() == 0,
+            "blessing clear removes items and coins");
+        check(
+            !cleared.has("monthDay") && !cleared.has("title")
+                && !cleared.has("content")
+                && !cleared.has("name")
+                && "Spring".equals(
+                    cleared.get("expectedFestival")
+                        .getAsString())
+                && lunar.currencyAmount == 8,
+            "clearing a lunar draft preserves the date, message, identity and saved rewards");
     }
 }

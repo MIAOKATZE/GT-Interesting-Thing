@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ChatComponentTranslation;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -258,6 +259,33 @@ final class LotteryEditActions {
     }
 
     // ==================== 抽奖卡池编辑（v1.7.6 G2①） ====================
+
+    /** Pool-wide reset never consumes the editor's unsaved cost, size or pity fields. */
+    public static void clearPool(EntityPlayerMP player, String poolId, int ignored, String revision) {
+        String key = "gtit.vending.ui.lottery.clear_";
+        boolean saved = false;
+        try {
+            LotteryPool pool = LotteryManager.INSTANCE.getPool(poolId);
+            if (pool == null || revision == null
+                || !revision.equals(pool.editRevision())
+                || !LotteryConfig.clearPrizes(poolId, revision)) {
+                player.addChatMessage(new ChatComponentTranslation(key + "stale"));
+                return;
+            }
+            saved = true;
+            LotteryManager.INSTANCE.loadConfig();
+            LotteryPool draft = LotteryManager.INSTANCE.getPool(poolId);
+            if (draft == null || draft.getTotalWeight() != 0) {
+                player.addChatMessage(new ChatComponentTranslation(key + "refresh"));
+                return;
+            }
+            LotteryNetworkManager.sendSyncToAll();
+            player.addChatMessage(new ChatComponentTranslation(key + "success", draft.getName()));
+        } catch (Exception e) {
+            player.addChatMessage(new ChatComponentTranslation(key + (saved ? "refresh" : "failed")));
+            LOG.error("[NekoEdit] Failed to clear pool {}", poolId, e);
+        }
+    }
 
     /**
      * 保存抽奖卡池编辑（服务端）

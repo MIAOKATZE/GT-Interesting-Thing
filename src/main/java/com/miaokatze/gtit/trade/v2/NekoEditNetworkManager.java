@@ -124,6 +124,14 @@ public class NekoEditNetworkManager {
         sendToServer(NekoEditPacket.ACTION_SAVE_LOTTERY_POOL, poolId, 0, jsonPayload);
     }
 
+    public static void sendClearTrades(String pageId, String jsonPayload) {
+        sendToServer(NekoEditPacket.ACTION_CLEAR_TRADES, pageId, 0, jsonPayload);
+    }
+
+    public static void sendClearLottery(String poolId, String jsonPayload) {
+        sendToServer(NekoEditPacket.ACTION_CLEAR_LOTTERY, poolId, 0, jsonPayload);
+    }
+
     /**
      * 客户端：发送新建抽奖卡池请求（v1.7.6 G2①）
      *

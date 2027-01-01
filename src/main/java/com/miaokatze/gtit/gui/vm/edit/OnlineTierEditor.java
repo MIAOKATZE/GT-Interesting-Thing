@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.gui.vm.edit;
 
+import static com.miaokatze.gtit.client.gui.NekoVendingTheme.text;
+
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
 
@@ -20,6 +22,8 @@ import com.cleanroommc.modularui.widgets.slot.PhantomItemSlot;
 import com.cleanroommc.modularui.widgets.textfield.TextFieldWidget;
 import com.miaokatze.gtit.client.gui.NekoDraggableEditPanel;
 import com.miaokatze.gtit.gui.vm.edit.EditOverlayController.EditOverlayType;
+import com.miaokatze.gtit.signin.SignInCalendarGui;
+import com.miaokatze.gtit.signin.SignInClientData;
 
 /**
  * 每日在线档位编辑器（v1.7.7 G5②；A01 蓝图 G3 抽取自 NekoVMGuiV2，方法体逐字搬移）
@@ -81,7 +85,7 @@ public final class OnlineTierEditor {
     }
 
     public void beginTier(com.miaokatze.gtit.signin.OnlineTimeRewardTier tier) {
-        tier = com.miaokatze.gtit.signin.SignInClientData.template(tier);
+        tier = SignInClientData.template(tier);
         editOnlineOriginalSeconds = tier == null ? 0 : tier.getRequiredSeconds();
         editOnlineSeconds = tier == null ? 1800 : tier.getRequiredSeconds();
         editOnlineCurrency = tier == null || tier.getCurrencyId() == null ? "neko" : tier.getCurrencyId();
@@ -214,6 +218,24 @@ public final class OnlineTierEditor {
         editPanel.child(secondsField);
         editPanel.child(currencyField);
         editPanel.child(amountField);
+
+        editPanel.child(
+            ClearPageButton.draft(
+                "online-clear-base",
+                () -> text(
+                    "signin.pool_base_scope",
+                    text("signin.online_tier_header", SignInCalendarGui.formatDuration(editOnlineSeconds))),
+                () -> editOnlineOriginalSeconds,
+                () -> {
+                    editOnlineCurrency = "neko";
+                    editOnlineAmount = 1;
+                    editOnlineItemHandler.setStackInSlot(0, null);
+                })
+                .pos(109, 77)
+                .size(86, 16)
+                .setEnabledIf(
+                    w -> SignInClientData.pools("online" + editOnlineOriginalSeconds)
+                        .isEmpty()));
 
         // 保存 / 删除 / 取消 / 新增按钮
         editPanel.child(

@@ -12,12 +12,15 @@ import java.util.List;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.util.ChatComponentTranslation;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtit.trade.NekoPageConfig;
+import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.NekoTradeConfig;
 import com.miaokatze.gtit.trade.NekoTradeEntry;
@@ -38,6 +41,43 @@ final class TradeEditActions {
 
     private TradeEditActions() {
         // 静态工具类，禁止实例化
+    }
+
+    /** The editor confirms a stable page, never a list index or the result of a search. */
+    static void clearPage(EntityPlayerMP player, String pageId, int index, String payload) {
+        final String key = "gtit.vending.ui.clear.trades.";
+        int count = 0;
+        try {
+            int id = Integer.parseInt(pageId);
+            NekoPageEntry page = NekoPageRegistry.getPage(id);
+            String revision = NekoTradeRegistryV2.offerRevision(id);
+            if (index == 0 && revision != null
+                && page != null
+                && page.canAddOffer()
+                && payload.equals(NekoTradeRegistryV2.clearRequest(page, revision))) {
+                for (NekoPageEntry stored : NekoPageConfig.load()
+                    .getPages()) {
+                    if (stored.getId() == id && stored.canAddOffer()
+                        && payload.equals(NekoTradeRegistryV2.clearRequest(stored, revision))) {
+                        count = NekoTradeConfig.clearOffers(id, revision);
+                        break;
+                    }
+                }
+            }
+            if (count == 0) {
+                player.addChatMessage(new ChatComponentTranslation(key + "stale"));
+                return;
+            }
+            if (!NekoTradeRegistryV2.reload()) {
+                player.addChatMessage(new ChatComponentTranslation(key + "refresh"));
+                return;
+            }
+            NekoTradeNetworkManager.sendSyncToAll();
+            player.addChatMessage(new ChatComponentTranslation(key + "success", page.getName(), count));
+        } catch (Exception e) {
+            LOG.error("[NekoEdit] Failed to clear offers on page {}", pageId, e);
+            player.addChatMessage(new ChatComponentTranslation(key + (count == 0 ? "failed" : "refresh")));
+        }
     }
 
     /**

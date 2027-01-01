@@ -27,6 +27,7 @@ import com.miaokatze.gtit.lottery.LotteryPool;
 import com.miaokatze.gtit.lottery.LotteryPoolSlots;
 import com.miaokatze.gtit.lottery.LotteryRarity;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
+import com.miaokatze.gtit.trade.v2.NekoEditNetworkManager;
 
 /**
  * 抽奖卡池编辑器（v1.7.6 G2①；A01 蓝图 G4 抽取自 NekoVMGuiV2，方法体逐字搬移）
@@ -77,6 +78,8 @@ public final class LotteryPoolEditor {
     private final ItemStackHandler editPoolItemHandler = new ItemStackHandler(1 + POOL_COST_SLOTS);
     /** 池编辑：卡池 ID（新建模式下可编辑，保存时作新池 id；现有池仅展示不可改） */
     private String editPoolId = "";
+    private LotteryClientData.PoolSummary source;
+    private int generation;
     /** 池编辑：是否新建模式（true=保存时创建新池，false=保存时更新现有池） */
     private boolean editPoolIsNew = false;
     /** 池编辑：显示名称 */
@@ -94,6 +97,8 @@ public final class LotteryPoolEditor {
 
     public void beginEdit(LotteryClientData.PoolSummary pool) {
         if (pool == null || pool.id == null || pool.id.isEmpty()) return;
+        source = pool;
+        generation++;
         editPoolIsNew = false;
         editPoolEntryCount = pool.entries.size();
         editPoolMinEntryCount = Math.min(LotteryPoolSlots.MIN_NEW_COUNT, Math.max(1, editPoolEntryCount));
@@ -114,6 +119,7 @@ public final class LotteryPoolEditor {
     }
 
     public void beginNew() {
+        source = null;
         editPoolIsNew = true;
         editPoolEntryCount = LotteryPoolSlots.DEFAULT_COUNT;
         editPoolMinEntryCount = LotteryPoolSlots.MIN_NEW_COUNT;
@@ -427,11 +433,11 @@ public final class LotteryPoolEditor {
         rarityButton.tooltipAutoUpdate(true);
         editPanel.child(rarityButton);
 
-        // ---- 保存 / 删除 / 取消按钮 ----
+        // ---- 保存 / 清空 / 删除 / 取消按钮 ----
         editPanel.child(
             new ButtonWidget<>().background(NekoVendingTheme.BUTTON)
                 .hoverBackground(NekoVendingTheme.HOVER)
-                .size(64, 20)
+                .size(58, 20)
                 .left(14)
                 .bottom(8)
                 .overlay(
@@ -444,11 +450,25 @@ public final class LotteryPoolEditor {
                     requestClose.run();
                     return true;
                 }));
+        editPanel.child(
+            ClearPageButton.create(
+                "lottery",
+                () -> NekoVendingTheme.text("lottery.clear_scope", source == null ? "" : source.name),
+                () -> generation,
+                () -> {
+                    if (source == null || editPoolIsNew) return;
+                    NekoEditNetworkManager.sendClearLottery(source.id, source.editRevision);
+                    requestClose.run();
+                })
+                .size(58, 20)
+                .left(78)
+                .bottom(8)
+                .setEnabledIf(w -> !editPoolIsNew && source != null && !source.editRevision.isEmpty()));
         // 删除按钮：仅编辑现有池时显示（新建模式无池可删）
         ButtonWidget<?> deleteButton = new ButtonWidget<>().background(NekoVendingTheme.BUTTON)
             .hoverBackground(NekoVendingTheme.HOVER)
-            .size(64, 20)
-            .horizontalCenter()
+            .size(58, 20)
+            .right(78)
             .bottom(8)
             .overlay(IKey.str(EnumChatFormatting.RED + "删除"))
             .onMouseTapped(mouse -> {
@@ -468,7 +488,7 @@ public final class LotteryPoolEditor {
         editPanel.child(
             new ButtonWidget<>().background(NekoVendingTheme.BUTTON)
                 .hoverBackground(NekoVendingTheme.HOVER)
-                .size(64, 20)
+                .size(58, 20)
                 .right(14)
                 .bottom(8)
                 .overlay(
@@ -529,9 +549,9 @@ public final class LotteryPoolEditor {
             json.addProperty("hardPityThreshold", editPoolHardPity);
             json.addProperty("guaranteedRarity", editPoolGuaranteedRarity);
             if (editPoolIsNew) {
-                com.miaokatze.gtit.trade.v2.NekoEditNetworkManager.sendCreateLotteryPool(json.toString());
+                NekoEditNetworkManager.sendCreateLotteryPool(json.toString());
             } else {
-                com.miaokatze.gtit.trade.v2.NekoEditNetworkManager.sendSaveLotteryPool(editPoolId, json.toString());
+                NekoEditNetworkManager.sendSaveLotteryPool(editPoolId, json.toString());
             }
         } catch (Exception e) {
             LOG.error("[NekoEdit] 保存抽奖卡池编辑失败", e);
@@ -540,6 +560,6 @@ public final class LotteryPoolEditor {
 
     private void deleteLotteryPoolEdit() {
         if (editPoolIsNew || editPoolId.isEmpty()) return;
-        com.miaokatze.gtit.trade.v2.NekoEditNetworkManager.sendDeleteLotteryPool(editPoolId);
+        NekoEditNetworkManager.sendDeleteLotteryPool(editPoolId);
     }
 }

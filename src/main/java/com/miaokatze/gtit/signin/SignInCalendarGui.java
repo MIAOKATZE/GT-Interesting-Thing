@@ -302,7 +302,8 @@ public class SignInCalendarGui {
         }, 178, 22, 76, 12, .85f, Alignment.CenterLeft).color(NekoVendingTheme.MUTED));
         view.child(line(() -> {
             SignInPool pool = today().getPool();
-            return pool == null || !receipt(pool).isEmpty() ? "" : NekoVendingTheme.text("signin.single_odds");
+            return pool == null || pool.size() == 0 || !receipt(pool).isEmpty() ? ""
+                : NekoVendingTheme.text("signin.single_odds");
         }, 254, 22, 54, 12, .82f, Alignment.CenterRight).color(NekoVendingTheme.MUTED));
 
         for (int i = 0; i < SignInCarousel.WIDTH; i++) view.child(choiceRow(i, clock));
@@ -310,7 +311,9 @@ public class SignInCalendarGui {
         // Keep the preview separate so a later configuration edit cannot change the receipt.
         ParentWidget<?> preview = new ParentWidget<>().pos(177, 116)
             .size(131, 39)
-            .setEnabledIf(w -> !receipt(today().getPool()).isEmpty());
+            .setEnabledIf(
+                w -> !receipt(today().getPool()).isEmpty() && today().getPool()
+                    .size() > 0);
         preview.child(line(() -> {
             SignInPool pool = today().getPool();
             return pool == null ? "" : NekoVendingTheme.text("signin.single_odds");
@@ -336,6 +339,7 @@ public class SignInCalendarGui {
     }
 
     private static String pickLabel(SignInPool pool) {
+        if (pool.size() == 0) return NekoVendingTheme.text("signin.pool_coins_only");
         return NekoVendingTheme.text("signin.pick", pool.draws());
     }
 
@@ -709,7 +713,8 @@ public class SignInCalendarGui {
      * @param editCallback 编辑模式回调；null 时按钮恒隐藏
      */
     private static IWidget createGlobalEditButton(SignInEditCallback editCallback) {
-        ButtonWidget<?> button = new ButtonWidget<>().pos(BTN_X, BTN_Y)
+        ButtonWidget<?> button = new ButtonWidget<>().name("signin-edit-global")
+            .pos(BTN_X, BTN_Y)
             .size(BTN_W, BTN_H)
             .background(NekoGuiTextures.TEXT_FIELD_BACKGROUND)
             .overlay(IKey.dynamic(() -> NekoVendingTheme.text("signin.global_btn")))
@@ -846,7 +851,7 @@ public class SignInCalendarGui {
             for (int i = rows.first(); i < end; i++) {
                 SignInPool pool = tierAt(i, cumulative).getReward()
                     .getPool();
-                if (pool != null && receipt(pool).isEmpty()) return true;
+                if (pool != null && pool.size() > SignInCarousel.WIDTH && receipt(pool).isEmpty()) return true;
             }
             return false;
         }
@@ -1088,7 +1093,7 @@ public class SignInCalendarGui {
         for (int i = first; i < end; i++) {
             SignInPool pool = tiers.get(i)
                 .getPool();
-            if (pool != null && receipt(pool).isEmpty()) return true;
+            if (pool != null && pool.size() > SignInCarousel.WIDTH && receipt(pool).isEmpty()) return true;
         }
         return false;
     }
@@ -1746,6 +1751,7 @@ public class SignInCalendarGui {
             for (RewardItem item : sent) addRewardItemLine(t, item);
             return;
         }
+        if (pool.size() == 0) return;
         t.addLine(
             IKey.str(
                 EnumChatFormatting.GOLD + pool.stage
@@ -1775,7 +1781,7 @@ public class SignInCalendarGui {
      * <p>
      * 整小时→「N 小时」；不足 1 小时→「M 分钟」；其余→「N 小时 M 分钟」。
      */
-    private static String formatDuration(int seconds) {
+    public static String formatDuration(int seconds) {
         if (seconds <= 0) return NekoVendingTheme.text("signin.duration_min", 0);
         int hours = seconds / 3600;
         int minutes = seconds % 3600 / 60;

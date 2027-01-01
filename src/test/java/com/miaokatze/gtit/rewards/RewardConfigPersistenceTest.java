@@ -15,11 +15,14 @@ import java.util.Collections;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtit.gui.vm.edit.EditOverlayController;
+import com.miaokatze.gtit.gui.vm.edit.SignInEditor;
 import com.miaokatze.gtit.lottery.LotteryConfig;
 import com.miaokatze.gtit.mail.BlessingConfig;
 import com.miaokatze.gtit.reward.StageRewards;
 import com.miaokatze.gtit.signin.DailySignInConfig;
 import com.miaokatze.gtit.signin.OnlineTimeConfig;
+import com.miaokatze.gtit.signin.RewardItem;
 import com.miaokatze.gtit.signin.SignInReward;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.testutil.ReflectTestHelper;
@@ -100,6 +103,63 @@ public final class RewardConfigPersistenceTest {
                     Files.size(file) == 1 && StageRewards.byId("ZPM")
                         .claim("online1800") == edited,
                     "stale edits preserve disk and live rewards");
+            }
+        } finally {
+            StageRewards.clear();
+            Files.deleteIfExists(file);
+        }
+    }
+
+    private static void localClaimsAreIsolated() throws Exception {
+        Path file = Paths.get("config/gtit/local-claim-check.json");
+        Files.deleteIfExists(file);
+        try {
+            check(StageRewards.load(file), "load default stage table");
+            JsonObject payout = new JsonParser().parse("{\"currency\":\"neko\",\"amount\":1}")
+                .getAsJsonObject();
+            StageRewards.Tier initial = StageRewards.byId("HV");
+            for (String key : new String[] { "weekday", "streak30", "total100", "online21600" }) {
+                StageRewards.Claim before = StageRewards.byId("HV")
+                    .claim(key);
+                StageRewards.saveClaim("HV", key, payout, new JsonArray(), before, 0, true);
+                check(StageRewards.load(file), "reload coin-only claim");
+                StageRewards.Tier edited = StageRewards.byId("HV");
+                StageRewards.Claim local = edited.claim(key);
+                check(
+                    local.local && !local.shared
+                        && local.amount == 1
+                        && local.currency.equals("neko")
+                        && local.pool.isEmpty()
+                        && local.draws == 0
+                        && local.pick(null)
+                            .isEmpty(),
+                    "one coin and no draws: " + key);
+                check(edited.claim(key, "2035-01-01") == local, "clear survives daily resample");
+                check(
+                    choices(edited.claim("weekend"), 0).equals(choices(initial.claim("weekend"), 0)),
+                    "other days still sample the original catalog");
+                StageRewards.Claim other = StageRewards.byId("MV")
+                    .claim(key);
+                check(
+                    !other.local && other.currency.equals(before.currency)
+                        && other.amount == before.amount
+                        && other.draws == before.draws,
+                    "unchanged payout in another stage");
+                byte[] bytes = Files.readAllBytes(file);
+                rejects(() -> StageRewards.saveClaim("HV", key, payout, new JsonArray(), before, 0, true));
+                rejects(() -> StageRewards.saveClaim("HV", key, payout, new JsonArray(), local, 1, true));
+                preserved(file, bytes);
+
+                JsonArray single = new JsonArray();
+                single.add(choices(before, 0).get(0));
+                StageRewards.saveClaim("HV", key, payout, single, local, 1, true);
+                check(StageRewards.load(file), "reload rebuilt claim");
+                StageRewards.Claim refilled = StageRewards.byId("HV")
+                    .claim(key);
+                check(
+                    refilled.local && refilled.pick(new java.util.Random(0))
+                        .size() == 1,
+                    "first replacement can be saved without a second filler");
             }
         } finally {
             StageRewards.clear();
@@ -433,8 +493,9 @@ public final class RewardConfigPersistenceTest {
             "Run only in an isolated scratch working directory with -Dgtit.rewards.testScratch=true");
         if (!MinecraftTestBootstrap.enter(RewardConfigPersistenceTest.class, args)) return;
         int failed = 0;
-        for (String name : new String[] { "stageClaimsRoundTrip", "fortyIndependentTickets", "milestoneWeights",
-            "missingFilesCreateDefaults", "retiredRootFilesAreNotImported", "oldSignInSchemaStopsWithoutRewrite",
+        for (String name : new String[] { "stageClaimsRoundTrip", "localClaimsAreIsolated", "fortyIndependentTickets",
+            "milestoneWeights", "missingFilesCreateDefaults", "monthlyClearOnlyWritesItsTarget",
+            "retiredRootFilesAreNotImported", "oldSignInSchemaStopsWithoutRewrite",
             "dailyMalformedFileIsPreservedAndDisabled", "onlineMalformedFileIsPreservedAndDisabled",
             "blessingMalformedFileIsPreservedAndDisabled", "dailyNullRootIsNotDefaults", "onlineNullRootIsNotDefaults",
             "blessingNullRootIsNotDefaults", "explicitEmptyTiersRemainDisabled", "dailyFailedReplacementIsVisible",
@@ -471,6 +532,61 @@ public final class RewardConfigPersistenceTest {
                 && !BlessingConfig.getFestivals()
                     .isEmpty(),
             "Missing source has intended default rewards");
+    }
+
+    private static void monthlyClearOnlyWritesItsTarget() throws Exception {
+        DailySignInConfig.loadConfig();
+        EditOverlayController overlay = new EditOverlayController();
+        SignInEditor editor = new SignInEditor(overlay, overlay::close);
+        var switchDay = ReflectTestHelper.method(SignInEditor.class, "switchSignInMonthlySubMode", boolean.class);
+        var clear = ReflectTestHelper.method(SignInEditor.class, "clearReward", boolean.class);
+        var changes = ReflectTestHelper.method(SignInEditor.class, "monthlyChanges");
+        var apply = ReflectTestHelper.method(
+            Class.forName("com.miaokatze.gtit.trade.v2.SignInEditActions"),
+            "applyMonthlyChanges",
+            JsonObject.class);
+        SignInReward hidden = new SignInReward(
+            "neko",
+            1,
+            Collections.singletonList(new RewardItem("missing_mod:missing", 1, 0, "")));
+        SignInReward full = new SignInReward(
+            "neko",
+            25,
+            Collections.nCopies(5, new RewardItem("minecraft:apple", 1, 0, "")));
+        for (boolean weekend : new boolean[] { false, true }) {
+            DailySignInConfig.setMonthlyGlobal(false, 1, weekend ? full : hidden, weekend ? hidden : full);
+            editor.beginGlobal();
+            switchDay.invoke(editor, !weekend);
+            switchDay.invoke(editor, weekend);
+            check(
+                ((JsonObject) changes.invoke(editor)).entrySet()
+                    .isEmpty(),
+                "switching days is not an edit");
+            clear.invoke(editor, false);
+            JsonObject patch = (JsonObject) changes.invoke(editor);
+            check(
+                patch.entrySet()
+                    .size() == 1 && patch.has(weekend ? "weekend" : "weekday"),
+                "explicit clear must remove an unresolved item without sending the other side");
+            SignInReward other = weekend ? new SignInReward("neko", 99, full.getItems()) : full;
+            DailySignInConfig.setMonthlyGlobal(true, 2.5, weekend ? other : null, null);
+            apply.invoke(null, patch);
+            DailySignInConfig.saveConfig();
+            DailySignInConfig.loadConfig();
+            SignInReward weekdayReward = DailySignInConfig.getWeekdayDefault();
+            SignInReward weekendReward = DailySignInConfig.getWeekendDefault();
+            SignInReward cleared = weekend ? weekendReward : weekdayReward;
+            check(
+                "neko".equals(cleared.getCurrencyId()) && cleared.getCurrencyAmount() == 1 && !cleared.hasItems(),
+                "the selected day pays only one base coin");
+            check(
+                (weekend ? weekdayReward : weekendReward).toJson()
+                    .equals(other.toJson()),
+                "the fifth item and concurrent changes survive");
+            check(
+                DailySignInConfig.isIncrementEnabled() && DailySignInConfig.getConsecutiveIncrement() == 2.5,
+                "untouched increment fields retain current server values");
+        }
     }
 
     private static void retiredRootFilesAreNotImported() throws Exception {

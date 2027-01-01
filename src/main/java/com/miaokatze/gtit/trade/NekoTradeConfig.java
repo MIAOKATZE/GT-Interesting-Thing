@@ -18,8 +18,12 @@ import java.util.Map;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.google.common.hash.Hashing;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.miaokatze.gtit.config.DefaultContentConfig;
 import com.miaokatze.gtit.trade.preset.DefaultTradeSources;
 import com.miaokatze.gtit.trade.preset.PresetFileTransaction;
@@ -254,6 +258,50 @@ public class NekoTradeConfig {
         } catch (IOException failure) {
             throw new IllegalStateException("Trade configuration could not be committed", failure);
         }
+    }
+
+    /** Includes inactive market windows and entries hidden by the player's quest or search filters. */
+    public static String offerRevision(List<NekoTradeEntry> offers) {
+        return Hashing.sha256()
+            .hashString(GSON.toJson(offers), StandardCharsets.UTF_8)
+            .toString();
+    }
+
+    /** Commit only this tab and its order watermark. An empty file keeps a cleared last tab explicit. */
+    public static synchronized int clearOffers(int tabId, String expected) throws IOException {
+        if (expected == null || expected.length() != 64) return 0;
+        PresetFileTransaction files = new PresetFileTransaction(TradeConfigPaths.gameRoot());
+        files.recover();
+        Map<String, byte[]> changes = new LinkedHashMap<>();
+        List<NekoTradeEntry> offers;
+        if (TradePresetLayout.builtinId(tabId) != null) {
+            offers = DefaultTradeSources.planClearOffers(tabId, changes);
+        } else {
+            if (tabId <= 0) return 0;
+            String relative = TradePresetLayout.tabPath(tabId);
+            Path path = getTabFilePath(tabId);
+            if (!Files.isRegularFile(path)) return 0;
+            String json = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+            NekoTradeJson.validateDepth(json);
+            JsonObject tab = new JsonParser().parse(json)
+                .getAsJsonObject();
+            offers = GSON.fromJson(tab, TabFileData.class)
+                .getTrades();
+            if (offers == null || offers.contains(null)) throw new IOException("Invalid trade page");
+            // The filename is authoritative, as in load().
+            for (NekoTradeEntry offer : offers) offer.setTabId(tabId);
+            tab.add("trades", new JsonArray());
+            changes.put(
+                relative,
+                GSON.toJson(tab)
+                    .getBytes(StandardCharsets.UTF_8));
+        }
+        if (offers.isEmpty() || !expected.equals(offerRevision(offers))) return 0;
+        int high = -1;
+        for (NekoTradeEntry offer : offers) high = Math.max(high, offer.getOrderId());
+        planOrderWatermarks(Collections.singletonMap(tabId, high), changes);
+        files.commit(changes);
+        return offers.size();
     }
 
     /** Detached preparation shared by ordinary edits and combined page/trade edits. */

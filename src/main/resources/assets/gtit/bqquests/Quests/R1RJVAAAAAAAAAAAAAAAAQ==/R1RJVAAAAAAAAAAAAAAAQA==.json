@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 63
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 0,
+      "desc:8": "Want to rebuild a default shop or pool from scratch? Click §3Clear§r on an editable page, §lcheck the tooltip for scope§r, then click §3Confirm§r. §cTrades and lottery pools apply immediately§r; draft editors like sign-in, gifts, and blessing attachments still need saving.\n\nFor example, §3Shift-click a pool tab§r in edit mode and clear it. Pull price and pity settings stay, while every slot in the pool, including any tier or rotation alternates, resets to 1 Neko Coin with weight 0. That skips slot-by-slot cleanup and keeps pulls locked until new prizes are set, so you can rebuild starting with one valid prize and a positive weight.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "minecraft:writable_book"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Want to Do It All Yourself?",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 64,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

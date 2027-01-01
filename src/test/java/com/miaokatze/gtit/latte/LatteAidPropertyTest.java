@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtit.latte.LatteChannel.View;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+
 class LatteAidPropertyTest {
 
     @Property(tries = 700)
@@ -39,6 +42,41 @@ class LatteAidPropertyTest {
         assertEquals(6, LatteAid.age(signal, 1 << 19));
         assertEquals(25, LatteAid.age(signal, 19));
         assertEquals(-1, LatteAid.age(signal, 20));
+    }
+
+    @Test
+    void wardStateSurvivesSyncAndDoesNotClobberOtherOptions() {
+        for (int mask = 0; mask < 128; mask++) {
+            View before = new View();
+            before.mounted = (mask & 1) != 0;
+            before.stay = (mask & 2) != 0;
+            before.near = (mask & 4) != 0;
+            before.camera = (mask & 8) != 0;
+            before.loading = (mask & 16) != 0;
+            before.pending = (mask & 32) != 0;
+            before.wardDisabled = (mask & 64) != 0;
+            ByteBuf buffer = Unpooled.buffer();
+            try {
+                before.toBytes(buffer);
+                View after = new View();
+                after.fromBytes(buffer);
+                assertFalse(buffer.isReadable());
+                assertEquals(before.mounted, after.mounted);
+                assertEquals(before.stay, after.stay);
+                assertEquals(before.near, after.near);
+                assertEquals(before.camera, after.camera);
+                assertEquals(before.loading, after.loading);
+                assertEquals(before.pending, after.pending);
+                assertEquals(before.wardDisabled, after.wardDisabled);
+                if (after.wardDisabled) {
+                    assertEquals("off", after.protection(0));
+                    after.stationed = after.returning = true;
+                    assertEquals("off", after.protection(120));
+                }
+            } finally {
+                buffer.release();
+            }
+        }
     }
 
     @Test

@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 6
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "On default settings, a §lfirst§r Monday-to-Sunday streak nets §6112 Neko Coins§r (8 per weekday, 16 per weekend day, 40 for day 7)—enough for §21 Shimmering Coin with 48 left over§r—plus §617 automatic supply rolls§r matched to your tier at sign-in.\n\nClick §3Sign In§r on the §3Daily§r tab once per server day; logging in alone doesn't count, and missed days can't be made up. Streaks loop every 30 days, misses only reset your streak (not cumulative days), and a new month §2never breaks a streak§r—daily, streak, and cumulative rewards all stack on the same day.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "minecraft:clock"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Daily Sign-In",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 7,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}

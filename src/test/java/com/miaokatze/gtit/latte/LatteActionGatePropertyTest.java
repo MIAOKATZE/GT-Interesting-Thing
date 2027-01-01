@@ -17,12 +17,24 @@ class LatteActionGatePropertyTest {
     @Test
     void duringDeliveryCommandsRemainAvailableButCostlyChangesWait() {
         for (Action action : new Action[] { Action.FOLLOW, Action.RECALL, Action.STAY, Action.OPEN, Action.CAMERA,
-            Action.MOUNT, Action.WITHDRAW }) {
+            Action.MOUNT, Action.WARD, Action.WITHDRAW }) {
             assertTrue(LatteSession.duringHandoff(action), action.name());
         }
         for (Action action : new Action[] { Action.CLUE, Action.EQUIP, Action.HELMET, Action.GROW, Action.SOLDIER,
             Action.PIN_SOLDIER, Action.UNPIN, Action.DUET, Action.FEED, Action.PET, Action.TALK }) {
             assertFalse(LatteSession.duringHandoff(action), action.name());
+        }
+    }
+
+    @Test
+    void wardUsesOneByteWithoutChangingEarlierJournalPackets() {
+        assertEquals(41, Action.WARD.ordinal());
+        for (Action action : Action.values()) {
+            boolean withPage = action == Action.SAVE_PAGE || action == Action.REMOVE_PAGE
+                || action == Action.ACCEPT
+                || action == Action.LATER
+                || action == Action.SKIP;
+            assertEquals(withPage, action.journal(), action.name());
         }
     }
 

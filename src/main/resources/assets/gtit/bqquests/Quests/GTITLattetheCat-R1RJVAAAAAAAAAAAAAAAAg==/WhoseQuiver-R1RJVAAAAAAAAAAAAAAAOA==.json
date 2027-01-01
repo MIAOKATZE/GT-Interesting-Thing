@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Handed over the bow but kept the arrows? Put some in §3her ammo slot or satchel§r. Little Latte can draw a plain bow. After she grows up, try a Tinkers' bow or crossbow. Pack bolts for the latter.\n\n§3Soldier§r draws about as fast as you and deals §225% more ranged damage§r. Other forms take 50% longer to ready a shot.",
+      "desc:8": "Handed her the bow, then kept all the arrows? Put them in §6her ammo slot or satchel§r; she draws from her own pack, not yours.\n\nLittle Latte can already shoot a vanilla bow. Once grown, she handles compatible §3Tinkers' bows and crossbows§r. Just remember §3bolts§r for a crossbow.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

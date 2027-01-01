@@ -1,0 +1,42 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139813699862659072,
+      "questIDLow:4": 37
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 0,
+      "desc:8": "Send ore home and restock torches on the same trip. Drop your base §5Infinity Storage Unit§r into the pocket's bind slot, click Bind, then §3plug that same returned unit back into a chunkloaded ME Drive or ME Chest§r (right-click Bind to unbind safely) and keep the pocket on you.\n\nSet up your slots first (each cycle uploads ore first, then refills demand slots):\n§lNormal slots§r: mined ore ships home automatically; for gear you want to keep, §3Alt + Right-click to block uploads§r.\n§lDemand slots§r: §3Middle-click§r a torch slot (or drag from NEI into an empty slot) to auto-refill and skip upload. §lAvoid Alt + Left-click—it switches to memory mode and stops refills§r.\n\nThe pocket pulls §lonly from that bound unit§r: down to 20 torches needing 44 more, if the bound unit only holds 12, you'll end up with 32 torches no matter how many sit on other ME drives.\n\nManual Instant (8 Neko, 1 batch) and Timed (2 Shimmering, 30s) channels charge §lyour active wallet only—no ME shortfall pull§r. For hands-free runs, install the §5Channel Persistence Upgrade§r and toggle it on (starts off) for §2free automatic cycles§r.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtit:neko_pocket_upgrade_channel_persist"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Remote Drop-Off & Resupply",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139813699862659072,
+  "questIDLow:4": 39,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "index:3": 0,
+      "taskID:8": "bq_standard:checkbox"
+    }
+  }
+}
