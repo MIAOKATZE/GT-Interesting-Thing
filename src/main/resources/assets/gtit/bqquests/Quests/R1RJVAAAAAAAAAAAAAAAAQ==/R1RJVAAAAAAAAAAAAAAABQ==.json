@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Replace any 1 casing with an §5ME Neko Vending Uplink Hatch§r (max 1 per machine) and supply power and a channel. Connects on the front by default; §3right-click with Wire Cutters§r to allow all sides.\n\nPaying and receiving stay separate:\n§lPick up at the machine§r: leave ME output off. Trades still pull materials and coins from ME, and §2Lottery draws still cover same-coin shortfalls from ME§r.\n§lSend to storage§r: grab anything you want in hand before turning ME output on—§celigible items already in the Pickup room will queue into ME too§r (after a brief fade, not instantaneously).",
+      "desc:8": "Replace any 1 casing with an §5ME Neko Vending Uplink Hatch§r (max 1 per machine) and supply power and a channel. Connects on the front by default; §3right-click with Wire Cutters§r to allow all sides.\n\nPaying and receiving stay separate:\n§3Pick up at the machine§r: leave ME output off. Trades still pull materials and coins from ME, and §2Lottery draws still cover same-coin shortfalls from ME§r.\n§3Send to storage§r: grab anything you want in hand before turning ME output on—§celigible items already in the Pickup room will queue into ME too§r (after a brief fade, not instantaneously).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

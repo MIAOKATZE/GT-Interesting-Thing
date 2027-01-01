@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Equip Windrider in a ring slot and double-tap Jump for §2flight with zero EU, zero hunger floor, and zero exhaustion§r.\n\nCrafting consumes every input ring, and §c§lWindrider grants flight ONLY—no original effects carry over§r. Keep spare copies of favorites like Dragon's Breath, Ironheart, or Distant Grasp before you craft.",
+      "desc:8": "Equip Windrider in a ring slot and double-tap Jump for §2flight with zero EU, zero hunger floor, and zero exhaustion§r.\n\nCrafting consumes every input ring, and §cWindrider grants flight ONLY—no original effects carry over§r. Keep spare copies of favorites like Dragon's Breath, Ironheart, or Distant Grasp before you craft.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

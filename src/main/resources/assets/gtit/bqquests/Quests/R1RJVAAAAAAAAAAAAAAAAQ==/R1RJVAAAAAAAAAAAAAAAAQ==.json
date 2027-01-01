@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Every branch from here §2stands on its own§r—you don't need coins or a shop before flying, prospecting, wearing rings, or meeting Latte.\n\n§lFresh save§r: check Entry & Milestone Gifts, with §5Latte§r right next door.\n§lHigh builds§r: equip a §3Float Core§r to lay pipes midair before you have power.\n§lVein hunting§r: grab a §3Telekinesis Ore Scanner Core§r—works right on foot.\n§lEveryday perks§r: browse Utility Rings for your loadout (and 2 spare coins).\n§lShop & pacing§r: build the §5Neko Vending Machine§r for trades, sign-ins, and supplies.\n\nReincarnation next door is only for starting a fresh single-player world.",
+      "desc:8": "Every branch from here §2stands on its own§r—you don't need coins or a shop before flying, prospecting, wearing rings, or meeting Latte.\n\n§5Fresh save§r: check Entry & Milestone Gifts, with §5Latte§r right next door.\n§5High builds§r: equip a §3Float Core§r to lay pipes midair before you have power.\n§5Vein hunting§r: grab a §3Telekinesis Ore Scanner Core§r—works right on foot.\n§5Everyday perks§r: browse Utility Rings for your loadout (and 2 spare coins).\n§5Shop & pacing§r: build the §5Neko Vending Machine§r for trades, sign-ins, and supplies.\n\nReincarnation next door is only for starting a fresh single-player world.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Roofing your first multiblocks is a lot nicer without dirt pillars or a power grid. Equip the §5Float Core§r in any Baubles slot (hand or inventory won't work) and §3double-tap Jump to fly§r, leaving both hands free for blocks and wrenches.\n\nYour hunger bar pays the upkeep: moving and §lhovering alike add exhaustion§r (0.02/tick). When this basic core is your only flight source, dropping below §c6 hunger (3 shanks)§r or unequipping §ccuts flight immediately with zero slow-fall protection§r.\n\nHovering a minute while sorting your bag burns 24 exhaustion—land on a ledge before pausing or swapping gear.",
+      "desc:8": "Roofing your first multiblocks is a lot nicer without dirt pillars or a power grid. Equip the §5Float Core§r in any Baubles slot (hand or inventory won't work) and §3double-tap Jump to fly§r, leaving both hands free for blocks and wrenches.\n\nYour hunger bar pays the upkeep: moving and §4hovering alike add exhaustion§r (0.02/tick). When this basic core is your only flight source, dropping below §c6 hunger (3 shanks)§r or unequipping §ccuts flight immediately with zero slow-fall protection§r.\n\nHovering a minute while sorting your bag burns 24 exhaustion—land on a ledge before pausing or swapping gear.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

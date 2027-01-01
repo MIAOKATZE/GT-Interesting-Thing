@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Have Latte §6Stay§r at home and she loads her chunk while you're online. With §3Protection§r enabled, step §5more than 12 blocks§r away in the same dimension or cross dimensions until you see §2Totem ready§r—that's your safety net.\n\nThe totem catches fatal falls, falling blocks, and mob hits, but not §cthe void, other players, or environmental lava and drowning§r.\n\nAfter a rescue, the §5120-second cooldown§r and auto-return once calm §lrun in parallel§r; she's ready once both finish, and manual Recall cancels the return. A §3Homeward Star§r raises rescue health to 50%, and a §3Heartguard Knot§r adds 2s of Resistance.",
+      "desc:8": "Have Latte §6Stay§r at home and she loads her chunk while you're online. With §3Protection§r enabled, step §5more than 12 blocks§r away in the same dimension or cross dimensions until you see §2Totem ready§r—that's your safety net.\n\nThe totem catches fatal falls, falling blocks, and mob hits, but not §cthe void, other players, or environmental lava and drowning§r.\n\nAfter a rescue, the §5120-second cooldown§r and auto-return once calm §5run in parallel§r; she's ready once both finish, and manual Recall cancels the return. A §3Homeward Star§r raises rescue health to 50%, and a §3Heartguard Knot§r adds 2s of Resistance.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Taking a single ME Drive slot, this unit tracks items, fluids, and any supported essentia channels independently—a serious drive on its own. Before crafting it into a Neko Dimensional Pocket, stop:\n\nCrafting consumes the unit, and §4§lthe crafting grid accepts loaded units without transferring their contents§r. Plug it into an ME Drive or ME Chest and empty §levery channel§r you used—§cdon't forget fluids or essentia§r.\n\nPlanning to resupply from base later? Leave your base unit untouched and craft the Pocket from a separate empty unit. Holding a Pocket already clears this quest.",
+      "desc:8": "Taking a single ME Drive slot, this unit tracks items, fluids, and any supported essentia channels independently—a serious drive on its own. Before crafting it into a Neko Dimensional Pocket, stop:\n\nCrafting consumes the unit, and §4the crafting grid accepts loaded units without transferring their contents§r. Plug it into an ME Drive or ME Chest and empty §5every channel§r you used—§cdon't forget fluids or essentia§r.\n\nPlanning to resupply from base later? Leave your base unit untouched and craft the Pocket from a separate empty unit. Holding a Pocket already clears this quest.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

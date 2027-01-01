@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Never online at the same time as your teammates? Open §3Compose mail§r at your shop to send items or notes to offline players recognized by the server's name cache.\n\nCheck the machine's input slots first: §c§la successful send attaches the first 5 non-empty input stacks automatically§r, even if you only wrote a text note (failed deliveries leave items put).\nFor text only, empty every input slot—§lclearing the form leaves machine inputs untouched§r. Sending one stack? Leave only that stack.\n\nAll tabs share a §650-mail cap§r, so delete old mail after claiming. Clear bag space before claiming too, as anything landing at your feet counts as delivered.",
+      "desc:8": "Never online at the same time as your teammates? Open §3Compose mail§r at your shop to send items or notes to offline players recognized by the server's name cache.\n\nCheck the machine's input slots first: §ca successful send attaches the first 5 non-empty input stacks automatically§r, even if you only wrote a text note (failed deliveries leave items put).\nFor text only, empty every input slot—§2clearing the form leaves machine inputs untouched§r. Sending one stack? Leave only that stack.\n\nAll tabs share a §650-mail cap§r, so delete old mail after claiming. Clear bag space before claiming too, as anything landing at your feet counts as delivered.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

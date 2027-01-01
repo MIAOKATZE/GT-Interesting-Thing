@@ -4,7 +4,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Sorting chests feels different with a tiny cat tagging along behind your cursor. She §2doesn't need the portrait mounted§r and appears in inventories and mod screens by default.\n\nSneak-right-click for her handbook, go to §6Settings → Cursor Cat§r, and pick §3Placement§r under Display. The §larrow tip§r marks your pointer: drag the square anywhere around it, and pull a corner to scale from §525% to 200%§r, §lsaved separately from her portrait§r.\n\nLeave an inventory with open space idle for §530 seconds§r, and her §3toy box§r might peek out.",
+      "desc:8": "Sorting chests feels different with a tiny cat tagging along behind your cursor. She §2doesn't need the portrait mounted§r and appears in inventories and mod screens by default.\n\nSneak-right-click for her handbook, go to §6Settings → Cursor Cat§r, and pick §3Placement§r under Display. The §3arrow tip§r marks your pointer: drag the square anywhere around it, and pull a corner to scale from §525% to 200%§r, §5saved separately from her portrait§r.\n\nLeave an inventory with open space idle for §530 seconds§r, and her §3toy box§r might peek out.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

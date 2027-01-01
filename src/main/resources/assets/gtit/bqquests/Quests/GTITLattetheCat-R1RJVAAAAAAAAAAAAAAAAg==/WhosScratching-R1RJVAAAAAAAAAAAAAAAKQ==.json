@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Set §3Latte's Cat Box§r on level ground with a block of air above the lid. §6Right-click§r to lift it, and a tiny cat will peek out to meet you.\n\n§cOpen it yourself.§r Ownership goes to §lwhoever opens the lid§r, not whoever placed the box. Each player can have one Latte, so pass spare boxes on to friends.",
+      "desc:8": "Set §3Latte's Cat Box§r on level ground with a block of air above the lid. §6Right-click§r to lift it, and a tiny cat will peek out to meet you.\n\n§cOpen it yourself.§r Ownership goes to §5whoever opens the lid§r, not whoever placed the box. Each player can have one Latte, so pass spare boxes on to friends.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

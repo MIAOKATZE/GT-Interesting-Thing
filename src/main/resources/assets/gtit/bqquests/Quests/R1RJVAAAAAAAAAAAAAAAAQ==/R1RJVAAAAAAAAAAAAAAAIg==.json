@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Check your §3GTNHLib team§r (/gtnhteam gui) before depositing—BQ parties and shared machines or ME networks don't share a wallet. Every member can spend and withdraw freely.\n\n§lWhole-team merge§r: balances add together, and each lottery pool §2keeps the higher pity§r.\n§lLeaving§r: if anyone stays behind, coins and pity §cstay with the team—no splits§r.\n§lDisbanding§r: empty the wallet first; §cunused pity is wiped§r (requires a second confirm 1–30s later).",
+      "desc:8": "Check your §3GTNHLib team§r (/gtnhteam gui) before depositing—BQ parties and shared machines or ME networks don't share a wallet. Every member can spend and withdraw freely.\n\n§5Whole-team merge§r: balances add together, and each lottery pool §2keeps the higher pity§r.\n§5Leaving§r: if anyone stays behind, coins and pity §cstay with the team—no splits§r.\n§5Disbanding§r: empty the wallet first; §cunused pity is wiped§r (requires a second confirm 1–30s later).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

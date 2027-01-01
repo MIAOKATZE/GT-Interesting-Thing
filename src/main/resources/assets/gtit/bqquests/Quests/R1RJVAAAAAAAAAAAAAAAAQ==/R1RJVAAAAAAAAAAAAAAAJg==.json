@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§3Right-click to bind§r an authorized base controller to this terminal. From the Nether, Twilight Forest, or space, §3right-click air to open that same shop§r—reusing its real inputs, Pickup room, and ME uplink.\n\nTwo rules keep it running: the terminal §ldoes not chunkload§r, so your home machine's chunk must stay loaded; and §lkeep it in the same hotbar slot while open§r. Swapping slots or changing dimensions closes the session—just reopen once valid, no rebinding needed unless the controller moves.",
+      "desc:8": "§3Right-click to bind§r an authorized base controller to this terminal. From the Nether, Twilight Forest, or space, §3right-click air to open that same shop§r—reusing its real inputs, Pickup room, and ME uplink.\n\nTwo rules keep it running: the terminal §4does not chunkload§r, so your home machine's chunk must stay loaded; and §4keep it in the same hotbar slot while open§r. Swapping slots or changing dimensions closes the session—just reopen once valid, no rebinding needed unless the controller moves.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
