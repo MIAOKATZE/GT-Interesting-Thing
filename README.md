@@ -306,8 +306,8 @@ Silence noisy GT5U singleblock and multiblock machines individually across busy 
 </p>
 
 <p align="center">
-  <a href="README/quests/latte-en.webp"><img src="README/quests/latte-en.webp" width="900" alt="Latte the Cat quest preview"></a><br>
-  <em>Latte the Cat · 23 quests, including A Totem from Afar (not pictured)</em>
+  <a href="README/quests/latte-en.webp"><img src="README/quests/latte-en.webp" width="900" alt="Latte the Cat · 23 quests"></a><br>
+  <em>Latte the Cat · 23 quests</em>
 </p>
 
 ---

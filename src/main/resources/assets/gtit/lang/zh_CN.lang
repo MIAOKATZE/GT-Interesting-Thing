@@ -106,7 +106,7 @@ gtit.gui.volume.title=音乐音量
 gtit.gui.volume.percent=%s%%
 
 # BQ quests [pack=gtit] BEGIN
-betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.name=§6§lGTIT§r · 有趣事物
+betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.name=§3§lGTIT · 有趣事物§r
 betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAQ.desc=多方块快搭完了，顶上还有一截管道怎么都够不着；矿脉才挖了一半，背包已经塞满，火把也见了底。GTIT 里有不少§3低成本又顺手的小工具§r，专门把这些折腾人的日常变轻松。%n%n有些材料，头一回做挺有意思，往后却要反复搓上好几批。单机档主和有权限的服管可以把它们放进§6阶段礼包§r，或者让§5猫猫售货机§r定期供应，按自己舒服的节奏微调流程；联机时，不妨先看看本服准备了些什么。%n%n想在漫长的格雷旅途里找个伴，留意礼包旁边的箱子——§5拿铁§r在等你。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAQ.name=§3§l从哪里开始？§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAAQ.desc=这一章往下分出的支线§2彼此独立§r——飞天、扫矿、戴戒指、领养猫猫，都不必等先攒币或建起售货机。%n%n§5刚进存档§r：去「入档与进度礼包」收好新手包，旁边还能顺路去见§5拿铁§r。%n§5高处施工§r：戴上§3浮空核心§r，没通电也能悬空接管道。%n§5出门找矿§r：带一枚§3念力共振探矿核心§r，步行就能扫矿脉和地下流体。%n§5随身增益§r：去「功能戒指」挑搭配，顺手还能领两枚猫猫币。%n§5买货与微调§r：搭起§5猫猫售货机§r，花币、签到、抽奖或改写货架。%n%n旁边的「周目轮回」只在单机重开新档时才用得上。

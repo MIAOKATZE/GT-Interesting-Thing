@@ -306,8 +306,8 @@ GTNHLib 队伍共用钱包，**猫猫币**和**闪烁猫猫币**分别结算。�
 </p>
 
 <p align="center">
-  <a href="README/quests/latte-zh.webp"><img src="README/quests/latte-zh.webp" width="900" alt="拿铁猫猫任务预览"></a><br>
-  <em>拿铁猫猫 · 共 23 项任务，图中未含「远方的猫猫图腾」</em>
+  <a href="README/quests/latte-zh.webp"><img src="README/quests/latte-zh.webp" width="900" alt="拿铁猫猫 · 23 项任务"></a><br>
+  <em>拿铁猫猫 · 23 项任务</em>
 </p>
 
 ---
