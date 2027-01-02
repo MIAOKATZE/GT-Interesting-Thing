@@ -198,7 +198,7 @@ Streak and Total each draw from weighted pools of 40, 30 and 20 items in that or
 
 <p align="center">
   <a href="README/ui/pocket-en.svg"><img src="README/ui/pocket-en.svg" width="640" alt="Neko Dimensional Pocket UI"></a><br>
-  <em>Neko Dimensional Pocket · Wide layout preview</em>
+  <em>Neko Dimensional Pocket · In-game screenshot</em>
 </p>
 
 The pocket has **207 item slots, 30 fluid tanks and 120 essentia slots**. You can wear it and use all three storage areas without an ME network.

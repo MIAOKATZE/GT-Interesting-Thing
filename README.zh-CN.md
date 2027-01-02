@@ -198,7 +198,7 @@ GTNHLib 队伍共用钱包，**猫猫币**和**闪烁猫猫币**分别结算。�
 
 <p align="center">
   <a href="README/ui/pocket-zh.svg"><img src="README/ui/pocket-zh.svg" width="640" alt="次元口袋界面"></a><br>
-  <em>猫猫次元口袋 · 宽屏界面示意图</em>
+  <em>猫猫次元口袋 · 游戏截图</em>
 </p>
 
 口袋可以随身佩戴，有 **207 个物品格、30 个流体槽和 120 个源质格**，不接 ME 网络也能用。
