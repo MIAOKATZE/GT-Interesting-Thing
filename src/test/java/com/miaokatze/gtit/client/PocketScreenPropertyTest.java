@@ -19,6 +19,20 @@ import com.miaokatze.gtit.gui.pocket.NekoPocketStorageColumn;
 class PocketScreenPropertyTest {
 
     @Test
+    void releaseIncludesOnlyAnUnvisitedInventorySlotInAnExistingSplit() {
+        for (Region target : Region.values()) {
+            for (int button = -1; button <= 2; button++) {
+                for (int mode = 0; mode < 3; mode++) {
+                    boolean split = target != Region.NONE && button == mode && mode != 2;
+                    assertEquals(split, Input.finishDrag(button, mode, target, 1, false));
+                    assertEquals(false, Input.finishDrag(button, mode, target, 0, false));
+                    assertEquals(false, Input.finishDrag(button, mode, target, 2, true));
+                }
+            }
+        }
+    }
+
+    @Test
     void onlyTheCurrentBindingClosesAndNeverDuringMouseUse() {
         for (int key : new int[] { Keyboard.KEY_NONE, Keyboard.KEY_B, Keyboard.KEY_V, -97 }) {
             for (int code = -98; code < Keyboard.KEYBOARD_SIZE; code++) {

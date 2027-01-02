@@ -112,7 +112,33 @@ public final class PocketScreen extends GuiContainerWrapper {
             && slot.canTakeStack(mc.thePlayer);
     }
 
+    @Override
+    protected void mouseMovedOrUp(int mouseX, int mouseY, int button) {
+        // MUI resolves slots during rendering. A single movement into the last cell can be
+        // delivered before that frame, then release arrives without a second mouse movement.
+        var gui = access();
+        if (gui.getDragSplitting() && gui.getDraggedStack() == null && !OverlayStack.isHoveringOverlay()) {
+            ModularSlot last = hoveredSlot();
+            var selected = gui.getDragSplittingSlots();
+            if (last != null && last == gui.getHoveredSlot()
+                && Input.finishDrag(
+                    button,
+                    gui.getDragSplittingLimit(),
+                    region(last),
+                    selected.size(),
+                    selected.contains(last))) {
+                // Let vanilla validate the target and update its existing distribution set.
+                super.mouseClickMove(mouseX, mouseY, button, 0L);
+            }
+        }
+        super.mouseMovedOrUp(mouseX, mouseY, button);
+    }
+
     static final class Input {
+
+        static boolean finishDrag(int button, int mode, Region target, int count, boolean visited) {
+            return (button == 0 || button == 1) && button == mode && target != Region.NONE && count > 0 && !visited;
+        }
 
         static boolean available(int panels, boolean editing, boolean dragging, boolean carried) {
             return panels == 1 && !editing && !dragging && !carried;
