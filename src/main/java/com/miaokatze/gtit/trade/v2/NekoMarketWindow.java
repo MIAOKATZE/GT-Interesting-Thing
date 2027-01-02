@@ -140,8 +140,16 @@ public record NekoMarketWindow(String kind, int slot, boolean allowProfit, int v
         return (int) Math.min(Integer.MAX_VALUE, (long) Math.max(1, size) * limit);
     }
 
+    public static long dayId(long now) {
+        return Math.floorDiv(now + OFFSET, DAY);
+    }
+
+    public int rarityIndex(int seconds) {
+        return Math.min(4, (seconds / 3600 - 1) / 2);
+    }
+
     public String rarity(int seconds) {
-        return switch ((seconds / 3600 - 1) / 2) {
+        return switch (rarityIndex(seconds)) {
             case 0 -> "常见";
             case 1 -> "精选";
             case 2 -> "珍品";
@@ -189,9 +197,13 @@ public record NekoMarketWindow(String kind, int slot, boolean allowProfit, int v
         return time > Long.MAX_VALUE - wait ? Long.MAX_VALUE : time + wait;
     }
 
-    public String description(long time) {
+    public String boundaryTime(long time) {
         long boundary = isOpen(time) ? time + period() - phase(time) : nextOpen(time);
-        return label() + (isOpen(time) ? "开放至 " : "下次开放 ") + DATE.format(Instant.ofEpochMilli(boundary)) + " 北京时间";
+        return DATE.format(Instant.ofEpochMilli(boundary));
+    }
+
+    public String description(long time) {
+        return label() + (isOpen(time) ? "开放至 " : "下次开放 ") + boundaryTime(time) + " 北京时间";
     }
 
     void write(NBTTagCompound target) {

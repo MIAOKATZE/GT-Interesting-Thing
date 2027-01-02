@@ -15193,7 +15193,7 @@
       "fromItems": [],
       "toItems": [
         {
-          "item": "IC2:itemWeedingTrowel",
+          "item": "cropsnh:spade",
           "meta": 0,
           "nbtBase64": null,
           "amount": 1
@@ -15204,7 +15204,7 @@
       "bqQuestId": "",
       "recordNBT": false,
       "requiresMods": [
-        "IC2"
+        "cropsnh"
       ]
     },
     {

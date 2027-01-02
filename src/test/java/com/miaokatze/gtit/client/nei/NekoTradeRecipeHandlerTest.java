@@ -16,6 +16,7 @@ import net.minecraft.util.StringTranslate;
 
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
+import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
@@ -37,6 +38,46 @@ public final class NekoTradeRecipeHandlerTest {
             .add(trade);
         NekoTradeDatabase.INSTANCE.addTradeGroup(group);
         return group;
+    }
+
+    private static void caravanQueries(NekoTradeRecipeHandler ordinary) throws Exception {
+        ItemStack spade = new ItemStack(Items.iron_shovel);
+        var row = group(new ItemStack(Items.gold_nugget, 16), spade);
+        try {
+            row.setCooldown(14400);
+            row.setOrderId(67);
+            var market = new NekoMarketWindow("caravan", 1, false, -1, 1, "LV", "plot-care");
+            var setter = NekoTradeGroup.class.getDeclaredMethod("setMarket", NekoMarketWindow.class);
+            setter.setAccessible(true);
+            setter.invoke(row, market);
+            check(!NekoTradeRecipeHandler.supplied(row, "蒸汽", 36_000_000L), "Steam visit excludes LV #67");
+            check(NekoTradeRecipeHandler.supplied(row, "LV", 36_000_000L), "LV at the right stop sees #67");
+            check(!NekoTradeRecipeHandler.supplied(row, "LV", 0), "even LV requires the correct stop");
+            check(
+                ordinary.getRecipeHandler("item", spade)
+                    .numRecipes() == 0,
+                "caravans cannot leak into trade recipes");
+            check(
+                ordinary.getUsageHandler("item", new ItemStack(Items.gold_nugget))
+                    .numRecipes() == 0,
+                "caravan usage is isolated");
+            var caravan = new NekoTradeRecipeHandler.Caravan();
+            check(
+                caravan.getAllRecipeHandler()
+                    .numRecipes() == 1,
+                "caravan handoff uses its own overlay id");
+            check(
+                caravan.getRecipeHandler("item", spade)
+                    .numRecipes() == 1,
+                "off-stage only results keep an explicit preview");
+            check(
+                caravan.getRecipeHandler("item", new ItemStack(Items.emerald))
+                    .numRecipes() == 0,
+                "ordinary outputs stay out of caravans");
+            check(market.rarityIndex(row.getCooldown()) == 1, "four-hour restock uses the second rarity");
+        } finally {
+            NekoTradeDatabase.INSTANCE.removeTradeGroup(row.getId());
+        }
     }
 
     private static void verifyIntervalFormatting() throws Exception {
@@ -73,6 +114,7 @@ public final class NekoTradeRecipeHandlerTest {
         NekoTradeGroup first = group(new ItemStack(Items.iron_ingot), new ItemStack(Items.gold_ingot));
         NekoTradeGroup second = group(new ItemStack(Items.diamond), new ItemStack(Items.emerald));
         try {
+            com.miaokatze.gtit.signin.SignInCatalogueTest.run();
             NekoTradeRecipeHandler registered = new NekoTradeRecipeHandler();
             check(
                 registered.getAllRecipeHandler()
@@ -133,6 +175,7 @@ public final class NekoTradeRecipeHandlerTest {
                     .numRecipes() == 2,
                 "plain usage route also opens catalyst groups with Ctrl or catalyst style disabled");
             check(registered.numRecipes() == 0, "queries do not mutate registered prototype");
+            caravanQueries(registered);
             verifyIntervalFormatting();
             NekoTradeNeiDataTest.run();
             NekoTradePagesTest.main(new String[0]);

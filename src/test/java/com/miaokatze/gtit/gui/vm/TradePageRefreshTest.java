@@ -60,6 +60,14 @@ public final class TradePageRefreshTest {
             caravan.setSource(NekoPageSource.PRESET);
             caravan.setSourcePresetId("gtit-caravan-tech");
         }
+        check(
+            TradeDirectory.source(current)
+                .equals(TradeDirectory.source(future)),
+            "同预设的不同分类归为同一收藏来源");
+        check(
+            !TradeDirectory.source(current)
+                .equals(TradeDirectory.source(imported)),
+            "不同预设的收藏互相独立");
         data.setPages(Arrays.asList(future, current, imported));
         NekoPageRegistry.applySyncedPages(data);
         NekoTradeGroup active = new NekoTradeGroup();
@@ -96,6 +104,11 @@ public final class TradePageRefreshTest {
 
     public static void main(String[] args) throws Exception {
         staticCategoryIcons();
+        for (int count = 1; count <= 256; count++) {
+            int height = TradeDirectory.branchHeight(count);
+            int content = count * TradePage.TAB_STRIDE + (count > 5 ? 3 : 5);
+            check(content - height == Math.max(0, count - 5) * TradePage.TAB_STRIDE, "目录按实际条目伸缩，超出五行后只滚动整行");
+        }
         NekoTradeCategory selected = NekoTradeCategory.ofTabId(9);
         check(TradePage.resolveSelectedIndex(categories(-1, 1, 3, 9), selected, 4) == 3, "删除选中标签之前的页必须按 tabId 保持选择");
         check(TradePage.resolveSelectedIndex(categories(-1, 1, 2, 3, 9, 10), selected, 4) == 4, "追加空页不改变选择");
@@ -180,6 +193,9 @@ public final class TradePageRefreshTest {
         NekoPageEntry custom = page(7, "Manual");
         custom.setPresetBuiltin(false);
         custom.setSource(NekoPageSource.CUSTOM);
+        custom.setSourcePresetId("detached");
+        check(TradeDirectory.CUSTOM.equals(TradeDirectory.source(custom)), "已脱离预设的分类归入自定义");
+        custom.setSourcePresetId("");
         NekoPageEntry imported = page(-500001, "Imported");
         imported.setPresetBuiltin(false);
         imported.setSource(NekoPageSource.PRESET);

@@ -31,8 +31,9 @@ public final class NekoNavigationMemoryTest {
             memory.remember(false, 0, 0, -400001, 0, 0, "normal-pool");
             memory.remember(false, 0, 1, 27, 2, 0, "normal-pool");
             memory.remember(false, 3, 2, -500003, 2, 4, "normal-pool");
+            memory.remember(false, 3, 2, -500003, 2, 4, "normal-pool", TradeDirectory.NEI);
             byte[] saved = Files.readAllBytes(file);
-            memory.remember(true, 2, 1, 90, 3, 1, "editor-pool");
+            memory.remember(true, 2, 1, 90, 3, 1, "editor-pool", TradeDirectory.CUSTOM);
             memory.remember(true, 1, 0, -400002, 3, 1, "editor-pool");
             check(Arrays.equals(saved, Files.readAllBytes(file)), "编辑导航绝不修改磁盘浏览偏好");
             check(memory.selection(false).mainTab == 3 && memory.selection(false).scope == 2, "退出编辑恢复浏览主页面和范围");
@@ -43,6 +44,7 @@ public final class NekoNavigationMemoryTest {
                     && "normal-pool".equals(memory.browsing.poolId),
                 "编辑不污染签到、邮件和抽奖池浏览选择");
         } else {
+            check(TradeDirectory.NEI.equals(memory.browsing.favouriteFilter), "收藏来源可恢复且与编辑模式隔离");
             check(memory.browsing.mainTab == 3 && memory.browsing.scope == 2, "重启恢复邮件主界面与预设范围");
             check(Arrays.equals(memory.browsing.tabIds, new int[] { -400001, 27, -500003 }), "重启按稳定 ID 分别恢复三个范围");
             check(

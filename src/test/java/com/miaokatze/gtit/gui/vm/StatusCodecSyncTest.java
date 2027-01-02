@@ -45,6 +45,7 @@ import com.miaokatze.gtit.trade.NekoPageEntry;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.NekoPageSource;
 import com.miaokatze.gtit.trade.NekoTeamData;
+import com.miaokatze.gtit.trade.v2.NekoFavouriteClient;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoHistoryManager;
 import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
@@ -415,6 +416,22 @@ public final class StatusCodecSyncTest {
             tracker.clearAll();
             SimpleAssert
                 .that(tracker.isFavourite(PLAYER, COOLDOWN_GROUP, 0), "Direct lookup also loads old favourites");
+            tracker.setFavourite(PLAYER, COOLDOWN_GROUP, 1, true, true);
+            tracker.setFavourite(PLAYER, COOLDOWN_GROUP, 1, true, false);
+            tracker.clearAll();
+            NekoFavouriteClient.accept(tracker.snapshot(PLAYER));
+            SimpleAssert.that(
+                NekoFavouriteClient.fromNei(COOLDOWN_GROUP, 1),
+                "NEI origin survives save, duplicate add and reload");
+            SimpleAssert
+                .that(!NekoFavouriteClient.fromNei(COOLDOWN_GROUP, 0), "legacy entry remains a machine favourite");
+            SimpleAssert.that(
+                tracker.snapshot(UUID.randomUUID())
+                    .isEmpty(),
+                "favourites remain personal");
+            NekoFavouriteClient.resetSession();
+            SimpleAssert
+                .that(!NekoFavouriteClient.isFavourite(COOLDOWN_GROUP, 1), "new connection has no previous favourites");
         } finally {
             tracker.clearAll();
             saveDir.set(tracker, previous);

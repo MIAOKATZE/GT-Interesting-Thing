@@ -44,6 +44,8 @@ public class NekoTradeNetworkManager {
         if (initialized) return;
         channel = NetworkRegistry.INSTANCE.newSimpleChannel(CHANNEL_NAME);
         channel.registerMessage(NekoTradeSyncPacket.Handler.class, NekoTradeSyncPacket.class, ID_SYNC, Side.CLIENT);
+        channel.registerMessage(NekoFavouritePacket.class, NekoFavouritePacket.class, 1, Side.SERVER);
+        channel.registerMessage(NekoFavouritePacket.Snapshot.class, NekoFavouritePacket.Snapshot.class, 2, Side.CLIENT);
         initialized = true;
     }
 
@@ -57,6 +59,7 @@ public class NekoTradeNetworkManager {
     public static void sendSyncToClient(EntityPlayerMP player) {
         if (!initialized || channel == null || player == null) return;
         channel.sendTo(buildSyncPacket(), player);
+        NekoFavouritePacket.send(player);
     }
 
     /**

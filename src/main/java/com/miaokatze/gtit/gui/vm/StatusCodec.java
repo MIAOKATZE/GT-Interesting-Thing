@@ -5,16 +5,13 @@ package com.miaokatze.gtit.gui.vm;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
-import java.util.stream.Collectors;
 
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -30,6 +27,7 @@ import com.github.bsideup.jabel.Desugar;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.TeamDataProvider;
+import com.miaokatze.gtit.trade.v2.NekoFavouriteClient;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoHistoryManager;
 import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
@@ -72,7 +70,7 @@ public final class StatusCodec {
     private BooleanSyncValue teamWalletSync;
     private volatile boolean teamWallet;
     private StringSyncValue favouriteStatusSync;
-    private volatile Set<String> favourites = Collections.emptySet();
+
     private TradeRowsSync rowsSync;
     private volatile long caravanShift = NekoMarketWindow.shiftId(System.currentTimeMillis());
 
@@ -141,7 +139,7 @@ public final class StatusCodec {
     }
 
     public boolean isFavourite(UUID groupId, int tradeIndex) {
-        return favourites.contains(groupId + ":" + tradeIndex);
+        return NekoFavouriteClient.isFavourite(groupId, tradeIndex);
     }
 
     public void notifyFavouritesChanged() {
@@ -154,19 +152,13 @@ public final class StatusCodec {
 
     private String buildFavouriteStatusString(UUID playerId) {
         if (playerId == null) return "";
-        return NekoFavouritesTracker.INSTANCE.getFavourites(playerId)
-            .stream()
-            .map(favourite -> favourite.getLeft() + ":" + favourite.getRight())
-            .sorted()
-            .collect(Collectors.joining(","));
+        String data = NekoFavouritesTracker.INSTANCE.snapshot(playerId);
+        // Large collections travel in the login/change packet, outside StringSyncValue's size limit.
+        return data.length() > 30000 ? "*" : data;
     }
 
     private void receiveFavourites(String status) {
-        Set<String> received = status == null || status.isEmpty() ? Collections.emptySet()
-            : new java.util.HashSet<>(Arrays.asList(status.split(",")));
-        if (received.equals(favourites)) return;
-        favourites = received;
-        presentationChanged.run();
+        if (!"*".equals(status) && NekoFavouriteClient.accept(status)) presentationChanged.run();
     }
 
     /** Only the requested trade is checked here, even when another row shares its group or materials. */
@@ -240,7 +232,7 @@ public final class StatusCodec {
         }
         return new GroupStatus(
             locked,
-            history.getCooldownRemaining(cooldown),
+            history.getCooldownTradeCount() < teamMaxTrades ? 0 : history.getCooldownRemaining(cooldown),
             teamMaxTrades,
             history.getCooldownTradeCount());
     }

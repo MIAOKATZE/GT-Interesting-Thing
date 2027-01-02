@@ -266,6 +266,7 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
         }
         Action hover = isHovering() ? geometry.actionAt(context.getMouseX(), context.getMouseY()) : Action.NONE;
         boolean ready = canTrade(display);
+        if (display.isBqLocked()) GuiDraw.drawRect(2, 2, width - 4, height - 4, 0x68696969);
         int space = geometry.saveX() - geometry.statusX - 3;
         if (space >= 35) {
             String hint = NekoVendingTheme.text(selected ? "trade_focus" : "trade_select");
@@ -292,17 +293,37 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
             ready,
             ready,
             hover == Action.BUY);
+        drawTradeBorder(display, geometry.buyX(), y, NekoTradeCardLayout.BUY_WIDTH, NekoTradeCardLayout.ACTION_HEIGHT);
         GuiDraw.drawRect(0, 2, 2, height - 4, ready ? 0xffb88747 : 0xffba9470);
     }
 
+    static int tradeBorder(NekoTradeItemDisplay offer) {
+        return switch (NekoTradeFilter.state(offer)) {
+            case READY -> 0xff388343;
+            case COOLDOWN -> 0;
+            default -> 0xffb33a31;
+        };
+    }
+
+    public static void drawTradeBorder(NekoTradeItemDisplay offer, float x, float y, float w, float h) {
+        if (offer == null) return;
+        int color = tradeBorder(offer);
+        if (color == 0) return;
+        GuiDraw.drawRect(x + 2, y, w - 4, 1, color);
+        GuiDraw.drawRect(x + 2, y + h - 1, w - 4, 1, color);
+        GuiDraw.drawRect(x, y + 2, 1, h - 4, color);
+        GuiDraw.drawRect(x + w - 1, y + 2, 1, h - 4, color);
+    }
+
     private static String shortStatus(NekoTradeItemDisplay offer) {
+        if (offer.isOffMarket()) return NekoTradeFilter.UNAVAILABLE.label();
         if (offer.isBqLocked() || offer.isOneTimeRedeemed() || offer.getCooldownRemaining() > 0)
             return nativeStatus(offer);
         return NekoVendingTheme.text("trade_blocked");
     }
 
     public static boolean canTrade(NekoTradeItemDisplay offer) {
-        return offer != null && offer.isTradeable() && !offer.isBqLocked() && offer.getCooldownRemaining() <= 0;
+        return offer != null && NekoTradeFilter.state(offer) == NekoTradeFilter.READY;
     }
 
     private void drawAction(ModularGuiContext context, WidgetThemeEntry<?> theme, int x, int y, int width,
@@ -313,7 +334,15 @@ public class NekoTradeItemDisplayWidget extends ItemDisplayWidget implements Int
         face.draw(context, x, y, width, NekoTradeCardLayout.ACTION_HEIGHT, theme.getTheme());
         String label = fit(caption, width - 6, 1f);
         int offset = (width - Minecraft.getMinecraft().fontRenderer.getStringWidth(label)) / 2;
-        GuiDraw.drawText(label, x + offset, y + 3, 1f, enabled ? NekoVendingTheme.INK : NekoVendingTheme.DANGER, false);
+        GuiDraw.drawText(
+            label,
+            x + offset,
+            y + 3,
+            1f,
+            enabled ? NekoVendingTheme.INK
+                : NekoTradeFilter.state(display) == NekoTradeFilter.COOLDOWN ? NekoVendingTheme.MUTED
+                    : NekoVendingTheme.DANGER,
+            false);
     }
 
     public static String fit(String text, int width, float scale) {

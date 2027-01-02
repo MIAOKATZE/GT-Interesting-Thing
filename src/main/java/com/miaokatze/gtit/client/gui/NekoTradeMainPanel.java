@@ -14,9 +14,6 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
@@ -32,6 +29,8 @@ import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.gui.vm.NekoVendingLayout;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeKey;
 import com.miaokatze.gtit.gui.vm.StatusCodec.TradeStatus;
+import com.miaokatze.gtit.signin.SignInClientData;
+import com.miaokatze.gtit.trade.v2.NekoFavouriteClient;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
@@ -207,6 +206,20 @@ public class NekoTradeMainPanel extends ModularPanel {
             return true;
         }
 
+        default NekoTradeFilter tradeFilter() {
+            return NekoTradeFilter.ALL;
+        }
+
+        default boolean browsingFavourites() {
+            return false;
+        }
+
+        default boolean acceptsFavourite(NekoTradeGroup group, int index) {
+            return true;
+        }
+
+        default void updateFavouriteCounts() {}
+
         /**
          * 获取指定显示模式和分类下的交易显示 Widget 列表
          * <p>
@@ -333,6 +346,7 @@ public class NekoTradeMainPanel extends ModularPanel {
 
     /** 货币更新标志（外部通知有货币变化时设置，触发强制刷新） */
     private final AtomicBoolean presentationChanged = new AtomicBoolean();
+    private long favouriteRevision = NekoFavouriteClient.revision();
     /**
      * 上一次感知到的交易数据库版本号（v1.7.32）
      * <p>
@@ -503,7 +517,7 @@ public class NekoTradeMainPanel extends ModularPanel {
      */
     public void updateGui() {
         boolean definitionsChanged = definitionDisplayVersion != NekoTradeDatabase.INSTANCE.getVersion();
-        if ((shiftHeld || ctrlHeld) && !registryRefresh && !definitionsChanged) {
+        if ((shiftHeld || ctrlHeld) && !registryRefresh && !definitionsChanged && !callback.browsingFavourites()) {
             // 增量更新：仅刷新现有显示数据的状态
             updateTradeInformation(
                 lastPresentedTrades == null ? getCurrentTradeDisplayData() : copyTradeLists(lastPresentedTrades));
@@ -595,21 +609,27 @@ public class NekoTradeMainPanel extends ModularPanel {
     /** Patch the shared display object so the active tab, favourites and details all see the same state. */
     void applyTradeStatusChanges(Map<TradeKey, TradeStatus> changes) {
         NekoSortMode sortMode = callback.getSortMode();
-        NekoWalletMode walletMode = callback.getWalletMode();
+        NekoTradeFilter filter = callback.tradeFilter();
+        boolean changedMembership = false;
         for (Map.Entry<TradeKey, TradeStatus> change : changes.entrySet()) {
             TradeKey key = change.getKey();
             NekoTradeItemDisplay display = definitionDisplays.get(key);
             if (display == null) continue; // A later scope/search refresh reads the latest cached state.
             NekoTradeGroup group = NekoTradeDatabase.INSTANCE.getTradeGroup(key.groupId());
             if (group == null) continue; // The catalogue revision removes the obsolete definition.
-            int rank = getRank(display, walletMode);
-            long cooldown = display.getCooldownRemaining();
+            NekoTradeFilter before = NekoTradeFilter.state(display);
+            boolean included = filter.accepts(display);
             applyTradeStatus(display, group, change.getValue());
-            if (sortMode == NekoSortMode.SMART
-                && (rank != getRank(display, walletMode) || cooldown != display.getCooldownRemaining())) {
-                NekoTradeCategory category = group.getCategory();
+            if (included != filter.accepts(display)) changedMembership = true;
+            if (sortMode == NekoSortMode.SMART && before != NekoTradeFilter.state(display)) {
+                NekoTradeCategory category = callback.browsingFavourites() ? NekoTradeCategory.FAVOURITES
+                    : group.getCategory();
                 categoriesToSort.add(category == null ? NekoTradeCategory.UNKNOWN : category);
             }
+        }
+        if (changedMembership && !shiftHeld && !ctrlHeld) {
+            updateGui();
+            return;
         }
         if (shiftHeld || ctrlHeld || lastPresentedTrades == null || categoriesToSort.isEmpty()) return;
 
@@ -619,14 +639,14 @@ public class NekoTradeMainPanel extends ModularPanel {
             List<NekoTradeItemDisplay> displays = lastPresentedTrades.get(category);
             if (displays == null || displays.size() < 2) continue;
             List<NekoTradeItemDisplay> previous = new ArrayList<>(displays);
-            displays.sort((left, right) -> compareTrades(left, right, sortMode, walletMode));
+            displays.sort((left, right) -> compareTrades(left, right, sortMode));
             if (displays.equals(previous)) continue;
             reordered.add(category);
             if (!reorderFavourites) reorderFavourites = displays.stream()
                 .anyMatch(NekoTradeItemDisplay::isFavourite);
         }
         categoriesToSort.clear();
-        if (reorderFavourites) {
+        if (reorderFavourites && !callback.browsingFavourites()) {
             List<NekoTradeItemDisplay> favourites = new ArrayList<>();
             for (Map.Entry<NekoTradeCategory, List<NekoTradeItemDisplay>> category : lastPresentedTrades.entrySet()) {
                 if (!category.getKey()
@@ -645,6 +665,11 @@ public class NekoTradeMainPanel extends ModularPanel {
 
     private void applyTradeStatus(NekoTradeItemDisplay display, NekoTradeGroup group, TradeStatus status) {
         display.setOneTimeOnly(group.getCooldown() == -1);
+        var market = group.getMarket();
+        display.setOffMarket(
+            market != null && (status == null || market.isCaravan() && !status.tradeable()
+                && status.maxTrades() > 0
+                && status.usedTrades() >= status.maxTrades()));
         if (status != null) {
             display.setBqLocked(status.locked());
             display.setCooldownRemaining(Math.max(0, status.cooldown()));
@@ -668,7 +693,11 @@ public class NekoTradeMainPanel extends ModularPanel {
             group.getMarket() == null && (tradeable != null ? tradeable : !locked && remaining <= 0 && !redeemed));
         display.setMaxTradesInCooldown(1);
         display.setUsedTradesInCooldown(0);
-        display.setTradeFailure("");
+        display.setTradeFailure(
+            market == null ? ""
+                : NekoVendingTheme.text(
+                    market.stage() != null && !SignInClientData.rewardStage()
+                        .isEmpty() && !market.matches(SignInClientData.rewardStage()) ? "saved_stage" : "saved_away"));
     }
 
     private static Map<NekoTradeCategory, List<NekoTradeItemDisplay>> copyTradeLists(
@@ -714,6 +743,8 @@ public class NekoTradeMainPanel extends ModularPanel {
         Map<NekoTradeCategory, List<NekoTradeItemDisplay>> trades = new HashMap<>();
 
         NekoSortMode sortMode = callback.getSortMode();
+        boolean savedOnly = callback.browsingFavourites();
+        NekoTradeFilter filter = callback.tradeFilter();
         String searchString = callback.getSearchText();
         String searchLower = searchString != null ? searchString.toLowerCase() : "";
 
@@ -730,7 +761,8 @@ public class NekoTradeMainPanel extends ModularPanel {
                 if (category == null) {
                     category = NekoTradeCategory.UNKNOWN;
                 }
-                if (!callback.isTradeCategoryVisible(category)) continue;
+                if (savedOnly) category = NekoTradeCategory.FAVOURITES;
+                else if (!callback.isTradeCategoryVisible(category)) continue;
                 List<NekoTradeItemDisplay> rows = trades.computeIfAbsent(category, ignored -> new ArrayList<>());
 
                 // 遍历组内所有交易
@@ -741,11 +773,14 @@ public class NekoTradeMainPanel extends ModularPanel {
                         continue;
                     }
 
+                    boolean favourite = callback.getSyncedFavourite(group.getId(), i);
+                    if (savedOnly && (!favourite || !callback.acceptsFavourite(group, i))) continue;
                     // 从 V2 交易数据构建显示对象
                     TradeKey identity = new TradeKey(group.getId(), i);
                     TradeStatus synced = callback.getSyncedTradeStatus(identity);
                     // Membership comes from the server. Editors can still maintain future visits.
-                    if (group.getMarket() != null && synced == null && !callback.isEditModeActive()) continue;
+                    if (!savedOnly && group.getMarket() != null && synced == null && !callback.isEditModeActive())
+                        continue;
                     NekoTradeItemDisplay display = definitionDisplays.get(identity);
                     if (display == null) {
                         display = NekoTradeItemDisplay.fromNekoTrade(trade, group, i);
@@ -753,11 +788,11 @@ public class NekoTradeMainPanel extends ModularPanel {
                     }
 
                     // 设置收藏状态
-                    display.setFavourite(callback.getSyncedFavourite(group.getId(), i));
+                    display.setFavourite(favourite);
 
                     applyTradeStatus(display, group, synced);
                     // 添加到对应分类
-                    rows.add(display);
+                    if (filter.accepts(display)) rows.add(display);
                 }
             }
         } catch (Throwable t) {
@@ -774,11 +809,12 @@ public class NekoTradeMainPanel extends ModularPanel {
         }
 
         // 按排序模式排序每个分类
-        NekoWalletMode walletMode = callback.getWalletMode();
         for (NekoTradeCategory category : trades.keySet()) {
             List<NekoTradeItemDisplay> list = trades.get(category);
-            list.sort((a, b) -> compareTrades(a, b, sortMode, walletMode));
+            list.sort((a, b) -> compareTrades(a, b, sortMode));
         }
+
+        if (savedOnly) return trades;
 
         // 构建 FAVOURITES 收藏分类（从所有分类的已收藏交易中筛选）
         List<NekoTradeItemDisplay> allTrades = new ArrayList<>();
@@ -790,119 +826,21 @@ public class NekoTradeMainPanel extends ModularPanel {
         return trades;
     }
 
-    /**
-     * 比较两个交易的排序顺序
-     * <p>
-     * 完美复刻 VM 的排序逻辑，适配 GTIT 数据结构。
-     * <p>
-     * 排序规则：
-     * <ul>
-     * <li><b>通用</b>：null 排最后；收藏的排前面</li>
-     * <li><b>ALPHABET 模式</b>：按显示名称字母顺序（不区分大小写）</li>
-     * <li><b>SMART 模式</b>（多级排序）：
-     * <ol>
-     * <li>按可交易状态排序（rank 越小越靠前）</li>
-     * <li>按冷却时间排序（冷却长的靠前，方便用户看到需等待的交易）</li>
-     * <li>按物品 ID 排序</li>
-     * <li>按物品损伤值排序</li>
-     * <li>按交易组内顺序排序</li>
-     * </ol>
-     * </li>
-     * </ul>
-     *
-     * @param a          交易 A
-     * @param b          交易 B
-     * @param sortMode   排序模式
-     * @param walletMode 钱包模式（V2 暂未使用，保留参数兼容 VM 逻辑）
-     * @return 负数 A 靠前，正数 B 靠前，0 相等
-     */
-    private int compareTrades(NekoTradeItemDisplay a, NekoTradeItemDisplay b, NekoSortMode sortMode,
-        NekoWalletMode walletMode) {
-        // null 处理（null 排最后）
-        if (a == null && b == null) return 0;
-        if (a == null) return 1;
-        if (b == null) return -1;
-
-        // 收藏优先（收藏的排在前面）
-        if (a.isFavourite() != b.isFavourite()) {
-            return Boolean.compare(b.isFavourite(), a.isFavourite());
-        }
-
+    /** SMART ranks first, then uses immutable catalogue order. Countdowns never reshuffle a row within its rank. */
+    private static int compareTrades(NekoTradeItemDisplay a, NekoTradeItemDisplay b, NekoSortMode sortMode) {
         if (sortMode == NekoSortMode.ALPHABET) {
-            // 字母排序：按显示名称
-            return a.getDisplayItemName()
+            int name = a.getDisplayItemName()
                 .compareToIgnoreCase(b.getDisplayItemName());
+            if (name != 0) return name;
         } else {
-            // SMART 排序：多级排序
-
-            // 1. 按可交易状态排序（rank 越小越靠前）
-            int rankA = getRank(a, walletMode);
-            int rankB = getRank(b, walletMode);
-            if (rankA != rankB) {
-                return Integer.compare(rankA, rankB);
-            }
-
-            // 2. 按冷却时间排序（冷却长的靠前）
-            int cooldownCmp = Long.compare(b.getCooldownRemaining(), a.getCooldownRemaining());
-            if (cooldownCmp != 0) return cooldownCmp;
-
-            // v1.7.29 SMART 排序加入 orderId 升序
-            int orderIdCmp = Integer.compare(a.getOrderId(), b.getOrderId());
-            if (orderIdCmp != 0) return orderIdCmp;
-
-            // 3. 按物品 ID 排序
-            ItemStack stackA = a.getDisplayStack();
-            ItemStack stackB = b.getDisplayStack();
-            if (stackA != null && stackB != null) {
-                int idA = Item.getIdFromItem(stackA.getItem());
-                int idB = Item.getIdFromItem(stackB.getItem());
-                if (idA != idB) return Integer.compare(idA, idB);
-
-                // 4. 按物品损伤值排序
-                int dmgCmp = Integer.compare(stackA.getItemDamage(), stackB.getItemDamage());
-                if (dmgCmp != 0) return dmgCmp;
-            }
-
-            // 5. 按交易组内顺序排序
-            return Integer.compare(a.getTradeIndex(), b.getTradeIndex());
+            int rank = Integer.compare(NekoTradeFilter.state(a).rank, NekoTradeFilter.state(b).rank);
+            if (rank != 0) return rank;
         }
-    }
-
-    /**
-     * 获取交易的排序等级
-     * <p>
-     * 完美复刻 VM 的 getRank 逻辑，适配 GTIT 数据结构。
-     * 等级越低，排序越靠前：
-     * <ul>
-     * <li>1 - 可交易（无 BQ 锁定，无冷却）</li>
-     * <li>3 - 冷却中（不可交易但非 BQ 锁定）</li>
-     * <li>4 - 其他不可交易状态</li>
-     * <li>5 - BQ 锁定（前置任务未完成，最低优先级）</li>
-     * </ul>
-     * <p>
-     * <b>VM 适配</b>：VM 有 4 个等级（区分个人/团队可交易状态 + hasCooldown），
-     * GTIT 简化为 3 个主要等级（V2 暂不支持团队钱包，tradeable 字段已综合判断）。
-     * walletMode 参数保留但不使用，待 TEAM 模式启用后扩展。
-     *
-     * @param t          交易显示数据
-     * @param walletMode 钱包模式（V2 暂未使用，保留参数兼容）
-     * @return 排序等级（1=最高优先级，5=最低优先级）
-     */
-    private static int getRank(NekoTradeItemDisplay t, NekoWalletMode walletMode) {
-        // BQ 锁定 → 最低优先级（等价于 VM 的 enabled=false）
-        if (t.isBqLocked()) {
-            return 5;
-        }
-        // 冷却中 → 次低优先级
-        if (t.getCooldownRemaining() > 0) {
-            return 3;
-        }
-        // 可交易 → 最高优先级
-        if (t.isTradeable()) {
-            return 1;
-        }
-        // 其他不可交易状态 → 中等优先级
-        return 4;
+        int order = Integer.compare(a.getOrderId(), b.getOrderId());
+        if (order != 0) return order;
+        int group = a.getGroupId()
+            .compareTo(b.getGroupId());
+        return group != 0 ? group : Integer.compare(a.getTradeIndex(), b.getTradeIndex());
     }
 
     // ==================== 收藏过滤 ====================
@@ -958,10 +896,14 @@ public class NekoTradeMainPanel extends ModularPanel {
             if (this.playerId != null) setForceRefresh();
         }
 
-        // 货币更新检测（外部通过 notifyCurrencyUpdate() 通知）
-        if (presentationChanged.getAndSet(false)) {
+        // A standalone NEI snapshot may arrive before the equivalent MUI sync value.
+        long revision = NekoFavouriteClient.revision();
+        if (revision != favouriteRevision) {
+            favouriteRevision = revision;
+            callback.updateFavouriteCounts();
             setForceRefresh();
         }
+        if (presentationChanged.getAndSet(false)) setForceRefresh();
 
         // v1.7.32：检测交易数据库是否被外部（服务端热重载/同步包）修改，自动强制刷新
         long currentDbVersion = NekoTradeDatabase.INSTANCE.getVersion();

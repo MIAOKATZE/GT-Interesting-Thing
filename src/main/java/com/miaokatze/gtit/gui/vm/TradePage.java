@@ -22,7 +22,6 @@ import net.minecraft.util.EnumChatFormatting;
 
 import org.apache.logging.log4j.LogManager;
 
-import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
 import com.cleanroommc.modularui.api.widget.IWidget;
@@ -31,7 +30,6 @@ import com.cleanroommc.modularui.drawable.DynamicDrawable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.drawable.ItemDrawable;
 import com.cleanroommc.modularui.drawable.text.TextRenderer;
-import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.utils.GlStateManager;
 import com.cleanroommc.modularui.value.sync.BooleanSyncValue;
@@ -39,9 +37,7 @@ import com.cleanroommc.modularui.value.sync.IntSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.widget.ParentWidget;
-import com.cleanroommc.modularui.widget.scroll.ScrollData;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
-import com.cleanroommc.modularui.widgets.Dialog;
 import com.cleanroommc.modularui.widgets.ListWidget;
 import com.cleanroommc.modularui.widgets.PagedWidget;
 import com.cleanroommc.modularui.widgets.layout.Flow;
@@ -54,6 +50,7 @@ import com.miaokatze.gtit.client.gui.NekoSearchBar;
 import com.miaokatze.gtit.client.gui.NekoSortMode;
 import com.miaokatze.gtit.client.gui.NekoSubTabButton;
 import com.miaokatze.gtit.client.gui.NekoTradeCardLayout;
+import com.miaokatze.gtit.client.gui.NekoTradeFilter;
 import com.miaokatze.gtit.client.gui.NekoTradeGrid;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplay;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget;
@@ -61,7 +58,6 @@ import com.miaokatze.gtit.client.gui.NekoTradeRow;
 import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.client.gui.NekoVolumeControlGui;
 import com.miaokatze.gtit.client.gui.NekoWalletMode;
-import com.miaokatze.gtit.client.gui.NekoWorkbenchStyle;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
@@ -73,13 +69,13 @@ import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.NekoPageSource;
 import com.miaokatze.gtit.trade.preset.TradePresetManager;
 import com.miaokatze.gtit.trade.v2.NekoEditNetworkManager;
+import com.miaokatze.gtit.trade.v2.NekoFavouriteClient;
 import com.miaokatze.gtit.trade.v2.NekoMarketWindow;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 import com.miaokatze.gtit.trade.v2.NekoTradeRegistryV2;
 import com.miaokatze.miaoui.core.UiBehaviors;
-import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoScrollList;
 
 import codegt.mui2.v7.modules.EmptyTelemetryState;
 import codegt.mui2.v7.modules.V8ControlSurfaces;
@@ -166,6 +162,7 @@ public final class TradePage {
     private int mainTabId = MAIN_TAB_TRADE;
     /** 搜索栏组件（客户端） */
     private NekoSearchBar searchBar;
+    NekoTradeFilter statusFilter = NekoTradeFilter.ALL;
     /** 高亮标签页集合（搜索匹配时高亮对应标签） */
     private final Set<NekoTradeCategory> highlightedTabs = new HashSet<>();
     /** 交易分类列表（决定标签页顺序：FAVOURITES, ALL, ...其他） */
@@ -202,12 +199,10 @@ public final class TradePage {
      */
     private static final int QOL_GRID_LEFT = -75;
 
-    static final int TAB_BUTTON_HEIGHT = 24;
+    static final int TAB_BUTTON_HEIGHT = 20;
     static final int TAB_STRIDE = TAB_BUTTON_HEIGHT + 2;
-    private static final int TAB_BUTTON_WIDTH = 88;
-    private UiBehaviors.ResponsivePane tabViewport;
-    private MiaoScrollList tabColumn;
-    private int restoreOffset = -1;
+    private TradeDirectory directory;
+    String favouriteFilter = TradeDirectory.ALL;
 
     public TradePage(NekoVMGuiV2 gui) {
         this.gui = gui;
@@ -231,7 +226,7 @@ public final class TradePage {
         hasCaravan = presetGroups.values()
             .stream()
             .anyMatch(TradePage::caravan);
-        if (hasCaravan && tradeScope == SCOPE_PRESET) {
+        if (hasCaravan) {
             for (NekoTradeGroup group : NekoTradeDatabase.INSTANCE.getAllTradeGroups()
                 .values()) {
                 if (group.getMarket() != null && group.getMarket()
@@ -274,7 +269,11 @@ public final class TradePage {
     private boolean visiblePage(NekoPageEntry page) {
         return isPageInScope(page, tradeScope)
             && (tradeScope != SCOPE_PRESET || presetFilter.isEmpty() || presetFilter.equals(page.getSourcePresetId()))
-            && (!caravan(page) || activeCaravanPages.contains(page.getId()) || gui != null && gui.isEditModeActive());
+            && availablePage(page);
+    }
+
+    boolean availablePage(NekoPageEntry page) {
+        return !caravan(page) || activeCaravanPages.contains(page.getId()) || gui != null && gui.isEditModeActive();
     }
 
     public boolean isCategoryVisible(NekoTradeCategory category) {
@@ -283,109 +282,58 @@ public final class TradePage {
                 : visiblePage(NekoPageRegistry.getPage(category.getTabId()))));
     }
 
-    private boolean isCustomEmpty() {
+    boolean isCustomEmpty() {
         return tradeScope == SCOPE_CUSTOM && tradeCategories.size() == 1;
     }
 
-    private void selectTradeScope(int scope) {
-        mainTabController.setPage(MAIN_TAB_TRADE);
-        mainTabId = MAIN_TAB_TRADE;
-        if (mainTabSync != null) mainTabSync.setValue(MAIN_TAB_TRADE);
-        if (tradeScope == scope) {
-            rememberNavigation();
-            return;
-        }
-        gui.onTradeSelected(null);
-        tradeScope = scope;
-        if (tradeScopeSync != null) tradeScopeSync.setValue(scope);
-        lastPageRegistryVersion = -1;
-        currentTabId = 0;
-        selectedTabId = navigationMemory.selection(navigationEditMode).tabIds[scope];
-        pendingTabId = selectedTabId;
-        refreshPagesIfChanged();
-        tabController.setPage(currentTabId);
-        rememberNavigation();
+    boolean browsingFavourites() {
+        return selectedTabId == -1 && !isCustomEmpty();
     }
 
-    private void openGroup(NekoPageEntry group) {
-        selectMainTab(MAIN_TAB_TRADE);
+    boolean highlighted(NekoTradeCategory category) {
+        return highlightedTabs.contains(category);
+    }
+
+    String departure() {
+        return departure;
+    }
+
+    void updateFavouriteCounts() {
+        if (directory != null) directory.updateCounts();
+    }
+
+    boolean acceptsFavourite(NekoTradeGroup group, int index) {
+        return TradeDirectory.ALL.equals(favouriteFilter)
+            || (TradeDirectory.NEI.equals(favouriteFilter) ? NekoFavouriteClient.fromNei(group.getId(), index)
+                : favouriteFilter.equals(TradeDirectory.source(NekoPageRegistry.getPage(group.getTabId()))));
+    }
+
+    void selectCategory(NekoPageEntry page, String favourite) {
         gui.onTradeSelected(null);
-        if (searchBar != null && !searchText.isEmpty()) {
+        int scope = page == null ? (favourite == null ? SCOPE_CUSTOM : SCOPE_DEFAULT)
+            : page.getSource() == NekoPageSource.PRESET ? SCOPE_PRESET
+                : page.getSource() == NekoPageSource.CUSTOM ? SCOPE_CUSTOM : SCOPE_DEFAULT;
+        String preset = scope == SCOPE_PRESET ? page.getSourcePresetId() : "";
+        if ((scope != tradeScope || !preset.equals(presetFilter)) && searchBar != null && !searchText.isEmpty()) {
             searchBar.setText("");
             searchTextSync.setValue("");
         }
-        tradeScope = SCOPE_PRESET;
-        presetFilter = group.getSourcePresetId();
+        tradeScope = scope;
+        presetFilter = preset;
+        if (favourite != null) favouriteFilter = favourite;
         if (tradeScopeSync != null) tradeScopeSync.setValue(tradeScope);
-        pendingTabId = group.getId();
-        currentTabId = 1;
+        TradeListPage previous = activeList;
+        pendingTabId = page == null ? -1 : page.getId();
         lastPageRegistryVersion = -1;
         refreshPagesIfChanged();
         tabController.setPage(currentTabId);
-        gui.tradePanel()
-            .setForceRefresh();
+        if (previous == activeList || page == null || previous != null && previous.category.isFavourites())
+            gui.tradePanel()
+                .rebindTradeWidgets();
         rememberNavigation();
     }
 
-    private void chooseGroup(boolean caravansOnly) {
-        List<NekoPageEntry> choices = new ArrayList<>();
-        for (NekoPageEntry group : presetGroups.values()) if (!caravansOnly || caravan(group)) choices.add(group);
-        if (choices.isEmpty()) return;
-        if (choices.size() == 1) {
-            openGroup(choices.get(0));
-            return;
-        }
-        IPanelHandler.simple(gui.tradePanel(), (parent, player) -> {
-            ModularPanel dialog = new Dialog<>("gtit_vending_groups", null).setDisablePanelsBelow(true)
-                .setCloseOnOutOfBoundsClick(true)
-                .size(248, 220)
-                .background(NekoVendingTheme.PANEL);
-            dialog.child(
-                IKey.str(caravansOnly ? "选择商队" : "选择贸易预设")
-                    .asWidget()
-                    .color(NekoVendingTheme.INK)
-                    .shadow(false)
-                    .pos(10, 7)
-                    .size(168, 16)
-                    .alignment(Alignment.CenterLeft));
-            dialog.child(
-                NekoVendingTheme.button(() -> "关闭", dialog::closeIfOpen)
-                    .pos(194, 5)
-                    .size(46, 18));
-            ListWidget<IWidget, ?> list = new ListWidget<>().pos(8, 28)
-                .size(232, 184);
-            for (NekoPageEntry page : choices) {
-                ItemStack icon = presetIcon(page);
-                String name = page.getSourcePresetName();
-                list.child(NekoVendingTheme.button(() -> "", () -> {
-                    dialog.closeIfOpen();
-                    openGroup(page);
-                }, () -> tradeScope == SCOPE_PRESET && presetFilter.equals(page.getSourcePresetId()), () -> true)
-                    .name("vending_preset_" + page.getSourcePresetId())
-                    .size(221, 24)
-                    .marginBottom(2)
-                    .overlay((context, x, y, width, height, theme) -> {
-                        if (icon != null)
-                            GuiDraw.drawItem(icon, x + 4, y + 4, 16, 16, (int) context.getCurrentDrawingZ());
-                        UiBehaviors.drawFittedSingleLine(
-                            name,
-                            x + 25,
-                            y,
-                            width - 31,
-                            height,
-                            NekoVendingTheme.INK,
-                            !GtitUiSkin.INK.light,
-                            Alignment.CenterLeft);
-                    }));
-            }
-            dialog.child(list);
-            NekoWorkbenchStyle.style(dialog);
-            return dialog;
-        }, true)
-            .openPanel();
-    }
-
-    private static ItemStack presetIcon(NekoPageEntry page) {
+    static ItemStack presetIcon(NekoPageEntry page) {
         TradePresetManager.Icon icon = new TradePresetManager.Icon();
         icon.item = page.getSourcePresetIconItem();
         icon.meta = page.getSourcePresetIconMeta();
@@ -414,6 +362,7 @@ public final class TradePage {
                     .error("[NekoNavigation] 无法读取导航偏好，使用默认位置", e);
             }
             tradeScope = navigationMemory.browsing.scope;
+            favouriteFilter = navigationMemory.browsing.favouriteFilter;
             mainTabId = navigationMemory.browsing.mainTab;
             pendingTabId = navigationMemory.browsing.tabIds[tradeScope];
             loadTradeCategories();
@@ -565,6 +514,7 @@ public final class TradePage {
         navigationRestored = false;
         NekoNavigationMemory.Selection selection = navigationMemory.selection(navigationEditMode);
         tradeScope = selection.scope;
+        favouriteFilter = selection.favouriteFilter;
         selectedTabId = selection.tabIds[tradeScope];
         pendingTabId = selectedTabId;
         currentTabId = 0;
@@ -616,7 +566,8 @@ public final class TradePage {
                 pendingTabId == null ? selectedTabId : pendingTabId,
                 signInPageController.isInitialised() ? signInPageController.getActivePageIndex() : selection.signInTab,
                 mailPageController.isInitialised() ? mailPageController.getActivePageIndex() : selection.mailTab,
-                poolId);
+                poolId,
+                favouriteFilter);
         } catch (IOException e) {
             LogManager.getLogger("GTIT")
                 .error("[NekoNavigation] 导航偏好保存失败，本次窗口仍保留所选位置", e);
@@ -628,12 +579,7 @@ public final class TradePage {
         if (tradeContent == null || lastPageRegistryVersion == NekoPageRegistry.getVersion()
             && displayedCatalog == NekoTradeDatabase.INSTANCE.getVersion()
             && displayedShift == gui.caravanShift()) return false;
-        int offset = tabColumn == null ? 0
-            : tabColumn.getScrollArea()
-                .getScrollY()
-                .getScroll();
-        boolean selectedWasVisible = pendingTabId != null || tabColumn == null
-            || categoryOffset(offset, tabColumn.getArea().height, currentTabId) == offset;
+        boolean restoring = pendingTabId != null;
         List<NekoTradeCategory> previous = new ArrayList<>(tradeCategories);
         loadTradeCategories();
         updateSelectedCategory();
@@ -646,10 +592,7 @@ public final class TradePage {
             tradeContent.scheduleResize();
         }
         if (currentTabSync != null) currentTabSync.setValue(selectedTabId);
-        if (tabColumn != null) {
-            int height = tabColumn.getArea().height;
-            rebuildTabColumnChildren(selectedWasVisible ? categoryOffset(offset, height, currentTabId) : offset);
-        }
+        if (directory != null) directory.rebuild(restoring);
         return true;
     }
 
@@ -742,140 +685,12 @@ public final class TradePage {
             .excludeAreaInRecipeViewer();
     }
 
-    /** Fixed scope selectors above a native Core scroll viewport. Only a click selects a category. */
     public IWidget createTabColumn() {
-        ParentWidget<?> root = new ParentWidget<>().background(NekoVendingTheme.PANEL);
-        root.child(
-            NekoVendingTheme
-                .button(
-                    () -> "商队",
-                    () -> chooseGroup(true),
-                    () -> tradeScope == SCOPE_PRESET && caravan(presetGroups.get(presetFilter)),
-                    () -> hasCaravan)
-                .name("vending_scope_caravan")
-                .pos(48, 3)
-                .size(43, 17)
-                .tooltipBuilder(t -> {
-                    NekoVendingTheme.tooltip(t);
-                    t.addLine(hasCaravan ? "本班商队 " + departure + " 离开（北京时间）" : "未启用商队预设");
-                }));
-        int[] scopes = { SCOPE_DEFAULT, SCOPE_PRESET, SCOPE_CUSTOM };
-        String[] names = { "built_in", "presets", "custom" };
-        for (int i = 0; i < scopes.length; i++) {
-            final int scope = scopes[i];
-            final String name = names[i];
-            root.child(NekoVendingTheme.button(() -> vendingText(name), () -> {
-                if (scope == SCOPE_PRESET && !presetGroups.isEmpty()) chooseGroup(false);
-                else selectTradeScope(scope);
-            },
-                () -> tradeScope == scope && (scope != SCOPE_PRESET || !caravan(presetGroups.get(presetFilter))),
-                () -> true)
-                .name("vending_scope_" + name)
-                .pos(i == 2 ? 48 : 3, i == 0 ? 3 : 22)
-                .size(43, 17));
-        }
-        tabViewport = new UiBehaviors.ResponsivePane().pos(0, 40)
-            .widthRel(1f)
-            .heightRelOffset(1f, -41)
-            .layout(this::layoutCategories);
-        root.child(tabViewport);
-        rebuildTabColumnChildren(currentTabId * TAB_STRIDE);
-        root.setEnabledIf(w -> mainTabController != null && mainTabController.getActivePageIndex() == MAIN_TAB_TRADE);
-        return gui.place(root, () -> gui.vendingLayout().categories)
+        directory = new TradeDirectory(this, gui);
+        directory.root
+            .setEnabledIf(w -> mainTabController != null && mainTabController.getActivePageIndex() == MAIN_TAB_TRADE);
+        return gui.place(directory.root, () -> gui.vendingLayout().categories)
             .excludeAreaInRecipeViewer();
-    }
-
-    private void layoutCategories(int width, int height) {
-        for (IWidget child : tabColumn.getChildren()) child.getArea().height = TAB_BUTTON_HEIGHT;
-        UiBehaviors.place(tabColumn, 0, 0, width, height);
-        if (restoreOffset < 0 || height <= 0) return;
-        ScrollData scroll = tabColumn.getScrollArea()
-            .getScrollY();
-        scroll.scrollTo(tabColumn.getScrollArea(), restoreOffset);
-        if (scroll.isAnimating()) scroll.animateTo(tabColumn.getScrollArea(), scroll.getScroll());
-        restoreOffset = -1;
-    }
-
-    private void rebuildTabColumnChildren(int offset) {
-        MiaoScrollList column = new MiaoScrollList(GtitUiSkin.SKIN);
-        column.name("vending_categories");
-        column.getScrollArea()
-            .getScrollY()
-            .setScrollSpeed(TAB_STRIDE);
-        for (int i = 0; i < tradeCategories.size(); i++) {
-            if (isCustomEmpty()) break;
-            final int index = i;
-            NekoTradeCategory category = tradeCategories.get(i);
-            ItemStack icon = StatusCodec.getCategoryIcon(category);
-            String name = StatusCodec.getCategoryName(category);
-            NekoPageEntry page = NekoPageRegistry.getPage(category.getTabId());
-
-            // v1.7.6 G3④：匿名子类包一层点击拦截——编辑模式下 Shift+点击 page 标签
-            // 打开 page 编辑面板（不切页、不更新导航偏好）；普通点击维持原切页逻辑。
-            // 收藏（tabId=-1）/未知（tabId=0）为虚拟分类，无对应 page 条目，不拦截。
-            ButtonWidget<?> tabButton = NekoVendingTheme.button(() -> name, () -> {
-                if (gui.isEditModeActive() && Interactable.hasShiftDown() && page != null && page.canCreateTrade())
-                    gui.pageEditor.beginEdit(category.getTabId());
-                else {
-                    pendingTabId = null;
-                    tabController.setPage(index);
-                    rememberNavigation();
-                }
-            }, () -> tabController.getActivePageIndex() == index, () -> true)
-                .size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
-            tabButton.overlay((context, x, y, width, height, theme) -> {
-                if (icon != null) GuiDraw.drawItem(icon, x + 4, y + 4, 16, 16, (int) context.getCurrentDrawingZ());
-                UiBehaviors.drawFittedSingleLine(
-                    name,
-                    x + 24,
-                    y,
-                    width - 28,
-                    height,
-                    NekoVendingTheme.INK,
-                    !GtitUiSkin.INK.light,
-                    Alignment.CenterLeft);
-                if (highlightedTabs.contains(category)) GuiDraw.drawRect(x, y, 2, height, 0xffeacc7a);
-            });
-            tabButton.tooltipBuilder(t -> {
-                NekoVendingTheme.tooltip(t);
-                t.addLine(name);
-                if (page != null && !page.getSourcePresetId()
-                    .isEmpty()) {
-                    t.addLine(IKey.lang("gtit.vending.ui.page_source", page.getSourcePresetName()));
-                    t.addLine(IKey.lang("gtit.vending.ui.page_id", page.getSource(), page.getId()));
-                }
-                if (gui.isEditModeActive() && page != null && page.canCreateTrade())
-                    t.addLine(IKey.lang("gtit.vending.ui.edit_tab_hint"));
-            })
-                .tooltipAutoUpdate(true);
-            column.child(tabButton);
-        }
-
-        // The editor action scrolls with the categories and never changes the active offer.
-        NekoSubTabButton newPageButton = new NekoSubTabButton(
-            tradeCategories.size(),
-            tabController,
-            IKey.str(EnumChatFormatting.GOLD + "+"));
-        newPageButton.tab(NekoGuiTextures.TAB_LEFT, -1);
-        newPageButton.size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT);
-        styleNativeSubTab(newPageButton, IKey.str("+"), () -> NekoVendingTheme.text("new_tab"));
-        newPageButton.externalMode(() -> false);
-        newPageButton.onSelected(gui.pageEditor::beginNew);
-        newPageButton.tooltipBuilder(t -> {
-            NekoVendingTheme.tooltip(t);
-            t.addLine(IKey.lang("gtit.vending.ui.new_tab"));
-            t.addLine(
-                IKey.lang("gtit.vending.ui.new_tab_hint")
-                    .style(IKey.GRAY));
-        });
-        newPageButton.setEnabledIf(w -> gui.isEditModeActive() && tradeScope == SCOPE_CUSTOM);
-        column.child(newPageButton);
-
-        tabViewport.removeAll();
-        tabColumn = column;
-        restoreOffset = offset;
-        tabViewport.child(column);
-        tabViewport.scheduleResize();
     }
 
     /**
@@ -905,7 +720,7 @@ public final class TradePage {
         button.background(true, NekoVendingTheme.PRESSED)
             .background(false, NekoVendingTheme.BUTTON);
         button.hoverBackground(NekoVendingTheme.face(button::isActive, () -> true, true));
-        button.size(TAB_BUTTON_WIDTH, TAB_BUTTON_HEIGHT)
+        button.size(88, 24)
             .overlay((context, x, y, width, height, theme) -> {
                 icon.draw(context, x + 4, y + 4, 16, 16, theme);
                 String text = NekoTradeItemDisplayWidget.fit(label.get(), width - 26, .8f);
@@ -1268,19 +1083,12 @@ public final class TradePage {
         ParentWidget<?> mainColumn = new ParentWidget<>().sizeRel(1f);
         if (syncManager.isClient()) {
             ButtonWidget<?> selector = NekoVendingTheme
-                .button(
-                    () -> "",
-                    () -> chooseGroup(false),
-                    () -> tradeScope == SCOPE_PRESET,
-                    () -> !presetGroups.isEmpty())
+                .button(() -> "", () -> directory.rebuild(true), () -> false, () -> directory != null)
                 .name("vending_group_selector")
                 .pos(0, 0)
                 .size(136, 18);
             IDrawable labelOverlay = (context, x, y, width, height, theme) -> {
-                NekoPageEntry group = tradeScope == SCOPE_PRESET ? presetGroups.get(presetFilter) : null;
-                String label = group == null ? (presetGroups.isEmpty() ? "未启用预设" : "切换预设")
-                    : group.getSourcePresetName();
-                if (caravan(group)) label += " · " + departure.substring(6) + " 离开";
+                String label = directory == null ? "" : directory.path();
                 UiBehaviors.drawFittedSingleLine(
                     label,
                     x + 3,
@@ -1297,12 +1105,40 @@ public final class TradePage {
             searchBar.setTextColor(NekoVendingTheme.INK)
                 .hintColor(NekoVendingTheme.MUTED)
                 .pos(140, 0)
-                .widthRelOffset(1f, -140)
+                .widthRelOffset(1f, -212)
                 .height(18)
                 .background(NekoVendingTheme.INPUT);
             V8ControlSurfaces.skinInput(GtitUiSkin.SKIN, searchBar);
             searchBar.setSearchListener(newText -> searchTextSync.setValue(newText));
             mainColumn.child(searchBar);
+            mainColumn.child(
+                NekoVendingTheme.button(() -> "", () -> {})
+                    .name("vending_status_filter")
+                    .right(0)
+                    .top(0)
+                    .size(68, 18)
+                    .overlay(
+                        (ctx, x, y, w, h, theme) -> UiBehaviors.drawFittedSingleLine(
+                            "‹ " + statusFilter.label() + " ›",
+                            x + 3,
+                            y,
+                            w - 6,
+                            h,
+                            NekoVendingTheme.INK,
+                            !GtitUiSkin.INK.light,
+                            Alignment.Center))
+                    .tooltipBuilder(t -> {
+                        NekoVendingTheme.tooltip(t);
+                        t.addLine(IKey.lang("gtit.vending.ui.filter_hint"));
+                    })
+                    .onMousePressed(mouse -> {
+                        if (mouse < 0 || mouse > 2) return false;
+                        statusFilter = mouse == 2 ? NekoTradeFilter.ALL : statusFilter.step(mouse == 0 ? 1 : -1);
+                        gui.onTradeSelected(null);
+                        gui.tradePanel()
+                            .rebindTradeWidgets();
+                        return true;
+                    }));
             tradeContent = Flow.column()
                 .pos(0, 24)
                 .widthRel(1f)
@@ -1567,6 +1403,16 @@ public final class TradePage {
             Flow.row()
                 .height(2));
 
+        if (category.isFavourites()) {
+            tradeList.child(
+                IKey.dynamic(() -> NekoVendingTheme.text("saved_unloaded", directory == null ? 0 : directory.unloaded))
+                    .asWidget()
+                    .alignment(Alignment.CenterLeft)
+                    .widthRelOffset(1f, -8)
+                    .height(18)
+                    .marginLeft(4)
+                    .setEnabledIf(w -> browsingFavourites() && directory != null && directory.unloaded > 0));
+        }
         tradeList.child(
             IKey.lang("gtit.trade.custom.empty")
                 .asWidget()

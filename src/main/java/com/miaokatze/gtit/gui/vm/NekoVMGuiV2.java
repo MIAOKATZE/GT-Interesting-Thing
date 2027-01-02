@@ -50,6 +50,7 @@ import com.miaokatze.gtit.client.gui.NekoGuiTextures;
 import com.miaokatze.gtit.client.gui.NekoPagedWidget;
 import com.miaokatze.gtit.client.gui.NekoSearchBar;
 import com.miaokatze.gtit.client.gui.NekoSortMode;
+import com.miaokatze.gtit.client.gui.NekoTradeFilter;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplay;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplayWidget;
 import com.miaokatze.gtit.client.gui.NekoTradeMainPanel;
@@ -58,6 +59,7 @@ import com.miaokatze.gtit.client.gui.NekoVolumeControlGui;
 import com.miaokatze.gtit.client.gui.NekoWalletMode;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
 import com.miaokatze.gtit.client.nei.NekoEmbeddedNeiSession;
+import com.miaokatze.gtit.client.nei.NekoTradeBqClient;
 import com.miaokatze.gtit.common.items.terminal.RemoteVendingSession;
 import com.miaokatze.gtit.common.machine.neko.NekoMusicEventHandler;
 import com.miaokatze.gtit.common.machine.v2.MTENekoVendingMachineV2;
@@ -88,6 +90,7 @@ import com.miaokatze.gtit.trade.api.BundledTradeGroups;
 import com.miaokatze.gtit.trade.v2.NekoFavouritesTracker;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDefinition;
+import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
 import com.miaokatze.gtit.trade.v2.NekoTradeResult;
 import com.miaokatze.miaoui.widget.MiaoSlots;
 
@@ -270,11 +273,11 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
 
     // ==================== 同步值字段 ====================
 
-    /** 交易请求（C2S：Shift+Click 时发送 "groupId:tradeIndex"） */
+    /** 交易请求（C2S：Shift+Click 时发送 "groupId:tradeIndex:fingerprint"） */
     private StringSyncValue tradeRequestSync;
     /** 交易结果消息（S2C：服务端处理完交易后发送结果文本） */
     private StringSyncValue tradeResultSync;
-    /** 收藏切换请求（C2S：Ctrl+Click 时发送 "groupId:tradeIndex"） */
+    /** 收藏切换请求（C2S：Ctrl+Click 时发送 "groupId:tradeIndex:fingerprint"） */
     private StringSyncValue favouriteToggleSync;
     /** 货币显示开关（C2S） */
     BooleanSyncValue showCoinsSync;
@@ -1075,6 +1078,26 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         return tradePage.isCategoryVisible(category);
     }
 
+    @Override
+    public NekoTradeFilter tradeFilter() {
+        return tradePage.statusFilter;
+    }
+
+    @Override
+    public boolean browsingFavourites() {
+        return tradePage.browsingFavourites();
+    }
+
+    @Override
+    public boolean acceptsFavourite(NekoTradeGroup group, int index) {
+        return tradePage.acceptsFavourite(group, index);
+    }
+
+    @Override
+    public void updateFavouriteCounts() {
+        tradePage.updateFavouriteCounts();
+    }
+
     boolean canManageTradeContent() {
         return guiData != null && guiData.getPlayer() instanceof net.minecraft.entity.player.EntityPlayerMP player
             && com.miaokatze.gtit.trade.preset.TradePresetManager.canConfigure(player);
@@ -1224,7 +1247,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     /**
      * 交易请求回调（Shift+左键点击交易时触发）
      * <p>
-     * 通过 tradeRequestSync 发送 "groupId:tradeIndex" 到服务端。
+     * 通过 tradeRequestSync 发送 "groupId:tradeIndex:fingerprint" 到服务端。
      *
      * @param display 被点击的交易显示数据
      */
@@ -1246,7 +1269,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
     /**
      * 收藏切换回调（Ctrl+左键点击交易时触发）
      * <p>
-     * 通过 favouriteToggleSync 发送 "groupId:tradeIndex" 到服务端。
+     * 通过 favouriteToggleSync 发送 "groupId:tradeIndex:fingerprint" 到服务端。
      *
      * @param display 被点击的交易显示数据
      */
@@ -1255,7 +1278,9 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
         if (display == null) return;
         String request = display.getGroupId()
             .toString() + ":"
-            + display.getTradeIndex();
+            + display.getTradeIndex()
+            + ":"
+            + display.getDefinitionFingerprint();
         favouriteToggleSync.setValue(request);
     }
 
@@ -1831,10 +1856,15 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .addRow(() -> uiText("receive"), () -> tradeChoices(selectedTrade, true))
             .widthRel(1f);
         boolean remote = isRemoteVending();
-        if (!remote) summary.addRow(() -> uiText("remaining"), this::tradeLimit);
-        else summary.addRow(
-            () -> uiText("offer_state"),
-            () -> selectedTrade == null ? "—" : NekoTradeItemDisplayWidget.nativeStatus(selectedTrade));
+        Supplier<UUID> quest = () -> selectedTrade == null ? null
+            : NekoTradeBqClient.quest(
+                com.miaokatze.gtit.trade.v2.NekoTradeDatabase.INSTANCE.getTradeGroup(selectedTrade.getGroupId()));
+        summary.addRow(() -> uiText(quest.get() != null ? "task" : remote ? "offer_state" : "remaining"), () -> {
+            if (selectedTrade == null) return "—";
+            UUID id = quest.get();
+            if (id != null) return NekoTradeBqClient.title(id);
+            return remote ? NekoTradeItemDisplayWidget.nativeStatus(selectedTrade) : tradeLimit();
+        });
         summary.heightRelOffset(1f, -30)
             .tooltipBuilder(
                 t -> { if (selectedTrade != null) NekoTradeItemDisplayWidget.describeTrade(t, selectedTrade); })
@@ -1889,7 +1919,15 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             if (isEditModeActive()) onEditRequested(selectedTrade);
             else requestTrade(selectedTrade, Interactable.hasShiftDown());
         }, enabled, enabled);
-        if (isRemoteVending()) return createRemoteTradeActions(purchase);
+        com.cleanroommc.modularui.api.drawable.IDrawable edge = (context, x, y, width, height, theme) -> {
+            if (!isEditModeActive()) NekoTradeItemDisplayWidget.drawTradeBorder(selectedTrade, x, y, width, height);
+        };
+        if (isRemoteVending()) return createRemoteTradeActions(
+            purchase.overlay(
+                edge,
+                IKey.dynamic(caption)
+                    .color(() -> enabled.getAsBoolean() ? NekoVendingTheme.INK : GtitUiSkin.INK.textDisabled)
+                    .shadow(false)));
 
         int buttonWidth = 100;
         purchase.name("gtit-vending-purchase")
@@ -1897,6 +1935,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             .top(3)
             .size(buttonWidth, 22)
             .overlay(
+                edge,
                 IKey.dynamic(caption)
                     .scale(1f)
                     .color(() -> enabled.getAsBoolean() ? NekoVendingTheme.INK : GtitUiSkin.INK.textDisabled)
@@ -2295,7 +2334,7 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
             if (playerId == null) return;
 
             String[] parts = request.split(":");
-            if (parts.length != 2) return;
+            if (parts.length != 3) return;
 
             UUID groupId;
             int tradeIndex;
@@ -2306,8 +2345,11 @@ public class NekoVMGuiV2 extends MTEMultiBlockBaseGui<MTENekoVendingMachineV2>
                 return;
             }
 
+            if (!NekoTradeDefinition.matches(groupId, tradeIndex, parts[2])) return;
             NekoFavouritesTracker.INSTANCE.toggleFavourite(playerId, groupId, tradeIndex);
             statusCodec.notifyFavouritesChanged();
+            if (guiData.getPlayer() instanceof EntityPlayerMP player)
+                com.miaokatze.gtit.trade.v2.NekoFavouritePacket.send(player);
         } catch (Throwable t) {
             LOG.error("[NekoVMV2] processFavouriteToggle 异常!", t);
         }

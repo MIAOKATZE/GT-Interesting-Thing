@@ -21,6 +21,15 @@ public final class NekoTradeBqClient {
 
     private NekoTradeBqClient() {}
 
+    public static UUID quest(com.miaokatze.gtit.trade.v2.NekoTradeGroup group) {
+        if (group == null) return null;
+        UUID bound = com.miaokatze.gtit.trade.v2.NekoBqQuestIdParser.parse(group.getBqQuestId());
+        return bound != null || group.getMarket() == null ? bound
+            : com.miaokatze.gtit.signin.SignInCatalogue.quest(
+                group.getMarket()
+                    .stage());
+    }
+
     public static String title(UUID id) {
         if (id == null) return StatCollector.translateToLocal("gtit.nei.trade.quest_none");
         if (!Loader.isModLoaded("betterquesting")) {

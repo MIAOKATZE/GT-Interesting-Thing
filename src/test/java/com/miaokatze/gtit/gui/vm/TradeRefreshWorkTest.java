@@ -23,6 +23,7 @@ import com.cleanroommc.modularui.value.sync.StringSyncValue;
 import com.cleanroommc.modularui.value.sync.ValueSyncHandler;
 import com.miaokatze.gtit.client.gui.NekoDisplayType;
 import com.miaokatze.gtit.client.gui.NekoSortMode;
+import com.miaokatze.gtit.client.gui.NekoTradeFilter;
 import com.miaokatze.gtit.client.gui.NekoTradeItemDisplay;
 import com.miaokatze.gtit.client.gui.NekoTradeMainPanel;
 import com.miaokatze.gtit.client.gui.NekoWalletMode;
@@ -203,6 +204,39 @@ public final class TradeRefreshWorkTest {
                 "ALPHABET order is retained independently of SMART cooldown rank");
             check(definitionWrites == built, "sorting, search, scope and favourites reuse the existing definitions");
 
+            view.sort = NekoSortMode.SMART;
+            view.filter = NekoTradeFilter.COOLDOWN;
+            panel.updateGui();
+            check(memberCount(view.trades) == 2, "cooldown filter keeps both pending offers");
+            check(
+                view.trades.get(category)
+                    .get(0) == identity,
+                "cooldown length never changes catalogue order");
+            StatusCodecSyncTest.receiveRows(
+                manager,
+                Collections.singletonMap(clicked, new TradeStatus(false, 0, false, 1, 0, "missing")));
+            applyChanges(panel, codec.takeClientChanges());
+            check(memberCount(view.trades) == 1, "a row leaves the filter on a status delta");
+            StatusCodecSyncTest.receiveRows(manager, Collections.singletonMap(clicked, firstCooldown));
+            applyChanges(panel, codec.takeClientChanges());
+            check(memberCount(view.trades) == 2, "a hidden row re-enters the filter on a status delta");
+            view.filter = NekoTradeFilter.ALL;
+            view.savedOnly = true;
+            view.scope = 5001;
+            receive(manager, "nekoV2FavouriteStatus", FIRST + ":2," + SECOND + ":7");
+            panel.updateGui();
+            List<NekoTradeItemDisplay> saved = view.trades.get(NekoTradeCategory.FAVOURITES);
+            check(view.trades.size() == 1 && saved.size() == 2, "saved offers span all sources without duplicates");
+            check(
+                saved.get(0)
+                    .getGroupId()
+                    .equals(SECOND),
+                "a ready offer precedes one in cooldown");
+            view.savedOnly = false;
+            view.scope = 0;
+            receive(manager, "nekoV2FavouriteStatus", "");
+            panel.updateGui();
+
             String fingerprint = identity.getDefinitionFingerprint();
             first.getTrades()
                 .get(0)
@@ -228,6 +262,8 @@ public final class TradeRefreshWorkTest {
         int notifications, structures, reorders, scope;
         Set<NekoTradeCategory> reordered;
         String search = "";
+        NekoTradeFilter filter = NekoTradeFilter.ALL;
+        boolean savedOnly;
         NekoSortMode sort = NekoSortMode.SMART;
         Map<NekoTradeCategory, List<NekoTradeItemDisplay>> trades;
 
@@ -238,6 +274,14 @@ public final class TradeRefreshWorkTest {
                     return PLAYER;
                 case "getSearchText":
                     return search;
+                case "tradeFilter":
+                    return filter;
+                case "browsingFavourites":
+                    return savedOnly;
+                case "acceptsFavourite":
+                    return true;
+                case "isEditModeActive":
+                    return false;
                 case "getSortMode":
                     return sort;
                 case "getWalletMode":

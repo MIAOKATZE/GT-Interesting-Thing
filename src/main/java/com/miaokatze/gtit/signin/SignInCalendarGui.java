@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtit.signin;
 
+import static com.miaokatze.gtit.signin.RewardItem.resolveRewardItemStack;
+
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
@@ -12,9 +14,7 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
 
 import com.cleanroommc.modularui.api.UpOrDown;
@@ -44,7 +44,6 @@ import com.miaokatze.gtit.client.gui.NekoVendingTheme;
 import com.miaokatze.gtit.client.gui.utility.UtilityUiStyle;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.reward.StageRewards;
-import com.miaokatze.gtit.util.NbtBase64Util;
 
 /** Client-side views of the server reward snapshot. Only explicit clicks submit claims. */
 public class SignInCalendarGui {
@@ -1017,28 +1016,6 @@ public class SignInCalendarGui {
     /** 指定阶梯天数是否已领取（连续按本轮或自定义月度规则，累计按永久记录） */
     private static boolean isTierClaimed(int days, boolean cumulative) {
         return cumulative ? SignInClientData.hasClaimedCumulativeTier(days) : SignInClientData.hasClaimedTier(days);
-    }
-
-    /**
-     * 将奖励物品条目解析为显示用 ItemStack（物品 ID + meta + NBT）
-     *
-     * @param rewardItem 奖励物品条目
-     * @return 物品栈（含 NBT），解析失败返回 null
-     */
-    private static ItemStack resolveRewardItemStack(RewardItem rewardItem) {
-        if (rewardItem == null || rewardItem.isEmpty()) return null;
-        String[] parts = rewardItem.getItemId()
-            .split(":");
-        if (parts.length != 2) return null;
-        Item item = cpw.mods.fml.common.registry.GameRegistry.findItem(parts[0], parts[1]);
-        if (item == null) return null;
-        ItemStack stack = new ItemStack(item, Math.max(1, rewardItem.getAmount()), rewardItem.getMeta());
-        NBTTagCompound nbt = NbtBase64Util.nbtFromBase64(rewardItem.getNbtBase64());
-        if (nbt != null) {
-            // v1.7.7 G5①：copy() 返回 NBTBase，需强转为 NBTTagCompound 再写入物品
-            stack.setTagCompound((NBTTagCompound) nbt.copy());
-        }
-        return stack;
     }
 
     // ==================== 页 2：每日在线 ====================

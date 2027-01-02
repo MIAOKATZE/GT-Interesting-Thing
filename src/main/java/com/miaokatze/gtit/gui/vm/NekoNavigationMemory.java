@@ -21,6 +21,7 @@ final class NekoNavigationMemory {
         int signInTab;
         int mailTab;
         String poolId = "";
+        String favouriteFilter = TradeDirectory.ALL;
 
         Selection copy() {
             Selection copy = new Selection();
@@ -30,6 +31,7 @@ final class NekoNavigationMemory {
             copy.signInTab = signInTab;
             copy.mailTab = mailTab;
             copy.poolId = poolId;
+            copy.favouriteFilter = favouriteFilter;
             return copy;
         }
     }
@@ -66,6 +68,7 @@ final class NekoNavigationMemory {
         browsing.signInTab = loaded.signInTab >= 0 && loaded.signInTab < 5 ? loaded.signInTab : 0;
         browsing.mailTab = loaded.mailTab >= 0 && loaded.mailTab < 5 ? loaded.mailTab : 0;
         browsing.poolId = loaded.poolId;
+        browsing.favouriteFilter = values.getProperty("favouriteFilter", TradeDirectory.ALL);
         System.arraycopy(loaded.tabIds, 0, browsing.tabIds, 0, loaded.tabIds.length);
     }
 
@@ -78,18 +81,25 @@ final class NekoNavigationMemory {
     /** 只在普通浏览位置确实变化时写盘，初始化和编辑导航均不产生写入。 */
     void remember(boolean editMode, int mainTab, int scope, int tabId, int signInTab, int mailTab, String poolId)
         throws IOException {
+        remember(editMode, mainTab, scope, tabId, signInTab, mailTab, poolId, selection(editMode).favouriteFilter);
+    }
+
+    void remember(boolean editMode, int mainTab, int scope, int tabId, int signInTab, int mailTab, String poolId,
+        String favouriteFilter) throws IOException {
         Selection selected = selection(editMode);
         boolean changed = selected.mainTab != mainTab || selected.scope != scope
             || selected.tabIds[scope] != tabId
             || selected.signInTab != signInTab
             || selected.mailTab != mailTab
-            || !selected.poolId.equals(poolId);
+            || !selected.poolId.equals(poolId)
+            || !selected.favouriteFilter.equals(favouriteFilter);
         selected.mainTab = mainTab;
         selected.scope = scope;
         selected.tabIds[scope] = tabId;
         selected.signInTab = signInTab;
         selected.mailTab = mailTab;
         selected.poolId = poolId;
+        selected.favouriteFilter = favouriteFilter;
         if (editMode || !changed) return;
         Properties values = new Properties();
         values.setProperty("mainTab", Integer.toString(browsing.mainTab));
@@ -97,6 +107,7 @@ final class NekoNavigationMemory {
         values.setProperty("signInTab", Integer.toString(browsing.signInTab));
         values.setProperty("mailTab", Integer.toString(browsing.mailTab));
         values.setProperty("poolId", browsing.poolId);
+        values.setProperty("favouriteFilter", browsing.favouriteFilter);
         for (int i = 0; i < browsing.tabIds.length; i++) {
             values.setProperty("tabId." + i, Integer.toString(browsing.tabIds[i]));
         }

@@ -129,11 +129,14 @@ public final class NekoTradePresentationTest {
         trade.setOneTimeOnly(false);
         trade.setTradeable(true);
         trade.setBqLocked(true);
+        check(NekoTradeItemDisplayWidget.tradeBorder(trade) == 0xffb33a31, "locked border");
         check(locked.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " BQ lock takes precedence");
         trade.setBqLocked(false);
         trade.setCooldownRemaining(28800);
+        check(NekoTradeItemDisplayWidget.tradeBorder(trade) == 0, "neutral cooldown border");
         check("8h 0m".equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " cooldown uses seconds");
         trade.setCooldownRemaining(0);
+        check(NekoTradeItemDisplayWidget.tradeBorder(trade) == 0xff388343, "ready border");
         check(ready.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " ready status");
         trade.setTradeable(false);
         check(missing.equals(NekoTradeItemDisplayWidget.nativeStatus(trade)), locale + " missing requirement status");

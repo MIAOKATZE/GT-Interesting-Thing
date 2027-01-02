@@ -9298,7 +9298,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -9335,7 +9335,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -9425,7 +9424,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -9462,7 +9461,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -9552,7 +9550,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -9589,7 +9587,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -9679,7 +9676,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -9722,7 +9719,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -9818,7 +9814,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -9861,7 +9857,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -9957,7 +9952,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -10000,7 +9995,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -10096,7 +10090,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -10139,7 +10133,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -10241,7 +10234,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -10284,7 +10277,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"
@@ -10386,7 +10378,7 @@
               "nbtBase64": null
             },
             {
-              "item": "IC2:itemWeedingTrowel",
+              "item": "cropsnh:spade",
               "meta": 0,
               "amount": 1,
               "nbtBase64": null
@@ -10429,7 +10421,6 @@
           "requiresMods": [
             "ExtraUtilities",
             "Forestry",
-            "IC2",
             "RandomThings",
             "cropsnh",
             "harvestcraft"

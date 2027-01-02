@@ -301,6 +301,7 @@ tasks.register<JavaExec>("runNekoTradeNeiTest") {
     mainClass = "com.miaokatze.gtit.client.nei.NekoTradeNeiTestBootstrap"
     classpath = storeTestRuntimeClasspath
     classpath += neiTestRuntimeClasspath
+    classpath += configurations.detachedConfiguration(dependencies.create("it.unimi.dsi:fastutil:8.5.18"))
     val scratchDir = layout.buildDirectory.dir("nei-handler-test")
     workingDir(scratchDir)
     doFirst { scratchDir.get().asFile.mkdirs() }

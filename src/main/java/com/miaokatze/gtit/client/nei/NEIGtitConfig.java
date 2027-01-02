@@ -32,11 +32,16 @@ public final class NEIGtitConfig implements IConfigureNEI {
     public void loadConfig() {
         if (registered) return;
         registered = true;
-        NekoTradeRecipeHandler handler = new NekoTradeRecipeHandler();
+        register(new NekoTradeRecipeHandler());
+        register(new NekoTradeRecipeHandler.Caravan());
+        SignInRecipeHandler.register();
+        registerHandlerInfoEvents();
+    }
+
+    private static void register(NekoTradeRecipeHandler handler) {
         API.registerRecipeHandler(handler);
         API.registerUsageHandler(handler);
-        API.addRecipeCatalyst(GTITItemList.NekoVendingMachine.get(1), NekoTradeRecipeHandler.ID);
-        registerHandlerInfoEvents();
+        API.addRecipeCatalyst(GTITItemList.NekoVendingMachine.get(1), handler.getOverlayIdentifier());
     }
 
     @Override
@@ -51,10 +56,15 @@ public final class NEIGtitConfig implements IConfigureNEI {
 
     @SubscribeEvent
     public void registerHandlerInfo(NEIRegisterHandlerInfosEvent event) {
+        SignInRecipeHandler.registerInfo(event, getName());
+        registerTradeInfo(event, NekoTradeRecipeHandler.ID);
+        registerTradeInfo(event, NekoTradeRecipeHandler.CARAVAN_ID);
+    }
+
+    private void registerTradeInfo(NEIRegisterHandlerInfosEvent event, String id) {
         ItemStack machine = GTITItemList.NekoVendingMachine.get(1);
         event.registerHandlerInfo(
-            new HandlerInfo.Builder(NekoTradeRecipeHandler.ID, getName(), "gtit")
-                .setHeight(NekoTradeRecipeHandler.HEIGHT)
+            new HandlerInfo.Builder(id, getName(), "gtit").setHeight(NekoTradeRecipeHandler.HEIGHT)
                 .setWidth(166)
                 .setMaxRecipesPerPage(2)
                 .setDisplayStack(machine)

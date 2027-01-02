@@ -386,6 +386,7 @@ public class DailySignInManager {
                 SignInNetworkManager.sendSyncToClient(player, entry.getValue());
             }
         }
+        SignInNetworkManager.broadcastCatalogue();
         // v1.7.6 G5：跨日 tick 兜底——为挂机跨零点的在线玩家补测新一天的祝福邮件
         // （登录检测为主；此处仅覆盖「一直在线跨零点」场景，已投递的祝福由防重键拦截）
         try {

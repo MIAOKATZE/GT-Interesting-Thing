@@ -3,7 +3,12 @@
 
 package com.miaokatze.gtit.signin;
 
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+
 import com.google.gson.JsonObject;
+import com.miaokatze.gtit.util.NbtBase64Util;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import io.netty.buffer.ByteBuf;
@@ -50,6 +55,28 @@ public class RewardItem {
     /** 是否为空条目（无物品） */
     public boolean isEmpty() {
         return itemId.isEmpty();
+    }
+
+    /**
+     * 将奖励物品条目解析为显示用 ItemStack（物品 ID + meta + NBT）
+     *
+     * @param rewardItem 奖励物品条目
+     * @return 物品栈（含 NBT），解析失败返回 null
+     */
+    public static ItemStack resolveRewardItemStack(RewardItem rewardItem) {
+        if (rewardItem == null || rewardItem.isEmpty()) return null;
+        String[] parts = rewardItem.getItemId()
+            .split(":");
+        if (parts.length != 2) return null;
+        Item item = cpw.mods.fml.common.registry.GameRegistry.findItem(parts[0], parts[1]);
+        if (item == null) return null;
+        ItemStack stack = new ItemStack(item, Math.max(1, rewardItem.getAmount()), rewardItem.getMeta());
+        NBTTagCompound nbt = NbtBase64Util.nbtFromBase64(rewardItem.getNbtBase64());
+        if (nbt != null) {
+            // v1.7.7 G5①：copy() 返回 NBTBase，需强转为 NBTTagCompound 再写入物品
+            stack.setTagCompound((NBTTagCompound) nbt.copy());
+        }
+        return stack;
     }
 
     public String getItemId() {

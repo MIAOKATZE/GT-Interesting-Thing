@@ -135,6 +135,15 @@ public class NekoTradeItemDisplay {
     /** 是否可交易（综合判断：非锁定、非冷却中） */
     private boolean tradeable;
     private String tradeFailure = "";
+    private boolean offMarket;
+
+    public boolean isOffMarket() {
+        return offMarket;
+    }
+
+    void setOffMarket(boolean offMarket) {
+        this.offMarket = offMarket;
+    }
 
     public String getTradeFailure() {
         return tradeFailure;

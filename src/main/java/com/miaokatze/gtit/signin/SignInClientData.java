@@ -197,6 +197,7 @@ public final class SignInClientData {
 
     /** Drop the previous connection's personal data and server configuration, not local config defaults. */
     public static synchronized void resetSession() {
+        SignInCatalogue.clear();
         totalDays = 0;
         consecutiveDays = 0;
         lastSignInDate = "";

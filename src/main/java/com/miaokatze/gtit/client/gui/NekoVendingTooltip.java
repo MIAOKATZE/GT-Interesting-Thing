@@ -24,6 +24,7 @@ import com.miaokatze.gtit.client.gui.VendingReceiptLayout.Line;
 import com.miaokatze.gtit.client.gui.VendingReceiptLayout.Note;
 import com.miaokatze.gtit.client.gui.VendingReceiptLayout.Tone;
 import com.miaokatze.gtit.client.gui.utility.GtitUiSkin;
+import com.miaokatze.gtit.client.nei.NekoTradeBqClient;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
@@ -148,6 +149,11 @@ public final class NekoVendingTooltip {
         List<Note> notices = new ArrayList<>();
         String failure = trade.getTradeFailure();
         var group = trade.getGroupId() == null ? null : NekoTradeDatabase.INSTANCE.getTradeGroup(trade.getGroupId());
+        var quest = NekoTradeBqClient.quest(group);
+        if (quest != null) notices.add(
+            new Note(
+                I18n.format("gtit.nei.trade.quest", NekoTradeBqClient.title(quest)),
+                locked ? Tone.BAD : Tone.MUTED));
         if (group != null && group.getMarket() != null) {
             if (group.getMarket()
                 .isCaravan()) {
@@ -162,14 +168,12 @@ public final class NekoVendingTooltip {
                             + " 次",
                         Tone.MUTED));
             }
-            long now = System.currentTimeMillis();
-            if (group.getMarket()
-                .isOpen(now))
-                notices.add(
-                    new Note(
-                        group.getMarket()
-                            .description(now),
-                        Tone.MUTED));
+            long now = com.miaokatze.gtit.trade.v2.NekoFavouriteClient.now();
+            notices.add(
+                new Note(
+                    group.getMarket()
+                        .description(now),
+                    Tone.MUTED));
         }
         if (!trade.isTradeable() && !failure.isEmpty()
             && !(locked && PREREQUISITE.equals(EnumChatFormatting.getTextWithoutFormattingCodes(failure)))) {
