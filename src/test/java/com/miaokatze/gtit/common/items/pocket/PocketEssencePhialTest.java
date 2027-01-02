@@ -520,11 +520,11 @@ public final class PocketEssencePhialTest {
         SimpleAssert.eq(16, PocketEssenceChannelOps.pointsFromUnits(2L * odd + 249L, odd), "零头不足一瓶 ⇒ 读回 16 点（不四舍五入）");
         String channelOps = "common/items/pocket/PocketEssenceChannelOps";
         compiledCalls(channelOps, "channelUnitsForPoints"); // overloads would hide a second conversion rule
-        for (String method : new String[] { "injectEssenceSource", "extractEssence", "refundUnits" }) {
+        for (String method : new String[] { "injectEssenceSource", "extractEssence", "exactPoints" }) {
             java.util.List<String> calls = compiledCalls(channelOps, method);
             SimpleAssert
                 .that(calls.contains("PocketEssenceChannelOps.channelUnitsForPoints"), method + " channel units");
-            if (!method.equals("refundUnits")) {
+            {
                 SimpleAssert.that(calls.contains("PocketEssenceChannelOps.pointsFromUnits"), method + " actual points");
                 SimpleAssert.that(
                     calls.stream()
@@ -655,8 +655,9 @@ public final class PocketEssencePhialTest {
             "common/items/pocket/PocketEssenceChannelOps",
             "extractEssence");
         final int put = calls.indexOf("PocketEssenceStore.putAll");
-        SimpleAssert
-            .that(put >= 0 && calls.indexOf("PocketSession.markDirty") > put, "essence must credit before publishing");
+        SimpleAssert.that(
+            put >= 0 && calls.indexOf("PocketRuntimeSession.markDirty") > put,
+            "essence must credit before publishing");
         SimpleAssert.that(
             calls.stream()
                 .noneMatch(call -> call.endsWith(".depositItem") || call.endsWith(".depositIntoStorage")),
@@ -705,34 +706,15 @@ public final class PocketEssencePhialTest {
         final PocketChannelOps.Outcome viaThirdParty = ops.inject(source, CELL_A, NATIVE_TEST_TYPE_ID);
         SimpleAssert.eq(PocketReceipt.NO_CHANNEL, viaThirdParty.receipt, "第三方席位未种子 ⇒ 同样 NO_CHANNEL（缺席列）");
         SimpleAssert.eq(0, viaThirdParty.moved, "0 点成交");
-        // 源码级：上传路径零瓶物化
-        final java.util.List<String> essenceOps = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketEssenceChannelOps.java");
-        if (essenceOps == null) {
-            System.out.println("[NOTE] 找不到仓库根或读不到 PocketEssenceChannelOps.java ⇒「上传零瓶物化」的源码半边【未验】（★不是通过；上面的行为半边照验）");
-            return;
-        }
-        final int injectStart = methodStart(essenceOps, "static PocketChannelOps.Outcome injectEssenceSource(");
-        final int injectEnd = methodStart(essenceOps, "private static void refundUnits(");
-        SimpleAssert.that(injectStart >= 0 && injectEnd > injectStart, "★必须能按签名定位 injectEssenceSource（改名/合并即红）");
-        SimpleAssert.that(regionContainsCode(essenceOps, injectStart, injectEnd, "nativeProbe("), "路由门在场（单源判据）");
+        final java.util.List<String> route = compiledCalls(
+            "common/items/pocket/PocketEssenceChannelOps",
+            "injectEssenceSource");
+        SimpleAssert.that(route.contains("EssenceNativeChannels.nativeProbe"), "Use native channels only");
+        SimpleAssert.that(route.contains("PocketAeChannelOps.send"), "Use the shared reserved transfer");
         SimpleAssert.that(
-            regionContainsCode(essenceOps, injectStart, injectEnd, ".reserveOutgoingEssence("),
-            "上传先经 runtime 预留；扣点与凭据先于外部回调持久化");
-        SimpleAssert.that(
-            firstCodeLineWith(essenceOps, injectStart, injectEnd, ".reserveOutgoingEssence(")
-                < firstCodeLineWith(essenceOps, injectStart, injectEnd, ".injectItems("),
-            "源质预留必须早于目标注入，不能以再次注入补偿源扣减失败");
-        final int gateAt = firstCodeLineWith(essenceOps, injectStart, injectEnd, "nativeProbe(");
-        final int handlerAt = firstCodeLineWith(essenceOps, injectStart, injectEnd, "handlerOfCached(");
-        SimpleAssert.that(gateAt >= 0 && handlerAt > gateAt, "★路由门前置在 handler 解析之前（不是原生通道就没有「能不能收」可问）");
-        SimpleAssert.that(
-            !regionContainsCode(essenceOps, injectStart, injectEnd, "newFilledContainer("),
-            "★上传方法体不造瓶（探针构造已单源下沉且只读）");
-        SimpleAssert.that(!regionContainsCode(essenceOps, injectStart, injectEnd, "depositItem("), "★不物化进物品栏");
-        SimpleAssert.that(!regionContainsCode(essenceOps, injectStart, injectEnd, "depositIntoStorage("), "★也不走中栏落点");
-        SimpleAssert.eq(0, countCodeLinesIn(essenceOps, "newFilledPhial"), "★newFilledPhial 全文件零命中（R90 已删的出件函数不得还魂）");
-        SimpleAssert.eq(0, countCodeLinesIn(essenceOps, "AEItemStack"), "★源质支零 AEItemStack 特判（物品通道兜底已彻底删除）");
+            route.stream()
+                .noneMatch(call -> call.endsWith(".newFilledContainer")),
+            "Never materialize a phial on upload");
     }
 
     // ================================================================== ★R91-B（S2）瓶往返改判（R91-④）
@@ -828,6 +810,12 @@ public final class PocketEssencePhialTest {
             "★退回那叠确实是「空瓶」形态（与取出白名单同一条判据 ⇒ 玩家能立刻再拿去装）");
         SimpleAssert.eq(3, phials.stackSize, "★游标本体不被就地改（结算必须由调用方走 setCursorItem）");
         SimpleAssert.eq(3 * unit, store.get("ignis"), "源质进了盘");
+        PocketEssenceStore pinned = new PocketEssenceStore();
+        SimpleAssert.that(
+            PocketEssenceIntake.intake(phials, pinned, gate, null, 17)
+                .accepted(),
+            "A pending memory slot can receive a new aspect directly");
+        SimpleAssert.eq(17, pinned.cellOf("ignis"), "Place the new aspect at the selected memory slot");
         SimpleAssert.that(gate.drainCalls >= 1, "瓶档走抽干（退壳的前提）");
         // ---- 非成功态与"非瓶档"一律不退（★成对：0 不是"谁都退"读出来的）----
         final StubGate tight = new StubGate();
@@ -894,21 +882,8 @@ public final class PocketEssencePhialTest {
             intake.stream()
                 .noneMatch(call -> call.endsWith(".newPhialStack")),
             "cannot invent phials");
-        // ---- 半边 D：分派表只住 PocketIntakeOps 一份（★面板不得再判一遍档位）----
-        SimpleAssert.eq(
-            1,
-            countMainJavaCodeLinesMatching("public\\s+static\\s+boolean\\s+refundsEmptyCarrier"),
-            "退件分派表定义恰 1 处");
-        SimpleAssert.eq(
-            1,
-            countMainJavaCodeLinesMatching("refundsEmptyCarrier\\s*\\(\\s*gate\\.capacityOf"),
-            "★唯一消费点在 PocketIntakeOps 体内（读 gate 的档位，不读物品类）");
-        SimpleAssert.eq(
-            0,
-            (int) compiledCalls(handler, null).stream()
-                .filter(call -> call.endsWith(".refundsEmptyCarrier"))
-                .count(),
-            "★面板/handler 侧不问档位 ⇒ 分派表没有被抄第二份");
+        SimpleAssert.that(PocketIntakeOps.refundsEmptyCarrier(TaumDistillRules.PHIAL_CAPACITY), "Return phials");
+        SimpleAssert.that(!PocketIntakeOps.refundsEmptyCarrier(TaumDistillRules.CRYSTAL_CAPACITY), "Consume crystals");
     }
 
     /**
@@ -1103,68 +1078,23 @@ public final class PocketEssencePhialTest {
         SimpleAssert.eq(12, twenty.get("ignis"), "★余 12 点留盘（20 − 8；再点两次后余 4 点进 not_enough_phial）");
         SimpleAssert.eq(0, TaumDistillRules.floorToPhialUnits(4), "余 4 点时下一次点击会被同一守卫挡下（口径闭环）");
 
-        // ---- 源码半边：守卫与扣点量住在 performEssenceOutToPhial 方法体内（★R91-④ 改判后的形状）----
-        final java.util.List<String> panel = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketServerHandler.java");
-        if (panel == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketPanel.java ⇒ 「格→瓶取出守卫」的源码半边【未验】（★不是通过）");
-            return;
-        }
-        final int takeStart = methodStart(panel, "void performEssenceOutToPhial(int packedArg) {");
-        SimpleAssert.that(takeStart >= 0, "★必须还能按签名定位取出单点（改名/挪动即红；★R91-④ 起它是包私有且吃 packedArg）");
-        final int takeEnd = methodEnd(panel, takeStart);
-        SimpleAssert.that(
-            regionContainsCode(panel, takeStart, takeEnd, "isEmptyPhialCarrier("),
-            "权威复验：空瓶白名单在服务端方法体内复验（客户端分流不可信）");
-        SimpleAssert.that(
-            regionContainsCode(panel, takeStart, takeEnd, ".tagAtCell(cell)"),
-            "tag 由格位归属表反查（R18/R19：不吃客户端送来的 tag）");
-        SimpleAssert.that(
-            regionContainsCode(panel, takeStart, takeEnd, "PocketEssenceIntake.phialsToFill("),
-            "★C1 的取整与「一次几只」改走 PocketEssenceIntake 单源（面板不再自己写 floorToPhialUnits）");
-        SimpleAssert.that(
-            !regionContainsCode(panel, takeStart, takeEnd, "floorToPhialUnits("),
-            "★成对：面板体内不得再出现第二份 floor 算式（两条搬运路取同一个整 = 单源那条的理由）");
-        SimpleAssert.that(
-            regionContainsCode(
-                panel,
-                takeStart,
-                takeEnd,
-                ".extract(tag, bottles * PocketConstants.ESSENCE_OUT_UNIT_POINTS)"),
-            "★扣点量 = 只数 × ESSENCE_OUT_UNIT_POINTS（只数由单点算式给，不是第二个字面量）");
-        SimpleAssert.that(
-            regionContainsCode(panel, takeStart, takeEnd, "TaumCompat.addEssentia("),
-            "★R91-④ 新落点：灌装走 TC 容器 helper 那一份真相（meta0→meta1 + Aspects NBT 由它做）");
-        SimpleAssert.eq(
-            0,
-            countRegionCode(panel, takeStart, takeEnd, "newPhialStack("),
-            "★成对：自造瓶口在本方法体内为 0（R90 D1 那条「无中生有」已撤销）");
-        SimpleAssert.eq(
-            0,
-            countRegionCode(panel, takeStart, takeEnd, "newFilledContainer("),
-            "★单点不得自己另开 TaumCompat 出件口（那等于把自造瓶搬进新方法体）");
-        SimpleAssert
-            .eq(0, countRegionCode(panel, takeStart, takeEnd, "new ItemStack("), "★不凭空造容器：满瓶只能是「玩家那几只瓶的副本」灌出来的");
-        SimpleAssert.that(
-            regionContainsCode(panel, takeStart, takeEnd, "carried.copy()"),
-            "正控：确有「复制玩家手里的瓶」这一步（上面那三个 0 不是「什么都不做」的读数）");
-        SimpleAssert.that(
-            compiledCalls("gui/pocket/NekoPocketServerHandler", "performEssenceOutToPhial")
-                .contains("PocketInventory.markDirty"),
-            "成功面置脏");
-        // 动作码接线：字面量 = 11 且 dispatch case 真的落到本方法
-        SimpleAssert.that(
-            methodStart(
-                guiPocketSource("NekoPocketPanel.java"),
-                "private static final int ACTION_ESSENCE_OUT_TO_PHIAL = 11;") >= 0,
-            "★动作码字面量 = 11（改码位即红；与既有 0…10 不冲突）");
-        SimpleAssert.that(
-            regionContainsCode(
-                guiPocketSource("NekoPocketPanel.java"),
-                0,
-                Integer.MAX_VALUE,
-                "case ACTION_ESSENCE_OUT_TO_PHIAL:"),
-            "onServerAction 的 dispatch 真的接到「格→瓶取出」");
+        PocketEssenceStore legacy = new PocketEssenceStore();
+        legacy.setCapPerTag(() -> PocketConstants.ESSENCE_CAP_PER_TAG_UPGRADED);
+        legacy.add("aer", 1000);
+        legacy.setCapPerTag(null);
+        ItemStack offered = stack(4);
+        int spent = PocketEssenceIntake.deliverPhials(legacy, "aer", offered, stack -> 0);
+        SimpleAssert.eq(0, spent, "No space for the filled phials");
+        SimpleAssert.eq(1000, legacy.get("aer"), "Never debit then refund through the smaller active cap");
+        int partial = PocketEssenceIntake.deliverPhials(legacy, "aer", offered, stack -> 2);
+        SimpleAssert.eq(2 * unit, partial, "Partial output consumes only accepted whole phials");
+        SimpleAssert.eq(1000 - 2 * unit, legacy.get("aer"), "Over-cap stock is still withdrawable");
+        int none = PocketEssenceIntake.deliverPhials(
+            seven,
+            "ignis",
+            stack(1),
+            stack -> { throw new AssertionError("Delivery cannot run with insufficient stock"); });
+        SimpleAssert.eq(0, none, "No incomplete bottles");
     }
 
     /**

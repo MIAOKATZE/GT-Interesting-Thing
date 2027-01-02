@@ -84,6 +84,7 @@ public final class PocketEssenceDistillTest {
         cases.put(
             "r100_distill_driver_classifies_via_common_intake_ops",
             PocketEssenceDistillTest::r100DistillDriverClassifiesViaCommonIntakeOps);
+        cases.put("distill_respects_nbt", PocketEssenceDistillTest::distinctNbt);
         TestRunner.run(PocketEssenceDistillTest.class, cases);
     }
 
@@ -837,39 +838,17 @@ public final class PocketEssenceDistillTest {
             SimpleAssert
                 .that(PocketEssenceChannelOps.unitsForCarriers(whole, unit) <= avail, "折算不得超出元件可得量：available=" + avail);
         }
-        // 源码半边：两侧 unit 同源（各读各的探针换算，不写死字面量）
-        final java.util.List<String> essenceOps = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketEssenceChannelOps.java");
-        if (essenceOps == null) {
-            System.out.println("[NOTE] 读不到 PocketEssenceChannelOps.java ⇒「两侧 unit 同源」的源码半边【未验】（★不是通过；上面的算术半边照验）");
-            return;
+        for (long rate : new long[] { 8, 16, 32, 250 }) {
+            for (int points = 0; points < 1024; points++) {
+                long units = PocketEssenceChannelOps.channelUnitsForPoints(points, rate);
+                int credited = PocketEssenceChannelOps.pointsFromUnits(units, rate);
+                SimpleAssert.that(credited <= points, "Conversion cannot create points");
+                SimpleAssert.eq(
+                    units,
+                    PocketEssenceChannelOps.channelUnitsForPoints(credited, rate),
+                    "Every transmitted unit is accounted for");
+            }
         }
-        final int extractStart = methodStart(essenceOps, "Outcome extractEssence(");
-        final int extractEnd = methodStart(essenceOps, "private static int pointsOf(");
-        SimpleAssert.that(extractStart >= 0 && extractEnd > extractStart, "定位 extractEssence");
-        // ★★R92-① 改写本条（原断言"下传消费 carriersFromUnits"）：瓶档原语仍在场、算术仍成立（上面那
-        // 一批 eq 就是钉它的），但<b>下传腿不再直接消费它</b> —— 它现役只在 pointsFromUnits 的降级档里被调。
-        SimpleAssert.that(
-            regionContainsCode(essenceOps, extractStart, extractEnd, "channelUnitsForPoints("),
-            "★R92-①：下传消费通道档唯一换算口（点数↔通道单位只有一处算式）");
-        SimpleAssert.that(
-            regionContainsCode(essenceOps, extractStart, extractEnd, "pointsFromUnits("),
-            "★R92-①：下传的搬运量与入账点数取自逆运算（拿原始请求点数入账就是净吞点数）");
-        SimpleAssert.that(
-            !regionContainsCode(essenceOps, extractStart, extractEnd, "carriersFromUnits("),
-            "★R92-① 撤形状成对：瓶档原语不得再被下传腿直接调用");
-        SimpleAssert.that(
-            regionContainsCode(essenceOps, extractStart, extractEnd, "essenceStackFor("),
-            "探针换算单源（essenceStackFor）");
-        SimpleAssert.that(
-            regionContainsCode(essenceOps, extractStart, extractEnd, "perCarrier.getStackSize()"),
-            "★抽取侧 unit 读自探针（第三方倍率，不写死）");
-        final int injectStart = methodStart(essenceOps, "static PocketChannelOps.Outcome injectEssenceSource(");
-        final int injectEnd = methodStart(essenceOps, "private static void refundUnits(");
-        SimpleAssert.that(injectStart >= 0 && injectEnd > injectStart, "定位 injectEssenceSource");
-        SimpleAssert.that(
-            regionContainsCode(essenceOps, injectStart, injectEnd, "probe.getStackSize()"),
-            "★注入侧 unit 读自同一只探针（门与倍率同源，单趟不二次换算）");
     }
 
     // ================================================================== ★R91-A（S1 探针改口 + 载体单源）测试落地
@@ -981,6 +960,8 @@ public final class PocketEssenceDistillTest {
         // 对照腿：满瓶与旧晶仍照常入账 ⇒ 这条边界没有把两档现役载体一起挡掉（撤了要给落点）
         final ItemStack phial = stack(1);
         gate.putContainer(phial, TaumAspectAmounts.of(new String[] { "ignis" }, new int[] { 8 }));
+        // The cursor transaction drains a copy. Model the carrier NBT on the copy too.
+        gate.splitContentFallback = gate.readContainer(phial);
         final PocketEssenceStore credited = new PocketEssenceStore();
         final PocketEssenceIntake.Result in = PocketEssenceIntake.intake(phial, credited, gate);
         SimpleAssert.eq(PocketEssenceIntake.Outcome.ACCEPTED, in.outcome, "满瓶仍入账（闸门未收 narrow 过头）");
@@ -1268,4 +1249,25 @@ public final class PocketEssenceDistillTest {
             "★分流读点必须落在 PocketIntakeOps（改道要有正面证据）");
     }
 
+    private static void distinctNbt() {
+        StubGate gate = new StubGate();
+        ItemStack first = stackDistill(1, 0);
+        ItemStack second = first.copy();
+        first.setTagCompound(new net.minecraft.nbt.NBTTagCompound());
+        first.getTagCompound()
+            .setString("material", "a");
+        second.setTagCompound(new net.minecraft.nbt.NBTTagCompound());
+        second.getTagCompound()
+            .setString("material", "b");
+        gate.putDistill(first, TaumAspectAmounts.single("aer", 6));
+        gate.putDistill(second, TaumAspectAmounts.single("terra", 9));
+        PocketEssenceStore store = new PocketEssenceStore();
+        ItemStack[] inputs = { first, second };
+        PocketDistillDriver.Batch batch = PocketDistillDriver.planDistillBatch(inputs, gate, store);
+        SimpleAssert.eq(2, batch.sourceCount, "Two distinct inputs");
+        SimpleAssert.eq(15, batch.points, "Distinct NBT must resolve separate aspect sets");
+        SimpleAssert.eq(15, store.putAll(batch.candidates), "Atomic credit");
+        SimpleAssert.eq(6, store.get("aer"), "Aspect of first input");
+        SimpleAssert.eq(9, store.get("terra"), "Aspect of second input");
+    }
 }

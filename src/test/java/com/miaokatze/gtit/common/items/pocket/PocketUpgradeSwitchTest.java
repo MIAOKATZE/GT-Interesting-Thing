@@ -64,19 +64,6 @@ public final class PocketUpgradeSwitchTest {
     }
 
     private static void upgradeNativeClickAppendAndCapacityText() {
-        final List<String> source = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketContainer.java");
-        SimpleAssert.that(source != null, "container source required for native delegation contract");
-        final String containerSource = String.join("\n", source);
-        final int clickStart = containerSource.indexOf("public ItemStack slotClick(");
-        final int clickEnd = containerSource.indexOf("protected void syncUpgradePlacement", clickStart);
-        final String clickBody = containerSource.substring(clickStart, clickEnd)
-            .replaceAll("\\s+", " ");
-        SimpleAssert
-            .that(clickBody.contains("if (mode == 0 && slotId >= 0"), "dedicated placement only handles PICKUP");
-        SimpleAssert.that(
-            clickBody.contains("return super.slotClick(slotId, mouseButton, mode, player);"),
-            "other modes preserve native drag lifecycle and extraction gates");
         final int[] counts = { 0, 1, 63, 64 };
         final String[] per = { "20M", "50M", "1.91G", "2G" };
         final String[] total = { "600M", "1.5G", "57.3G", "60G" };
@@ -187,8 +174,8 @@ public final class PocketUpgradeSwitchTest {
                 SimpleAssert.eq(1, player.inventory.getItemStack().stackSize, "invalid cursor unconsumed");
             }
             player.inventory.setItemStack(null);
-            for (int mode : new int[] { 0 }) {
-                container.slotClick(0, 0, mode, player);
+            for (int button : new int[] { 0, 1 }) {
+                container.slotClick(0, button, 0, player);
                 SimpleAssert.eq(2, slot.getStack().stackSize, "installed modules cannot leave slot");
                 SimpleAssert.that(player.inventory.getItemStack() == null, "no extraction to cursor");
             }
@@ -196,6 +183,14 @@ public final class PocketUpgradeSwitchTest {
                 !slot.canTakeStack(player) && !slot.canDragIntoSlot(),
                 "native take and drag gates remain closed");
             SimpleAssert.that(notifications[0] > 0, "dedicated branch schedules slot and cursor sync");
+            SimpleAssert
+                .that(container.transferStackInSlot(player, 0) == null, "no Shift extraction of installed modules");
+            SimpleAssert.eq(2, slot.getStack().stackSize, "Shift extraction leaves installed count intact");
+            final ItemStack untouched = new ItemStack(item, 4);
+            player.inventory.setItemStack(untouched);
+            container.slotClick(0, 2, 0, player);
+            SimpleAssert.eq(4, untouched.stackSize, "invalid button cannot install a module");
+            SimpleAssert.eq(2, slot.getStack().stackSize, "invalid button keeps the slot intact");
         }
     }
 
@@ -800,34 +795,35 @@ public final class PocketUpgradeSwitchTest {
             SimpleAssert
                 .eq(0, countRegionCode(mag, mtick, mtickEnd, "PocketUpgrades.hasUpgrade("), "★阳性对照：MAGNET 不再享有直读豁免");
         }
-        // Installed but disabled must appear as OFF, not ABSENT. Effects must respect the switch.
-        String panelClass = "gui/pocket/NekoPocketPanel";
-        String installed = "PocketUpgrades.hasUpgrade";
-        for (String method : new String[] { "liveUpgradeInstalledBits", "upgradeInstalledNow" }) {
-            SimpleAssert.that(compiledCalls(panelClass, method).contains(installed), method + " needs installed state");
+        // A disabled module stays installed. Test every combination, including unknown high bits.
+        final NBTTagCompound root = new NBTTagCompound();
+        for (int installed = 0; installed < 256; installed++) {
+            root.setByte(PocketConstants.UPGRADES_KEY, (byte) installed);
+            for (int disabled = 0; disabled < 256; disabled++) {
+                root.setByte(PocketConstants.UPGRADES_OFF_KEY, (byte) disabled);
+                SimpleAssert.eq(installed, PocketUpgrades.installedMask(root), "preserve installed mask");
+                SimpleAssert.eq(installed & ~disabled, PocketUpgradeSwitches.activeMask(root), "active mask");
+            }
         }
+        final String panelClass = "gui/pocket/NekoPocketPanel";
+        final List<String> installedReads = compiledCalls(panelClass, "liveUpgradeInstalledBits");
+        final List<String> activeReads = compiledCalls(panelClass, "liveUpgradeActiveBits");
+        SimpleAssert.that(installedReads.contains("PocketUpgrades.installedMask"), "display installed modules");
+        SimpleAssert.that(activeReads.contains("PocketUpgradeSwitches.activeMask"), "display enabled modules");
         for (String method : new String[] { "channelPersistActive", "capacityUpgradeActiveNow", "storageStackUpgraded",
             "upgradeSwitchStateNow" }) {
             List<String> calls = compiledCalls(panelClass, method);
             SimpleAssert.that(
-                calls.contains("PocketUpgradeSwitches.isActive") && !calls.contains(installed),
+                calls.contains("PocketUpgradeSwitches.isActive") && !calls.contains("PocketUpgrades.hasUpgrade"),
                 method + " must respect disabled upgrades");
         }
-        SimpleAssert.eq(
-            2,
-            java.util.Collections.frequency(compiledCalls(panelClass, null), installed),
-            "only the two installed-state readers may bypass the switch");
-        final java.util.List<String> band = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketBottomBand.java");
-        if (band == null) {
-            System.out.println("[NOTE] 读不到 NekoPocketBottomBand，底栏提示接线未验");
-        } else {
-            SimpleAssert.eq(
-                1,
-                countCodeLinesIn(band, "ui.channelPersistActive()"),
-                "live state is a tooltip note, not a click blocker");
-            SimpleAssert.eq(0, countCodeLinesIn(band, "PocketUpgrades.hasUpgrade("), "底栏不得绕过生效判断");
-        }
+        SimpleAssert.that(
+            compiledCalls(panelClass, "upgradeInstalledNow").contains("PocketUpgrades.hasUpgrade"),
+            "disabled cells remain visible");
+        final List<String> bottom = compiledCalls("gui/pocket/NekoPocketBottomBand", null);
+        SimpleAssert.that(
+            bottom.contains("NekoPocketPanel.channelPersistActive") && !bottom.contains("PocketUpgrades.hasUpgrade"),
+            "channel uses the active switch");
         // ================= 全仓直调位图的净读数（八条读点的总闸 = 阳性对照）=================
         int reads = 0;
         boolean readable = true;

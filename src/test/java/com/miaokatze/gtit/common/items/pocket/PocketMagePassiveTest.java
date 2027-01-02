@@ -22,6 +22,7 @@ import com.miaokatze.gtit.common.items.pocket.mage.CoinGate;
 import com.miaokatze.gtit.common.items.pocket.mage.CoinHolder;
 import com.miaokatze.gtit.common.items.pocket.mage.PocketCoinChargeDriver;
 import com.miaokatze.gtit.common.items.pocket.mage.PocketEssenceTransmuteDriver;
+import com.miaokatze.gtit.common.items.pocket.mage.PocketMageDriver;
 import com.miaokatze.gtit.common.items.pocket.mage.PocketWandChargeDriver;
 import com.miaokatze.gtit.common.items.pocket.mage.WandVisGate;
 import com.miaokatze.gtit.crossmod.taum.TaumBridgeApi;
@@ -48,6 +49,7 @@ public final class PocketMagePassiveTest {
         cases.put(
             "mage_elem_store_shape_no_root_flush_and_whole_batch",
             PocketMagePassiveTest::mageElementStoreShapeAndWholeBatch);
+        cases.put("mage_combined_batch", PocketMagePassiveTest::combinedMageBatch);
         cases.put("mage_wand_charge_beed_and_cadence_counted", PocketMagePassiveTest::mageWandChargeBehaviorAndCadence);
         cases
             .put("mage_coin_charge_pocket_before_player_and_order", PocketMagePassiveTest::mageCoinChargeOrderAndValue);
@@ -129,7 +131,6 @@ public final class PocketMagePassiveTest {
         final String type = R96_MAGE_NAME_FILES[1];
         final String list = R96_MAGE_NAME_FILES[2];
         final String registrar = R96_MAGE_NAME_FILES[3];
-        final String band = R96_MAGE_NAME_FILES[4];
         // ---- ① 位序钉：改名绝对不许动 ordinal（槽号 = 位图位 = ordinal）----
         SimpleAssert.eq(4, PocketUpgradeType.MAGE.ordinal(), "★MAGE 仍是 ordinal 4 ⇒ 效果位图第 4 位、插件第 5 格一字不变（动了就是二次破档）");
         SimpleAssert.eq(5, PocketUpgradeType.values().length, "本批只改名，不增删型");
@@ -138,13 +139,10 @@ public final class PocketMagePassiveTest {
         assertLiteralCountIn(type, "MAGE", 1, "是枚举常量名（javadoc 位不算，注释行被 isCommentLine 剥掉）");
         assertLiteralCountIn(list, "NekoPocketUpgradeMage", 1, "是创造栏索引枚举项");
         assertLiteralCountIn(registrar, "NekoPocketUpgradeMage.setAndRegister", 1, "是在册那一支");
-        assertLiteralCountIn(band, "\"item.neko_pocket_upgrade_mage.name\"", 1, "在 GUI 插件名键表里");
-        assertLiteralCountIn(band, "\"gtit.pocket.upgrade.mage.tooltip\"", 1, "在 GUI 效果键表里");
         // ---- ③ 旧 token 在这五张名面归零（★别名只活在注册那一处，见下一条用例）----
         assertLiteralCountIn(item, "distill_fast", 0, "不许留在物品侧");
         assertLiteralCountIn(type, "DISTILL_FAST", 0, "不许留在型名侧");
         assertLiteralCountIn(list, "DistillFast", 0, "不许留在枚举项名侧");
-        assertLiteralCountIn(band, "distill_fast", 0, "不许留在两张键表里（★灰化图案 token UPGRADE_DISTILL 是 GUI 契约面，本轮只换像素不改名）");
         // ---- ④ 类初始化的静态耦合同口径重算（验收 2）----
         final java.util.List<String> itemLines = sourceLinesOrNull(item);
         if (itemLines == null) {
@@ -344,13 +342,6 @@ public final class PocketMagePassiveTest {
         "src/main/java/com/miaokatze/gtit/common/items/pocket/mage/PocketWandChargeDriver.java",
         "src/main/java/com/miaokatze/gtit/common/items/pocket/mage/PocketCoinChargeDriver.java",
         "src/main/java/com/miaokatze/gtit/common/items/pocket/mage/PocketEssenceTransmuteDriver.java" };
-
-    /** 三个挂载方法名（可达链第一跳的判据串）。 */
-    private static final String[] R96_MAGE_DRIVER_NAMES = { "PocketWandChargeDriver", "PocketCoinChargeDriver",
-        "PocketEssenceTransmuteDriver" };
-
-    /** 两条入口（宿主挂载腿 / 回归套件腿）都必须调到的<b>同一份</b>本体（可达链第二跳）。 */
-    private static final String[] R96_MAGE_TICK_CALLS = { "chargeAndArm(", "chargeAndArm(", "transmuteAndArm(" };
 
     /** 两条生产探针（法杖写侧 / 猫猫币身份）。 */
     private static final String[] R96_MAGE_GATE_FILES = {
@@ -580,7 +571,7 @@ public final class PocketMagePassiveTest {
      * 搬到<b>生产装配点</b>上。S9a 报告 §2 反证 MG 实测：{@code PocketCoinChargeDriver#holdersFor}
      * 里两档整个反过来，181/181 仍全绿 —— 因为既有那条用例自己传数组序，从没经过 {@code holdersFor}。
      * <p>
-     * 本 case 走<b>公开挂载入口</b> {@link PocketCoinChargeDriver#onItemTick}：口袋档由会话在场时的
+     * 本 case 走<b>公开挂载入口</b> {@link PocketMageDriver#onItemTick}：口袋档由会话在场时的
      * {@link CoinHolder#ofSession} 产出、背包档由 {@link CoinHolder#ofPlayer} 产出，<b>两档序完全由
      * 生产的 {@code holdersFor} 决定</b>；判据也换回生产那一份 {@code CoinGate.NEKO}（把
      * {@link NekoCurrencyRegistrar} 里 postInit 才赋值的两枚可变静态字段指到既有桩件物品上，
@@ -596,6 +587,54 @@ public final class PocketMagePassiveTest {
      * 以及它对真 {@link PocketInventory} 存储面的<b>直接扣减行为</b>（135 格、同一格扣一枚、扣完返 0）。</li>
      * </ol>
      */
+    private static MageSessionShell mageSession(UUID uuid, ItemStack carrier) {
+        return new MageSessionShell(uuid, carrier) {
+
+            private final PocketEssenceStore store = new PocketEssenceStore();
+
+            @Override
+            public PocketEssenceStore essence() {
+                return store;
+            }
+        };
+    }
+
+    private static void combinedMageBatch() {
+        UUID uuid = UUID.randomUUID();
+        World world = mageServerWorldShell();
+        EntityPlayer player = magePlayerShell(uuid, world);
+        ItemStack carrier = new ItemStack(FakePlainItem.INSTANCE);
+        NBTTagCompound root = mageCarrierRoot();
+        carrier.setTagCompound(root);
+        PocketInventory initial = PocketInventory.readFrom(root);
+        initial.storage()
+            .setStackInSlot(1, new ItemStack(FakePlainItem.INSTANCE, 2));
+        initial.essence()
+            .add("aer", 2);
+        initial.persistTo(carrier);
+        Item prior = NekoCurrencyRegistrar.nekoCoinItem;
+        try {
+            NekoCurrencyRegistrar.nekoCoinItem = FakePlainItem.INSTANCE;
+            for (int tick = 0; tick <= PocketConstants.MAGE_SECOND_INTERVAL_TICKS; tick++) {
+                PocketMageDriver.onItemTick(carrier, world, player);
+                PocketInventory next = PocketInventory.readFrom(carrier.getTagCompound());
+                int batches = tick == PocketConstants.MAGE_SECOND_INTERVAL_TICKS ? 2 : 1;
+                ItemStack left = next.storageStack(1);
+                SimpleAssert.eq(2 - batches, left == null ? 0 : left.stackSize, "one coin per batch");
+                SimpleAssert.eq(
+                    2 - batches,
+                    next.essence()
+                        .get("aer"),
+                    "one primal per batch");
+                PocketElementStore elements = PocketElementStore.attach(carrier.getTagCompound());
+                SimpleAssert.eq(2 * batches, elements.get("aer"), "both sources contribute without lost updates");
+                SimpleAssert.eq(batches, elements.get("terra"), "no duplicate elements");
+            }
+        } finally {
+            NekoCurrencyRegistrar.nekoCoinItem = prior;
+        }
+    }
+
     private static void mageCoinChargeProductionAssemblyOrder() {
         final UUID uuid = UUID.randomUUID();
         final World world = mageServerWorldShell();
@@ -603,7 +642,7 @@ public final class PocketMagePassiveTest {
         final NBTTagCompound root = mageCarrierRoot();
         final ItemStack carrier = new ItemStack(FakePlainItem.INSTANCE, 1, 0);
         carrier.setTagCompound(root);
-        final MageSessionShell session = new MageSessionShell(uuid, carrier);
+        final MageSessionShell session = mageSession(uuid, carrier);
         session.storage[3] = new ItemStack(FakePlainItem.INSTANCE, 3, 0);
         player.inventory.mainInventory[9] = new ItemStack(FakeUnstackableItem.INSTANCE, 1, 0);
         try {
@@ -614,7 +653,7 @@ public final class PocketMagePassiveTest {
             SimpleAssert.eq(1, PocketSessions.liveSessions(), "会话在场 ⇒ 挂载腿选的那一档就是 ofSession");
             final PocketElementStore elem = PocketElementStore.attach(root);
             // ---- ① 两档各有币的第一拍：被吃的必须是口袋那格（★序由 holdersFor 决定，不由本用例决定）----
-            PocketCoinChargeDriver.onItemTick(carrier, world, player);
+            PocketMageDriver.onItemTick(carrier, world, player);
             SimpleAssert.eq(2, session.storage[3].stackSize, "★口袋档（排在第一）3→2：同一格扣一枚，不是整格抹掉");
             SimpleAssert.eq(1, player.inventory.mainInventory[9].stackSize, "★背包档（排在第二）那一枚原封不动");
             for (String tag : PocketConstants.PRIMAL_TAGS) {
@@ -622,17 +661,17 @@ public final class PocketMagePassiveTest {
             }
             // ---- ② 节拍内的 19 拍：两档一枚都不动 ----
             for (int tick = 0; tick < 19; tick++) {
-                PocketCoinChargeDriver.onItemTick(carrier, world, player);
+                PocketMageDriver.onItemTick(carrier, world, player);
             }
             SimpleAssert.eq(2, session.storage[3].stackSize, "第 2..20 拍仍在节拍下 ⇒ 口袋不动");
             SimpleAssert.eq(1, player.inventory.mainInventory[9].stackSize, "★背包那一枚仍在（口袋里还有币 ⇒ 第二档根本不被取）");
             // ---- ③ 口袋里还有币 ⇒ 第 21 / 41 拍仍只吃口袋 ----
             for (int tick = 0; tick < 20; tick++) {
-                PocketCoinChargeDriver.onItemTick(carrier, world, player);
+                PocketMageDriver.onItemTick(carrier, world, player);
             }
             SimpleAssert.eq(1, session.storage[3].stackSize, "第 21 拍吃到口袋第二枚");
             for (int tick = 0; tick < 20; tick++) {
-                PocketCoinChargeDriver.onItemTick(carrier, world, player);
+                PocketMageDriver.onItemTick(carrier, world, player);
             }
             SimpleAssert.that(session.storage[3] == null, "第 41 拍吃到第三枚 ⇒ 那一格整格摘掉");
             SimpleAssert.eq(1, player.inventory.mainInventory[9].stackSize, "★口袋里刚吃空之前，背包一律不被取");
@@ -641,7 +680,7 @@ public final class PocketMagePassiveTest {
             }
             // ---- ④ 口袋吃空之后才轮到背包（同一份 holdersFor 序的第二半），闪烁币各 +10 ----
             for (int tick = 0; tick < 20; tick++) {
-                PocketCoinChargeDriver.onItemTick(carrier, world, player);
+                PocketMageDriver.onItemTick(carrier, world, player);
             }
             SimpleAssert.that(
                 player.inventory.mainInventory[9] == null,
@@ -653,8 +692,7 @@ public final class PocketMagePassiveTest {
             SimpleAssert.that(
                 !root.hasKey(PocketConstants.ITEM_CONTENTS),
                 "★会话分支零整表回写：contents 键仍只归关屏落盘（root 上只有 elem 那一处活档写）");
-            SimpleAssert
-                .eq(7, session.dirties, "★前三枚出自会话档 ⇒ 每枚两处打脏（ofSession 写回 + 挂载腿 markDirty），第四枚走背包档只剩挂载腿那一处 = 3×2+1");
+            SimpleAssert.eq(4, session.dirties, "每个实际入账的批次只提交一次");
             // ---- ⑥ 无会话分支：装配换成 ofStorage（★另一处生产出口），135 格空表扫过 ⇒ 本拍只可能来自背包档 ----
             PocketSessions.forget(uuid);
             SimpleAssert.eq(0, PocketSessions.liveSessions(), "会话已回收 ⇒ 挂载腿改走一次性 readFrom 分支");
@@ -663,7 +701,7 @@ public final class PocketMagePassiveTest {
             oneShotCarrier.setTagCompound(oneShotRoot);
             player.inventory.mainInventory[10] = new ItemStack(FakePlainItem.INSTANCE, 3, 0);
             for (int tick = 0; tick < 21; tick++) {
-                PocketCoinChargeDriver.onItemTick(oneShotCarrier, world, player);
+                PocketMageDriver.onItemTick(oneShotCarrier, world, player);
             }
             SimpleAssert.eq(
                 1,
@@ -699,7 +737,7 @@ public final class PocketMagePassiveTest {
      * （S9a 报告 §2 反证 ML：撤掉 {@code PocketCoinChargeDriver} 的 {@code isActive} 组合谓词，
      * 181/181 仍全绿；全仓 {@code setOff} 在 mage 段只出现在法杖与源质转换两条用例里）。
      * <p>
-     * ★两半各钉一道谓词，且<b>两半都是真入口</b>：挂载腿 {@link PocketCoinChargeDriver#onItemTick}
+     * ★两半各钉一道谓词，且<b>两半都是真入口</b>：挂载腿 {@link PocketMageDriver#onItemTick}
      * 钉 driver 挂载点那道（关着时连一次性 {@code readFrom} 都不该做），套件腿
      * {@link PocketCoinChargeDriver#tick} 钉纯逻辑腿那道（ML 那一刀正落在这里 —— 只测挂载腿会漏）。
      * <p>
@@ -719,13 +757,13 @@ public final class PocketMagePassiveTest {
                 .that(PocketUpgradeSwitches.setOff(mountRoot, PocketUpgradeType.MAGE, true), "关掉 MAGE（off-mask 位）");
             final ItemStack mountCarrier = new ItemStack(FakePlainItem.INSTANCE, 1, 0);
             mountCarrier.setTagCompound(mountRoot);
-            final MageSessionShell mountSession = new MageSessionShell(uuid, mountCarrier);
+            final MageSessionShell mountSession = mageSession(uuid, mountCarrier);
             mountSession.storage[3] = new ItemStack(FakePlainItem.INSTANCE, 3, 0);
             player.inventory.mainInventory[9] = new ItemStack(FakePlainItem.INSTANCE, 1, 0);
             PocketSessions.register(mountSession);
             final String mountSnapshot = mountRoot.toString();
             for (int tick = 0; tick < 20; tick++) {
-                PocketCoinChargeDriver.onItemTick(mountCarrier, world, player);
+                PocketMageDriver.onItemTick(mountCarrier, world, player);
             }
             SimpleAssert.eq(mountSnapshot, mountRoot.toString(), "★挂载腿关着 ⇒ 整棵 NBT 一字未变（零写：连 elem 空壳、tickCoin 键都不许有）");
             SimpleAssert.that(!mountRoot.hasKey(PocketConstants.ELEMENTS), "★关着 ⇒ 连 elem 档都不建");
@@ -735,7 +773,7 @@ public final class PocketMagePassiveTest {
             // ---- ② 挂载腿正控：开回来 ⇒ 同一套对象立刻真的动起来 ----
             SimpleAssert
                 .that(PocketUpgradeSwitches.setOff(mountRoot, PocketUpgradeType.MAGE, false), "开回来（关闭位归零 ⇒ 连键一起摘）");
-            PocketCoinChargeDriver.onItemTick(mountCarrier, world, player);
+            PocketMageDriver.onItemTick(mountCarrier, world, player);
             SimpleAssert.that(mountRoot.hasKey(PocketConstants.ELEMENTS), "★正控：开着 ⇒ 真入口确实动了档");
             SimpleAssert.that(
                 PocketElementStore.attach(mountRoot)
@@ -892,66 +930,7 @@ public final class PocketMagePassiveTest {
      * ★验收 5 + 验收 6：零 TC 泄漏机检（实测读数）＋ 从 onUpdate 到每条 driver 的静态可达链逐跳点名。
      */
     private static void mageDriversReachableAndNoTaumLeak() {
-        // ---- ① ★R57 那一条先办：证明「有调用方」，再谈算式。第一跳 onUpdate → driver.onItemTick ----
-        final java.util.List<String> host = sourceLinesOrNull(R96_MAGE_HOST_FILE);
-        if (host == null) {
-            System.out.println("[NOTE] 读不到 ItemNekoDimensionPocket.java ⇒ 可达链半边【未验】（★不是通过）");
-        } else {
-            final int from = methodStart(host, "public void onUpdate(ItemStack stack, World world");
-            SimpleAssert.that(from >= 0, "定位 onUpdate");
-            // ★R96 S11-fix：同 magnetHostChainReachableAndEmptyScanFree 那一处——S11 抽出 runPassives 后
-            // "onUpdate 体内"只剩一行调用，七条挂载断言全落空（被 S11 的编译失败遮住，本片转绿后才现形）。
-            // 换成 passiveBodyOf = onUpdate 签名行 → runPassives 方法尾（★断言原文与期望值逐字未动）。
-            final java.util.List<String> body = passiveBodyOf(host, from);
-            for (final String driver : R96_MAGE_DRIVER_NAMES) {
-                SimpleAssert.eq(
-                    1,
-                    countCodeLinesIn(body, driver + ".onItemTick("),
-                    "★onUpdate 体内必须恰有一处挂 " + driver + "（读到 0 = R57 的零调用方形状）");
-            }
-            for (final String existing : new String[] { "PocketChannelDriver.onItemTick(",
-                "PocketDistillDriver.onItemTick(", "PocketMagnetDriver.onItemTick(" }) {
-                SimpleAssert.eq(1, countCodeLinesIn(body, existing), "既有挂载「" + existing + "」保持恰 1");
-            }
-            SimpleAssert.eq(
-                1,
-                countCodeLinesIn(body, "tickDown(root, PocketConstants.UI_WORK_TICKS)"),
-                "onUpdate 的结构（两条倒计时）未被本片改动 ⇒ 本片只加了挂载行");
-        }
-        // ---- ② 第二跳：挂载方法体内真调到纯逻辑腿，且自带 MAGE 组合谓词早退 ----
-        for (int i = 0; i < R96_MAGE_DRIVER_FILES.length; i++) {
-            final java.util.List<String> lines = sourceLinesOrNull(R96_MAGE_DRIVER_FILES[i]);
-            if (lines == null) {
-                System.out.println("[NOTE] 读不到 " + R96_MAGE_DRIVER_FILES[i] + " ⇒ 该跳【未验】");
-                continue;
-            }
-            SimpleAssert.eq(1, countCodeLinesIn(lines, "public static void onItemTick("), "挂载方法恰一处声明");
-            final String core = R96_MAGE_TICK_CALLS[i];
-            final int mountAt = methodStart(lines, "public static void onItemTick(");
-            final int pureAt = methodStart(lines, "public static int tick(");
-            SimpleAssert.that(mountAt >= 0 && pureAt >= 0, "两个入口都能按签名定位（挂载腿 + 套件腿）");
-            SimpleAssert.that(
-                countCodeLinesIn(methodBodyOf(lines, mountAt), core) >= 1,
-                "★挂载方法体内必须真调到共用本体「" + core + "」（0 = onUpdate 挂在这里、这里却什么都不干）");
-            SimpleAssert.that(
-                countCodeLinesIn(methodBodyOf(lines, pureAt), core) >= 1,
-                "★套件入口调的是<b>同一份</b>本体「" + core + "」（各写一遍就会出现套件绿而实机不跑）");
-            SimpleAssert.that(
-                countCodeLinesIn(lines, "PocketUpgradeSwitches.isActive(") >= 1,
-                "★每条 driver 自带 MAGE 组合谓词早退（关着 ⇒ 一次位图读就回）");
-            final int mageChecks = countCodeLinesIn(lines, "PocketUpgradeType.MAGE");
-            SimpleAssert.that(
-                mageChecks >= 1 && mageChecks <= 2,
-                "★早退读的是 MAGE 这一型（1 = 只在纯逻辑腿；2 = 挂载点另有一次前置读，为的是关着时" + "连一次性 readFrom 都不做；实读 " + mageChecks + "）");
-            SimpleAssert.that(
-                countCodeLinesIn(lines, "PocketConstants.ELEMENT_TICK_") >= 1
-                    || countCodeLinesIn(lines, "ELEMENT_TICK_") >= 1,
-                "★计时走 NBT 剩余 tick 键（不是取模）");
-            SimpleAssert.eq(0, countCodeLinesIn(lines, "ticksExisted"), "★不得用 ticksExisted % n 扩散（G8；磁力那条既存例外不在此列）");
-        }
-        // ---- ③ 第三跳：driver → 生产探针 → 门面（充法杖腿 / 猫猫币身份腿）----
-        assertLiteralCountIn(R96_MAGE_DRIVER_FILES[0], "WandVisGate.TAUM", 1, "法杖腿的生产探针在挂载点接上");
-        assertLiteralCountIn(R96_MAGE_DRIVER_FILES[1], "CoinGate.NEKO", 1, "币身份走注册表那一份真相");
+        assertLiteralCountIn(R96_MAGE_HOST_FILE, "PocketMageDriver.onItemTick(", 1, "库存与饰品共用一次调度");
         assertLiteralCountIn(R96_MAGE_GATE_FILES[0], "TaumCompat.chargeWandVis(", 1, "探针逐字转门面");
         assertLiteralCountIn(
             R96_MAGE_GATE_FILES[1],

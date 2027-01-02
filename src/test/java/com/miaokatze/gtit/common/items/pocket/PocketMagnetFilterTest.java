@@ -362,6 +362,19 @@ public final class PocketMagnetFilterTest {
                 .contains(PocketMagnetFilter.itemKey(42, 1)),
             "合法条目逐字保留");
         SimpleAssert.eq(PocketMagnetFilter.Mode.NONE, recovered.mode(), "★坏态名回落 NONE（「没配过」那一态），不臆造成白/黑");
+        NBTTagCompound before = (NBTTagCompound) dirty.copy();
+        recovered.writeTo(dirty);
+        SimpleAssert.eq(before, dirty, "malformed data stays recoverable");
+        NBTTagCompound extended = new NBTTagCompound();
+        NBTTagCompound future = new NBTTagCompound();
+        future.setString("extension", "unknown");
+        extended.setTag(PocketConstants.MAGNET_FILTER, future);
+        PocketMagnetFilter edit = PocketMagnetFilter.readFrom(extended);
+        edit.cycleTarget();
+        edit.writeTo(extended);
+        edit.cycleTarget();
+        edit.writeTo(extended);
+        SimpleAssert.eq(future, extended.getCompoundTag(PocketConstants.MAGNET_FILTER), "preserve extension fields");
         // ---- 一次性 WARN 的形状（日志本体只能靠源码腿读）----
         final java.util.List<String> filt = sourceLinesOrNull(R96_MAGNET_FILTER_FILE);
         final java.util.List<String> consts = sourceLinesOrNull(R96_POCKET_CONSTANTS_FILE);
@@ -568,15 +581,11 @@ public final class PocketMagnetFilterTest {
         SimpleAssert.that(add >= 0, "★定位 requestMagnetEntryAdd");
         final int addEnd = methodEnd(panel, add);
         final int packLine = firstCodeLineWith(panel, add, addEnd, "final String request = magnetAddRequest(key);");
-        final int sendLine = firstCodeLineWith(
-            panel,
-            add,
-            addEnd,
-            "findSyncHandler(SYNC_MAGNET_REQUEST, StringSyncValue.class)");
-        final int setLine = firstCodeLineWith(panel, add, addEnd, ".setValue(request);");
+        final int sendLine = firstCodeLineWith(panel, add, addEnd, "callSyncedAction(SYNC_MAGNET_REQUEST,");
+        final int setLine = firstCodeLineWith(panel, add, addEnd, "NetworkUtils.writeStringSafe(packet, request)");
         SimpleAssert.that(
-            packLine >= 0 && sendLine > packLine && setLine > sendLine,
-            "★跳②：拼请求 → 找同步口 → setValue，判序如此（★请求文法的拼装与解读共用同一条式子）");
+            packLine >= 0 && sendLine > packLine && setLine >= sendLine,
+            "★跳②：拼请求并发送独立动作，判序如此（★请求文法的拼装与解读共用同一条式子）");
         SimpleAssert.that(
             firstCodeLineWith(panel, add, addEnd, "if (syncManager.isClient()) {") < sendLine,
             "★跳②：只有客户端那一侧才发（服务端分支直调 handler，★不在服务端再绕一次网络）");
@@ -589,8 +598,10 @@ public final class PocketMagnetFilterTest {
         final int reg = methodStart(panel, "private void registerSyncValues() {");
         final int regEnd = methodEnd(panel, reg);
         SimpleAssert.that(
-            regionContainsCode(panel, reg, regEnd, "this::receiveMagnetRequest).allowC2S()"),
-            "★跳③：请求通道带 allowC2S（不带 = 玩家点了永远到不了服务端）");
+            String.join("", panel.subList(reg, regEnd))
+                .replaceAll("\s+", "")
+                .contains("registerSyncedAction(SYNC_MAGNET_REQUEST,false,true,packet->receiveMagnetRequest("),
+            "★跳③：只在服务端执行请求（不带 = 玩家点了永远到不了服务端）");
         SimpleAssert.that(
             regionContainsCode(
                 panel,

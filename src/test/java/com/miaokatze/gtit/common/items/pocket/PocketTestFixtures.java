@@ -976,20 +976,11 @@ final class PocketTestFixtures {
 
     static final String R96_S11_BODY = "private void runPassives(ItemStack stack, World world, Entity entity,";
 
-    /**
-     * ★R96 S11 点名清单：共用的 {@code runPassives} 里<b>逐字</b>必须在场的八行挂载
-     * （两条 R24 倒计时 + 通道 + 蒸馏 + 磁力 + 魔法使三条；结晶已随蒸馏腿分叉退役独立挂载）。
-     * ★逐行逐字比对，不是"数一数有几处
-     * onItemTick"——后者会把"参数写错"读成通过，而参数写错正是穿戴态最常见的死法。
-     */
     static final String[] R96_S11_PASSIVES = { "tickDown(root, PocketConstants.UI_WORK_TICKS);",
         "tickDown(root, PocketConstants.UI_BURST_SHOW_TICKS);",
         "PocketChannelDriver.onItemTick(stack, world, player, slot, selected);",
         "PocketDistillDriver.onItemTick(stack, world, player, slot, selected);",
-        "PocketMagnetDriver.onItemTick(stack, world, player);",
-        "PocketWandChargeDriver.onItemTick(stack, world, player);",
-        "PocketCoinChargeDriver.onItemTick(stack, world, player);",
-        "PocketEssenceTransmuteDriver.onItemTick(stack, world, player);" };
+        "PocketMagnetDriver.onItemTick(stack, world, player);", "PocketMageDriver.onItemTick(stack, world, player);" };
 
     /**
      * ★R96 S11（双宿主桥）：S11 把 {@code onUpdate} 的体段抽成了私有

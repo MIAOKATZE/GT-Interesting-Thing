@@ -9,7 +9,6 @@ import java.util.function.Supplier;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
@@ -17,25 +16,32 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.miaokatze.gtit.common.items.pocket.channel.PocketChannelSessions;
+import com.cleanroommc.modularui.utils.item.ItemStackHandler;
 import com.miaokatze.gtit.main.GTInterestingThing;
 
 /** Owns the live inventory and its carrier authority. No widgets or panel are retained after close. */
 public final class PocketRuntimeSession implements PocketSession {
 
-    private final Supplier<EntityPlayer> owner;
-    private final Supplier<ItemStack> originalSlot;
-    private final int slotIndex;
+    private enum State {
+        OPEN,
+        BACKGROUND,
+        DETACHED,
+        RELEASED
+    }
+
+    private UUID playerId;
+    private Supplier<EntityPlayer> owner;
+    private final Supplier<ItemStack> clientSlot;
     private final PocketCarrierIdentity identity;
     private final PocketInventory inventory;
     private final boolean client;
+    private State state;
     private ItemStack carrier;
-    private boolean open = true;
-    private boolean disconnected;
     private MinecraftServer disconnectedServer;
     private NBTTagCompound disconnectBaseline;
-    private ItemStack reconnectCarrier;
-    private boolean nestedWarned;
+    private EntityPlayerMP recovering;
+    private boolean publishing;
+    private boolean incoming;
     private NBTBase pendingOutgoing;
     private PocketTransferReservation outgoing;
     private NBTTagCompound lastTransferResolution;
@@ -48,14 +54,14 @@ public final class PocketRuntimeSession implements PocketSession {
     public PocketRuntimeSession(Supplier<EntityPlayer> owner, Supplier<ItemStack> originalSlot, int slotIndex,
         ItemStack carrier, boolean client, boolean open, PocketInventory inventory) {
         this.owner = owner;
-        this.originalSlot = originalSlot;
-        this.slotIndex = slotIndex;
+        this.clientSlot = client ? originalSlot : null;
         this.carrier = carrier;
         this.client = client;
-        this.open = open;
-        this.inventory = inventory == null ? PocketChannelSessions.parseCarrierInventory(carrier) : inventory;
-        this.identity = PocketCarrierIdentity.capture(carrier, !client);
+        state = open ? State.OPEN : State.BACKGROUND;
         NBTTagCompound initial = carrier == null ? null : carrier.getTagCompound();
+        this.inventory = inventory == null ? PocketInventory.tryReadFrom(initial) : inventory;
+        if (this.inventory == null) throw new IllegalStateException("Unreadable pocket in slot " + slotIndex);
+        // Read all foreign data before issuing a new token. Preserve undecodable receipts verbatim.
         if (initial != null && initial.hasKey(PocketTransferReservation.NBT_KEY)) {
             pendingOutgoing = initial.getTag(PocketTransferReservation.NBT_KEY)
                 .copy();
@@ -63,16 +69,12 @@ public final class PocketRuntimeSession implements PocketSession {
                 outgoing = PocketTransferReservation.knownRefund(saved);
             if (outgoing != null) pendingOutgoing = outgoing.record;
         }
-        this.inventory.setUpgradeProbes(
-            () -> PocketUpgradeSwitches.isActive(carrierStack(), PocketUpgradeType.CAPACITY),
-            this::storageStackUpgraded);
-        this.inventory.setStackCountProbe(this::storageStackUpgradeCount);
-        this.inventory.setCapacityCountProbe(
-            () -> PocketUpgradeSwitches.isActive(carrierStack(), PocketUpgradeType.CAPACITY)
-                ? PocketUpgrades.capacityUpgradeCount(carrierStack())
-                : 0);
+        identity = PocketCarrierIdentity.capture(carrier, !client);
+        if (carrier != null) this.inventory.attachCarrierRoot(carrier.getTagCompound());
+        // readFrom binds upgrade and declaration probes to the current root. Reuse those for every slot.
+        // Existing essence stock survives disabled upgrades; additions enforce the active limit.
         this.inventory.essence()
-            .setDeclaredTagProbe(tag -> PocketEssenceIntake.isDeclaredEssenceTag(filters(), tag));
+            .setCapPerTag(this.inventory::essenceCapPerTag);
     }
 
     public PocketInventory inventory() {
@@ -93,45 +95,32 @@ public final class PocketRuntimeSession implements PocketSession {
 
     @Override
     public EntityPlayer player() {
-        return disconnected ? null : owner.get();
+        return owner == null ? null : owner.get();
     }
 
     @Override
     public UUID playerId() {
-        EntityPlayer player = player();
-        return player == null || player.getGameProfile() == null ? null
-            : player.getGameProfile()
-                .getId();
+        if (playerId == null) playerId = PocketSessions.playerId(player());
+        return playerId;
     }
 
     @Override
     public boolean isOpen() {
-        return open;
+        return state == State.OPEN;
     }
 
     @Override
     public ItemStack carrierStack() {
-        if (client) return originalSlot.get();
-        if (reconnectCarrier != null) return reconnectCarrier;
-        EntityPlayer player = player();
-        if (player == null || player.inventory == null) return null;
-        IInventory baubles = PocketWornTapHandler.safeBaubles(player);
-        PocketCarrierIdentity.Resolution found = identity
-            .locate(originalSlot.get(), player.inventory.getItemStack(), player.inventory.mainInventory, baubles);
-        if (found.carrier != null) {
-            carrier = found.carrier;
-            inventory.attachCarrierRoot(carrier.getTagCompound());
-        }
-        return found.carrier;
+        if (client) return clientSlot.get();
+        ItemStack current = identity.resolve(recovering == null ? player() : recovering).carrier;
+        if (current == null || !PocketInventory.supportsFormat(current.getTagCompound())) return null;
+        carrier = current;
+        inventory.attachCarrierRoot(current.getTagCompound());
+        return current;
     }
 
     public boolean canInteract(EntityPlayer actor) {
-        if (!open || actor == null || carrier == null) return false;
-        if (client) return true;
-        EntityPlayer player = player();
-        if (player != null && (player.getUniqueID() == null || !player.getUniqueID()
-            .equals(actor.getUniqueID()))) return false;
-        return carrierStack() != null;
+        return isOpen() && actor != null && carrier != null && (client || actor == player() && carrierStack() != null);
     }
 
     @Override
@@ -142,12 +131,7 @@ public final class PocketRuntimeSession implements PocketSession {
 
     @Override
     public boolean isHeldByOwner() {
-        EntityPlayer player = player();
-        ItemStack stack = carrierStack();
-        return player != null && player.inventory != null
-            && stack != null
-            && PocketCarrierIdentity
-                .isHeld(stack, player.inventory.mainInventory, PocketWornTapHandler.safeBaubles(player));
+        return identity.resolve(player()).held;
     }
 
     @Override
@@ -157,115 +141,151 @@ public final class PocketRuntimeSession implements PocketSession {
 
     @Override
     public void persistIdle() {
-        // The server tick owns ordinary flushing, allowing all drivers to share one write.
+        // All ordinary edits are coalesced by PocketSessions.
     }
 
     public void close() {
-        if (!open) return;
-        ItemStack stack = carrierStack();
-        if (stack != null) ItemNekoDimensionPocket.setOpenFlag(stack, false);
-        open = false;
-        persistFinal();
+        if (!isOpen()) return;
+        state = State.BACKGROUND;
+        if (!client) {
+            ItemNekoDimensionPocket.setOpenFlag(carrierStack(), false);
+            persistFinal();
+        }
     }
 
     public boolean persistBeforeCursorDrop(EntityPlayer actor) {
-        if (client || !open || actor != player() || actor.inventory == null) return true;
-        if (!identity.matches(actor.inventory.getItemStack())) return true;
-        if (carrierStack() != actor.inventory.getItemStack()) return false;
+        if (client || !isOpen() || actor == null || actor.inventory == null) return true;
+        ItemStack cursor = actor.inventory.getItemStack();
+        if (!identity.matches(cursor)) return true;
+        if (actor != player() || carrierStack() != cursor) return false;
         persistFinal();
         return !inventory.isDirty();
     }
 
     @Override
     public void persistFinal() {
-        if (client || disconnected) return;
-        settleKnownRefund();
-        if (!inventory.isDirty()) return;
-        ItemStack stack = carrierStack();
-        if (stack == null) return;
-        persistToCarrier(stack);
+        if (client || isDisconnected() || state == State.RELEASED || publishing) return;
+        if (!inventory.isDirty() && !hasKnownRefund()) return;
+        ItemStack current = carrierStack();
+        if (current != null) publish(current);
+    }
+
+    void release() {
+        inventory.onDirty(null);
+        state = State.RELEASED;
+        owner = null;
+        disconnectedServer = null;
+        disconnectBaseline = null;
     }
 
     void suspendAfterLogout(EntityPlayerMP player) {
-        // Subsequent flushes must never succeed by writing to the departed player's old ItemStack object.
-        disconnected = true;
-        open = false;
+        if (state == State.DETACHED || state == State.RELEASED) return;
+        if (playerId == null) playerId = PocketSessions.playerId(player);
+        state = State.DETACHED;
+        owner = null;
         disconnectedServer = player.mcServer;
-        if (identity.matches(carrier) && carrier.getTagCompound() != null) {
+        if (identity.matches(carrier) && carrier.getTagCompound() != null)
             disconnectBaseline = (NBTTagCompound) carrier.getTagCompound()
                 .copy();
-        }
     }
 
     boolean isDisconnected() {
-        return disconnected;
+        return state == State.DETACHED;
+    }
+
+    /** Vanilla copies inventory into a new player on keepInventory respawn and End return. */
+    boolean rebindAfterClone(EntityPlayerMP replacement) {
+        if (client || !(player() instanceof EntityPlayerMP previous)
+            || previous.mcServer != replacement.mcServer
+            || playerId() == null
+            || !playerId().equals(PocketSessions.playerId(replacement))) return false;
+        if (replacement == previous) return true;
+        ItemStack copy = identity.resolve(replacement).carrier;
+        if (copy == null || !identity.matches(carrier) || !ItemStack.areItemStackTagsEqual(carrier, copy)) return false;
+        owner = () -> replacement;
+        state = State.BACKGROUND;
+        carrier = copy;
+        inventory.attachCarrierRoot(copy.getTagCompound());
+        ItemNekoDimensionPocket.setOpenFlag(copy, false);
+        return true;
     }
 
     void retryAfterLogin(EntityPlayerMP player) {
-        if (!disconnected || disconnectedServer != player.mcServer
+        if (!isDisconnected() || disconnectedServer != player.mcServer
             || disconnectBaseline == null
-            || player.inventory == null) return;
-        final ItemStack candidate = identity.locate(
-            null,
-            player.inventory.getItemStack(),
-            player.inventory.mainInventory,
-            PocketWornTapHandler.safeBaubles(player)).carrier;
+            || playerId == null
+            || !playerId.equals(PocketSessions.playerId(player))) return;
+        ItemStack candidate = identity.resolve(player).carrier;
         if (candidate == null || !disconnectBaseline.equals(candidate.getTagCompound())) return;
-        reconnectCarrier = candidate;
-        inventory.attachCarrierRoot(candidate.getTagCompound());
+        recovering = player;
         try {
-            settleKnownRefund();
-            persistToCarrier(candidate);
+            inventory.attachCarrierRoot(candidate.getTagCompound());
+            publish(candidate);
             if (!inventory.isDirty()) ItemNekoDimensionPocket.setOpenFlag(candidate, false);
+            else if (carrier == candidate) disconnectBaseline = (NBTTagCompound) candidate.getTagCompound()
+                .copy();
         } finally {
-            reconnectCarrier = null;
+            recovering = null;
         }
     }
 
-    private void persistToCarrier(ItemStack stack) {
-        for (int index = 0; index < inventory.storage()
-            .getSlots(); index++) {
-            if (identity.matches(
-                inventory.storage()
-                    .getStackInSlot(index))) {
-                if (!nestedWarned) {
-                    nestedWarned = true;
-                    GTInterestingThing.LOG
-                        .warn("[pocket] Refusing nested carrier save at slot {}; retaining dirty state", slotIndex);
-                }
-                return;
-            }
+    private boolean containsCarrier(ItemStackHandler slots) {
+        for (int slot = 0; slot < slots.getSlots(); slot++) {
+            if (identity.matches(slots.getStackInSlot(slot))) return true;
         }
-        // Prepare detached NBT first: a serialization failure must leave the accepted carrier baseline intact.
-        long encodedRevision = inventory.revision();
-        NBTTagCompound root = PocketInventory.prepareRoot(stack.getTagCompound());
+        return false;
+    }
+
+    /** Stage the entire document, then revalidate ownership after any third-party stack serialization hooks. */
+    private void publish(ItemStack stack) {
+        publishing = true;
+        try {
+            settleKnownRefund();
+            if (!inventory.isDirty()) return;
+            if (containsCarrier(inventory.storage()) || containsCarrier(inventory.distillInput())
+                || containsCarrier(inventory.fluidInteraction())
+                || containsCarrier(inventory.bindSlot())
+                || containsCarrier(inventory.upgradeGroup())) return;
+            long revision = inventory.revision();
+            NBTTagCompound baseline = stack.getTagCompound();
+            NBTTagCompound next = encode(baseline);
+            if (stack != carrierStack() || stack.getTagCompound() != baseline) return;
+            stack.setTagCompound(next);
+            inventory.committedTo(next, revision);
+        } finally {
+            publishing = false;
+        }
+    }
+
+    private NBTTagCompound encode(NBTTagCompound baseline) {
+        NBTTagCompound root = PocketInventory.prepareRoot(baseline);
         inventory.writeTo(root);
         if (pendingOutgoing == null) root.removeTag(PocketTransferReservation.NBT_KEY);
         else root.setTag(PocketTransferReservation.NBT_KEY, pendingOutgoing.copy());
         if (lastTransferResolution != null)
             root.setTag("gtitPocketOutgoingTransferLastResolution", lastTransferResolution.copy());
-        stack.setTagCompound(root);
-        carrier = stack;
-        inventory.committedTo(root, encodedRevision);
+        return root;
     }
 
     MinecraftServer recoveryServer() {
-        if (disconnected) return disconnectedServer;
-        EntityPlayer player = owner.get();
-        return player instanceof EntityPlayerMP serverPlayer ? serverPlayer.mcServer : null;
+        if (isDisconnected()) return disconnectedServer;
+        return player() instanceof EntityPlayerMP serverPlayer ? serverPlayer.mcServer : null;
     }
 
     NBTTagCompound recoverySnapshot() {
         NBTTagCompound record = new NBTTagCompound();
         record.setInteger("format", 1);
         record.setLong("capturedAt", System.currentTimeMillis());
-        if (carrier != null) record.setTag("carrierBaseline", carrier.writeToNBT(new NBTTagCompound()));
-        NBTTagCompound contents = new NBTTagCompound();
-        inventory.writeTo(contents);
-        if (pendingOutgoing != null) contents.setTag(PocketTransferReservation.NBT_KEY, pendingOutgoing.copy());
-        if (lastTransferResolution != null)
-            contents.setTag("gtitPocketOutgoingTransferLastResolution", lastTransferResolution.copy());
-        record.setTag("pendingContents", contents);
+        NBTTagCompound root = disconnectBaseline;
+        if (carrier != null) {
+            if (root == null) root = carrier.getTagCompound();
+            NBTTagCompound baseline = carrier.writeToNBT(new NBTTagCompound());
+            if (root != null) baseline.setTag("tag", root.copy());
+            record.setTag("carrierBaseline", baseline);
+        }
+        // The installed upgrade bits are needed to decode high-capacity essence and item balances.
+        record.setString("sessionToken", identity.token());
+        record.setTag("pendingContents", encode(root));
         return record;
     }
 
@@ -279,6 +299,8 @@ public final class PocketRuntimeSession implements PocketSession {
         if (!(pendingOutgoing instanceof NBTTagCompound tag))
             return "damaged outgoing transfer receipt; inspect carrier NBT";
         return "token=" + tag.getString("token")
+            + " direction="
+            + ("incoming".equals(tag.getString("direction")) ? "incoming" : "outgoing")
             + " state="
             + tag.getString("state")
             + " kind="
@@ -296,11 +318,10 @@ public final class PocketRuntimeSession implements PocketSession {
             || amount <= 0
             || amount > expected.stackSize) return null;
         PocketTransferReservation ticket = PocketTransferReservation.item(slot, expected, amount, destination);
-        ItemStack original = expected.copy();
         ItemStack rest = amount == expected.stackSize ? null : expected.copy();
         if (rest != null) rest.stackSize -= amount;
         setStorageStackAt(slot, rest);
-        return publishReservation(ticket, () -> setStorageStackAt(slot, original));
+        return publishReservation(ticket);
     }
 
     public PocketTransferReservation reserveOutgoingFluid(int tank, FluidStack expected, long amount,
@@ -314,26 +335,57 @@ public final class PocketRuntimeSession implements PocketSession {
         PocketTransferReservation ticket = PocketTransferReservation.fluid(tank, current, amount, destination);
         long taken = drainOwnTankL(tank, amount);
         if (taken != amount) {
-            if (taken > 0) fillReservedFluid(tank, expected, taken);
+            if (taken > 0) acceptReturn(ticket, taken);
             return null;
         }
-        return publishReservation(ticket, () -> fillReservedFluid(tank, expected, amount));
+        return publishReservation(ticket);
     }
 
     public PocketTransferReservation reserveOutgoingEssence(String tag, int amount, String destination) {
         if (!canReserve() || amount <= 0 || essence().get(tag) < amount) return null;
         PocketTransferReservation ticket = PocketTransferReservation.essence(tag, amount, destination);
-        if (drainEssence(tag, amount) != amount) return null;
-        return publishReservation(ticket, () -> essence().add(tag, amount));
+        int taken = drainEssence(tag, amount);
+        if (taken != amount) {
+            if (taken > 0) acceptReturn(ticket, taken);
+            return null;
+        }
+        return publishReservation(ticket);
     }
 
     private boolean canReserve() {
-        if (client || carrierStack() == null) return false;
-        settleKnownRefund();
-        return pendingOutgoing == null;
+        return !client && !publishing && !incoming && pendingOutgoing == null && carrierStack() != null;
     }
 
-    private PocketTransferReservation publishReservation(PocketTransferReservation ticket, Runnable undo) {
+    /** Hold the single receipt slot across a third-party extraction, including nested callbacks. */
+    public boolean beginIncoming() {
+        if (!canReserve()) return false;
+        incoming = true;
+        return true;
+    }
+
+    /** Store the intended withdrawal before the external inventory is allowed to mutate. */
+    public boolean prepareIncoming(PocketTransferReservation ticket) {
+        if (!incoming || ticket == null
+            || pendingOutgoing != null
+            || ticket.offered <= 0
+            || !"unknown".equals(ticket.record.getString("state"))) return false;
+        ticket.record.setString("direction", "incoming");
+        return publishReservation(ticket) != null;
+    }
+
+    public void completeIncoming(PocketTransferReservation ticket, long uncredited) {
+        if (!incoming || ticket == null || outgoing != ticket)
+            throw new IllegalStateException("Stale incoming transfer receipt");
+        acceptReturn(ticket, uncredited);
+        persistFinal();
+    }
+
+    public void endIncoming() {
+        if (incoming && !hasKnownRefund()) outgoing = null;
+        incoming = false;
+    }
+
+    private PocketTransferReservation publishReservation(PocketTransferReservation ticket) {
         outgoing = ticket;
         pendingOutgoing = ticket.record;
         markDirty();
@@ -341,36 +393,45 @@ public final class PocketRuntimeSession implements PocketSession {
             persistFinal();
             if (!inventory.isDirty()) return ticket;
         } catch (RuntimeException failure) {
-            GTInterestingThing.LOG
-                .error("[pocket] Outgoing reservation could not be published; target was not called", failure);
+            GTInterestingThing.LOG.error("[pocket] Could not publish reservation, target was not called", failure);
         }
-        // No external target was called, so restoring this reservation is known safe.
-        pendingOutgoing = null;
-        outgoing = null;
-        undo.run();
-        markDirty();
+        // No external call took place. Only an upload has already removed resources from the pocket.
+        if (incoming) {
+            pendingOutgoing = null;
+            outgoing = null;
+            markDirty();
+        } else {
+            acceptReturn(ticket, ticket.offered);
+        }
         return null;
     }
 
-    public void completeOutgoing(PocketTransferReservation ticket, long knownRemainder) {
-        if (ticket == null || outgoing != ticket) throw new IllegalStateException("Stale outgoing transfer receipt");
-        ticket.knownRemainder(knownRemainder);
-        settleKnownRefund();
+    private void acceptReturn(PocketTransferReservation ticket, long amount) {
+        ticket.knownRemainder(amount);
+        outgoing = ticket;
+        pendingOutgoing = ticket.record;
         markDirty();
+        settleKnownRefund();
+    }
+
+    public void completeOutgoing(PocketTransferReservation ticket, long knownRemainder) {
+        if (incoming || ticket == null || outgoing != ticket)
+            throw new IllegalStateException("Stale outgoing transfer receipt");
+        acceptReturn(ticket, knownRemainder);
         persistFinal();
     }
 
-    /** A target exception or invalid response leaves the original pre-call unknown receipt quarantined. */
+    /** The pre-call receipt already exists on the carrier. Never replay an operation with unknown outcome. */
     public void retainUnknownOutgoing(PocketTransferReservation ticket, Throwable failure) {
+        if (ticket == null || outgoing != ticket || hasKnownRefund()) {
+            GTInterestingThing.LOG
+                .error("[pocket] Failed to publish a resolved transfer, retaining dirty state", failure);
+            return;
+        }
+        outgoing = null;
         GTInterestingThing.LOG.error(
             "[pocket] Outgoing transfer requires operator verification: " + outgoingTransferDiagnostic(),
             failure);
-        markDirty();
-        try {
-            persistFinal();
-        } catch (RuntimeException saveFailure) {
-            if (failure != saveFailure) failure.addSuppressed(saveFailure);
-        }
     }
 
     boolean hasKnownRefund() {
@@ -407,18 +468,20 @@ public final class PocketRuntimeSession implements PocketSession {
     }
 
     private long fillReservedFluid(int tank, FluidStack sample, long amount) {
-        if (amount <= 0 || amount > Integer.MAX_VALUE) return 0;
-        FluidStack request = sample.copy();
-        request.amount = (int) amount;
-        return inventory.fillOwnTank(tank, request);
+        if (tank < 0 || tank >= fluidTankCount() || amount <= 0) return 0;
+        return inventory.fillOwnTankL(tank, sample, amount);
     }
 
     /**
      * Operator-confirmed consumption only; there is deliberately no automatic or command refund for unknown outcomes.
      */
     public void acknowledgeOutgoingConsumed(String token, String operator) {
-        if (client || carrierStack() == null
+        if (client || incoming
+            || publishing
+            || outgoing != null
+            || carrierStack() == null
             || !(pendingOutgoing instanceof NBTTagCompound saved)
+            || saved.getInteger("version") != 1
             || !"unknown".equals(saved.getString("state"))
             || !saved.getString("token")
                 .equals(token))
@@ -463,6 +526,11 @@ public final class PocketRuntimeSession implements PocketSession {
     @Override
     public PocketEssenceStore essence() {
         return inventory.essence();
+    }
+
+    @Override
+    public long distillRevision() {
+        return inventory.revision();
     }
 
     @Override
@@ -544,12 +612,12 @@ public final class PocketRuntimeSession implements PocketSession {
 
     @Override
     public boolean storageStackUpgraded() {
-        return PocketUpgradeSwitches.isActive(carrierStack(), PocketUpgradeType.STACK);
+        return inventory.storageStackUpgraded();
     }
 
     @Override
     public int storageStackUpgradeCount() {
-        return storageStackUpgraded() ? PocketUpgrades.stackUpgradeCount(carrierStack()) : 0;
+        return inventory.storageStackUpgradeCount();
     }
 
     @Override

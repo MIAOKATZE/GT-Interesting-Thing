@@ -198,10 +198,12 @@ Streak and Total each draw from weighted pools of 40, 30 and 20 items in that or
 
 <p align="center">
   <a href="README/ui/pocket-en.svg"><img src="README/ui/pocket-en.svg" width="640" alt="Neko Dimensional Pocket UI"></a><br>
-  <em>Neko Dimensional Pocket · Fluid Tanks, 5 Item Rows &amp; 12 Essentia Slots</em>
+  <em>Neko Dimensional Pocket · Wide layout preview</em>
 </p>
 
-Wearable portable container holding **five rows of items, fluid tanks, and twelve essentia types** with four animated icon states.
+The pocket has **207 item slots, 30 fluid tanks and 120 essentia slots**. You can wear it and use all three storage areas without an ME network.
+
+Link a **Neko Infinity Storage Unit** to send ore home and restock torches on the same trip. Use **Refill** for torches and **Keep** for equipment you want to carry.
 
 ---
 

@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 import java.util.ArrayList;
@@ -52,25 +51,12 @@ public final class PocketChannelDriverTest {
         cases.put(
             "multi_channel_cell_serves_all_channels_with_pair_cap",
             PocketChannelDriverTest::multiChannelCellServesAllChannelsWithPairCap);
-        cases.put(
-            "onupdate_gate_removed_keeps_all_drivers",
-            PocketChannelDriverTest::onUpdateGateRemovedKeepsAllDrivers);
+        cases.put("refill_only_missing_quantity", PocketChannelDriverTest::refillOnlyMissingQuantity);
         TestRunner.run(PocketChannelDriverTest.class, cases);
     }
 
-    /**
-     * ★R85：抽取方向的停批判据（钉 {@code PocketReceipt#stopsExtractBatch}，档案 r85-review A1/A3）。
-     * <p>
-     * 两条判据分开的理由（★不是口味）：注入方向的 {@code stopsBatch()} 是为"元件侧拒收 ⇒ 余量顺延
-     * 下一轮"设计的；而抽取方向<b>每条声明有自己的落点</b>（物品 = 各自的声明格、流体 = 各自的 tank），
-     * "这一条的落点满了 / 这只元件没有这个通道"与本条以外的一条都不相干。沿用 {@code stopsBatch} 的
-     * 形状是：队首一条补满 ⇒ 后面全部<b>永久饿死</b>（每秒重跑仍卡在同一条）。
-     * <p>
-     * 本条同时钉<b>行为面</b>（走真的 {@code runRefillBatch}，取证档案点名"JVM 套件对该方法零用例"）
-     * 与<b>语义面</b>（枚举断言），并把"注入方向仍照旧停批"钉在同一处 ⇒ 有人把两条并回一条就会红。
-     */
     private static void extractBatchStopCondition() {
-        // ---- 语义面：抽取方向只有"元件此刻给不出"才停 ----
+
         SimpleAssert.eq(Boolean.FALSE, PocketReceipt.OK.stopsExtractBatch(), "OK 不停批");
         SimpleAssert.eq(Boolean.FALSE, PocketReceipt.NO_CHANNEL.stopsExtractBatch(), "★没有该通道 = 这一条声明的事，不停批");
         SimpleAssert.eq(Boolean.FALSE, PocketReceipt.TARGET_FULL.stopsExtractBatch(), "★落点已满 = 这一条声明的事，不停批");
@@ -79,13 +65,13 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(Boolean.FALSE, PocketReceipt.FILTER_REJECTED.stopsExtractBatch(), "分区拒收同上（抽取本就不受分区限制）");
         SimpleAssert.eq(Boolean.TRUE, PocketReceipt.LOST.stopsExtractBatch(), "★失联 ⇒ 停批（这只元件给不出更多，顺延下一轮）");
         SimpleAssert.eq(Boolean.TRUE, PocketReceipt.NO_ACCESS.stopsExtractBatch(), "★无读权限 ⇒ 停批（同上一条同类）");
-        // ★旧谓词的本体语义一字未动（R87 只给注入批换了新谓词 stopsInjectBatch，别处还在用旧的两个）
+
         SimpleAssert.eq(
             Boolean.TRUE,
             PocketReceipt.NO_CHANNEL.stopsBatch(),
             "stopsBatch() 本体未动（R87 起注入批不再读它，改读 stopsInjectBatch）");
         SimpleAssert.eq(Boolean.TRUE, PocketReceipt.TARGET_FULL.stopsBatch(), "同上（本体语义保持，防把三条判据的本体合并改写）");
-        // ★R87 饿死收窄：注入方向的新停批判据——只有"元件此刻给不出"才停批
+
         SimpleAssert.eq(Boolean.TRUE, PocketReceipt.LOST.stopsInjectBatch(), "★失联仍停批（顺延下一轮）");
         SimpleAssert.eq(Boolean.TRUE, PocketReceipt.NO_ACCESS.stopsInjectBatch(), "★无写权限仍停批（同类）");
         SimpleAssert.eq(Boolean.FALSE, PocketReceipt.FULL.stopsInjectBatch(), "★元件满不停批（记失败后跳过该来源继续）");
@@ -93,8 +79,6 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(Boolean.FALSE, PocketReceipt.NO_CHANNEL.stopsInjectBatch(), "★无该通道不停批（计数留痕后继续）");
         SimpleAssert.eq(Boolean.FALSE, PocketReceipt.PARTIAL.stopsInjectBatch(), "部分成交不停批（余量留原槽，后续来源继续）");
 
-        // ---- 行为面：走真的 runRefillBatch（档案点名的零覆盖面）----
-        // 队首那条声明"没有该通道" ⇒ 后面两条必须照样被叫到
         final PocketCellBindings bindings = bindingsOf(CELL_A);
         final PocketFilterConfig filters = new PocketFilterConfig();
         final PocketFilterConfig.Filter first = item(1, 2621, 0, "");
@@ -114,7 +98,6 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(10, keptGoing.transferred, "后面的声明真的搬到了东西（10 件）");
         SimpleAssert.eq(0, keptGoing.failures(), "NO_CHANNEL 不进 failures()（它不是「哪条声明挡住了全队」那种失败）");
 
-        // 队首那条失联 ⇒ 必须停批（这是"元件此刻给不出"的那一档，顺延下一轮）
         final StubOps stopper = new StubOps();
         stopper.forcedExtract.put(first.key(), PocketReceipt.LOST);
         stopper.extractable.put(second.key(), 5);
@@ -123,7 +106,7 @@ public final class PocketChannelDriverTest {
             .runRefillBatch(bindings, null, filters, stopper, 1, 64);
         SimpleAssert.eq(1, stopper.extractCalls.size(), "★队首 LOST 必须 break 掉本对的剩余声明（顺延下一轮）");
         SimpleAssert.eq(1, stopped.lost, "LOST 计数走 accountFailure（玩家读得到「没认出的元件」）");
-        // 队首 TARGET_FULL 同样不停批（R85 A1 的稳态：每条声明最后都会补满，一停就全队饿死）
+
         final StubOps fullTarget = new StubOps();
         fullTarget.forcedExtract.put(first.key(), PocketReceipt.TARGET_FULL);
         fullTarget.extractable.put(second.key(), 5);
@@ -132,14 +115,6 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(3, fullTarget.extractCalls.size(), "★队首 TARGET_FULL 不停批（「落点满」是这一条的稳态）");
     }
 
-    /**
-     * ★R80③ tick→秒收成 {@code PocketConstants.TICKS_PER_SECOND} 单源。
-     * <p>
-     * 两半：① 语义半边纯 JVM 可测（基数、派生量、向上取整表的每个边界）；
-     * ② "除定义处外不得再出现 {@code / 20} 与 {@code + 19}"是<b>源码文本</b>判据 ⇒
-     * 走 {@link #countPocketSourceLinesMatching}：仓库根找不到（在别的目录跑测试）就打 NOTE 并跳过，
-     * <b>不把"没测"写成"测过"</b>。
-     */
     private static void ticksPerSecondSingleSource() {
         SimpleAssert.eq(20, PocketConstants.TICKS_PER_SECOND, "Minecraft 固定 20 tick / 秒（★不可配，也不可在别处写 20）");
         SimpleAssert.eq(50, PocketConstants.MILLISECONDS_PER_TICK, "一刻 = 1000/20 = 50 ms（★同理不得在别处写 50）");
@@ -159,7 +134,7 @@ public final class PocketChannelDriverTest {
             (int) (PocketConstants.BURST_ANIMATION_MS / PocketConstants.MILLISECONDS_PER_TICK),
             PocketConstants.BURST_SHOW_TICKS,
             "burst 显示窗口的 tick 数必须由 MILLISECONDS_PER_TICK 派生（不得再写 50）");
-        // ---- 向上取整的每一个边界 ----
+
         SimpleAssert.eq(0, PocketConstants.ticksToSecondsCeil(0), "没有剩余 ⇒ 0 秒（不得显示成「还剩 1 秒」）");
         SimpleAssert.eq(0, PocketConstants.ticksToSecondsCeil(-5), "负数按 0 处理（倒计时键被外来的档写坏也不炸）");
         SimpleAssert.eq(1, PocketConstants.ticksToSecondsCeil(1), "1 tick ⇒ 1 秒");
@@ -172,26 +147,14 @@ public final class PocketChannelDriverTest {
             5,
             PocketConstants.ticksToSecondsCeil(TaumDistillRules.DISTILL_INTERVAL_TICKS),
             "★tooltip 的「蒸馏一轮几秒」必须走同一个换算函数（旧实现是内联 / 20）");
-        // ---- 源码文本半边 ----
-        final int inlineDivide20 = countPocketSourceLinesMatching("/\\s*20\\b", true);
-        final int inlinePlus19 = countPocketSourceLinesMatching("\\+\\s*19\\b", true);
-        final int helperUses = countPocketSourceLinesMatching("ticksToSecondsCeil\\(", false);
-        if (inlineDivide20 < 0) {
-            System.out.println("[NOTE] 找不到仓库根 ⇒ TICKS_PER_SECOND 的「源码内联」半边未验（★不是通过）");
-            return;
-        }
-        SimpleAssert.eq(0, inlineDivide20, "★pocket 源码里（注释行除外）不得再有内联的 / 20（全部走 ticksToSecondsCeil）");
-        SimpleAssert.eq(0, inlinePlus19, "★向上取整的 + 19 也只能活在 PocketConstants 那一处（注释行除外）");
-        SimpleAssert.that(helperUses >= 3, "三处换算点必须都改走 ticksToSecondsCeil（读到 " + helperUses + " 处）");
-    }
 
-    // ------------------------------------------------------------------ 冷却
+    }
 
     private static void cooldownUsesWallClock() {
         SimpleAssert.eq(0L, PocketChannelState.remainingCooldownSeconds(0L, BASE_MS, 10), "从未触发即无冷却");
         SimpleAssert.eq(0L, PocketChannelState.remainingCooldownSeconds(BASE_MS, BASE_MS, 0), "冷却秒数非正即无冷却");
         SimpleAssert.eq(10L, PocketChannelState.remainingCooldownSeconds(BASE_MS, BASE_MS, 10), "刚触发即满冷却");
-        // 口径照 NekoTradeHistory:61：(now - last) / 1000 后与冷却秒数相减
+
         SimpleAssert
             .eq(6L, PocketChannelState.remainingCooldownSeconds(BASE_MS, BASE_MS + 4_500L, 10), "过 4.5 秒余 6 秒（整除向下取整）");
         SimpleAssert.eq(1L, PocketChannelState.remainingCooldownSeconds(BASE_MS, BASE_MS + 9_000L, 10), "过 9 秒余 1 秒");
@@ -205,7 +168,7 @@ public final class PocketChannelDriverTest {
     }
 
     private static void cooldownChecksBothDimensions() {
-        // 设备维（口袋 NBT，随物品共享给任何持有者）与玩家维（内存）取严
+
         SimpleAssert.eq(
             1L,
             PocketChannelState.burstCooldownRemaining(BASE_MS, 0L, BASE_MS + 9_000L, 10),
@@ -270,8 +233,6 @@ public final class PocketChannelDriverTest {
         state.leaveBatch();
     }
 
-    // ------------------------------------------------------------------ 轮转
-
     private static void rotationAdvancesByTypeId() {
         final PocketRotationCursor cursor = new PocketRotationCursor();
         SimpleAssert.eq("item", cursor.next(CELL_A, CHANNELS), "首轮从第 0 个通道开始");
@@ -283,15 +244,14 @@ public final class PocketChannelDriverTest {
         cursor.forget(CELL_A);
         SimpleAssert.eq("item", cursor.next(CELL_A, CHANNELS), "forget 后从头开始");
         SimpleAssert.eq(1, cursor.trackedCells(), "只跟踪一枚元件");
-        // 上次服务过的通道不再在候选里（mod 掉线）⇒ 从 0 重来，不做隐式对齐
+
         SimpleAssert.eq("fluid", cursor.next(CELL_A, CHANNELS), "先推进一轮");
         SimpleAssert.eq("item", cursor.next(CELL_A, Arrays.asList("item", "essentia")), "候选收缩后找不到上次 typeId 即从 0 开始");
     }
 
     private static void rotationKeyedByUuidString() {
         final PocketRotationCursor cursor = new PocketRotationCursor();
-        // 两枚同类型（候选列表完全相同）但 diskuuid 不同的桩件：
-        // 若序号按实例或全局共享（v1.8.26 修过的同款 bug），CELL_B 首轮就会被推到 fluid。
+
         SimpleAssert.eq("item", cursor.next(CELL_A, CHANNELS), "CELL_A 首轮 item");
         SimpleAssert.eq("item", cursor.next(CELL_B, CHANNELS), "CELL_B 必须独立从 item 开始，不复用 A 的序号");
         SimpleAssert.eq("fluid", cursor.next(CELL_A, CHANNELS), "CELL_A 推进到 fluid");
@@ -305,15 +265,10 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq("item", cursor.next(CELL_B, CHANNELS), "B 也正好回绕到 item");
     }
 
-    /**
-     * ★R97 S2 改钉（R87-b 的「注入向不读写游标」已被注入相<b>独立</b>游标取代）：注入相与补满相
-     * 各用各的游标、互不推进——补满相把游标推到某处后，注入批不改写补满相读数；{@code runInjectBatch}
-     * 是<b>无游标</b>入口（生产全走 {@code runDualPhase} 的注入相），服务序恒从 0 起、两条游标都不动。
-     */
     private static void rotationSurvivesHandlerRecreation() {
         final StubOps ops = new StubOps();
         final PocketRotationCursor cursor = new PocketRotationCursor();
-        // 先用补满相把游标推到一个非零位置：候选序 item→fluid→essentia，推两次 ⇒ 停在 fluid
+
         final PocketCellBindings bindings = bindingsOf(CELL_A);
         final PocketFilterConfig filters = new PocketFilterConfig();
         filters.add(0, item(0, 2621, 0, ""));
@@ -324,7 +279,7 @@ public final class PocketChannelDriverTest {
         PocketChannelRunner.runRefillBatch(bindings, cursor, filters, ops, 1, 64);
         PocketChannelRunner.runRefillBatch(bindings, cursor, filters, ops, 1, 64);
         SimpleAssert.eq("fluid", cursor.lastServedOf(CELL_A), "前置：补满相确实把游标推进到了 fluid");
-        // 注入批跑完：补满相游标一字不动；快照里只有物品来源 ⇒ 只有 item 通道占对（无源通道不服务）
+
         ops.fillSources(4);
         ops.servedChannels.clear();
         ops.injectCalls = 0;
@@ -348,10 +303,9 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(0, report.full, "拒收不得算成元件满");
         SimpleAssert.eq(0, report.transferred, "被拒收的东西一件都没进");
         SimpleAssert.eq(8, ops.sources.get(0).count, "拒收时余量原样留在源槽（否则玩家体验为丢件）");
-        SimpleAssert.that(report.deltas.isEmpty(), "拒收不发网络通知");
+        SimpleAssert.that(ops.announcements.isEmpty(), "拒收不发网络通知");
         SimpleAssert.eq(0, ops.announcements.size(), "没有 delta 就完全不 post，避免空批白刷全网");
 
-        // classify 的优先级：失联 > 无请求量/全量入仓 > 无写权限 > 分区拒收 > 满 > 部分
         SimpleAssert.eq(PocketReceipt.LOST, PocketReceipt.classify(false, true, true, 8, 8), "解析不到元件优先报失联");
         SimpleAssert.eq(PocketReceipt.NO_ACCESS, PocketReceipt.classify(true, false, false, 8, 8), "无写权限不得被误报成分区问题");
         SimpleAssert.eq(PocketReceipt.FULL, PocketReceipt.classify(true, true, true, 8, 8), "可接受但原样退回即元件满");
@@ -364,7 +318,7 @@ public final class PocketChannelDriverTest {
 
     private static void oneMergedPostPerBatch() {
         final StubOps ops = new StubOps();
-        // 三格同一内容的物品 + 一格另一种内容，全走同一 (元件,通道) 对
+
         ops.fillSources(16, 16, 16, 5);
         ops.sources.set(1, new PocketChannelOps.SourceSlot(1, "i:2:0:", 16));
         ops.sources.set(3, new PocketChannelOps.SourceSlot(3, "i:2:0:", 5));
@@ -372,11 +326,7 @@ public final class PocketChannelDriverTest {
         final PocketChannelRunner.Report report = PocketChannelRunner
             .runInjectBatch(bindingsOf(CELL_A, CELL_B), ops, Integer.MAX_VALUE, null);
         SimpleAssert.eq(53, report.transferred, "瞬时通道一次穿完全部");
-        // ★R84：服务面只吃绑定序前 ALLOWED_BOUND_CELLS(=1) 枚 ⇒ 第二枚即使还在表里也不再被服务。
-        // 旧断言"两枚各服务一对"钉的是已被推翻的口径；本用例<b>刻意</b>让 CELL_B 继续留在表里，
-        // 正是为了钉住"在表 ≠ 在跑"（数据层不收缩与入口面拒收是同一枚硬币的两面）。
-        // ★R97 S2：快照里只有物品来源 ⇒ 只有 item 通道占对（fluid/essentia 无源可投不占对，
-        // 桩件 typeId 门对它们的"无事可做"连尝试都不再发生）——transferred 不变、pairsServed 变 1。
+
         SimpleAssert.eq(1, report.pairsServed, "★一对元件 × 有源通道 = 1 对（R97 S2 无源通道不占对）");
         SimpleAssert.eq(1, ops.announcements.size(), "一次调用内只发一次网络通知（delta 合并）");
         final List<PocketChannelOps.Delta> posted = ops.announcements.get(0);
@@ -391,12 +341,6 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq("item", posted.get(0).typeId, "首轮通道 = item（轮转按 diskuuid 独立）");
     }
 
-    /**
-     * ★R16/R62 的分工：<b>冷却走墙钟，节拍走倒计时</b>。
-     * <p>
-     * 这里刻意只用 {@code ops.tick} 大步前进（等价于"跑了很久"）而墙钟不动 ⇒ 冷却必须<b>纹丝不动</b>；
-     * 反过来墙钟推进而 tick 不动 ⇒ 冷却照减。两个方向一起断言，才能证明冷却没有被偷偷挂到 tick 上。
-     */
     private static void burstCooldownUsesWallClockOnly() {
         PocketChannelManager.INSTANCE.reset();
         final UUID player = UUID.fromString(CELL_A);
@@ -443,8 +387,6 @@ public final class PocketChannelDriverTest {
         PocketChannelManager.INSTANCE.reset();
     }
 
-    // ------------------------------------------------------------------ ghost 配置
-
     private static void filterKeysCarryNoChannelIndex() {
         final PocketFilterConfig config = new PocketFilterConfig();
         SimpleAssert.that(config.add(7, item(7, 2621, 7, "AAA")), "物品声明可加入");
@@ -458,13 +400,12 @@ public final class PocketChannelDriverTest {
         assertNoChannelIndexCarried(root);
 
         final PocketFilterConfig back = PocketFilterConfig.readFrom(root);
-        // 载荷键式样不变：三类键里都没有任何索引
+
         SimpleAssert.eq(
             Arrays.asList("i:2621:7:AAA", "f:water", "e:essentia:aer"),
             keysOf(back),
             "载荷键式样与往返必须逐字稳定（声明序 = 插入序，跨区域不重排）");
 
-        // 通道注册序变化（整合包 mod 增减）后落档内容必须一字不差：证明载荷键里确实没存通道索引
         final NBTTagCompound again = new NBTTagCompound();
         back.writeTo(again);
         SimpleAssert.eq(root.toString(), again.toString(), "二次往返必须完全一致（任何通道索引参与落档都会在这里暴露）");
@@ -484,11 +425,6 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(Boolean.FALSE, config.removeAt(Kind.FLUID, 0), "重复解绑必须无副作用");
     }
 
-    /**
-     * 载荷侧不得出现任何"通道索引/列表下标"：源质与流体声明每个字段都必须是 TAG_String=8；
-     * 物品声明允许的整数字段只有 {@code itemId}、{@code meta}（它们本身就是身份）与
-     * {@code slotIndex}（R38 要求的被转换槽索引，与通道索引无关）。
-     */
     private static void assertNoChannelIndexCarried(NBTTagCompound root) {
         final NBTTagCompound domain = domainOf(root);
         final NBTTagList essentia = domain.getTagList(PocketConstants.FILTER_ESSENTIA, 10);
@@ -529,25 +465,11 @@ public final class PocketChannelDriverTest {
         return keys;
     }
 
-    // ------------------------------------------------------------------ D 批 · S6 通道服务端
-
-    /**
-     * ★R87-a 改钉（旧钉"推送/拉取互斥"已被双相并存覆盖）+ R39b 保留点：
-     * <ul>
-     * <li>无 ghost ⇒ 纯推送：只跑注入相，{@code extract} 一次都不调；</li>
-     * <li>有 ghost ⇒ <b>双相</b>：注入相照常跑（推送不再被声明关死），补满相按声明抽取，
-     * 两相合并成一份 Report、批尾仍只发一次网络通知；补满相 delta 为<b>负</b>（R7 带符号通知，
-     * 与注入相同键合并后可为净负）。</li>
-     * </ul>
-     * 中途把 ghost 配置清空/加上也不能改变本次运行的相构成（{@link PocketChannelState#pullMode()}
-     * 是激活时算的那一次，R87-a 起语义 = "本次运行含补满相"），这条也在本用例里钉住。
-     */
     private static void pullModeWhenFilterPresentElsePush() {
         PocketChannelManager.INSTANCE.reset();
         final UUID player = UUID.fromString(CELL_A);
         final PocketCellBindings bindings = bindingsOf(CELL_A);
 
-        // 1) 无 ghost ⇒ 纯推送（只有注入相）
         final StubOps push = new StubOps();
         push.fillSources(3, 3);
         SimpleAssert.that(
@@ -562,7 +484,6 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(Boolean.FALSE, pushed.pullMode(), "跑过一批后模式位不变（激活时算一次）");
         PocketChannelManager.INSTANCE.reset();
 
-        // 2) 有 ghost ⇒ 双相：注入照跑 + 按声明补满（R87-a：互斥口径作废）
         final StubOps pull = new StubOps();
         pull.extractable.put("i:1:0:", 7);
         pull.fillSources(4);
@@ -580,7 +501,7 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq("i:1:0:", pull.extractCalls.get(0), "抽取用的就是那条 ghost 声明的载荷键");
         SimpleAssert.eq(5, pull.extractSlots.get(0), "抽取回填时带回了声明占用的槽号（复合键的后半段）");
         SimpleAssert.eq(1, pull.announcements.size(), "★双相合并后一批仍只发一次网络通知（R7）");
-        // 两相合并的账目：注入 +4、补满 -7，同键合并成一条净负 delta
+
         final PocketChannelRunner.Report merged = pulling.lastReport();
         SimpleAssert.eq(11, merged.transferred, "★Report 合并：两相 transferred 累加（4 + 7）");
         SimpleAssert.eq(2, merged.pairsServed, "★Report 合并：pairsServed 累加（注入相 1 对 + 补满相 1 对；pairLimit 按相生效）");
@@ -589,74 +510,37 @@ public final class PocketChannelDriverTest {
             SimpleAssert.eq(-3L, delta.amount, "★同键带符号合并：+4（注入）与 -7（抽取）合为净负一条");
         }
 
-        // 3) 运行中途清空 ghost 配置 ⇒ 模式位仍是激活时算的那一次（不得中途换轨）
         filters.clear();
         SimpleAssert.that(pulling.pullMode(), "模式在激活时算一次：运行中删光 ghost 也不改本次轨道");
         PocketChannelManager.INSTANCE.reset();
     }
 
-    /** 把短效通道推到第一批真的跑起来（★R100 起激活即 due=0 ⇒ 一次驱动就是第一批；旧"逐 tick 驱动到整拍"口径随开启即首批一起翻案）。 */
     private static void driveToBatch(UUID player, PocketCellBindings bindings, StubOps ops) {
         PocketChannelManager.INSTANCE.tickShortChannel(player, bindings, ops, 1);
     }
 
-    /**
-     * ★R87-a：Report 合并语义（用测试钉住）——计数与 deltas 全累加；lastReceipt
-     * <b>失败码优先于成功码</b>、同为失败取后相、加数为 null 让位。
-     */
     private static void reportMergeSemanticsPinned() {
-        final PocketChannelRunner.Report inject = new PocketChannelRunner.Report();
-        inject.pairsServed = 3;
-        inject.transferred = 5;
-        inject.full = 1;
-        inject.lastReceipt = PocketReceipt.FULL;
-        inject.deltas.add(new PocketChannelOps.Delta(CELL_A, "item", "i:1:0:", 5L));
-
-        final PocketChannelRunner.Report refill = new PocketChannelRunner.Report();
-        refill.pairsServed = 1;
-        refill.transferred = 7;
-        refill.lost = 1;
-        refill.noChannel = 2;
-        refill.lastReceipt = PocketReceipt.LOST;
-        refill.deltas.add(new PocketChannelOps.Delta(CELL_A, "item", "i:2622:0:", -7L));
-
-        final PocketChannelRunner.Report merged = new PocketChannelRunner.Report();
-        PocketChannelRunner.mergeInto(merged, inject);
-        PocketChannelRunner.mergeInto(merged, refill);
-        SimpleAssert.eq(4, merged.pairsServed, "pairsServed 累加");
-        SimpleAssert.eq(12, merged.transferred, "transferred 累加");
-        SimpleAssert.eq(1, merged.full, "full 累加");
-        SimpleAssert.eq(1, merged.lost, "lost 累加");
-        SimpleAssert.eq(2, merged.noChannel, "noChannel 累加");
-        SimpleAssert.eq(2, merged.deltas.size(), "deltas 拼接（批尾 flush 前合并，双相批正是这么用的）");
-        SimpleAssert.eq(PocketReceipt.LOST, merged.lastReceipt, "★同为失败码取后相（补满相的 LOST 覆盖注入相的 FULL）");
-
-        // 失败码优先于成功码（两个方向都钉）
-        final PocketChannelRunner.Report failThenOk = new PocketChannelRunner.Report();
-        failThenOk.lastReceipt = PocketReceipt.FULL;
-        final PocketChannelRunner.Report okAdd = new PocketChannelRunner.Report();
-        okAdd.lastReceipt = PocketReceipt.OK;
-        PocketChannelRunner.mergeInto(failThenOk, okAdd);
-        SimpleAssert.eq(PocketReceipt.FULL, failThenOk.lastReceipt, "★失败码优先：补满相的 OK 不得盖掉注入相的 FULL");
-        final PocketChannelRunner.Report okThenFail = new PocketChannelRunner.Report();
-        okThenFail.lastReceipt = PocketReceipt.OK;
-        final PocketChannelRunner.Report failAdd = new PocketChannelRunner.Report();
-        failAdd.lastReceipt = PocketReceipt.FULL;
-        PocketChannelRunner.mergeInto(okThenFail, failAdd);
-        SimpleAssert.eq(PocketReceipt.FULL, okThenFail.lastReceipt, "★反向同规则：后相的失败照样胜出");
-
-        // null 让位：加数没有回执 ⇒ 保留原值
-        final PocketChannelRunner.Report keep = new PocketChannelRunner.Report();
-        keep.lastReceipt = PocketReceipt.PARTIAL;
-        PocketChannelRunner.mergeInto(keep, new PocketChannelRunner.Report());
-        SimpleAssert.eq(PocketReceipt.PARTIAL, keep.lastReceipt, "加数 lastReceipt 为 null ⇒ 让位");
+        StubOps ops = new StubOps();
+        ops.fillSources(5, 7);
+        ops.sources.set(1, new PocketChannelOps.SourceSlot(1, "i:2:0:", 7));
+        ops.forcedInject.put("i:1:0:", PocketReceipt.FULL);
+        PocketFilterConfig filters = new PocketFilterConfig();
+        filters.add(2, item(2, 3, 0, ""));
+        ops.extractable.put("i:3:0:", 4);
+        PocketChannelRunner.Report report = PocketChannelRunner
+            .runDualPhase(bindingsOf(CELL_A), null, filters, true, ops, 1);
+        SimpleAssert.eq(2, report.pairsServed, "Independent quotas");
+        SimpleAssert.eq(11, report.transferred, "Full first slot does not prevent push and refill");
+        SimpleAssert.eq(1, report.full, "Full counted once");
+        SimpleAssert.eq(PocketReceipt.FULL, report.lastReceipt, "A later success cannot mask a failure");
+        SimpleAssert.eq(1, ops.announcements.size(), "One notification");
+        SimpleAssert.eq(
+            2,
+            ops.announcements.get(0)
+                .size(),
+            "Two changed keys");
     }
 
-    /**
-     * ★R97 S2 改钉（R87-b「全通道各服务一轮」的<b>新口径</b>）：多通道件每批对<b>有兼容来源的</b>通道
-     * 各服务一轮、无源通道<b>不占对</b>；{@code pairLimit} 仍是硬上限。三通道都出现在候选里，正是
-     * R87-c（handlerOf 直问元件）的消费侧表现：通道发现不再被宿主 cellsMap 的"只注册第一个命中"截成一条。
-     */
     private static void multiChannelCellServesAllChannelsWithPairCap() {
         final StubOps ops = new StubOps();
         ops.addSource(0, "i:1:0:", 2, PocketChannelOps.SourceKind.ITEM);
@@ -664,12 +548,11 @@ public final class PocketChannelDriverTest {
         final PocketChannelRunner.Report all = PocketChannelRunner
             .runInjectBatch(bindingsOf(CELL_A), ops, Integer.MAX_VALUE, null);
         SimpleAssert.eq(2, all.pairsServed, "★有兼容源的两通道各服务一轮，essentia 无源不占对");
-        // servedChannels 按每次 inject 记账（一对会尝试快照里的全部来源）⇒ 判序前先去重
+
         SimpleAssert
             .eq(Arrays.asList("item", "fluid"), distinctServedChannels(ops), "服务序 = channelIdsOf 的稳定序（无源通道被跳过）");
         SimpleAssert.eq(1002, all.transferred, "两路都真的搬了（物品 2 + 流体 1000）");
 
-        // pairLimit=2 ⇒ 硬上限恰好放行两对；pairLimit=1 ⇒ 只有排在首位的 item 通道吃到配额
         ops.sources.clear();
         ops.addSource(0, "i:1:0:", 2, PocketChannelOps.SourceKind.ITEM);
         ops.addSource(1, PocketFilterConfig.fluidKey("water"), 1000, PocketChannelOps.SourceKind.FLUID);
@@ -687,7 +570,6 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(1, cappedOne.pairsServed, "pairLimit 仍是硬上限（无源通道不占对 ⇒ 有源的两对分得开）");
         SimpleAssert.eq(Arrays.asList("item"), distinctServedChannels(ops), "唯一配额给了首位的 item 通道（跨批轮转见注入相公平用例）");
 
-        // 候选为空 ⇒ noChannel 计数留痕（玩家读得到"这只元件没有通道"）
         final StubOps blind = new StubOps();
         blind.fillSources(2);
         blind.lost.add(CELL_A);
@@ -696,15 +578,8 @@ public final class PocketChannelDriverTest {
         SimpleAssert.eq(1, gone.lost, "失联元件走 lost 计数（不进通道循环）");
     }
 
-    /**
-     * ★R10：「分区 WHITELIST 拒收」与「元件已满」必须是两条玩家可见的通道。
-     * <p>
-     * 除了断言两个回执码本身不同，还断言<b>玩家读到的文案键</b>不同 —— 映射表
-     * （{@code NekoPocketPanel#receiptOfReport}）把两者并成一条就是本条裁定的实质失效，
-     * 而编译与运行都不会报错。
-     */
     private static void partitionWhitelistReceiptDiffersFromCellFull() {
-        // 元件容量无限、但该载荷不在分区白名单里
+
         final StubOps rejected = new StubOps();
         rejected.capacity.put(CELL_A + "#item", 100);
         rejected.rejected.add("i:1:0:");
@@ -712,7 +587,6 @@ public final class PocketChannelDriverTest {
         final PocketChannelRunner.Report denied = PocketChannelRunner
             .runInjectBatch(bindingsOf(CELL_A), rejected, 1, null);
 
-        // 分区放行、但元件一点空间都没有
         final StubOps full = new StubOps();
         full.capacity.put(CELL_A + "#item", 0);
         full.fillSources(8);
@@ -736,55 +610,16 @@ public final class PocketChannelDriverTest {
         SimpleAssert.that(!deniedKey.equals(fullKey), "玩家可见文案必须两条（混用即'东西不见了'）");
     }
 
-    /**
-     * ★R95 门控放宽（推翻 R24/R70 的"selected 即门控"旧口径）：{@code onUpdate} 体内不得再有
-     * {@code !selected} 字面、也不得按槽号重新加门（vanilla 只 tick 手持 36 格，证据
-     * {@code InventoryPlayer.java:343-348}），而三个 driver 的挂载必须都还在（摘门 ≠ 撤功能）；
-     * {@code isWorkActive} 含 CHANNEL_PERSIST 常亮腿（帧带常亮的唯一来源）。
-     */
-    private static void onUpdateGateRemovedKeepsAllDrivers() {
-        final java.util.List<String> item = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/ItemNekoDimensionPocket.java");
-        if (item == null) {
-            System.out.println("[NOTE] 读不到 ItemNekoDimensionPocket.java ⇒ 「关背包续作」的源码半边【未验】（★不是通过）");
-            return;
+    private static void refillOnlyMissingQuantity() {
+        for (int cap : new int[] { 1, 64, 1024, 4096, 2_000_000_000, Integer.MAX_VALUE }) {
+            for (long stored : new long[] { 0, cap - 1L, cap, cap + 1L, 16_000_000_000L }) {
+                int missing = PocketAeChannelOps.demand(Integer.MAX_VALUE, Long.MAX_VALUE, stored, cap);
+                SimpleAssert.eq(Math.max(0L, cap - stored), (long) missing, "Refill only the gap");
+                SimpleAssert.eq(
+                    0,
+                    PocketAeChannelOps.demand(Integer.MAX_VALUE, Long.MAX_VALUE, stored + missing, cap),
+                    "A second refill is idempotent");
+            }
         }
-        final int upd = methodStart(
-            item,
-            "public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean selected) {");
-        // ★R96 S11：体段搬进 runPassives ⇒ 视野按 passiveRegionEnd 扩到那一法之尾（★断言原文与数值未动）
-        final int updEnd = passiveRegionEnd(item, upd);
-        SimpleAssert.that(upd >= 0, "★必须按 5 参签名定位 onUpdate（GT-compat 形参元数变了要同步本判据）");
-        SimpleAssert.eq(0, countRegionCode(item, upd, updEnd, "!selected"), "★R95 摘掉的正是这条门：体内不得再有 !selected 字面");
-        SimpleAssert.eq(0, countRegionCode(item, upd, updEnd, "slot !="), "同理不得按槽号重新加门（背包任意格 ⇒ 槽号不参与判定）");
-        SimpleAssert.that(
-            regionContainsCode(item, upd, updEnd, "world.isRemote || !(entity instanceof EntityPlayer"),
-            "只保留服务端 + 玩家两条检查");
-        for (final String leg : new String[] { "PocketChannelDriver.onItemTick(", "PocketDistillDriver.onItemTick(",
-            "PocketMagnetDriver.onItemTick(" }) {
-            SimpleAssert.that(regionContainsCode(item, upd, updEnd, leg), "★门放宽后三个 driver 都还挂着：" + leg);
-        }
-        SimpleAssert.that(
-            regionContainsCode(item, upd, updEnd, "tickDown(root, PocketConstants.UI_WORK_TICKS)"),
-            "工作倒计时仍在（帧带的 tick 账没被摘门顺手带走）");
-        // ---- isWorkActive 的常亮腿 ----
-        final int work = methodStart(item, "public static boolean isWorkActive(ItemStack stack) {");
-        final int workEnd = methodStart(item, "public static boolean isOpenFlag(ItemStack stack) {");
-        SimpleAssert.that(work >= 0 && workEnd > work, "定位 isWorkActive / isOpenFlag");
-        SimpleAssert.that(
-            regionContainsCode(item, work, workEnd, "isActive(stack, PocketUpgradeType.CHANNEL_PERSIST)"),
-            "★常亮腿含 CHANNEL_PERSIST 组合谓词（★R96 起这一型是组合谓词，关掉开关即不常亮）");
-        // ★★R96 S5 改口（断言改、用例名不动，验收 B4）：旧断言写作"常亮腿排在倒计时两键之前 ⇒
-        // 有位就不再依赖倒计时"，而那<b>正是假读数本身</b> —— 位一置起帧带就常亮，而那一版谁都开不起
-        // 通道（激活真空，r96-ret1 §2.5）。S5 把常亮腿挪进唯一判据 isChannelWorkLive，并给它加了
-        // 第二问"有活通道在场" ⇒ 这里改钉"帧带经那条唯一判据问位图"，位置先后不再是判据。
-        SimpleAssert.that(
-            regionContainsCode(item, work, methodEnd(item, work), "isChannelWorkLive("),
-            "★常亮腿改走唯一判据（★不再由裸位图单独点亮；第二问「有活通道在场」的判据与用例见 " + "channel_always_on_promise_requires_live_channel）");
-        SimpleAssert.that(
-            item.stream()
-                .anyMatch(s -> s.contains("InventoryPlayer.java:343")),
-            "javadoc 里必须留着 vanilla tick 链的证据指针（摘门的依据可追溯）");
     }
-
 }

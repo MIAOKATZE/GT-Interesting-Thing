@@ -18,7 +18,6 @@ public final class PocketItemSlotSyncHandler extends ItemSlotSH {
 
     private final PocketInventory inventory;
     private ItemStack lastStack;
-    private boolean pendingResend;
 
     public PocketItemSlotSyncHandler(ModularSlot slot, PocketInventory inventory) {
         super(slot);
@@ -32,38 +31,23 @@ public final class PocketItemSlotSyncHandler extends ItemSlotSH {
 
     @Override
     public void detectAndSendChanges(boolean init) {
-        if (!isValid() || getSyncManager().isClient()) {
-            return;
-        }
-        final ItemStack current = getSlot().getStack();
-        if (!init && !pendingResend && current == null && lastStack == null) {
-            return;
-        }
-        final boolean same = ItemHandlerHelper.canItemStacksStack(lastStack, current);
-        final boolean amountChanged = same && current != null
-            && lastStack != null
-            && current.stackSize != lastStack.stackSize;
-        if (init || pendingResend || !same || amountChanged) {
-            pendingResend = false;
-            onSlotUpdate(current, amountChanged, false, init);
-            lastStack = current == null ? null : current.copy();
-            syncToClient(SYNC_ITEM, buffer -> writeStackUpdate(buffer, current, amountChanged, init));
-        }
-    }
-
-    public void requestResync() {
-        pendingResend = true;
+        publish(init, false);
     }
 
     @Override
     public void forceSyncItem() {
-        // C0E mismatch may enqueue a vanilla S30 after this immediate force packet.
-        // Repeat the exact count next tick, after that byte-count inventory snapshot.
-        pendingResend = true;
-        final ItemStack current = getSlot().getStack();
-        onSlotUpdate(current, false, getSyncManager().isClient(), false);
-        lastStack = current == null ? null : current.copy();
-        syncToClient(SYNC_ITEM, buffer -> writeStackUpdate(buffer, current, false, false));
+        publish(false, true);
+    }
+
+    private void publish(boolean init, boolean force) {
+        if (!isValid() || getSyncManager().isClient()) return;
+        ItemStack current = getSlot().getStack();
+        if (!init && !force && ItemStack.areItemStacksEqual(lastStack, current)) return;
+        boolean amountChanged = ItemHandlerHelper.canItemStacksStack(lastStack, current)
+            && lastStack.stackSize != current.stackSize;
+        lastStack = ItemStack.copyItemStack(current);
+        onSlotUpdate(current, amountChanged, false, init);
+        syncToClient(SYNC_ITEM, buffer -> writeStackUpdate(buffer, current, amountChanged, init));
     }
 
     public static void writeStackUpdate(PacketBuffer buffer, ItemStack stack, boolean amountChanged, boolean init) {
@@ -89,9 +73,8 @@ public final class PocketItemSlotSyncHandler extends ItemSlotSH {
             throw new IllegalStateException("Unable to decode pocket storage item", exception);
         }
         final int count = buffer.readInt();
-        if (stack != null) {
-            stack.stackSize = Math.max(0, count);
-        }
+        if (stack == null || count <= 0) return null;
+        stack.stackSize = count;
         return stack;
     }
 
@@ -102,11 +85,11 @@ public final class PocketItemSlotSyncHandler extends ItemSlotSH {
             return;
         }
         final boolean amountChanged = buffer.readBoolean();
-        lastStack = readStack(buffer);
-        onSlotUpdate(lastStack, amountChanged, true, buffer.readBoolean());
+        ItemStack snapshot = readStack(buffer);
+        onSlotUpdate(snapshot, amountChanged, true, buffer.readBoolean());
         inventory.beginStorageRawRewrite();
         try {
-            getSlot().putStack(lastStack);
+            getSlot().putStack(snapshot);
         } finally {
             inventory.endStorageRawRewrite();
         }

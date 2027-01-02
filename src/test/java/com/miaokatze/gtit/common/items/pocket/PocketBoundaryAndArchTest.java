@@ -9,12 +9,16 @@ import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.FluidRegistry;
 
+import com.cleanroommc.modularui.factory.PlayerInventoryGuiData;
 import com.cleanroommc.modularui.screen.ModularContainer;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtit.common.items.infinitycell.InfinityCellConstants;
@@ -23,6 +27,7 @@ import com.miaokatze.gtit.common.machine.v2.VendingServerActions;
 import com.miaokatze.gtit.crossmod.taum.TaumCompat;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
+import com.miaokatze.gtit.testutil.ReflectTestHelper;
 import com.miaokatze.gtit.testutil.SimpleAssert;
 import com.miaokatze.gtit.testutil.TestRunner;
 
@@ -334,10 +339,11 @@ public final class PocketBoundaryAndArchTest {
                     + " ⇒ 「真灌 5G 进会话再拒关」这一条属实机项；上面①—⑤已把同一条读侧判据在档形状上驱动闭合");
             return;
         }
-        final NBTTagCompound upRoot = new NBTTagCompound();
+        // The current ceiling is 2G. Larger balances come from legacy saves only.
+        final NBTTagCompound upRoot = dualTrack.getTagCompound();
         PocketUpgrades.install(upRoot, PocketUpgradeType.CAPACITY);
         final PocketInventory up = PocketInventory.readFrom(upRoot);
-        SimpleAssert.eq(truth, up.fillOwnTankL(0, FluidRegistry.getFluid("water"), truth), "前置：升级档一次灌进 5G");
+        SimpleAssert.eq(0L, up.fillOwnTankL(0, FluidRegistry.getFluid("water"), 1), "legacy excess cannot grow");
         SimpleAssert.eq(truth, up.tankTruthAt(0), "真值轨 = 5G");
         SimpleAssert.eq(
             Integer.MAX_VALUE,
@@ -348,7 +354,7 @@ public final class PocketBoundaryAndArchTest {
             !PocketUpgradeGuards.canTurnOff(PocketUpgradeType.CAPACITY, up, null)
                 .allowed(),
             "★会话腿（真流体）：5G 存量 ⇒ 拒关");
-        up.drainOwnTankL(0, truth);
+        SimpleAssert.eq(truth, up.drainOwnTankL(0, truth), "every legacy mB can be withdrawn");
         SimpleAssert.that(
             PocketUpgradeGuards.canTurnOff(PocketUpgradeType.CAPACITY, up, null)
                 .allowed(),
@@ -512,87 +518,53 @@ public final class PocketBoundaryAndArchTest {
             "★同一格两种装配读数相等 ⇒ 基档行为没被这次改动搬动（64 叠物品这一族）");
     }
 
-    /**
-     * <b>验收 5：出包边界 —— {@code >100} 的堆只许存在于口袋自己的 handler 内</b>。
-     * <p>
-     * 两条独立的数据破坏面（r96-ret7 §2.1 / §3.3 / §3.4）：
-     * ① NEI 的 {@code InfiniteStackSizeHandler.isItemInfinite} 是裸数值判据 {@code stackSize > 100}，
-     * 其驱动器 {@code NEIController.updateUnlimitedItems} 由 {@code ClientHandler} <b>每客户端 tick</b> 扫
-     * {@code InventoryPlayer}，命中即 {@code replenishInfiniteStack} ⇒ <b>把该格件数改写成 111</b>；
-     * ② vanilla {@code ItemStack.writeToNBT} 用 {@code setByte("Count", ...)}，
-     * {@code EntityItem} 的掉落物同病 ⇒ 1024 掉成实体读回是 0（件数蒸发）。
-     * 口袋自己的 handler 存档侧本仓早已是 INT 口径（{@code PocketInventory} 读档那段），
-     * <b>那条加固不覆盖原版背包与原版实体</b> ⇒ 离开口袋那一刻必须按天然 {@code maxStackSize} 拆堆。
-     * <p>
-     * ★如实声明：本条同样是「只证在场」的源码半边（理由同 A4：{@code giveToPlayer} 在 Panel 里、
-     * 且原版 {@code InventoryPlayer} 需要 {@code EntityPlayer}）。行为半边由两处真实约束顶上：
-     * 拆堆用的尺子是 {@code getMaxStackSize()}（≤ 64 ⇒ 同时躲开 ① 的 100 阈与 ② 的 byte 宽），
-     * 且全仓「直插原版背包 / 掉落」的<b>落点数被逐文件点名钉死</b> ⇒ 长出第二条整堆外运的腿立刻红。
-     * <p>
-     * ★★<b>欠账登记 → ★R96 S4b 已闭合（口径随之改口，谓词一字未动）</b>：
-     * {@code NekoPocketPanel#evictFromSlot} 的余量仍写作 {@code giveToPlayer(rest)}，但 S4b 把
-     * <b>拆堆上移到了 {@code giveToPlayer} 这一个漏斗</b>（三个出口共用），所以那一行交出去的已经不是整堆。
-     * 本用例这条计数（恰 1）继续钉住「余量只有这一个出口，没有长出第二条整堆外运的腿」；
-     * ★拆堆本体由同批新增的 {@code pocket_exit_funnel_splits_at_natural_limit} 钉（正身 + 三条一起钉，
-     * 不留恒真空间）。README 代价 37 的欠账段同步改口。
-     */
+    /** Check every stack offered to vanilla, including a partial last stack. */
     private static void pocketExitPathsSplitAtNaturalStackLimit() {
-        final java.util.List<String> sheet = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketServerHandler.java");
-        final java.util.List<String> panel = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/gui/pocket/NekoPocketPanel.java");
-        if (sheet == null || panel == null) {
-            System.out.println("[NOTE] 读不到 handler / Panel 源 ⇒ 出包边界【未验】（★不是通过）");
-            return;
+        final EntityPlayer player = magePlayerShell(UUID.randomUUID(), mageServerWorldShell());
+        final PlayerInventoryGuiData data = ReflectTestHelper.allocate(PlayerInventoryGuiData.class);
+        ReflectTestHelper.set(data, "player", player);
+        final NekoPocketPanel panel = ReflectTestHelper.allocate(NekoPocketPanel.class);
+        ReflectTestHelper.set(panel, "data", data);
+        final java.lang.reflect.Method deliver = ReflectTestHelper
+            .method(NekoPocketPanel.class, "giveToPlayer", ItemStack.class);
+        for (ItemStack sample : new ItemStack[] { new ItemStack(FakePlainItem.INSTANCE),
+            new ItemStack(FakeStack16Item.INSTANCE), new ItemStack(FakeUnstackableItem.INSTANCE) }) {
+            final int limit = sample.getMaxStackSize();
+            for (int count : new int[] { 1, limit, limit + 1, 1024, 1031 }) {
+                final int[] received = { 0 };
+                player.inventory = new InventoryPlayer(player) {
+
+                    @Override
+                    public boolean addItemStackToInventory(ItemStack stack) {
+                        SimpleAssert.that(stack.isItemEqual(sample), "delivery preserves identity");
+                        SimpleAssert.eq(Math.min(count - received[0], limit), stack.stackSize, "natural stack size");
+                        received[0] += stack.stackSize;
+                        stack.stackSize = 0;
+                        return true;
+                    }
+                };
+                final ItemStack source = sample.copy();
+                source.stackSize = count;
+                try {
+                    deliver.invoke(panel, source);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                SimpleAssert.eq(count, received[0], "no lost or duplicated tail");
+                SimpleAssert.eq(0, source.stackSize, "no double delivery");
+            }
         }
-        // ---- ① 拆堆出口本体 ----
-        final int chunk = methodStart(sheet, "private void giveAwayInNaturalChunks(ItemStack stack) {");
-        SimpleAssert.that(chunk >= 0, "★按签名定位拆堆出口（改名/挪签名即红）");
-        final int chunkEnd = methodEnd(sheet, chunk);
-        SimpleAssert.eq(
-            1,
-            countRegionCode(sheet, chunk, chunkEnd, "stack.getMaxStackSize()"),
-            "★拆堆用的尺子是天然满量（不是口袋那把放大尺 —— 出包后的世界是原版背包，那里的尺子就是它）");
+
         SimpleAssert.eq(
             0,
-            countRegionCode(sheet, chunk, chunkEnd, "effectiveStorageLimit"),
-            "★出包面不得改吃口袋的槽位上限（否则 1024 又被整块递出去，本条恒真）");
+            countPocketSourceLinesMatching("dropPlayerItemWithRandomChoice[(]", true),
+            "unchecked drops bypass the shared exit");
         SimpleAssert.eq(
             1,
-            countRegionCode(sheet, chunk, chunkEnd, "view.giveAway(chunk)"),
-            "每块（≤ 64）各交一次，★且交的是 chunk 不是 stack 本体");
-        SimpleAssert.eq(
-            1,
-            countRegionCode(sheet, chunk, chunkEnd, "chunk.stackSize = Math.min("),
-            "块长 = min(天然满量, 剩余) ⇒ 收敛：件数不多不少，循环不会漏尾");
-        // ---- ② 口袋两目录内「整堆外运」的落点穷举（新写法即红）----
-        // ★口径限定在 pocket 两目录：全仓另有 reincarnation 一套自己的掉落口（与本模块无关），
-        // 拿全域计数当 0 会把别人的既有代码算成本片的账（实测 4 ≠ 口袋的 0）。
-        final int dropCalls = countPocketSourceLinesMatching("dropPlayerItemWithRandomChoice\\(", true);
-        final int intoVanilla = countPocketSourceLinesMatching("\\.addItemStackToInventory\\(", true);
-        final int tossCalls = countPocketSourceLinesMatching("\\.entityDropItem\\(", true);
-        if (dropCalls < 0 || intoVanilla < 0 || tossCalls < 0) {
-            System.out.println("[NOTE] 找不到仓库根 ⇒ 出包落点穷举半边【未验】（★不是通过，只跑完上面那一段）");
-            return;
-        }
-        SimpleAssert.eq(
-            0,
-            dropCalls,
-            "★口袋目录内 dropPlayerItemWithRandomChoice 必须恒 0（EntityItem 的 Count 走 vanilla byte，1024 落即坏）");
-        SimpleAssert.eq(1, intoVanilla, "生存背包入口仅在 PocketItemExit");
-        SimpleAssert.eq(1, tossCalls, "掉落兜底仅在 PocketItemExit");
-        // ---- ③ 三个落点的<b>定义</b>逐一点名（数对了还要知道是谁）----
-        SimpleAssert.eq(1, countCodeLinesIn(panel, "void giveToPlayer(ItemStack stack) {"), "giveToPlayer 定义恰 1");
-        SimpleAssert.eq(
-            1,
-            countCodeLinesIn(panel, "private int moveToPlayer(ItemStack toPlayer) {"),
-            "moveToPlayer 定义恰 1（R84 的「一次调用不循环」形状仍在）");
-        // ---- ④ ★R96 S4b：余量仍只这一个出口，但拆堆已上移到 giveToPlayer 漏斗（欠账闭合）----
-        SimpleAssert.eq(
-            1,
-            countCodeLinesIn(panel, "giveToPlayer(rest)"),
-            "★余量交经漏斗的落点仍恰 1（读到 2 = 又添一条同类整堆外运；读到 0 = 漏斗被绕过 ⇒ 两种都要连本门与 README 代价 37 一起改口径）"
-                + "；S4b 起这一行交出去的已不是整堆，拆堆本体见 pocket_exit_funnel_splits_at_natural_limit");
+            countPocketSourceLinesMatching("[.]addItemStackToInventory[(]", true),
+            "one survival delivery entry");
+        SimpleAssert
+            .eq(1, countPocketSourceLinesMatching("[.]entityDropItem[(]", true), "one fallback for a full inventory");
     }
 
     /**

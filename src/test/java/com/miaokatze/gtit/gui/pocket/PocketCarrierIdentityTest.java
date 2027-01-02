@@ -66,13 +66,13 @@ public final class PocketCarrierIdentityTest {
             identity.locate(b, null, new ItemStack[] { b }, baubles).carrier == moved,
             "Baubles relocation selects only matching A, not the first same-type pocket");
         check(
-            PocketCarrierIdentity.isHeld(moved, new ItemStack[] { b }, baubles),
+            identity.locate(null, null, new ItemStack[] { b }, baubles).held,
             "onWornTick carrier is held and must survive another player's orphan sweep");
         check(
-            !PocketCarrierIdentity.isHeld(moved, new ItemStack[] { b }, null),
+            !identity.locate(null, moved, new ItemStack[] { b }, null).held,
             "cursor-only or departed carrier is not a ticked inventory");
         check(
-            !PocketCarrierIdentity.isHeld(null, new ItemStack[] { b }, baubles),
+            !identity.locate(null, null, new ItemStack[] { moved.copy() }, baubles).held,
             "ambiguous or revoked carrier cannot be kept alive merely by a same-type worn item");
         PocketCarrierIdentity reopened = PocketCarrierIdentity.capture(a, true);
         check(reopened.matches(a) && !identity.matches(a), "reopen revokes stale close/save on the same object");

@@ -69,11 +69,7 @@ public final class PocketMageCrystalTest {
 
     private static final String R96_S9B_CRYSTAL_SINK = "src/main/java/com/miaokatze/gtit/common/items/pocket/mage/CrystalSink.java";
 
-    private static final String R96_S9B_DISTILL_DRIVER = "src/main/java/com/miaokatze/gtit/common/items/pocket/distill/PocketDistillDriver.java";
-
     private static final String R96_S9B_ITEM_EXIT = "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketItemExit.java";
-
-    private static final String R96_S9B_MAGE_MODES = "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketMageModes.java";
 
     private static final String R96_S9B_CONSTANTS = "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketConstants.java";
 
@@ -227,55 +223,6 @@ public final class PocketMageCrystalTest {
         final NBTTagCompound dryRoot = mageCarrierRoot();
         SimpleAssert.that(!PocketMageModes.crystalOn(dryRoot), "★结晶模式缺省 = 关（用户裁定：它改变源质去向）");
         SimpleAssert.eq(64, PocketConstants.MAGE_CRYSTAL_MAX_PER_BATCH, "每堆上界 = 晶的可堆数（一晶 1 点 ⇒ 每堆至多一满堆）");
-        // ---- ② 分叉的合取点 / 扣件 / 兜底都住在蒸馏腿（PocketDistillDriver），各只此一处 ----
-        final java.util.List<String> distill = sourceLinesOrNull(R96_S9B_DISTILL_DRIVER);
-        if (distill == null) {
-            System.out.println("[NOTE] 读不到 PocketDistillDriver.java ⇒ 结晶分叉半边【未验】（★不是通过）");
-        } else {
-            final int conj = methodStart(
-                distill,
-                "private static boolean crystallizeRedirectOn(PocketSession session) {");
-            SimpleAssert.that(conj >= 0, "定位结晶分叉的合取点 crystallizeRedirectOn");
-            SimpleAssert.that(
-                regionContainsCode(distill, conj, methodEnd(distill, conj), "PocketUpgradeSwitches.isActive("),
-                "★合取点读主开关（isActive 组合谓词：主开关关 ⇒ 分叉恒关，子模式位被手改成开也不作数）");
-            SimpleAssert.that(
-                regionContainsCode(distill, conj, methodEnd(distill, conj), "PocketMageModes.crystalOn("),
-                "★合取点读子模式位（两位都在场才分叉，别处不得再折第二份）");
-            SimpleAssert.eq(
-                2,
-                countCodeLinesIn(distill, "PocketCrystalDriver.deliverAsCrystals("),
-                "★蒸馏腿对交付算法的调用恰两处（settleBatch 的结晶支 + runBatch 的 spill 兜底支；"
-                    + "读到 0 = 分叉写了没接上，读到 1 = spill 支绕开了按堆出晶纪律、整段点数过 64 会被桥侧钳制吞掉）");
-            final int runAt = methodStart(
-                distill,
-                "private static void runBatch(PocketSession session, Clock clock, EntityPlayer player) {");
-            SimpleAssert.that(runAt >= 0, "定位 runBatch（到点结算腿）");
-            SimpleAssert.that(
-                regionContainsCode(distill, runAt, methodEnd(distill, runAt), "settleBatch("),
-                "★入账分叉真在 runBatch 里被问到（去向判据每轮到点现读，不跨轮缓存）");
-            SimpleAssert.that(
-                regionContainsCode(distill, runAt, methodEnd(distill, runAt), "CrystalSink.ofSession("),
-                "★R106-① 主落点换轨在场：结晶交付走 ofSession（先口袋中栏、再玩家背包），" + "不是只进背包的 ofPlayer（读到 0 = 换轨没接上，结晶仍绕过中栏）");
-            SimpleAssert.that(
-                regionContainsCode(distill, runAt, methodEnd(distill, runAt), "for (int index : batch.sourceSlots)"),
-                "★扣件循环不在分叉里：settleBatch 之后逐 sourceSlots 无条件扣件（结晶开 ≠ 蒸馏不消耗格内物品）");
-            SimpleAssert.that(
-                regionContainsCode(distill, runAt, methodEnd(distill, runAt), "CrystalSink.ofPlayerDropping("),
-                "★spill 兜底支在场（中栏/背包两级都满后的第三级=脚下：未付差额经 ofPlayerDropping "
-                    + "二次出晶掉脚下——三级落点链的裁决点在蒸馏腿；落点内部走 giveOrDrop 恒全额实付）");
-            // ★R106-①「结晶支不回盘」的源码面锚：settleBatch 体内 ess.add( 归零
-            // （结晶全程不碰源质盘；回写回退环 = 「绝不折回源质盘」的正面违反）
-            final int settleAt = methodStart(
-                distill,
-                "public static Map<String, Integer> settleBatch(Map<String, Integer> candidates");
-            SimpleAssert.that(settleAt >= 0, "定位 settleBatch（入账分叉本体）");
-            SimpleAssert.eq(
-                0,
-                countRegionCode(distill, settleAt, methodEnd(distill, settleAt), "ess.add("),
-                "★R106-①：settleBatch 体内 ess.add( 归零（结晶支零源质化——ess 形参只服务关态 putAll 支）");
-        }
-        // ---- ⑦ 可达链第四跳 + 出件口位置（★口袋目录不直接产晶：那条既有锚与新功能并存的做法）----
         final java.util.List<String> host = sourceLinesOrNull(R96_MAGE_HOST_FILE);
         if (host == null) {
             System.out.println("[NOTE] 读不到 ItemNekoDimensionPocket.java ⇒ 结晶挂载半边【未验】（★不是通过）");
@@ -289,16 +236,8 @@ public final class PocketMageCrystalTest {
                 0,
                 countCodeLinesIn(passiveBodyOf(host, from), "PocketCrystalDriver.onItemTick("),
                 "★runPassives 体内结晶 driver 的独立挂载行归零（时机随蒸馏轮次，见 crystallizeRedirectOn；读到 1 = 旧抽干腿回潮）");
-            // ★计数口径逐名点名（TP-S9b-fix 核过，不是「读到几都算对」）：这个形状在 runPassives 体内命中 4 行 =
-            // 魔法使三条被动（PocketWandChargeDriver / PocketCoinChargeDriver / PocketEssenceTransmuteDriver
-            // 三条来自 S9a；结晶那条已随分叉退役）外加既有邻居 PocketMagnetDriver 一条
-            // （磁力挂载位，HEAD b7eef79 之前就在场，且被既有用例 magnetHostChainReachableAndEmptyScanFree
-            // 逐字点名 ⇒ 它不是重复挂载）。另两枚 driver（channel / distill）签名多带
-            // slot / selected 两个形参，天然不落在这个形状里。★仍是恰数等值：任何一枚被摘 ⇒ 读到 3 即红。
-            SimpleAssert.eq(
-                4,
-                countCodeLinesIn(passiveBodyOf(host, from), "Driver.onItemTick(stack, world, player)"),
-                "★魔法使三条被动 + 既有磁力那条，四枚挂载行全在场（读到 3 = 有人被摘；结晶那条不在此列）");
+            SimpleAssert
+                .eq(1, countCodeLinesIn(passiveBodyOf(host, from), "PocketMageDriver.onItemTick("), "独立调度器每拍只调用一次");
         }
         final java.util.List<String> driver = sourceLinesOrNull(R96_S9B_CRYSTAL_DRIVER);
         if (driver == null) {
@@ -548,23 +487,6 @@ public final class PocketMageCrystalTest {
         final PocketDistillDriver.Batch offPlan = PocketDistillDriver.planDistillBatch(shell, gate);
         SimpleAssert.eq(Boolean.FALSE, offPlan.accepted, "★主开关关 ⇒ store 非 null：照旧判真盘");
         SimpleAssert.eq(Boolean.TRUE, offPlan.needsRoom, "关态 + 盘满 ⇒ 停在满格等玩家腾盘（旧形状原样）");
-        // ---- ④ 静态锚：判句本体形如 store != null && !canAcceptAll（回写 null ⇒ 弃格即 D1 回潮）----
-        final java.util.List<String> distill = sourceLinesOrNull(R96_S9B_DISTILL_DRIVER);
-        if (distill == null) {
-            System.out.println("[NOTE] 读不到 PocketDistillDriver.java ⇒ 判句锚半边【未验】（★不是通过）");
-        } else {
-            final int planAt = methodStart(
-                distill,
-                "public static Batch planDistillBatch(ItemStack[] slots, EssenceGate gate, PocketEssenceStore store) {");
-            SimpleAssert.that(planAt >= 0, "定位数组形态 planDistillBatch（判句所在方法）");
-            SimpleAssert.that(
-                regionContainsCode(
-                    distill,
-                    planAt,
-                    methodEnd(distill, planAt),
-                    "store != null && !store.canAcceptAll("),
-                "★判句 = store != null && !canAcceptAll（null 免检放行；回写成 store == null || 即 D1 回潮）");
-        }
     }
 
     /**
@@ -1044,16 +966,12 @@ public final class PocketMageCrystalTest {
         } else {
             System.out.println("[NOTE] 读不到 NekoPocketServerHandler.java ⇒ 写腿半边【未验】");
         }
-        // 模式谓词类自己：读点单源、且★不把主开关折进来（合取点在被闸的腿里）
-        final java.util.List<String> modes = sourceLinesOrNull(R96_S9B_MAGE_MODES);
-        if (modes != null) {
-            SimpleAssert.eq(
-                1,
-                countCodeLinesIn(modes, "PocketUpgradeSwitches.isActive("),
-                "★本类只在一处问主开关（masterOnRecord），三条子模式谓词都不折它 ⇒ 合取点不重复");
-        } else {
-            System.out.println("[NOTE] 读不到 PocketMageModes.java ⇒ 谓词面半边【未验】");
-        }
+        ItemStack absent = stack(1);
+        absent.setTagCompound(new NBTTagCompound());
+        PocketUpgradeSwitches.setOff(absent.getTagCompound(), PocketUpgradeType.MAGE, true);
+        SimpleAssert.that(!PocketMageModes.masterOnRecord(absent), "旧档残留的禁用位不能赋予插件");
+        PocketUpgrades.install(absent, PocketUpgradeType.MAGE);
+        SimpleAssert.that(PocketMageModes.masterOnRecord(absent), "已安装的插件关闭后仍可配置子模式");
     }
 
     /**

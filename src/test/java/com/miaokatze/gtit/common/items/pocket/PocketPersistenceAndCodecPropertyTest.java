@@ -29,6 +29,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 
+import com.cleanroommc.modularui.utils.item.ItemStackHandler;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtit.common.items.pocket.PocketChannelState.Mode;
 import com.miaokatze.gtit.common.items.pocket.PocketFilterConfig.EssenceFilter;
@@ -222,6 +223,136 @@ public final class PocketPersistenceAndCodecPropertyTest {
 
         assertThrows(IllegalStateException.class, () -> PocketInventory.readFrom(root));
         assertEquals(snapshotBefore, root, "Rejected read must never mutate original NBT");
+    }
+
+    @Property(tries = 160)
+    void unversionedMui2InventoryMigratesOnceWithoutMutatingItsSource(
+        @ForAll @IntRange(min = 0, max = PocketInventory.STORAGE_SLOTS - 1) int slot,
+        @ForAll @IntRange(min = 1, max = 65536) int count, @ForAll boolean byteCount, @ForAll long token) {
+        NBTTagCompound legacy = new NBTTagCompound();
+        NBTTagCompound receipt = new NBTTagCompound();
+        receipt.setLong("nonce", token);
+        receipt.setString("state", "unknown");
+        legacy.setTag(PocketTransferReservation.NBT_KEY, receipt);
+        legacy.setLong("foreign", token);
+
+        // v2.2.30 used the library serializer directly, including integer counts and slot indices.
+        ItemStackHandler original = new ItemStackHandler(PocketInventory.STORAGE_SLOTS);
+        int stored = byteCount ? 1 + count % 64 : count;
+        ItemStack item = new ItemStack(plainItem(), stored, 37);
+        item.setTagCompound(new NBTTagCompound());
+        item.getTagCompound()
+            .setLong("owner", token);
+        original.setStackInSlot(slot, item);
+        NBTTagCompound group = original.serializeNBT();
+        group.setLong("groupExtra", token);
+        NBTTagCompound entry = group.getTagList("Items", 10)
+            .getCompoundTagAt(0);
+        if (byteCount) entry.setByte("Count", (byte) stored);
+        entry.setLong("slotExtra", token);
+        legacy.setTag(PocketConstants.ITEM_CONTENTS, group);
+
+        NBTTagCompound cell = new NBTTagCompound();
+        cell.setString(PocketConstants.ENTRY_ID, PocketTestFixtures.CELL_A);
+        cell.setLong("bindingExtra", token);
+        NBTTagList bindings = new NBTTagList();
+        bindings.appendTag(cell);
+        legacy.setTag(PocketConstants.BOUND_CELLS, bindings);
+
+        NBTTagCompound originalSnapshot = (NBTTagCompound) legacy.copy();
+        PocketInventory live = PocketInventory.readFrom(legacy);
+        assertFalse(live.isDirty());
+        assertTrue(PocketInventory.containsStoredItem(legacy, plainItem(), null));
+        assertEquals(stored, live.storageStack(slot).stackSize);
+        assertEquals(
+            37,
+            live.storageStack(slot)
+                .getItemDamage());
+        ItemStack carrier = new ItemStack(plainItem(), 1);
+        carrier.setTagCompound(legacy);
+        live.persistTo(carrier);
+        NBTTagCompound published = carrier.getTagCompound();
+        assertEquals(PocketStorageCodec.CURRENT, published.getInteger(PocketStorageCodec.VERSION));
+        assertEquals(receipt, published.getTag(PocketTransferReservation.NBT_KEY));
+        assertEquals(token, published.getLong("foreign"));
+        assertEquals(
+            token,
+            published.getTagList(PocketConstants.BOUND_CELLS, 10)
+                .getCompoundTagAt(0)
+                .getLong("bindingExtra"));
+        NBTTagCompound saved = published.getCompoundTag(PocketConstants.ITEM_CONTENTS);
+        assertEquals(token, saved.getLong("groupExtra"));
+        NBTTagCompound savedItem = saved.getTagList("Items", 10)
+            .getCompoundTagAt(0);
+        assertEquals(token, savedItem.getLong("slotExtra"));
+        assertTrue(savedItem.hasKey("Count", 3));
+        assertEquals(stored, savedItem.getInteger("Count"));
+        assertEquals(slot, savedItem.getInteger("Slot"));
+
+        // Neither the loaded stack nor its metadata may alias a past or published carrier snapshot.
+        live.storageStack(slot)
+            .getTagCompound()
+            .setLong("owner", ~token);
+        assertEquals(originalSnapshot, legacy);
+        assertEquals(
+            token,
+            savedItem.getCompoundTag("tag")
+                .getLong("owner"));
+        PocketInventory reopened = PocketInventory.readFrom(published);
+        reopened.persistTo(carrier);
+        assertEquals(published, carrier.getTagCompound());
+    }
+
+    @Property(tries = 40)
+    void malformedInventoryAndFutureVersionsFailClosed(@ForAll @IntRange(min = 2) int future,
+        @ForAll @IntRange(min = 0, max = PocketInventory.STORAGE_SLOTS - 1) int slot) {
+        NBTTagCompound root = new NBTTagCompound();
+        root.setInteger(PocketStorageCodec.VERSION, future);
+        root.setString("foreign", "do not overwrite");
+        NBTTagCompound before = (NBTTagCompound) root.copy();
+        assertFalse(PocketInventory.supportsFormat(root));
+        assertThrows(IllegalStateException.class, () -> PocketInventory.readFrom(root));
+        assertThrows(IllegalStateException.class, () -> PocketInventory.prepareRoot(root));
+        assertThrows(
+            IllegalStateException.class,
+            () -> PocketInventory.readFrom(null)
+                .writeTo(root));
+        assertEquals(before, root);
+
+        root.removeTag(PocketStorageCodec.VERSION);
+        ItemStackHandler original = new ItemStackHandler(PocketInventory.STORAGE_SLOTS);
+        original.setStackInSlot(slot, new ItemStack(plainItem(), 1024));
+        NBTTagCompound saved = original.serializeNBT();
+        root.setTag(PocketConstants.ITEM_CONTENTS, saved);
+        NBTTagList items = saved.getTagList("Items", 10);
+        NBTTagCompound entry = items.getCompoundTagAt(0);
+        entry.setShort("id", (short) 32766);
+        NBTTagCompound missing = (NBTTagCompound) root.copy();
+        assertThrows(IllegalStateException.class, () -> PocketInventory.readFrom(root));
+        assertEquals(missing, root);
+
+        entry.setShort("id", (short) Item.getIdFromItem(plainItem()));
+        items.appendTag(entry.copy());
+        NBTTagCompound duplicate = (NBTTagCompound) root.copy();
+        assertThrows(IllegalStateException.class, () -> PocketInventory.readFrom(root));
+        assertEquals(duplicate, root);
+    }
+
+    @Property(tries = 40)
+    void failedPublicationLeavesAllPreviousGroupsIntact(@ForAll @IntRange(min = 1, max = 63) int count) {
+        NBTTagCompound root = new NBTTagCompound();
+        PocketInventory inventory = PocketInventory.readFrom(root);
+        inventory.storage()
+            .setStackInSlot(0, new ItemStack(plainItem(), count));
+        inventory.writeTo(root);
+        NBTTagCompound before = (NBTTagCompound) root.copy();
+        inventory.storage()
+            .setStackInSlot(0, null);
+        inventory.distillInput()
+            .setStackInSlot(0, new ItemStack(plainItem(), 0));
+        assertThrows(IllegalStateException.class, () -> inventory.writeTo(root));
+        assertEquals(before, root);
+        assertTrue(inventory.isDirty());
     }
 
     /**

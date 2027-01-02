@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -18,6 +19,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import com.miaokatze.gtit.common.items.infinitycell.InfinityStackTypes;
 
 import appeng.api.config.AccessRestriction;
+import appeng.api.config.Actionable;
 import appeng.api.storage.IMEInventoryHandler;
 import appeng.api.storage.data.IAEStack;
 
@@ -68,6 +70,16 @@ public final class PocketInjectionChecks {
                     if (method.getName()
                         .equals("canAccept")) return true;
                     if (method.getName()
+                        .equals("extractItems")) {
+                        IAEStack<?> request = (IAEStack<?>) args[0];
+                        if (args[1] == Actionable.MODULATE) {
+                            calls++;
+                            accepted += request.getStackSize();
+                            callback.run();
+                        }
+                        return request.copy();
+                    }
+                    if (method.getName()
                         .equals("injectItems")) {
                         calls++;
                         IAEStack<?> request = (IAEStack<?>) args[0];
@@ -106,6 +118,74 @@ public final class PocketInjectionChecks {
 
     public static void run(EntityPlayerMP player, Supplier<ItemStack> carrierFactory, BiConsumer<String, Boolean> check)
         throws Exception {
+        for (int modules : new int[] { 1, 2, PocketConstants.STACK_UPGRADE_MAX_COUNT }) {
+            Fixture large = new Fixture(player, carrierFactory);
+            PocketUpgrades.installStackCount(large.carrier, modules);
+            int max = modules * PocketConstants.STORAGE_LIMIT_PER_STACK_UPGRADE;
+            large.runtime.setStorageStackAt(0, new ItemStack(Items.iron_ingot, max));
+            large.ops(large.runtime, ITEM, 1, () -> {}, false, false)
+                .inject(large.itemSource(), "fixture", ITEM);
+            check.accept(
+                "stack-module-" + modules + "-exact-offer",
+                large.accepted == max - 1 && large.items() == 1 && !large.runtime.hasPendingOutgoingTransfer());
+        }
+
+        Fixture refill = new Fixture(player, carrierFactory);
+        refill.runtime.setStorageStackAt(0, new ItemStack(Items.iron_ingot, 6));
+        PocketFilterConfig.ItemFilter iron = new PocketFilterConfig.ItemFilter(
+            0,
+            Item.getIdFromItem(Items.iron_ingot),
+            0,
+            "",
+            11);
+        PocketAeChannelOps receiving = refill.ops(refill.runtime, ITEM, 0, () -> {}, false, false);
+        receiving.extract(iron, "fixture", 64);
+        receiving.extract(iron, "fixture", 64);
+        check.accept(
+            "repeat-refill-does-not-exceed-item-cap",
+            refill.calls == 1 && refill.accepted == 5 && refill.items() == 11);
+
+        Fixture water = new Fixture(player, carrierFactory);
+        water.runtime.depositFluidL(0, FluidRegistry.WATER, 998);
+        PocketFilterConfig.FluidFilter bucket = new PocketFilterConfig.FluidFilter(0, "water", 1000);
+        PocketAeChannelOps tap = water.ops(water.runtime, FLUID, 0, () -> {}, false, false);
+        tap.extract(bucket, "fixture", 1000);
+        tap.extract(bucket, "fixture", 1000);
+        check.accept(
+            "repeat-refill-does-not-exceed-fluid-cap",
+            water.calls == 1 && water.accepted == 2
+                && water.runtime.inventory()
+                    .tankTruthAt(0) == 1000);
+
+        Fixture changed = new Fixture(player, carrierFactory);
+        boolean[] nestedBlocked = { false };
+        changed.ops(changed.runtime, ITEM, 0, () -> {
+            nestedBlocked[0] = !changed.runtime.beginIncoming();
+            for (int slot = 0; slot < changed.runtime.storageSlots(); slot++)
+                changed.runtime.setStorageStackAt(slot, new ItemStack(Items.gold_ingot, 64));
+        }, false, false)
+            .extract(iron, "fixture", 64);
+        check.accept(
+            "refill-callback-cannot-overwrite-or-reenter",
+            nestedBlocked[0] && changed.accepted == 11
+                && changed.runtime.hasPendingOutgoingTransfer()
+                && changed.items() == 0
+                && changed.runtime.storageStackAt(0)
+                    .getItem() == Items.gold_ingot);
+        PocketRuntimeSession reopen = new PocketRuntimeSession(
+            () -> player,
+            () -> player.inventory.mainInventory[0],
+            0,
+            changed.carrier,
+            false);
+        reopen.setStorageStackAt(0, null);
+        reopen.persistFinal();
+        reopen.persistFinal();
+        check.accept(
+            "held-incoming-credited-exactly-once",
+            !reopen.hasPendingOutgoingTransfer() && reopen.storageStackAt(0)
+                .getItem() == Items.iron_ingot && reopen.storageStackAt(0).stackSize == 11);
+
         Fixture item = new Fixture(player, carrierFactory);
         item.runtime.setStorageStackAt(0, new ItemStack(Items.iron_ingot, 64));
         PocketChannelOps.SourceSlot source = item.itemSource();

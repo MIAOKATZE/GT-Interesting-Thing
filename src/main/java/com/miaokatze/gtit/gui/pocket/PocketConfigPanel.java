@@ -221,7 +221,7 @@ public final class PocketConfigPanel {
      * 横排重排后本面板不再直接消费它（磁力横排缝改用同档的 {@link #MAGNET_BUTTON_GAP}），
      * 这条历史档说明保留在这里是因为它记录了两把尺对齐的那次裁定。
      */
-    public static final int COLUMN_GAP = NekoPocketPanel.COLUMN_GAP;
+    public static final int COLUMN_GAP = 4;
     /** 各型内容段的起始 y = 边距 + 开关行 + 一条缝（★单源，装配侧与断言侧同一个数）。 */
     public static final int CONTENT_TOP = MARGIN + ROW_HEIGHT + READOUT_GAP;
     /**
@@ -282,7 +282,7 @@ public final class PocketConfigPanel {
     /** 磁力控制钮的高（与开关钮同一把尺）。 */
     public static final int MAGNET_BUTTON_HEIGHT = SWITCH_HEIGHT;
     /** 横排三钮之间的缝（★与 {@code NekoPocketPanel#COLUMN_GAP} 同一档 4，两把尺子咬得上）。 */
-    public static final int MAGNET_BUTTON_GAP = NekoPocketPanel.COLUMN_GAP;
+    public static final int MAGNET_BUTTON_GAP = 4;
     /** 按钮行整行的宽 = 三钮 + 两缝（= 本型行带宽 242；横向闭合由 static 块与用例双钉）。 */
     public static final int MAGNET_BUTTON_ROW_WIDTH = 3 * MAGNET_BUTTON_WIDTH + 2 * MAGNET_BUTTON_GAP;
     /**

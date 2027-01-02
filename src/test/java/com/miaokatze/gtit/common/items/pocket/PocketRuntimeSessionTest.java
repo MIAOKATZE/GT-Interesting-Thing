@@ -17,6 +17,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.fluids.FluidRegistry;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.testutil.MinecraftTestBootstrap;
@@ -175,6 +177,10 @@ public final class PocketRuntimeSessionTest {
         verifyDirtyWakeups();
         verifyRetryRenewal();
         verifyCleanRefundWakeup();
+        verifyIncomingDelivery();
+        verifyInterruptedIncoming();
+        verifyRetiredWriter();
+        verifyLongRefund();
         verifyClaimDeadlines();
         verifyCommitBoundaries();
         verifyCorruptInput();
@@ -184,6 +190,7 @@ public final class PocketRuntimeSessionTest {
         verifyDeliveryBeforeDeparture();
         verifyLogoutAndReconnect();
         verifyReconnectWithoutLogout();
+        verifyRespawnCopy();
         verifyFailedSerializationOnLogout();
         System.out.println(
             "PocketRuntimeSessionTest: PASS (persistence, carrier authority, compensation, logout, reconnect, shutdown)");
@@ -273,39 +280,151 @@ public final class PocketRuntimeSessionTest {
         return PocketInventory.readFrom(fixture.carrier.getTagCompound());
     }
 
-    @SuppressWarnings("unchecked")
     private static void verifyRetryRenewal() throws Exception {
         Fixture a = new Fixture();
         Fixture b = new Fixture();
-        Fixture[] sessions = { a, b };
-        for (Fixture f : sessions) {
+        for (Fixture f : new Fixture[] { a, b }) {
             PocketSessions.register(f.session);
-            f.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 17));
             f.player.inventory.mainInventory[0] = null;
         }
-        PocketSessions.flushTick();
-        java.util.Map<UUID, Long> retries = (java.util.Map<UUID, Long>) ReflectTestHelper
-            .field(PocketSessions.class, "DEFERRED")
-            .get(null);
-        UUID first = a.session.playerId();
-        UUID second = b.session.playerId();
-        check(retries.size() == 2, "both unavailable carriers retain work");
-        // Advance only the first deadline. Its second failure must not block the earlier peer.
-        retries.put(first, System.nanoTime() - 1);
-        PocketSessions.flushTick();
-        check(retries.get(first) - retries.get(second) >= 0, "retry renewed");
+        long second = java.util.concurrent.TimeUnit.SECONDS.toNanos(1);
+        a.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 17));
+        PocketSessions.flushTick(0);
+        b.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 17));
+        PocketSessions.flushTick(second / 2);
+        check(
+            a.session.inventory()
+                .isDirty()
+                && b.session.inventory()
+                    .isDirty(),
+            "both missing carriers retain work");
+
+        PocketSessions.flushTick(second);
+        a.player.inventory.mainInventory[0] = a.carrier;
         b.player.inventory.mainInventory[0] = b.carrier;
-        retries.put(second, System.nanoTime() - 1);
+        a.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 18));
+        PocketSessions.flushTick(second + second / 2);
+        check(
+            read(b).storageStack(0).stackSize == 17 && read(a).storageStack(0) == null,
+            "renewing the first retry cannot hide an earlier peer or bypass the delay");
+        PocketSessions.flushTick(2 * second);
+        check(read(a).storageStack(0).stackSize == 18, "retry captures later writes");
+        PocketSessions.forget(a.session.playerId());
+        PocketSessions.forget(b.session.playerId());
+    }
+
+    private static void verifyInterruptedIncoming() throws Exception {
+        Fixture f = new Fixture();
+        PocketTransferReservation ticket = PocketTransferReservation.essence("aer", 37, "external");
+        check(f.session.beginIncoming() && f.session.prepareIncoming(ticket), "extraction registered");
+        f.session.endIncoming();
+        PocketRuntimeSession restored = new PocketRuntimeSession(() -> f.player, () -> f.carrier, 0, f.carrier, false);
+        check(
+            restored.hasPendingOutgoingTransfer() && !restored.beginIncoming()
+                && !restored.hasKnownRefund()
+                && restored.essence()
+                    .get("aer") == 100
+                && restored.outgoingTransferDiagnostic()
+                    .contains(ticket.token()),
+            "unknown extraction blocks replay and cannot mint a balance on reload");
+        restored.acknowledgeOutgoingConsumed(ticket.token(), "test");
+        check(restored.beginIncoming(), "operator acknowledgment releases the matching receipt");
+        restored.endIncoming();
+        check(
+            read(f).essence()
+                .get("aer") == 100,
+            "acknowledgment never credits an unknown delivery");
+    }
+
+    private static void verifyRetiredWriter() throws Exception {
+        Fixture f = new Fixture();
+        PocketSessions.register(f.session);
+        UUID player = f.session.playerId();
+        f.session.setStorageStackAt(0, new ItemStack(Items.iron_ingot, 17));
+        PocketSessions.forget(player);
+        f.session.setStorageStackAt(0, new ItemStack(Items.iron_ingot, 42));
+        f.session.persistFinal();
         PocketSessions.flushTick();
         check(
-            read(b).storageStack(0).stackSize == 17 && !retries.containsKey(second) && retries.containsKey(first),
-            "renewal cannot hide an earlier peer");
-        a.player.inventory.mainInventory[0] = a.carrier;
-        a.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 18));
-        retries.put(first, System.nanoTime() - 1);
-        PocketSessions.flushTick();
-        check(read(a).storageStack(0).stackSize == 18 && retries.isEmpty(), "retry captures later writes");
-        for (Fixture f : sessions) PocketSessions.forget(f.session.playerId());
+            read(f).storageStack(0).stackSize == 17 && f.session.carrierStack() == null,
+            "late close and tick callbacks lose write authority after retirement");
+    }
+
+    private static void verifyIncomingDelivery() throws Exception {
+        Fixture f = new Fixture();
+        PocketRuntimeSession session = f.session;
+        for (int slot = 0; slot < session.storageSlots(); slot++)
+            session.setStorageStackAt(slot, new ItemStack(Items.iron_ingot, 64));
+        check(session.beginIncoming(), "admit the external extraction");
+        try {
+            check(
+                !session.beginIncoming() && session.reserveOutgoingEssence("aer", 1, "nested") == null,
+                "a reentrant target cannot borrow the active receipt slot");
+            PocketTransferReservation delivery = PocketTransferReservation
+                .item(0, new ItemStack(Items.gold_ingot), 10, "incoming");
+            check(session.prepareIncoming(delivery), "withdrawal recorded before external mutation");
+            session.completeIncoming(delivery, 10);
+        } finally {
+            session.endIncoming();
+        }
+        check(!session.beginIncoming() && session.hasKnownRefund(), "an unplaced delivery is saved and protected");
+        PocketRuntimeSession restored = new PocketRuntimeSession(() -> f.player, () -> f.carrier, 0, f.carrier, false);
+        restored.setStorageStackAt(0, null);
+        restored.persistFinal();
+        restored.persistFinal();
+        check(
+            read(f).storageStack(0).stackSize == 10 && read(f).storageStack(0)
+                .getItem() == Items.gold_ingot && !restored.hasPendingOutgoingTransfer(),
+            "known incoming balance released only once after reload");
+
+        PocketTransferReservation ticket = restored.reserveOutgoingItem(0, restored.storageStackAt(0), 10, "external");
+        restored.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 60));
+        restored.completeOutgoing(ticket, 8);
+        rejects(() -> restored.completeOutgoing(ticket, 8));
+        check(
+            restored.storageStackAt(0).stackSize == 64 && f.carrier.getTagCompound()
+                .getCompoundTag(PocketTransferReservation.NBT_KEY)
+                .getLong("amount") == 4,
+            "replaying a partly settled external response cannot inflate the return balance");
+    }
+
+    private static void verifyLongRefund() throws Exception {
+        Fixture f = new Fixture();
+        FluidStack water = new FluidStack(FluidRegistry.WATER, 1);
+        water.tag = new NBTTagCompound();
+        water.tag.setInteger("marker", 73);
+        long balance = 3_000_000_000L;
+        PocketTransferReservation legacy = PocketTransferReservation.fluid(0, water, balance, "legacy");
+        legacy.knownRemainder(balance);
+        legacy.record.setString("extension", "retained");
+        f.carrier.getTagCompound()
+            .setTag(PocketTransferReservation.NBT_KEY, legacy.record);
+        for (int pass = 0; pass < 2; pass++) {
+            PocketRuntimeSession restored = new PocketRuntimeSession(
+                () -> f.player,
+                () -> f.carrier,
+                0,
+                f.carrier,
+                false);
+            restored.persistFinal();
+            PocketInventory saved = read(f);
+            NBTTagCompound receipt = f.carrier.getTagCompound()
+                .getCompoundTag(PocketTransferReservation.NBT_KEY);
+            long accounted = receipt.getLong("amount");
+            for (int tank = 0; tank < PocketInventory.tankCount(); tank++) {
+                accounted += saved.tankTruthAt(tank);
+                if (saved.tankTruthAt(tank) > 0) check(
+                    saved.ownTankFluid(tank)
+                        .isFluidEqual(water),
+                    "tagged return keeps fluid identity");
+            }
+            check(
+                receipt.getLong("amount") < balance && accounted == balance
+                    && "retained".equals(receipt.getString("extension"))
+                    && legacy.token()
+                        .equals(receipt.getString("token")),
+                "over-int legacy fluid balances survive retry without truncation or duplication");
+        }
     }
 
     private static void verifyCleanRefundWakeup() throws Exception {
@@ -517,6 +636,9 @@ public final class PocketRuntimeSessionTest {
         Fixture fixture = new Fixture();
         fixture.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 13));
         fixture.session.drainEssence("aer", 16);
+        PocketUpgrades.installStackCount(fixture.carrier, 1);
+        fixture.session.essence()
+            .add("ignis", 777);
         NBTTagCompound record = fixture.session.recoverySnapshot();
         java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("gtit-pocket-recovery-");
         java.nio.file.Path file = directory.resolve("pending.dat");
@@ -534,6 +656,8 @@ public final class PocketRuntimeSessionTest {
             check(
                 pending.storageStack(0).stackSize == 13 && pending.essence()
                     .get("aer") == 84
+                    && pending.essence()
+                        .get("ignis") == 777
                     && saved.getCompoundTag("carrierBaseline")
                         .hasKey("tag"),
                 "durable recovery record retains the carrier baseline and pending quantities");
@@ -735,6 +859,30 @@ public final class PocketRuntimeSessionTest {
                     .storage()
                     .getStackInSlot(0) == null,
             "new login may finish the pending write without mutating the old player object");
+    }
+
+    private static void verifyRespawnCopy() throws Exception {
+        Fixture previous = new Fixture();
+        PocketSessions.register(previous.session);
+        ItemNekoDimensionPocket.setOpenFlag(previous.carrier, true);
+        previous.session.setStorageStackAt(0, new ItemStack(Items.gold_ingot, 17));
+        Player respawned = player(previous.player.profile);
+        respawned.inventory.copyInventory(previous.player.inventory);
+        PocketLifecycleHandler.INSTANCE.onRespawn(new PlayerEvent.PlayerRespawnEvent(respawned));
+        ItemStack current = respawned.inventory.mainInventory[0];
+        check(
+            previous.session.player() == respawned && previous.session.carrierStack() == current
+                && !previous.session.isOpen()
+                && !ItemNekoDimensionPocket.isOpenFlag(current)
+                && PocketInventory.readFrom(current.getTagCompound())
+                    .storageStack(0).stackSize == 17
+                && read(previous).storageStack(0) == null,
+            "vanilla respawn copy becomes the only active host");
+        PocketLifecycleHandler.INSTANCE.onPlayerLoggedOut(new PlayerEvent.PlayerLoggedOutEvent(previous.player));
+        check(
+            PocketSessions.peek(respawned.profile.getId()) == previous.session,
+            "a late logout from the old player cannot release the respawned writer");
+        PocketSessions.forget(respawned.profile.getId());
     }
 
     private static void verifyFailedSerializationOnLogout() throws Exception {

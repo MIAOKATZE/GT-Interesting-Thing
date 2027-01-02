@@ -9,7 +9,10 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidStack;
 
-/** One bounded outgoing escrow. Unknown target outcomes are never automatically refunded or replayed. */
+/**
+ * One bounded transfer escrow, including previously committed but unplaced deliveries. Unknown target outcomes are
+ * never automatically refunded or replayed.
+ */
 public final class PocketTransferReservation {
 
     static final String NBT_KEY = "gtitPocketOutgoingTransfer";
@@ -19,6 +22,16 @@ public final class PocketTransferReservation {
     final String essenceTag;
     final int sourceSlot;
     final long offered;
+
+    /** Keep every field, including extension metadata and the original transfer token. */
+    private PocketTransferReservation(NBTTagCompound saved, ItemStack item, FluidStack fluid, String tag) {
+        record = saved;
+        this.item = item;
+        this.fluid = fluid;
+        this.essenceTag = tag;
+        sourceSlot = saved.getInteger("sourceSlot");
+        offered = saved.getLong("offered");
+    }
 
     private PocketTransferReservation(String kind, int slot, long amount, ItemStack item, FluidStack fluid,
         String essenceTag, String destination) {
@@ -70,6 +83,7 @@ public final class PocketTransferReservation {
 
     /** Only explicitly known returned resources may be released from escrow. */
     void knownRemainder(long amount) {
+        if (!"unknown".equals(record.getString("state"))) throw new IllegalStateException("Receipt already settled");
         if (amount < 0 || amount > offered) throw new IllegalArgumentException("Invalid transfer remainder");
         record.setLong("amount", amount);
         record.setString("state", "refund");
@@ -81,36 +95,23 @@ public final class PocketTransferReservation {
                 || !saved.hasKey("amount", 4)
                 || !saved.hasKey("offered", 4)) return null;
             long amount = saved.getLong("amount"), offered = saved.getLong("offered");
-            if (amount < 0 || amount > offered || offered <= 0 || offered > Integer.MAX_VALUE) return null;
+            if (amount < 0 || amount > offered || offered <= 0 || !saved.hasKey("sourceSlot", 3)) return null;
             UUID.fromString(saved.getString("token"));
-            PocketTransferReservation result;
-            switch (saved.getString("kind")) {
-                case "item": {
-                    ItemStack item = ItemStack.loadItemStackFromNBT(saved.getCompoundTag("item"));
-                    if (item == null) return null;
-                    result = item(saved.getInteger("sourceSlot"), item, (int) offered, saved.getString("destination"));
-                    break;
-                }
-                case "fluid": {
-                    FluidStack fluid = FluidStack.loadFluidStackFromNBT(saved.getCompoundTag("fluid"));
-                    if (fluid == null) return null;
-                    result = fluid(saved.getInteger("sourceSlot"), fluid, offered, saved.getString("destination"));
-                    break;
-                }
-                case "essence": {
-                    if (saved.getString("essenceTag")
-                        .isEmpty()) return null;
-                    result = essence(saved.getString("essenceTag"), (int) offered, saved.getString("destination"));
-                    break;
-                }
-                default:
-                    return null;
+            String kind = saved.getString("kind");
+            if ("fluid".equals(kind)) {
+                // Legacy tanks supported 16 billion mB. Do not truncate their escrow to the int head.
+                if (offered > 16_000_000_000L) return null;
+                FluidStack fluid = FluidStack.loadFluidStackFromNBT(saved.getCompoundTag("fluid"));
+                return fluid == null ? null : new PocketTransferReservation(saved, null, fluid, null);
             }
-            for (Object key : saved.func_150296_c()) result.record.setTag(
-                (String) key,
-                saved.getTag((String) key)
-                    .copy());
-            return result;
+            if (offered > Integer.MAX_VALUE) return null;
+            if ("item".equals(kind)) {
+                ItemStack item = ItemStack.loadItemStackFromNBT(saved.getCompoundTag("item"));
+                return item == null ? null : new PocketTransferReservation(saved, item, null, null);
+            }
+            String tag = saved.getString("essenceTag");
+            if ("essence".equals(kind) && !tag.isEmpty()) return new PocketTransferReservation(saved, null, null, tag);
+            return null;
         } catch (RuntimeException invalid) {
             return null;
         }

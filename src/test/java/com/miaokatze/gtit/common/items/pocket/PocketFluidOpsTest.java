@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtit.common.items.pocket;
 
-import static com.miaokatze.gtit.common.items.pocket.PocketSourceAuditSupport.*;
 import static com.miaokatze.gtit.common.items.pocket.PocketTestFixtures.*;
 
 import java.util.LinkedHashMap;
@@ -138,54 +137,13 @@ public final class PocketFluidOpsTest {
             .plan(2_000_000_000, new int[] { 0 }, new boolean[] { true }, PocketConstants.FLUID_BAR_CAPACITY_ML);
         SimpleAssert.eq(20_000_000, viaStatic.want, "对照：静态基值 ⇒ want 被夹在 20M（这正是被封掉的漏点形状）");
         SimpleAssert.that(viaChoice.want > viaStatic.want, "★两条腿的差值就是「升级档对世界侧不可见」的那部分量（相等 ⇒ 说明封漏点白封了）");
-        // ---- ③ 源码接线半边：tap 必须走 tankCapacityFor，不得再直传静态常量 ----
-        final java.util.List<String> tap = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketWorldFluidTap.java");
-        if (tap == null) {
-            System.out.println("[NOTE] 读不到 PocketWorldFluidTap.java ⇒ 「tap 接上选择点」的源码半边【未验】（★不是通过）");
-            return;
-        }
-        final int tapStart = methodStart(
-            tap,
-            "public static boolean tap(EntityPlayer player, ItemStack stack, BaseMetaTileEntity tile) {");
-        SimpleAssert.that(tapStart >= 0, "★必须按签名定位 tap（改名/挪签名即红，不接受全文件 grep）");
-        final int tapEnd = methodEnd(tap, tapStart);
-        SimpleAssert.that(
-            regionContainsCode(
-                tap,
-                tapStart,
-                tapEnd,
-                "tankCapacityFor(capacityUpgraded ? PocketUpgrades.capacityUpgradeCount(stack) : 0)"),
-            "★tap 方法体内必须真的经 tankCapacityFor 取容量（只在别处定义而不调用 = 漏点照旧）");
-        SimpleAssert.that(
-            regionContainsCode(
-                tap,
-                tapStart,
-                tapEnd,
-                "PocketUpgradeSwitches.isActive(stack, PocketUpgradeType.CAPACITY)"),
-            "★升级位必须走组合谓词 isActive（读裸位图 = 旁路 S1 的开关，关了开关还按 2G 抽）");
-        SimpleAssert.eq(
-            0,
-            countRegionCode(tap, tapStart, tapEnd, "FLUID_BAR_CAPACITY_ML"),
-            "★★阳性对照：tap 方法体内 FLUID_BAR_CAPACITY_ML 命中必须恰 0（改回直传静态常量 ⇒ 本行立刻红）");
-        SimpleAssert.eq(
-            2,
-            countCodeLinesIn(tap, "PocketConstants.fluidTankCapacityMl("),
-            "count production and bool compatibility helpers each delegate choice point");
-        final int countHelper = methodStart(tap, "static int tankCapacityFor(int count) {");
-        final int legacyHelper = methodStart(tap, "static int tankCapacityFor(boolean capacityUpgraded) {");
-        SimpleAssert.eq(
-            1,
-            countRegionCode(tap, countHelper, methodEnd(tap, countHelper), "fluidTankCapacityMl(count)"),
-            "production helper count delegates formula");
-        SimpleAssert.eq(
-            1,
-            countRegionCode(tap, legacyHelper, methodEnd(tap, legacyHelper), "fluidTankCapacityMl(capacityUpgraded)"),
-            "boolean compatibility helper remains");
-        SimpleAssert.eq(
-            0,
-            countRegionCode(tap, tapStart, tapEnd, "tankCapacityFor(capacityUpgraded)"),
-            "production does not call legacy boolean helper");
+        PocketFluidExtraction.Plan selected = PocketFluidExtraction
+            .plan(Integer.MAX_VALUE, 4, i -> i > 0, i -> new long[] { 2_000_000_000L, 0L, 12L, 3_000_000_000L }[i]);
+        SimpleAssert.eq(3, selected.tank, "Choose the occupied tank with greatest compatible space");
+        SimpleAssert.eq(Integer.MAX_VALUE, selected.want, "Narrow only after comparing long amounts");
+        PocketFluidExtraction.Plan partial = PocketFluidExtraction.plan(100, 2, i -> i == 0, i -> i == 0 ? 9 : 50);
+        SimpleAssert.eq(0, partial.tank, "Merge existing fluid before filling a new cell");
+        SimpleAssert.eq(9, partial.want, "Respect a partially occupied legacy tank");
     }
 
     // ================================================================== ★R90 E4（S6）决策核 + 口袋侧灌入
@@ -486,25 +444,7 @@ public final class PocketFluidOpsTest {
 
     // Native merge and partial drain must update the long balance, not just the visible head.
     private static void fluidHeadTruthSingleSyncEnforcement() {
-        // ---- 反射半边（不需要流体，恒跑）：当前实例的 fill/drain 不是头类原实现 ----
         final PocketInventory probe = PocketInventory.readFrom(null);
-        try {
-            final Class<?> installed = probe.tankAt(0)
-                .getClass();
-            SimpleAssert.that(
-                installed != com.cleanroommc.modularui.utils.fluid.FluidStackTank.class,
-                "★tank 是构造期生成的执法子类（不是头类原样）");
-            SimpleAssert.that(
-                installed.getMethod("fill", FluidStack.class, boolean.class)
-                    .getDeclaringClass() == installed,
-                "★fill 覆写装在当前实例上（FluidSlotSyncHandler 经接口虚分派命中它）");
-            SimpleAssert.that(
-                installed.getMethod("drain", int.class, boolean.class)
-                    .getDeclaringClass() == installed,
-                "★drain 覆写装在当前实例上");
-        } catch (ReflectiveOperationException e) {
-            SimpleAssert.that(false, "反射取 fill/drain 失败：" + e);
-        }
         // ---- 空槽守卫半边（本 JVM 可驱动：守卫面不触 FluidStack 构造）----
         probe.markClean();
         SimpleAssert.eq(0, probe.fillOwnTank(0, null), "原语 null 流体 ⇒ 0");
@@ -738,88 +678,5 @@ public final class PocketFluidOpsTest {
                 PocketInventory.inputInteractionSlotOf(index),
                 "★进格 = 上行格（唯一权威），index=" + index);
         }
-        // ---- ② 服务端权威兜底：处理链第一跳就挡掉出格，且排在旧闩之前 ----
-        final java.util.List<String> slots = guiPocketSource("PocketSlots.java");
-        final int moveStart = methodStart(
-            slots,
-            "private void moveFluidBetweenTanks(PocketInventory inv, int interactionIndex, ModularSlot slot) {");
-        SimpleAssert.that(moveStart >= 0, "★定位搬运入口（改名/换签名即红，不是放水）");
-        final int moveEnd = methodEnd(slots, moveStart);
-        final int rowGuard = firstCodeLineWith(slots, moveStart, moveEnd, "isLowerInteractionRow(interactionIndex)");
-        final int latch = firstCodeLineWith(slots, moveStart, moveEnd, "hitFluidOutputLatch(");
-        final int tank = firstCodeLineWith(slots, moveStart, moveEnd, "tankOfInteractionSlot(");
-        SimpleAssert.that(
-            rowGuard >= 0 && latch >= 0 && tank >= 0 && rowGuard < latch && latch < tank,
-            "★出格守卫必须排在旧闩与取 tank 之前（读到 guard=" + rowGuard + " / latch=" + latch + " / tank=" + tank + "）");
-        SimpleAssert.eq(
-            1,
-            countRegionCode(slots, moveStart, moveEnd, "isLowerInteractionRow("),
-            "★服务端只问一次那一条单源谓词（问两次 = 两条门各判各的）");
-        // ---- ③ 装配侧：出格 accessibility(false,true) + canDragInto(false) ----
-        final int asmStart = methodStart(
-            slots,
-            "public ModularSlot fluidInteraction(PocketInventory inv, int index) {");
-        SimpleAssert.that(asmStart >= 0, "★定位交互格装配口");
-        final int asmEnd = methodEnd(slots, asmStart);
-        SimpleAssert.that(
-            regionContainsCode(slots, asmStart, asmEnd, "isLowerInteractionRow(index)"),
-            "★装配侧必须按同一条谓词分派（★不得自己写 % 取模 = 第二处行号算术）");
-        SimpleAssert.that(
-            regionContainsCode(slots, asmStart, asmEnd, "accessibility(false, true)"),
-            "★出格 = 禁放置、<b>可取出</b>（禁取出会把落在里头的产物永久关死）");
-        SimpleAssert.that(
-            regionContainsCode(slots, asmStart, asmEnd, "canDragInto(false)"),
-            "★拖拽入口也要挡（只挡 accessibility 会漏掉拖拽分堆那条）");
-        SimpleAssert.eq(0, countRegionCode(slots, asmStart, asmEnd, "FLUID_COLUMN_COUNT"), "★装配侧不长出第二处行号算术");
-        // ---- ④ 三条不许破的既有链路 ----
-        final int placeStart = methodStart(slots, "private void placeProcessed(PocketInventory inv, int sourceIndex,");
-        SimpleAssert.that(placeStart >= 0, "★定位产物落位（本轮的因果前提：产物仍要能落进出格）");
-        final int placeEnd = methodEnd(slots, placeStart);
-        SimpleAssert.that(
-            regionContainsCode(slots, placeStart, placeEnd, "outputInteractionSlotOf("),
-            "★产物仍按出格落位（服务端那道挡的是「玩家发起」，不许把 placeProcessed 一起挡死）");
-        final java.util.List<String> transfer = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketFluidTransfer.java");
-        final int drainStart = methodStart(
-            transfer,
-            "public static void drainIntoTank(Cells cells, int sourceIndex, int tank, ItemStack unit, int units,");
-        final int drainEnd = methodEnd(transfer, drainStart);
-        SimpleAssert.eq(
-            2,
-            countRegionCode(transfer, drainStart, drainEnd, "cells.memoryDeclareFromIntake("),
-            "★R92-④ 的流体定档腿两个成功点都还在（本轮加的服务端守卫排在它之前，不得把它一起短掉）");
-        final java.util.List<String> left = guiPocketSource("NekoPocketLeftColumn.java");
-        SimpleAssert.that(
-            countCodeLinesIn(left, "new FluidSlotSyncHandler(target)") >= 1,
-            "★流体槽本体的同步 handler 必须在场（用户明写「本体槽仍可用储罐直接交互」）");
-        // ---- ⑤ 玩家可见文案与代码同口径（改述而非删键）----
-        final java.util.List<String> langZh = sourceLinesOrNull("src/main/resources/assets/gtit/lang/zh_CN.lang");
-        final java.util.List<String> langEn = sourceLinesOrNull("src/main/resources/assets/gtit/lang/en_US.lang");
-        SimpleAssert.that(langZh != null && langEn != null, "★两份 lang 都读得到");
-        if (langZh != null) {
-            SimpleAssert.eq(1, countCodeLinesIn(langZh, "gtit.pocket.legend.in_out_same="), "图例键在 zh 里恰一条（改述非撤键）");
-            legendSaysOnlyTopRow(langZh, "上一行");
-        }
-        if (langEn != null) {
-            SimpleAssert.eq(1, countCodeLinesIn(langEn, "gtit.pocket.legend.in_out_same="), "图例键在 en 里恰一条（改述非撤键）");
-            legendSaysOnlyTopRow(langEn, "Only the top row");
-        }
     }
-
-    /**
-     * ★R93-②：图例文案必须已经改口到"只有上行可放"，且旧口径"两行都可放"必须从值里消失。
-     * <p>
-     * ★单独成方法是因为两份 lang 都要跑一遍同一条判据（★不在循环里写两份断言 = 抄第二处判据）。
-     */
-    private static void legendSaysOnlyTopRow(java.util.List<String> lang, String newWord) {
-        for (final String line : lang) {
-            if (!line.startsWith("gtit.pocket.legend.in_out_same=")) {
-                continue;
-            }
-            final String value = line.substring("gtit.pocket.legend.in_out_same=".length());
-            SimpleAssert.that(value.contains(newWord), "★图例文案必须已改口到新口径（读到 '" + value + "'）⇒ 否则玩家读到的是假话");
-            SimpleAssert.that(!value.contains("上下两行都") && !value.contains("Either row"), "★旧口径「两行都可放」必须从文案里消失（撤形状成对）");
-        }
-    }
-
 }

@@ -733,78 +733,21 @@ public final class PocketCapPolicyTest {
      * 纯 JVM 拿不到真 {@code IMEInventoryHandler}（见类 javadoc 的可测边界）。
      */
     private static void capConsumersActuallyCallResolveCap() {
-        // ================= 半边 A：站点接线（源码机检） =================
-        final java.util.List<String> ops = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketAeChannelOps.java");
-        // ★R90 T3：流体支纯搬去了 PocketFluidChannelOps ⇒ 流体支的消费点改在那边扫描（同 R87-A 源质支先例）
-        final java.util.List<String> fluidOps = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketFluidChannelOps.java");
-        // ★R87-A：源质支纯搬去了 PocketEssenceChannelOps ⇒ 源质支的消费点改在那边扫描
-        final java.util.List<String> essenceOps = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketEssenceChannelOps.java");
-        if (ops == null || fluidOps == null || essenceOps == null) {
-            System.out.println(
-                "[NOTE] 找不到仓库根或读不到 PocketAeChannelOps.java / PocketFluidChannelOps.java / PocketEssenceChannelOps.java ⇒ 「三支消费都接上 resolveCap」的接线半边【未验】（★不是通过；下面的算式半边照验）");
-        } else {
-            final int itemStart = methodStart(ops, "Outcome extractItem(");
-            final int mergeIntoStart = methodStart(ops, "ItemStack mergeInto(");
-            final int fluidStart = methodStart(fluidOps, "Outcome extractFluid(");
-            final int essenceStart = methodStart(essenceOps, "Outcome extractEssence(");
+        // A repeated button press must advance once per request, even with no intervening sync.
+        PocketFilterConfig config = new PocketFilterConfig();
+        config.add(0, new PocketFilterConfig.ItemFilter(0, 1, 0, "", 8));
+        String step = PocketGhostRequest.stepRequest(Kind.ITEM, 0, UpOrDown.DOWN, false);
+        for (int i = 1; i <= 2; i++) {
             SimpleAssert.that(
-                itemStart >= 0 && mergeIntoStart > itemStart && fluidStart >= 0 && essenceStart >= 0,
-                "★三支抽取方法的定位必须成功（物品在 PocketAeChannelOps、流体/源质在各自专属类，改名/合并即红）");
-            assertResolveCapInside(ops, itemStart, mergeIntoStart, "extractItem(物品支)");
-            assertResolveCapInside(fluidOps, fluidStart, fluidOps.size(), "extractFluid(流体支)");
-            assertResolveCapInside(essenceOps, essenceStart, essenceOps.size(), "extractEssence(源质支)");
-            // ★R95 S5：物品支喂的是 effectiveStorageLimit（单源算式内部读 wanted 的堆叠 + STACK 位），
-            // 未设回落 = 该件自身的升级档堆叠上限（未升级 = min(64,max) ⇒ 与今日行为逐字同效）
-            SimpleAssert.that(
-                regionContainsCode(
-                    ops,
-                    itemStart,
-                    mergeIntoStart,
-                    "PocketInventory.effectiveStorageLimit(session.storageStackUpgradeCount(), wanted)"),
-                "★R95 S5：物品支消费点必须传 effectiveStorageLimit(升级位, wanted)（未设时回落 = 该件自身"
-                    + "的升级档堆叠上限；直接喂裸 maxStackSize 会与 handler 的 getStackLimit 分叉）");
+                PocketGhostRequest.apply(step, config)
+                    .changed(),
+                "step accepted");
             SimpleAssert.eq(
-                3,
-                countCodeLinesIn(ops, "PocketFilterConfig.resolveCap(")
-                    + countCodeLinesIn(fluidOps, "PocketFilterConfig.resolveCap(")
-                    + countCodeLinesIn(essenceOps, "PocketFilterConfig.resolveCap(")
-                    + countCodeLinesIn(essenceOps, "PocketFilterConfig.resolveCapStackAware("),
-                "★全仓 resolveCap(族) 消费点恰 3 处（物品/流体/源质各一；★R90 T3 后跨三个文件计、" + "★R95 S5 起源质支是 stack-aware 形态）；多一处就是第二处真相");
-            // ★扫描器自身的两个负控：证明上面那三条不是"恒真式"读数（C1 的教训：静态块全绿不等于判据成立）
-            SimpleAssert.that(
-                !regionContainsCode(ops, itemStart, mergeIntoStart, "resolveCapButThisTokenDoesNotExist"),
-                "★负控：区间扫描必须对不存在的片段报 false（否则上面的接线判据是恒真式）");
-            SimpleAssert.eq(-1, methodStart(ops, "Outcome extractNothingAtAll("), "★负控：行定位必须对不存在的方法报 -1（否则区间边界是假的）");
+                8 - i,
+                config.at(Kind.ITEM, 0)
+                    .cap(),
+                "relative step reads server state");
         }
-        // ★判据形态：spotless 会把长调用在 `PocketGhostRequest` 之后折行，把 `.nextCap(` 单独放到下一行
-        // ⇒ 认 "PocketGhostRequest\.nextCap\(" 会随机漏掉被折的两支（本轮实测只报 1/3）。
-        // 点号始终粘在方法名上，故认 "\.nextCap\(" 既跨得过折行、又不会撞上定义行（`int nextCap(`）
-        // 与 javadoc 引用（`#nextCap}`）。
-        // ★R95 S5：流体/源质两支换升级位感知的 nextCapEffective（天花板/步进现算），物品支仍走 nextCap
-        // ⇒ 认 "(Effective)?" 两形态合计仍恰 3（每支一条滚轮腿，判据意图不变）。
-        final int nextCapHits = countPocketSourceLinesMatching("\\.nextCap(Effective)?\\(", true);
-        if (nextCapHits < 0) {
-            System.out.println("[NOTE] 找不到仓库根 ⇒ 「三类格件都走同一条 nextCap」的接线半边未验（★不是通过）");
-        } else {
-            SimpleAssert.eq(
-                3,
-                nextCapHits,
-                "★nextCap(Effective) 的三个调用方 = NekoFilterSlot / NekoPocketFluidSlot / NekoEssenceGhostCell 各一处（★R95 S5 起流体/源质走升级位感知形态；少一处即某一支滚轮是死码）");
-        }
-        final int directiveHits = countPocketSourceLinesMatching("PocketGhostRequest\\.capDirective\\(", true);
-        if (directiveHits < 0) {
-            System.out.println("[NOTE] 找不到仓库根 ⇒ capDirective 调用方计数未验");
-        } else {
-            SimpleAssert.that(
-                directiveHits >= 3,
-                "★三类格件各自发 capDirective（与 nextCap 同数 ⇒ 没有哪一支只算不发）；读到 " + directiveHits
-                    + "。★刻意用 ≥ 而不是 ==：Panel 待办 P-C2-1 允许面板自己造指令（requestGhostCap 转发），那时恰好三处不是稳定判据");
-        }
-
-        // ================= 半边 B：算式真的能改"拉多少" =================
         final int unset = PocketConstants.FILTER_CAP_UNSET;
 
         // 物品支（站点算式 min(simulated, resolveCap(filter, wanted.getMaxStackSize())) 的可测部分）

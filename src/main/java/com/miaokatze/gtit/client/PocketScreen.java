@@ -16,6 +16,7 @@ import com.cleanroommc.modularui.overlay.OverlayStack;
 import com.cleanroommc.modularui.screen.GuiContainerWrapper;
 import com.cleanroommc.modularui.screen.ModularContainer;
 import com.cleanroommc.modularui.screen.ModularScreen;
+import com.cleanroommc.modularui.widgets.slot.ItemSlot;
 import com.cleanroommc.modularui.widgets.slot.ModularSlot;
 import com.miaokatze.gtit.common.items.pocket.ItemNekoDimensionPocket;
 import com.miaokatze.gtit.gui.pocket.PocketSlots;
@@ -30,7 +31,13 @@ import cpw.mods.fml.relauncher.SideOnly;
 @SideOnly(Side.CLIENT)
 public final class PocketScreen extends GuiContainerWrapper {
 
-    private boolean depositing;
+    enum Region {
+        NONE,
+        PLAYER,
+        STORAGE
+    }
+
+    private Region origin = Region.NONE;
 
     public PocketScreen(ModularContainer container, ModularScreen screen) {
         super(container, screen);
@@ -69,29 +76,37 @@ public final class PocketScreen extends GuiContainerWrapper {
     }
 
     void startDeposit(boolean pressed) {
-        depositing = pressed && isShiftKeyDown()
-            && !Mouse.isButtonDown(1)
-            && ready()
-            && access().getHoveredSlot() instanceof ModularSlot slot
-            && ModularSlot.isPlayerSlot(slot);
+        origin = pressed && isShiftKeyDown() && !Mouse.isButtonDown(1) && ready() ? region(hoveredSlot()) : Region.NONE;
+    }
+
+    private ModularSlot hoveredSlot() {
+        var hovered = getScreen().getContext()
+            .getTopHovered();
+        if (!(hovered instanceof ItemSlot item) || !item.handleAsVanillaSlot()) return null;
+        ModularSlot slot = item.getSlot();
+        return slot.func_111238_b() && !slot.isPhantom() ? slot : null;
+    }
+
+    private static Region region(ModularSlot slot) {
+        if (slot == null) return Region.NONE;
+        if (ModularSlot.isPlayerSlot(slot)) return Region.PLAYER;
+        return PocketSlots.GROUP_STORAGE.equals(slot.getSlotGroupName()) ? Region.STORAGE : Region.NONE;
     }
 
     /**
-     * Mouse Tweaks asks vanilla isMouseOverSlot for each slot. Its 16x16 rectangle is in the
-     * unscaled, unscrolled layout. Use it only to identify the slot already hit-tested by MUI.
-     * Let the existing quick-move handler own every transfer, including the initial Shift-click.
+     * Mouse Tweaks queries every slot using its unscrolled rectangle. Only accept the slot
+     * hit-tested by MUI so clipped rows cannot steal the player's clicks. A Shift sweep stays
+     * in the region where it started, otherwise crossing the gap immediately undoes the move.
      */
     @Override
     protected boolean func_146978_c(int left, int top, int width, int height, int mouseX, int mouseY) {
         if (width != 16 || height != 16) return super.func_146978_c(left, top, width, height, mouseX, mouseY);
-        if (!(access().getHoveredSlot() instanceof ModularSlot slot)
-            || !Input.sameSlot(left, top, slot.xDisplayPosition, slot.yDisplayPosition)
-            || !slot.func_111238_b()
-            || slot.isPhantom()) return false;
-        boolean player = ModularSlot.isPlayerSlot(slot);
-        if (!player && !PocketSlots.GROUP_STORAGE.equals(slot.getSlotGroupName())) return false;
-        if (!Mouse.isButtonDown(0)) return true;
-        if (!Input.sweep(depositing, player, isShiftKeyDown(), Mouse.isButtonDown(1)) || !ready()) return false;
+        ModularSlot slot = hoveredSlot();
+        if (slot == null || !Input.sameSlot(left, top, slot.xDisplayPosition, slot.yDisplayPosition)) return false;
+        Region target = region(slot);
+        if (target == Region.NONE || OverlayStack.isHoveringOverlay()) return false;
+        if (!Mouse.isButtonDown(0) || !isShiftKeyDown()) return true;
+        if (!Input.sweep(origin, target, Mouse.isButtonDown(1)) || !ready()) return false;
         var stack = slot.getStack();
         return stack != null && !(stack.getItem() instanceof ItemNekoDimensionPocket)
             && slot.canTakeStack(mc.thePlayer);
@@ -107,8 +122,8 @@ public final class PocketScreen extends GuiContainerWrapper {
             return left == x && top == y;
         }
 
-        static boolean sweep(boolean started, boolean player, boolean shift, boolean right) {
-            return started && player && shift && !right;
+        static boolean sweep(Region origin, Region target, boolean right) {
+            return origin != Region.NONE && origin == target && !right;
         }
 
         static boolean close(int bound, int code, boolean left, boolean right) {

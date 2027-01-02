@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.lwjgl.input.Keyboard;
 
 import com.miaokatze.gtit.client.PocketScreen.Input;
+import com.miaokatze.gtit.client.PocketScreen.Region;
 import com.miaokatze.gtit.common.items.pocket.PocketConstants;
 import com.miaokatze.gtit.gui.pocket.NekoPocketBottomBand;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
@@ -42,31 +43,32 @@ class PocketScreenPropertyTest {
     }
 
     @Test
-    void shiftSweepCannotStartOnOtherControlsOrWithdrawFromStorage() {
-        for (int mask = 0; mask < 16; mask++) {
-            assertEquals(mask == 7, Input.sweep((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0));
+    void shiftSweepInEitherDirectionCannotReverseAtInventoryBoundary() {
+        for (Region start : Region.values()) {
+            for (Region target : Region.values()) {
+                assertEquals(start != Region.NONE && start == target, Input.sweep(start, target, false));
+                assertEquals(false, Input.sweep(start, target, true));
+            }
         }
     }
 
     @Test
-    void allBackpackSlotsRemainDistinctFromTheClippedStorageRowsBehindThem() {
+    void neitherPlayerRowsNorHotbarAliasClippedStorageSlots() {
         int pitch = NekoPocketPanel.GRID;
-        int overlaps = 0;
-        for (int i = 0; i < PocketConstants.PLAYER_BACKPACK_SLOTS; i++) {
-            int x = NekoPocketBottomBand.BACKPACK_X + i % PocketConstants.PLAYER_BACKPACK_COLUMNS * pitch;
-            int y = NekoPocketBottomBand.Y + i / PocketConstants.PLAYER_BACKPACK_COLUMNS * pitch;
-            int hits = 0;
-            for (int row = 0; row < PocketConstants.STORAGE_ROWS; row++) {
-                for (int col = 0; col < PocketConstants.STORAGE_COLUMNS; col++) {
-                    int left = NekoPocketStorageColumn.X + col * pitch;
+        int main = NekoPocketBottomBand.SLOTS_Y;
+        int hotbar = NekoPocketBottomBand.HOTBAR_Y;
+        assertEquals(4, hotbar - main - 3 * pitch);
+        for (int rows : new int[] { 6, 11 }) {
+            int band = NekoPocketStorageColumn.Y + rows * pitch;
+            for (int i = 0; i < PocketConstants.PLAYER_BACKPACK_SLOTS; i++) {
+                int x = NekoPocketStorageColumn.X + i % 9 * pitch;
+                int y = band + (i < 9 ? hotbar : main + (i - 9) / 9 * pitch);
+                assertTrue(Input.sameSlot(x, y, x, y));
+                for (int row = 0; row < PocketConstants.STORAGE_ROWS; row++) {
                     int top = NekoPocketStorageColumn.Y + row * pitch;
-                    if (left == x && Math.abs(top - y) < 16) overlaps++;
-                    if (Input.sameSlot(left, top, x, y)) hits++;
+                    assertEquals(false, Input.sameSlot(x, top, x, y));
                 }
             }
-            assertEquals(0, hits);
-            assertTrue(Input.sameSlot(x, y, x, y));
         }
-        assertTrue(overlaps >= PocketConstants.PLAYER_BACKPACK_SLOTS);
     }
 }

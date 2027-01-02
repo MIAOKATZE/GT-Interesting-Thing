@@ -183,7 +183,7 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=占 ME 驱动器 1 个槽位，
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.name=§3§l猫猫次元口袋§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=不用接 ME 也能随身带着 §6207 个物品格和 30 个流体槽§r（每槽基础 20,000 桶）。手持时§3松开潜行右键打开§r，戴在饰品栏默认§3按 B 打开§r；本地库存随口袋本体保存。%n%n这里只能挑一件免费插件，往后三种各有专槽可以一起装。§c插件装上即固化，关掉也不会退回§r，按平时最常搬的东西选：%n§5堆叠升级插件§r：启用一枚就把 1,024 块圆石从 16 格压成 §61 格§r（可堆叠物品 1,024/格，源质也升至 4,096/种）；不可堆叠装备仍是一格一件。%n§5容量升级插件§r：常运大量液体选它，首枚把每槽从 20,000 桶提到 §650,000 桶§r（总槽位仍是 30 种）。%n§5磁力升级插件§r：自动吸取周围 §68 格§r掉落物，可选进背包或进口袋并设过滤。%n%n§l从格雷机器抽液§r：手持口袋§3潜行右键§r，或穿戴口袋时§3空手 Alt + 右键§r（关闭堆叠或容量前，先让超上限的格子回到基础容量）。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.name=出门清包与自动补给
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=出门挖矿顺手把矿送回家、再把火把补满——把基地那枚§5无限存储单元§r放进口袋绑定格点「绑定」，再把退还的§o同一枚§r单元§3插回已加载的 ME 驱动器或 ME 箱§r（右键绑定可安全解绑），口袋随身带着就行。%n%n开通道前先分好格子（每批先上传矿石，再补需求格）：%n§3普通格§r：装矿石自动送回家；不想被扫走的装备另放一格，按 §3Alt + 右键阻拦上传§r。%n§3需求格§r：§3中键§r点火把格设为需求（空格可从 NEI 指定），上传会跳过它并自动补满。§4别按 Alt + 左键——那会改成记忆格并停止补货§r。%n%n口袋§5只从绑定的这一枚单元取货§r：火把用到 20 支还差 44 支，若那枚盘里只剩 12 支，同一 ME 网络其他硬盘存再多，这批也只能补到 32 支。%n%n手动瞬时通道花 8 普通币（1 批），短效通道花 2 闪烁币（30 秒），均§4只扣当前钱包、不走 ME 补币§r。想长期自动往返，装上§5通道持续化升级插件§r并打开开关（装入默认关闭），之后便§2按间隔自动同步且免币费§r。
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=挖矿时把矿石送回家，火把留在身上随用随补。把基地的§5猫猫无限存储单元§r放进次元通道槽，点「绑定」，再把退回的§3同一枚单元§r插回已加载的 ME 驱动器或 ME 箱。换单元时点「解绑」。%n%n每批先上传普通格里的矿石，再给火把补货。开通道前，选§3「不上传」§r点装备格，选§3「补货」§r点火把格，用 + 和 − 调上限。空格也可以从 NEI 拖入火把。§5「记忆」§r只限定种类，改成记忆格就会停止补货。%n%n口袋§5只从绑定的单元取货§r。火把上限设为 64，格里还剩 20 支，单元里只有 12 支，这批只能补到 32 支，即使 ME 网络的其他盘里还有火把。%n%n「瞬时」花 8 枚猫猫币跑 1 批，「短效」花 2 枚闪烁猫猫币跑 30 秒。两者§4只扣当前钱包，余额不足时不会从 ME 补币§r。装上§5通道持续化升级插件§r后，手动打开默认关闭的持续通道，就能§2定期免费同步§r。
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKA.name=§3§l箱子里有动静§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKA.desc=刚进世界，背包里就有个箱子在动？找找§3拿铁猫箱§r，和它一块儿送来的还有一份§3猫猫零食礼包§r。没收到的话，先腾出两格地方。%n%n翻到§6「GTIT · 拿铁猫猫」§r，咱们挑个地方开箱。要是她已经站在你脚边了，就带她一起往下看吧。
 betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAg.name=§3§lGTIT · 拿铁猫猫§r
@@ -343,17 +343,35 @@ item.neko_dimension_pocket.tooltip.1=物品与源质保存在这只口袋中；�
 item.neko_dimension_pocket.tooltip.2=§6合成§7 · 会消耗一枚无限存储单元，合成前应先转出其库存。
 gtit.pocket.balance.neko=猫猫币：%d
 gtit.pocket.balance.shimmering=闪烁猫猫币：%d
+gtit.pocket.bar.title=猫猫次元口袋
+gtit.pocket.bar.inventory=背包
+gtit.pocket.bar.channel=次元通道
+gtit.pocket.bar.upgrades=插件
+gtit.pocket.bar.distill=蒸馏
+gtit.pocket.bar.fluids=流体
+gtit.pocket.bar.essentia=源质
+gtit.pocket.bar.unlink=解绑
+gtit.pocket.bar.burst=瞬时
+gtit.pocket.bar.short=短效
+gtit.pocket.bar.persist_on=持续通道  ·  开
+gtit.pocket.bar.persist_off=持续通道  ·  关
+gtit.pocket.edit.refill=补货
+gtit.pocket.edit.memory=记忆
+gtit.pocket.edit.keep=不上传
+gtit.pocket.edit.reset=清除设置
+gtit.pocket.edit.limit=上限
+gtit.pocket.edit.items=物品
 gtit.pocket.channel.instant=激活瞬时次元通道（-%d 猫猫币）
 gtit.pocket.channel.timed=激活短效次元通道（-%d 闪烁猫猫币，%d 秒）
 gtit.pocket.channel.instant.remain=瞬时通道 %d 秒后可用
 gtit.pocket.channel.timed.remain=短效通道剩余 %d 秒
 gtit.pocket.bind.title=已绑定元件
-gtit.pocket.bind.none=尚未绑定元件
+gtit.pocket.bind.none=未绑定元件
 gtit.pocket.bind.entry=元件 %s
 gtit.pocket.bind.located=维度 %d  %d/%d/%d  槽位 %d
 gtit.pocket.bind.unlocated=未在已加载的驱动器/箱子中定位到
 gtit.pocket.bind.stale=位置已失效，请重新按绑定键
-gtit.pocket.bind.slot_hint=把元件放入此格，再按绑定键
+gtit.pocket.bind.slot_hint=待绑定元件
 gtit.pocket.bind.button=绑定
 gtit.pocket.bind.full=一只口袋只能绑定一枚元件，请先解绑当前元件
 gtit.pocket.receipt.no_channel=绑定的元件没有这个通道（物品/流体），这一批跳过了它
@@ -366,18 +384,17 @@ gtit.pocket.receipt.ok=完成：已搬运 %d 项
 gtit.pocket.receipt.partial=已搬运 %d 项，%d 项被拒收
 gtit.pocket.receipt.partition_denied=元件分区设置拒收（并非元件已满）
 gtit.pocket.receipt.cell_full=元件已满
-gtit.pocket.receipt.target_full=没有可容纳的落点：口袋物品栏没有空格，源质侧也没有能塞下整只瓶的格
-# ★R91-g：旧 target_full_take（"空游标取出落点满"）随自造瓶支失去生产调用方，两份整体删除（不留注释尸）。
-gtit.pocket.receipt.target_full_put=换瓶中止：背包与口袋中栏都放不下这只源质瓶；点数已原路退回源质盘
+gtit.pocket.receipt.target_full=口袋空间不足
+gtit.pocket.receipt.target_full_put=背包和口袋都放不下满瓶，源质未扣除
 gtit.pocket.receipt.unrecognised=没有已识别的绑定元件，通道未开启
 gtit.pocket.receipt.cooldown=瞬时通道冷却中
 gtit.pocket.receipt.no_funds=猫猫币不足
 gtit.pocket.receipt.nothing_to_do=没有可搬运的内容
 gtit.pocket.still.title=源质蒸馏
 gtit.pocket.still.in=输入（物品或容器）
-gtit.pocket.still.dual_use_note=这 %d 格既可蒸馏物品也可注入源质容器；容器以排空状态退回，绝不消耗（唯一例外是旧的晶化源质：它被读一次就整叠销毁，否则会被 TC 服务端随机重赋型）
+gtit.pocket.still.dual_use_note=%d 格共用，放入物品蒸馏或放入容器提取源质。§c旧版晶化源质会消耗整组。§r
 gtit.pocket.still.injected=容器已排空进源质盘：%d 点
-gtit.pocket.still.inject_full=源质盘连这一叠里的一只容器都塞不下：先把这一叠拆小一点或腾空一格，本轮分毫未动
+gtit.pocket.still.inject_full=剩余空间放不下一瓶源质
 gtit.pocket.still.progress=下一轮 %d 秒后
 gtit.pocket.still.idle=没有可蒸馏物品
 gtit.pocket.still.no_aspect=该物品不含源质，进度不推进
@@ -385,47 +402,27 @@ gtit.pocket.still.full=源质格已满，本轮不消耗物品
 gtit.pocket.still.unavailable=未装载神秘时代
 gtit.pocket.still.over_cap=有 %d 格超出单格上限，本轮跳过（共 %d 点）
 gtit.pocket.still.partial_skip=本轮另有 %d 格没塞下（共 %d 点），下一轮继续重试
-# ★R91-g：旧 cursor_busy（"游标已被占用"）并进 essence.need_phial（游标上有东西但不是空瓶 = 同一条
-#   "拿瓶子去装"的说话），两份整体删除（不留注释尸）。
-# ★R88 载体改判（晶化源质 → TC 安瓿瓶）+ ★C3 聊天零输出：入槽态自 R91-⑤ 起为五态，一律走面板内粘性回执。
-# ★ACCEPTED 两键各留一个 %d：投递面是 NekoPocketPanel#putReceipt(key, moved, refused)，
-#   载荷只有两个整数、本地化在客户端做（receiptText 的 String.format 实参 = 两个 int）。
-#   旧形状的 %s 会被第一个整数塞位（读出「已把「24」源质 …」），故占位是单 %d。
-# ★★R91-o：ACCEPTED 旧版两档共用一条 intake.ok、括注只说退瓶 ⇒ 晶档玩家读到假话（晶不退壳）。
-#   改按档分键：分档读数住 Result.refundsCarrier()（refundsEmptyCarrier 单源分派表的投影），
-#   瓶档说"已退回游标"、晶档说"不退空壳"，两条都是真话；★键面成对，撤一条不给落点＝删信息，门禁会红。
-# ★键名 intake.not_crystal / Outcome.NOT_CRYSTAL 保留（改键名 = 改 Java 常量与测试对账，R88 不做）；
-#   含义已按 ★C2 扩成「瓶（现役）或带归属的旧晶（只读）」。
-gtit.pocket.essence.intake.not_crystal=手里不是源质瓶：把装满源质的安瓿瓶（或还带归属的旧晶化源质）拿在游标上，再点源质格
+gtit.pocket.essence.intake.not_crystal=需要装有源质的安瓿瓶或旧版晶化源质
 gtit.pocket.essence.intake.no_owner=这只瓶还没有装源质，没有可入账的源质
-gtit.pocket.essence.intake.no_room=源质盘装不下这一整叠瓶：先少放几只进来，这一叠分毫未动
-gtit.pocket.essence.intake.memory_locked=这一格记住了别的东西，放不进来：换成它记住的那一种再点，或先 alt+左键撤掉记忆（★与「装不下」那条是两回事：那是等余量，这是换东西）
+gtit.pocket.essence.intake.no_room=剩余空间不足，请分批存入
+gtit.pocket.essence.intake.memory_locked=源质与本格记忆不符
 gtit.pocket.essence.intake.ok.phial=源质已入账：%d 点（被溶掉的空瓶已退回游标）
-gtit.pocket.essence.intake.ok.crystal=源质已入账：%d 点（晶化源质整叠溶进盘中，晶档不退空壳）
-# ★R88 C1（最小粒度 = 一瓶）的玩家可见三条：不足一瓶 / 取出与留盘并报 / 格级说明
+gtit.pocket.essence.intake.ok.crystal=已存入 %d 点源质，整组晶化源质已消耗
 gtit.pocket.essence.not_enough_phial=这一格的源质还凑不满一瓶，什么都不取：盘里仍留 %d 点
 gtit.pocket.essence.partial_leftover=按整瓶取走 %d 点；另有 %d 点不足一瓶，留在盘里
 gtit.pocket.essence.phial_note=源质只能按整瓶取出：不足 %d 点的零头留在这一格里
-# ★R91-④（瓶往返改判）的玩家可见面：取出必须手持空瓶，"没有空瓶 ⇒ 什么都不产出"就是这条。
-gtit.pocket.essence.need_phial=装瓶要手里拿着空安瓿瓶：拿着空瓶再点源质格才会装瓶；没有空瓶（空手或持别的东西）时点格什么都不产出
+gtit.pocket.essence.need_phial=装瓶需要空安瓿瓶
 gtit.pocket.aspect.cell=%s：%d/%d
 gtit.pocket.aspect.overflow_note=超出前 %d 项的源质只入账不显示
-gtit.pocket.ghost.on=配置格：%s（右键取消）
-gtit.pocket.ghost.drag_hint=想声明这一列：从 NEI 把 §e装了该流体的容器§r（桶/罐/大型单元）拖到这条上；配方窗里的流体行拖不出来（NEI 不让拖那种条目）
-gtit.pocket.essence.need_stock=这一格还没有源质归属：把「装满某一种源质的安瓿瓶」从 NEI 拖到空格即可建档声明（每种源质各一条、按源质染色）；无 NBT 的裸晶/裸物品读不出归属，仍无法声明
-# ★R91-⑤ 起"默认禁放置"有了例外档：挂了记忆 L 的格放得进它记住的那一种（判据单源在
-#   PocketFilterConfig#allowsPlayerPlacement）；这条若继续一刀切说"不接受"就是 D-1 型不实。
-gtit.pocket.ghost.locked=配置格默认不接受玩家放入或流体输入（挂了记忆 L 的格除外：它只放得进被记住的那一种，而空格被放进的第一件还会顺手把这一格配置成那一种）
-# ★R84 流体列搬运回执（9 条都是"整笔放弃/一件未成"的出口；缺一条就等于把"卡住不动"重新变成静默）。
-# ★刻意全部不带 %s：调用点是 notifyCell(cell, key, args...) 的变参形态，多传参无害、
-# 但文案里写了占位而某条支没传参会在客户端抛 MissingFormatArgumentException（实机崩溃形状）。
+gtit.pocket.ghost.on=已设置 %s
+gtit.pocket.ghost.drag_hint=从 NEI 拖入装有流体的容器
+gtit.pocket.essence.need_stock=此格未指定源质
+gtit.pocket.ghost.locked=补货格
 gtit.pocket.fluid.tank_full=该列流体槽已满：先腾空本列出格，或换一列再灌
-# ★R91-p（L 的执法腿·流体支）：与 tank_full 分开成两条键——那是"等余量"，这是"换东西/撤记忆"，
-#   修法不同（与源质支 intake.memory_locked 的"两态两键"同一条纪律）。
-gtit.pocket.fluid.tank_memory_locked=该列记住了另一种流体，这一份灌不进去：换成它记住的那一种，或 alt+左键撤掉本列的记忆
+gtit.pocket.fluid.tank_memory_locked=流体与本槽记忆不符
 gtit.pocket.fluid.tank_empty=该列流体槽里没有流体，没有可灌装的东西
-gtit.pocket.fluid.unit_too_large=该容器一次的携液量超过本槽剩余容量，且不支持部分倒空：先腾出更多空间或改用较小的容器
-gtit.pocket.fluid.output_blocked=输出格已被别的东西占住或已叠满，产物无处落位：请先清空该列出格
+gtit.pocket.fluid.unit_too_large=剩余空间不足，容器无法部分排空
+gtit.pocket.fluid.output_blocked=请先清空本列输出格
 gtit.pocket.fluid.no_cell_space=另一格放不下剩下的容器：请先腾出空格
 gtit.pocket.fluid.transfer_refused=容器与流体槽拒收这一份，一件都没有搬动
 gtit.pocket.fluid.unsupported_container=这一格不是可灌排的流体容器，或该容器装不下这种流体
@@ -433,18 +430,10 @@ gtit.pocket.fluid.container_full=该容器已经装满，灌不进去
 gtit.pocket.fluid.not_enough_fluid=本槽存量不够灌满这一件容器（这类容器不支持只灌一半）
 gtit.pocket.ghost.capacity_note=每个配置格会占用一格真实存储
 gtit.pocket.ghost.fluid_bar=本列流体槽仍可手动灌排；配置只说明要拉哪种流体
-# ★R85 N3：ghost 同步包的字符预算收口后，被停在尾部的声明<b>只少客户端那一层虚化渲染</b>，
-# 服务端仍按原样执法（往里放东西照样被弹回、拉取照样按声明补）。★文案不得写成"丢件/丢失配置"。
-gtit.pocket.ghost.not_synced=尾部 %d 条声明未同步到客户端显示（服务端执法不受影响），请精简声明或换较干净的物品
+gtit.pocket.ghost.not_synced=有 %d 格未能显示配置
 gtit.pocket.cap.readout=该配置格的组上限：%s
 gtit.pocket.cap.readout.stored=该配置格：已补 %1$s / 上限 %2$s
-# ★R95 S2b（升级插件体系）：held.note 改值——S3 行为层把「只主手」放宽为「背包任意格都运作」
-#（通道与蒸馏照常；箱子/饰品栏/盔甲位仍停）。★值内无 ASCII 数字（lang 数字禁令）⇒ 中文数字书写。
-# ★★R96 S11（可穿戴化）再改值：饰品栏那一格从今天起**继续运作**（onWornTick 与 onUpdate 共用同一段
-# 被动，见 ItemNekoDimensionPocket.runPassives）⇒ 「饰品栏停」那半句过期，改掉它否则文案是假的。
-# 仍然停的地方只剩箱子与盔甲位（盔甲位走 onArmorTick，本件没实现那条宿主）。
-gtit.pocket.held.note=放进背包任意格都会继续运作（通道与蒸馏照常）；穿在饰品栏上也一样继续运作（可按按键开面板，Alt+空手右击GT机器抽液）；放进箱子或盔甲位则停
-# ---- ★R95 S2b 新增 13 键：五型插件物品名 5 + 效果 tooltip 5 + 升级格说明 1 + 通道常开 1 + 蒸馏双口径 1 ----
+gtit.pocket.held.note=佩戴时空手 Alt + 右键可从 GT 机器抽液
 item.neko_pocket_upgrade_capacity.name=容量升级插件
 item.neko_pocket_upgrade_stack.name=堆叠升级插件
 item.neko_pocket_upgrade_magnet.name=磁力升级插件
@@ -457,9 +446,6 @@ gtit.pocket.upgrade.stack.essence=源质保留原有升级效果
 gtit.pocket.upgrade.magnet.tooltip=自动拾取周围八格内的物品
 gtit.pocket.upgrade.channel_persist.tooltip=安装后默认关闭；主界面可开关持续化通道，不消耗猫猫币
 gtit.pocket.upgrade.mage.tooltip=蒸馏间隔五秒缩至一秒
-# ---- ★R100 片 B 新增 10 键：魔法使插件连号说明族 line.0..line.9（首行效果行不动，族追加其后）----
-# 行序：固化 → 四模式 → 蒸馏补充 → 三被动（法杖/猫猫币/转换）→ 结晶 → 元素容量 → 代价。
-# 数字一律 %n$d 位置参数，实参由 ItemPocketUpgrade#mageLineArgs 从 PocketConstants 符号派生。
 gtit.pocket.upgrade.mage.line.0=§6安装§7 · 装入口袋第 %1$d 格后无法拆除；主开关可随时关闭。
 gtit.pocket.upgrade.mage.line.1=主开关下有 %1$d 项独立设置。\n猫猫币补能和源质转换默认开启，结晶默认关闭。
 gtit.pocket.upgrade.mage.line.2=中途安装从下一轮蒸馏起生效；产量取决于物品本身的源质。
@@ -471,53 +457,30 @@ gtit.pocket.upgrade.mage.line.7=§d结晶模式§7 · 蒸馏改产结晶，每�
 gtit.pocket.upgrade.mage.line.8=§b元素储量§f · §e%1$d§f 种元素各可存 §e%2$d§f 点，共 §e%3$d§f 点。
 gtit.pocket.upgrade.mage.line.9=各元素余量可在口袋的说明中查看；只有源质转换会消耗盘内源质。
 gtit.pocket.upgrade.slot.tooltip=每格只收对应插件；放入即固化，不可取出
-# ---- ★R96 S2 新增 19 键：升级配置面板（次级面板）的标题/三态读数/挂载位 + 关闭态格读数 + 七条粘性回执 ----
-# ★值内不得出现 ASCII 数字（门禁的 lang 数字禁令）⇒ 数字一律中文书写。
 gtit.pocket.upgrade.cell.off=当前已关闭：左键这一格开配置面板
 gtit.pocket.config.close=关闭
 gtit.pocket.config.state.on=已开启
 gtit.pocket.config.state.off=已关闭
 gtit.pocket.config.state.absent=未固化
-# ---- ★R101.3：开关钮改读<b>状态</b>而不是行为（"开启 / 关闭"替换"打开 / 关掉"；两键撤两键增，
-# ★键总数不变）。两枚挂载框标题键（config.mount.magnet / config.mount.mage）随两块框一起撤。
 gtit.pocket.config.switch.state_on=开启
 gtit.pocket.config.switch.state_off=关闭
 gtit.pocket.config.switch.none=未固化
 gtit.pocket.config.switch.hint=左键切换这一型的开与关；关掉不会退回插件
-# ---- ★R97 S5 五型五面：紧凑三型与魔法使面的读数键。容量面复用主面板 gtit.pocket.fluid.capacity
-# ★那一句不另立键；本段净增五键（R96 的 mount.pending 随「五行常驻一面」退场 ⇒ −1，五面各有真内容后
-# ★「有框没内容」的占位文案失去消费者，键与文本件一并撤销）。
-# ★★R98 S4（DP-7）再撤三条<b>静态说明</b>键 ⇒ 本段只剩逐型<b>读数</b>各一条：
-#   gtit.pocket.config.stack.note（"中栏物品格与源质格同用这把尺"）——新家 = 主面板中栏与源质栏本身
-#     （那两栏的格数与上限本来就在同一屏数得见），面板不再常驻教一遍；
-#   gtit.pocket.config.persist.button / gtit.pocket.config.persist.frame（常开期间按钮禁用 / 图标常亮）
-#     ——新家 = 主面板上那两枚既有的现场（通道按钮置灰与口袋图标的"工作中"常亮），★玩家可见面从此
-#     只剩 gtit.pocket.config.switch.hint 那条 tooltip 与实际现场。★这是有意的信息面收缩，
-#     用户 2026-09-28 明确接受"改判后这两个事实从配置面板消失"。----
-# ---- ★R101：量级读数改关闭规则说明（数字面与执法面在服务端）。容量键为本面独有（主面板
-#   gtit.pocket.fluid.capacity 仍由流体格件/底部带 tooltip 消费，不改义）----
 gtit.pocket.config.capacity.rule=仅在未超出当前容量时，才可以关闭
 gtit.pocket.config.stack.limit=已安装 %1$d/%4$d\n物品单格上限 %2$d\n源质单格上限 %3$d
 gtit.pocket.config.stack.off_rule=库存超过基础上限时不能关闭；插件安装后不可拆卸
 gtit.pocket.storage.exact_count=精确数量：%d
 gtit.pocket.config.persist.idle=此刻未常开（开关关着，或通道还没起来）
-# ---- ★R100→R101 频率段两键（更快/更慢两枚按钮连键退场，输入框复用 hint 键；秒值域单源在 PocketConstants）
 gtit.pocket.config.persist.freq=通道频率：%d 秒/批
-gtit.pocket.config.persist.freq.hint=输入每批间隔的秒数（1-60，仅持续化通道生效；手动三十秒道不变）。改完当场生效，下一批就用新节拍
-# ---- ★R101.3：魔法使元素容量行随挂载框整行退场（键同批撤；量级读数的活口 = 主面板既有读面）----
+gtit.pocket.config.persist.freq.hint=持续通道每隔 1–60 秒传输一批，从下一批起生效
 gtit.pocket.config.mode.crystal=结晶模式
 gtit.pocket.config.mode.coin=猫猫币充能
 gtit.pocket.config.mode.transmute=源质转换
-gtit.pocket.config.mode.crystal.hint=开着时蒸馏产出以结晶形态先落口袋中栏、放不下进背包；全程不进源质盘、不产生源质，两处都满则掉脚下；盘内存量不受影响；关掉则照常入盘（默认关）
-gtit.pocket.config.mode.coin.hint=关掉即完全停充；开着时定时消耗一枚猫猫币为元素容量充能（先口袋格、后背包取币）；六条元始有任一满量或取不到币，则本轮跳过、币不动
-gtit.pocket.config.mode.transmute.hint=关掉即完全停折；开着时定时把源质盘里的元始折算进元素容量，非元始不碰
-# ---- ★R106-② 新增两键：模式行第三态「未生效」（子模式位开 ∧ MAGE 主开关关）的按钮字与 tooltip 追加行
+gtit.pocket.config.mode.crystal.hint=蒸馏改产结晶，先放口袋，再放背包。§c两处都满时掉在脚下。§r
+gtit.pocket.config.mode.coin.hint=每次消耗一枚猫猫币给六种元素充能。任一种已满则跳过
+gtit.pocket.config.mode.transmute.hint=将元始源质转为元素，保留其他源质
 gtit.pocket.config.mode.inert=未生效
 gtit.pocket.config.mode.inert.hint=主开关已关，此模式当前未生效
-# ---- ★R96 S7b 新增：磁力三态名单的配置面（三态标签 / 不对称说明 / 吸取目标两档 / 计数 / 清空 /
-# ★格件与四条拒收支）。值内★不得出现 ASCII 裸数字（门禁的 lang 数字禁令）⇒ 需要数字的走 %d。
-# ★note.none 那一句是「无限制保留名单但不生效」这条不对称的两个可见面之一（另一个在 tooltip），
-# ★改它等于改验收判据，不许顺手精简成「无限制」三个字。
 gtit.pocket.magnet.mode.none=无限制
 gtit.pocket.magnet.mode.white=白名单
 gtit.pocket.magnet.mode.black=黑名单
@@ -531,7 +494,6 @@ gtit.pocket.magnet.target.hint=左键在两档之间循环：吸进口袋的那�
 gtit.pocket.magnet.count=名单 %d / %d 条
 gtit.pocket.magnet.clear=清空名单
 gtit.pocket.magnet.clear.hint=清空全部过滤条目，不改变当前过滤模式（切到无限制不会清空名单）
-# ---- ★R101：磁力格件逐条描述收口（tooltip 只剩物品显示名 ⇒ 上面四行说明与四条拒收说明连键退场）----
 gtit.pocket.receipt.magnet.duplicate=这一件已经在名单里了（同一种物品不需要记两条）
 gtit.pocket.receipt.magnet.full=名单已经满格，这一条没记进去；先摘掉一格再试
 gtit.pocket.receipt.magnet.unparsed=这条请求带的物品身份读不出来，已丢弃（没有改动名单）
@@ -545,64 +507,22 @@ gtit.pocket.receipt.upgrade.refuse_capacity=先腾流体条：关掉容量会装
 gtit.pocket.receipt.upgrade.refuse_stack=先拆大堆：关掉堆叠会装不下现有的堆
 gtit.pocket.receipt.upgrade.not_owner=承载的口袋已换位或界面已关，这次没改开关
 gtit.pocket.channel.always_on=通道常开中（持续化升级）
-# ★★R98 S2：这两条一起承担"腾出来的六行位置"。
-# distill_fast = 连号族之外的追加行，★R98 起它同时是旧 tooltip.5 的替代者（两档口径并成一行，
-# 正好吃掉此前备而未用的 %12$d ⇒ 零扩槽）。键名冻结（README R96 裁定 + 用例硬钉「不许改名」），
-# ★本轮只改值。消费点：ItemNekoDimensionPocket#appendDistillFastLine。
 gtit.pocket.tooltip.distill_fast=蒸馏 %6$d 秒一轮，装魔法使 %12$d 秒；产出按物品源质原量
-# ★★R98 S2（需求 1 的后半）：元素储量行的模板，一条 primal 一行、★★R99 P4-D 改判：恒六行、空位显 0（「真 0」与「没同步」分得开）。
-# 名字与数量都由代码喂（%1$s = aspect 显示名、%2$d = 当前点数），★值里不写任何规格数字 ⇒ R75 契约第 5 条。
-# 量纲：本仓 elem 存的就是点数（单 tag 上限 500），★不带魔力石那层 /100（那是 TC 的 vis ×100 刻度）。
-# 行首那一个半角空格与 §色码★必须由 Java 侧加（Properties 会吃掉 lang 值的行首空白），消费点
-# ItemNekoDimensionPocket#appendElementReserveLines，键字面量住在 PocketElementStore#TOOLTIP_ELEMENT_KEY。
 gtit.pocket.tooltip.element=%1$s§r x %2$d
-gtit.pocket.legend.input=上一行：放入待处理的容器（有流体就抽进本列，空容器会被灌满）
+gtit.pocket.legend.input=容器输入
 gtit.pocket.legend.tank=中间：本列的流体槽
-gtit.pocket.legend.output=下一行：处理完的容器落在这里
-gtit.pocket.legend.in_out_same=只有上一行能放容器灌/排（方向看容器有无流体）；下一行只收处理完的容器，玩家以点击、拖拽或快捷移动放上去会被挡回
+gtit.pocket.legend.output=容器输出
 gtit.pocket.legend.tank_of=第 %1$d 组第 %2$d 列（流体槽 %3$d）
 gtit.pocket.fluid.capacity=每槽 %1$d mB（共 %2$d 槽，合计 %3$d mB）
-# ★R91-⑧b（中键让位）：中键已改派"请求绑定"，整理只剩 R 键一个手势——旧文"中键或按 R 整理"
-#   在中键让位后就是不实文案（D-1 型），删掉"中键 … 整理"这半句。
-gtit.pocket.storage.sort_gesture=中栏：按 R 整理（本 mod 自带手势，配置格不参与整理；不是通用箱子整理）
-# ★R91-⑤ 三种格子属性（NekoPocketPanel#notesText 里与 sort_gesture 并列四行，措辞同台）
-gtit.pocket.storage.bind_gesture=中栏/流体列/源质盘：中键 = 请求绑定——把这一格登记成一条会从元件补货的需求；格内有物就按那个东西登记，空格先只进状态、内容等 NEI 拖拽或往这格放一件东西落成；再按一次撤销
-gtit.pocket.storage.memory_gesture=alt+左键 = 记忆（左上角蓝色 L）：本格只能放它记住的那一种东西，纯过滤、不产生任何补货拉取；格内有物就按那件记，空格的内容等 NEI 拖拽或往这格放一件东西落成；再按一次撤销
-gtit.pocket.storage.upload_block_gesture=alt+右键 = 阻拦上传（左下角绿色 P）：本格内容永不进「口袋 → 元件」的上传方向；可与上面任一属性并存；只有 P 的格不携带内容，NEI 拖拽对它不响应；再按一次撤销
-# ★★R92-⑤（D5）：空格子 tooltip 的两件东西 —— ①这一格是什么 ②三个功能键各干什么。
-# ★三条键说明是<b>短句</b>（一格 16px、tooltip 要一眼扫完），与上面三条 *_gesture 的<b>长句</b>并存：
-# 长句住在底部帮助块里讲"撤销/并存/NEI 落成"这些细节，短句住在格子上讲"按哪个键"。★两套都不是第二处
-# 判据（判据在 PocketConstants.normalizeGhostAttr 与 PocketGhostRequest 那侧），只是同一事实的两种粒度。
-# ★值内不得出现裸数字（V 的 lang 数字禁令）⇒ 行列号一律由 %d 从代码喂。
-gtit.pocket.legend.storage_of=中栏 第 %1$d 行 第 %2$d 列
-gtit.pocket.legend.essence_cell=源质盘 第 %d 格
-gtit.pocket.storage.key.bind=中键：把这格绑定成需求格
-gtit.pocket.storage.key.memory=alt+左键：本格只放这一种
-gtit.pocket.storage.key.block=alt+右键：本格内容不上传
-gtit.pocket.note.title=本面板的用法摘要
-# ★★R98 S5（需求 4）改口：句尾旧文案「口袋只在主手持有期间工作」是<b>假话</b>——行为真值在
-#   ItemNekoDimensionPocket.java 的 onUpdate → runPassives（R95 起<b>不</b>用 slot/selected 做门控 ⇒
-#   主背包 36 格里<b>任意</b>一格都推进；穿戴态另由 onWornTick 驱动同一段）。本句是权威口径，
-#   边界细节（饰品栏也续作 / 箱子与盔甲位停）由 gtit.pocket.held.note 那条承担 ⇒ 两句都念到
-#   "背包任意格"，但详略不同、不逐字重复（本键与 held.note 会被 notesText 拼进同一段说明块）。
-gtit.pocket.note.summary=先绑定元件，再把 NEI 条目拖到槽位上声明需求，然后开启通道；三栏可独立滚轮滚动或拖动右侧滚动条；口袋放进背包任意格都会继续运作
-gtit.pocket.note.cost=瞬时通道消耗 %d 猫猫币；短效通道消耗 %d 闪烁猫猫币、持续 %d 秒
-gtit.pocket.note.channel=通道运行期间，每条声明每秒被补到它自己设定的组上限（在声明格上按住 alt 滚轮可调）；上传每秒在通道间轮转，没有东西可上传的通道不占对数
-# ★R88 自立口径 C1 + C2 的「游戏内文案」面（项目纪律：自立口径要文案 + 交付说明双处可见）；
-# ★R91-④（瓶往返改判）补三层：取出必须手持空瓶、没有空瓶点格零产出、入槽退空壳；晶仍不退壳。
-# 一个 %d = 一瓶固定点数（PocketConstants.ESSENCE_OUT_UNIT_POINTS 填，lang 不写死规格数字）。
-gtit.pocket.note.phial=源质搬运走源质原生通道；安瓿瓶（一瓶 %d 点）只在玩家手动往返时出现：取出必须手持空瓶、按整瓶向下取整、余数留盘，手里没有空瓶时点格什么都不产出；入槽溶掉源质后空瓶原路退回游标；上传/下传链路零瓶化；晶化源质只读不产，入槽整叠销毁、不退空壳
 gtit.pocket.bind.summary=已绑定元件：%d / %d
-gtit.pocket.bind.inert=另有 %d 条旧绑定不在服务口径内（只服务第 1 枚），需要换元件时先全部解绑
+gtit.pocket.bind.inert=另有 %d 条旧绑定未启用。更换元件前请全部解绑
 gtit.pocket.channel.start=启动
 gtit.pocket.bind.truncated=……另有 %d 条绑定未在此列出
 gtit.pocket.bind.rows_more=……另有 %d 条，悬停绑定按钮可见全部
-gtit.pocket.bind.unbind_hint=右键「绑定」= 解绑最后一条；Shift + 右键 = 解绑全部
-gtit.pocket.bind.stale_hint=解绑只摘绑定表，不动元件内容，也不动 ME 网络
+gtit.pocket.bind.unbind_hint=按住 Shift 解绑全部元件
+gtit.pocket.bind.stale_hint=解绑保留元件内的物品
 gtit.pocket.bind.cleared=已解绑 %d 条元件
-gtit.pocket.aspect.empty=这一格还空着（没有源质归属它；哪一格被取到见底就当场腾出来）
-gtit.pocket.backpack.note=玩家背包：可从这里存取物品，Shift 点击在中栏与背包之间搬运
-gtit.pocket.backpack.cost_note=背包开在面板内=面板每 tick 要对 %d 格做整栈（含 NBT）比较，背包内容一变就连同口袋一起重发（为要背包换回的代价）
+gtit.pocket.aspect.empty=空源质格
 # ★R89 世界抽液聊天回执（PocketWorldFluidTap，ChatComponentTranslation）：moved/moved_partial 带定位占位
 #   （%1$s=流体名 %2$d=实收 mB %3$d=机器剩余 mB，与调用点实参一一对应），其余 5 条不带占位。
 gtit.pocket.world.draw.moved=已收入 %1$s %2$d mB
@@ -617,7 +537,7 @@ gtit.pocket.world.draw.pocket_full=口袋装不下这种流体：流体槽都满
 key.gtit.pocket.baubles=打开或关闭猫猫次元口袋
 key.categories.gtit=GT Interesting Thing
 gtit.pocket.channel.persist.toggle=次元通道\n持续化开关
-gtit.pocket.channel.persist.toggle.hint=次元通道持续化开关：开启或关闭持续化通道；不消耗猫猫币
+gtit.pocket.channel.persist.toggle.hint=持续通道不消耗猫猫币
 gtit.pocket.config.capacity.count=已安装 %1$d/%2$d
 gtit.pocket.config.capacity.amount=流体槽容量：%s mB
 gtit.pocket.config.capacity.exact=精确容量：%d mB

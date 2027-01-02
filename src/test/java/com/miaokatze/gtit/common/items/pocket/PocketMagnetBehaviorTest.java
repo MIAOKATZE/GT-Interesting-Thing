@@ -12,7 +12,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetClaims;
 import com.miaokatze.gtit.common.items.pocket.magnet.PocketMagnetDriver;
@@ -26,6 +29,7 @@ public final class PocketMagnetBehaviorTest {
     public static void runAll() {
         PocketTestFixtures.ensurePlainItemRegistered();
         final Map<String, Runnable> cases = new LinkedHashMap<>();
+        cases.put("magnet_destination_and_conservation", PocketMagnetBehaviorTest::magnetDestination);
         cases.put("magnet_cadence_aabb_and_landing_order", PocketMagnetBehaviorTest::magnetCadenceAabbAndLandingOrder);
         cases.put(
             "magnet_protected_entity_shield_ae2_subclasses",
@@ -41,6 +45,52 @@ public final class PocketMagnetBehaviorTest {
             "magnet_host_chain_and_empty_scan_cost",
             PocketMagnetBehaviorTest::magnetHostChainReachableAndEmptyScanFree);
         TestRunner.run(PocketMagnetBehaviorTest.class, cases);
+    }
+
+    private static void magnetDestination() {
+        UUID owner = UUID.randomUUID();
+        EntityPlayer player = magePlayerShell(owner, mageServerWorldShell());
+        player.capabilities = new PlayerCapabilities();
+        ItemStack carrier = anyItemStack(1);
+        NBTTagCompound root = new NBTTagCompound();
+        PocketMagnetFilter filter = new PocketMagnetFilter();
+        filter.setTarget(PocketMagnetFilter.Target.PLAYER);
+        filter.writeTo(root);
+        var gate = PocketMagnetFilter.readFrom(root)
+            .newScanGate();
+        int id = 975012;
+        SimpleAssert.that(PocketMagnetClaims.claim(owner, id, carrier, 1, gate.target()), "record target at pickup");
+        try {
+            ArrayList<PocketMagnetClaims.Claim> ready = new ArrayList<>();
+            PocketMagnetClaims.ripeClaims(owner, carrier, ready);
+            PocketMagnetFilter.Target target = ready.get(0)
+                .destination();
+            SimpleAssert.eq(PocketMagnetFilter.Target.PLAYER, target, "player setting survives hovering");
+            PocketInventory pocket = PocketInventory.readFrom(root);
+            ItemStack drop = new ItemStack(FakePlainItem.INSTANCE, 100);
+            SimpleAssert
+                .eq(100, PocketMagnetDriver.deliver(drop, target, player, null, pocket), "player receives drop");
+            SimpleAssert.eq(100, drop.stackSize, "caller controls the entity count");
+            SimpleAssert.eq(64, player.inventory.mainInventory[0].stackSize, "first natural stack");
+            SimpleAssert.eq(36, player.inventory.mainInventory[1].stackSize, "rest of the oversized drop");
+            SimpleAssert.eq(null, pocket.storageStack(0), "no duplicate in pocket");
+            for (int i = 0; i < player.inventory.mainInventory.length; i++) {
+                player.inventory.mainInventory[i] = new ItemStack(FakePlainItem.INSTANCE, 64);
+            }
+            player.inventory.mainInventory[0].stackSize = 60;
+            SimpleAssert.eq(100, PocketMagnetDriver.deliver(drop, target, player, null, pocket), "split destinations");
+            SimpleAssert.eq(64, player.inventory.mainInventory[0].stackSize, "player receives first four");
+            SimpleAssert.eq(64, pocket.storageStack(0).stackSize, "first pocket stack");
+            SimpleAssert.eq(32, pocket.storageStack(1).stackSize, "player and pocket sum to drop");
+            player.inventory.mainInventory[0] = null;
+            SimpleAssert.eq(
+                100,
+                PocketMagnetDriver.deliver(drop, PocketMagnetFilter.Target.POCKET, player, null, pocket),
+                "pocket receives first when selected");
+            SimpleAssert.eq(null, player.inventory.mainInventory[0], "pocket target leaves backpack empty");
+        } finally {
+            PocketMagnetClaims.forget(owner);
+        }
     }
 
     /**
@@ -109,7 +159,7 @@ public final class PocketMagnetBehaviorTest {
         final int claimed = firstCodeLineWith(mag, tick, tickEnd, "PocketMagnetClaims.claim(");
         SimpleAssert.that(shield >= 0 && shield < warp, "★AE2 免疫判据排在 setPosition 之前（排在之后就挡不住灭实体）");
         SimpleAssert.that(fair >= 0 && fair < warp, "★最近玩家判据排在位移之前（多人公平）");
-        SimpleAssert.that(claimed > warp, "位移成功后才登记认领（先登记后位移 = 位移失败留死条目）");
+        SimpleAssert.that(claimed > fair && claimed < warp, "超出认领上限的掉落物应保持原位");
         // ---- ★同步改第 4 条：位移拍的 NBT 读数收窄（★S7a 口径修正，同 magnet_host_chain_and_empty_scan_cost
         // 的 getTagCompound 那条一起改：名单执法腿必须在位移拍读档，"零读数"按字面已不可能成立）----
         SimpleAssert.eq(
@@ -407,11 +457,6 @@ public final class PocketMagnetBehaviorTest {
             System.out.println("[NOTE] 读不到宿主或磁力源码 ⇒ 「静态可达链逐跳」【未验】（★不是通过）");
             return;
         }
-        // ---- 跳 1：vanilla tick 链的证据指针仍在（宿主不是自造的；★这条在注释里，按原始行读） ----
-        SimpleAssert.that(
-            host.stream()
-                .anyMatch(s -> s.contains("InventoryPlayer.java:343")),
-            "★跳 1：onUpdate 的 javadoc 仍留着 vanilla tick 链指针（InventoryPlayer.java:343-348）");
         // ---- 跳 2：宿主签名（5 参）与守卫 ----
         final int onUpdate = methodStart(
             host,

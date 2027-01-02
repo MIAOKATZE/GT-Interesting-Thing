@@ -5,95 +5,105 @@ package com.miaokatze.gtit.common.items.pocket;
 
 import java.util.UUID;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
-/**
- * Server-created per-open token: vanilla copies retain it, a different pocket does not.
- * Opening again rotates the token so the previous panel cannot save over the new session.
- */
+/** A per-open write token follows native stack copies. A new token revokes the previous writer. */
 public final class PocketCarrierIdentity {
 
-    private static final String KEY = "gtitPocketSession";
-    private final ItemStack original;
+    static final String KEY = "gtitPocketSession";
+    private final Item item;
+    private final ItemStack untagged;
     private final String token;
 
-    private PocketCarrierIdentity(ItemStack original, String token) {
-        this.original = original;
+    private PocketCarrierIdentity(ItemStack stack, String token) {
+        item = stack == null ? null : stack.getItem();
+        untagged = token.isEmpty() ? stack : null;
         this.token = token;
     }
 
-    public static PocketCarrierIdentity capture(ItemStack carrier, boolean server) {
-        NBTTagCompound tag = carrier == null ? null : carrier.getTagCompound();
-        String token = tag == null ? "" : tag.getString(KEY);
-        if (carrier != null && server) {
-            if (tag == null) {
-                tag = new NBTTagCompound();
-                carrier.setTagCompound(tag);
+    public static PocketCarrierIdentity capture(ItemStack stack, boolean server) {
+        NBTTagCompound root = stack == null ? null : stack.getTagCompound();
+        if (server && stack != null) {
+            if (stack.stackSize != 1 || !PocketInventory.supportsFormat(root))
+                throw new IllegalStateException("Invalid or unsupported pocket carrier");
+            if (root == null) {
+                root = new NBTTagCompound();
+                stack.setTagCompound(root);
             }
-            token = UUID.randomUUID()
-                .toString();
-            tag.setString(KEY, token);
+            root.setString(
+                KEY,
+                UUID.randomUUID()
+                    .toString());
         }
-        return new PocketCarrierIdentity(carrier, token);
+        return new PocketCarrierIdentity(stack, root == null ? "" : root.getString(KEY));
+    }
+
+    String token() {
+        return token;
     }
 
     public boolean matches(ItemStack candidate) {
-        if (original == null || candidate == null
-            || candidate.stackSize <= 0
-            || candidate.getItem() != original.getItem()) {
-            return false;
-        }
-        if (token.isEmpty()) {
-            return candidate == original;
-        }
-        final NBTTagCompound tag = candidate.getTagCompound();
-        return tag != null && token.equals(tag.getString(KEY));
+        if (candidate == null || candidate.stackSize != 1 || item == null || item != candidate.getItem()) return false;
+        if (token.isEmpty()) return candidate == untagged;
+        NBTTagCompound root = candidate.getTagCompound();
+        return root != null && token.equals(root.getString(KEY));
     }
 
-    /** Null means absent or ambiguous; repeating the same physical reference is not ambiguity. */
+    /** A stale reference supplied by the opening panel is never evidence of current ownership. */
+    Resolution resolve(EntityPlayer owner) {
+        if (owner == null || owner.inventory == null) return Resolution.ABSENT;
+        return locate(
+            null,
+            owner.inventory.getItemStack(),
+            owner.inventory.mainInventory,
+            PocketWornTapHandler.safeBaubles(owner));
+    }
+
+    /** Stop at the second distinct candidate. No set allocation on the driver and slot access paths. */
     public Resolution locate(ItemStack direct, ItemStack cursor, ItemStack[] inventory, IInventory baubles) {
-        final java.util.Set<ItemStack> matches = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        if (matches(direct)) matches.add(direct);
-        if (matches(cursor)) matches.add(cursor);
-        if (inventory != null) {
-            for (ItemStack stack : inventory) if (matches(stack)) matches.add(stack);
+        ItemStack found = matches(direct) ? direct : null;
+        if (matches(cursor)) {
+            if (found != null && found != cursor) return Resolution.AMBIGUOUS;
+            found = cursor;
         }
-        if (baubles != null) {
-            for (int slot = 0; slot < baubles.getSizeInventory(); slot++) {
-                final ItemStack stack = baubles.getStackInSlot(slot);
-                if (matches(stack)) matches.add(stack);
+        boolean held = false;
+        if (inventory != null) {
+            for (ItemStack stack : inventory) {
+                if (!matches(stack)) continue;
+                if (found != null && found != stack) return Resolution.AMBIGUOUS;
+                found = stack;
+                held = true;
             }
         }
-        return new Resolution(
-            matches.size() == 1 ? matches.iterator()
-                .next() : null,
-            matches.size() > 1);
-    }
-
-    /** The server ticks both the main inventory and Baubles, but not a cursor-only carrier. */
-    public static boolean isHeld(ItemStack carrier, ItemStack[] inventory, IInventory baubles) {
-        if (carrier == null) return false;
-        if (inventory != null) {
-            for (ItemStack stack : inventory) if (stack == carrier) return true;
-        }
         if (baubles != null) {
-            for (int slot = 0; slot < baubles.getSizeInventory(); slot++) {
-                if (baubles.getStackInSlot(slot) == carrier) return true;
+            int size = baubles.getSizeInventory();
+            for (int i = 0; i < size; i++) {
+                ItemStack stack = baubles.getStackInSlot(i);
+                if (!matches(stack)) continue;
+                if (found != null && found != stack) return Resolution.AMBIGUOUS;
+                found = stack;
+                held = true;
             }
         }
-        return false;
+        return found == null ? Resolution.ABSENT : new Resolution(found, false, held);
     }
 
     public static final class Resolution {
 
+        static final Resolution ABSENT = new Resolution(null, false, false);
+        static final Resolution AMBIGUOUS = new Resolution(null, true, false);
         public final ItemStack carrier;
         public final boolean ambiguous;
+        public final boolean held;
 
-        Resolution(ItemStack carrier, boolean ambiguous) {
+        private Resolution(ItemStack carrier, boolean ambiguous, boolean held) {
             this.carrier = carrier;
             this.ambiguous = ambiguous;
+            this.held = held;
         }
     }
 }

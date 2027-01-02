@@ -319,7 +319,9 @@ public final class PocketCursorDropTest {
                 f.container.depositIntoFirstSlot(f.player.inventory);
                 f.player.inventory.mainInventory[1] = new ItemStack(Items.iron_ingot, 20);
                 f.player.inventory.mainInventory[2] = new ItemStack(Items.iron_ingot, 30);
-                check(!f.container.canDragIntoSlot(f.container.getSlot(0)), "native drag-split stays disabled");
+                check(
+                    f.container.canDragIntoSlot(f.container.getSlot(0)) == (limit - space <= 64),
+                    "only oversized stacks must reject drag distribution");
                 for (int slot : new int[] { 1, 2, 1 }) {
                     f.container.slotClick(slot, 0, 1, f.player);
                     check(f.player.inventory.getItemStack() == null, "a deposit never creates a carried stack");

@@ -183,7 +183,7 @@ betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJA.desc=Taking a single ME Drive slot, 
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.name=§3§lNeko Dimensional Pocket§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJQ.desc=Works without ME, packing §6207 item slots and 30 fluid tanks§r (20,000 buckets each base). §3Right-click without sneaking§r in hand, or wear it as a Bauble and §3press B§r (default). Local storage lives on the pocket itself.%n%nPick one free module now—all three have separate slots and can be fitted together later. §cInstalled modules are permanent§r even when toggled off, so match what you haul most:%n§5Stacking Upgrade Module§r: one module shrinks 1,024 cobble from 16 slots into §61 slot§r (1,024/slot for stackables; 4,096/aspect for essentia). Unstackable gear stays 1 per slot.%n§5Capacity Upgrade Module§r: for bulk liquids—the first module lifts each tank from 20,000 to §650,000 buckets§r (still 30 distinct tanks).%n§5Magnet Upgrade Module§r: pulls drops within §68 blocks§r into your pocket or inventory, with filters.%n%n§3Siphoning GT machines§r: §3Sneak + Right-click§r with the pocket in hand, or §3Alt + Right-click§r empty-handed while worn (bring over-limit slots back under base caps before toggling Stacking or Capacity off).
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.name=Remote Drop-Off & Resupply
-betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=Send ore home and restock torches on the same trip. Drop your base §5Infinity Storage Unit§r into the pocket's bind slot, click Bind, then §3plug that same returned unit back into a chunkloaded ME Drive or ME Chest§r (right-click Bind to unbind safely) and keep the pocket on you.%n%nSet up your slots first (each cycle uploads ore first, then refills demand slots):%n§3Normal slots§r: mined ore ships home automatically; for gear you want to keep, §3Alt + Right-click to block uploads§r.%n§3Demand slots§r: §3Middle-click§r a torch slot (or drag from NEI into an empty slot) to auto-refill and skip upload. §4Avoid Alt + Left-click—it switches to memory mode and stops refills§r.%n%nThe pocket pulls §5only from that bound unit§r: down to 20 torches needing 44 more, if the bound unit only holds 12, you'll end up with 32 torches no matter how many sit on other ME drives.%n%nManual Instant (8 Neko, 1 batch) and Timed (2 Shimmering, 30s) channels charge §4your active wallet only—no ME shortfall pull§r. For hands-free runs, install the §5Channel Persistence Upgrade§r and toggle it on (starts off) for §2free automatic cycles§r.
+betterquesting.quest.R1RJVAAAAAAAAAAAAAAAJw.desc=Send ore home and keep your torches stocked while mining. Put your base's §5Neko Infinity Storage Unit§r in the Channel slot, click Link, then put §3the same unit§r back in a loaded ME Drive or ME Chest. Click Unlink to switch units.%n%nEach cycle uploads ore from ordinary slots before refilling torches. Before starting the channel, select §3Keep§r and click your gear slots. Select §3Refill§r and click the torch slot. Use + and − to set the refill limit. You can also drag a torch from NEI into an empty slot. §5Filter§r restricts the item type and stops refills.%n%nThe pocket draws §5only from the linked unit§r. With a limit of 64 and 20 torches left in the slot, another 12 in the unit brings you to 32, even if other drives on the ME network have more.%n%nBurst costs 8 Neko Coins for one cycle. Timed costs 2 Shimmering Neko Coins for 30 seconds. Both §4charge only your active wallet and never draw extra coins from ME§r. Install the §5Channel Persistence Upgrade Module§r and switch Always ON (off by default) for §2free automatic cycles§r.
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKA.name=§3§lSomething in the Box§r
 betterquesting.quest.R1RJVAAAAAAAAAAAAAAAKA.desc=Is something moving in your pack? On your first day, look for §3Latte's Cat Box§r and a §3Cat Snack Gift Bag§r. If they're missing, free up two slots.%n%nTurn to §6GTIT · Latte the Cat§r and pick a spot to open the box. If she's already at your feet, she can read along.
 betterquesting.questline.R1RJVAAAAAAAAAAAAAAAAg.name=§3§lGTIT · Latte the Cat§r
@@ -349,18 +349,36 @@ item.neko_dimension_pocket.tooltip.1=Items and essentia are stored in this pocke
 item.neko_dimension_pocket.tooltip.2=§6Crafting§7 · Consumes an infinity storage unit. Empty the unit before crafting.
 gtit.pocket.balance.neko=Neko Coin: %d
 gtit.pocket.balance.shimmering=Shimmering Neko Coin: %d
+gtit.pocket.bar.title=Neko Pocket
+gtit.pocket.bar.inventory=Inventory
+gtit.pocket.bar.channel=Channel
+gtit.pocket.bar.upgrades=Upgrades
+gtit.pocket.bar.distill=Distill
+gtit.pocket.bar.fluids=Fluids
+gtit.pocket.bar.essentia=Essentia
+gtit.pocket.bar.unlink=Unlink
+gtit.pocket.bar.burst=Burst
+gtit.pocket.bar.short=Timed
+gtit.pocket.bar.persist_on=Always ON
+gtit.pocket.bar.persist_off=Always OFF
+gtit.pocket.edit.refill=Refill
+gtit.pocket.edit.memory=Filter
+gtit.pocket.edit.keep=Keep
+gtit.pocket.edit.reset=Reset
+gtit.pocket.edit.limit=Limit
+gtit.pocket.edit.items=Items
 gtit.pocket.channel.instant=Open Instant Channel (-%d coin)
 gtit.pocket.channel.timed=Open Timed Channel (-%d shimmering, %ds)
 gtit.pocket.channel.instant.remain=Instant ready in %ds
 gtit.pocket.channel.timed.remain=Timed channel: %ds left
 gtit.pocket.bind.title=Bound cells
-gtit.pocket.bind.none=No cell bound yet
+gtit.pocket.bind.none=No cell linked
 gtit.pocket.bind.entry=Cell %s
 gtit.pocket.bind.located=Dim %d  %d/%d/%d  slot %d
 gtit.pocket.bind.unlocated=Not found in any loaded drive/chest
 gtit.pocket.bind.stale=Location lost, press bind again
-gtit.pocket.bind.slot_hint=Put a cell here, then press Bind
-gtit.pocket.bind.button=Bind
+gtit.pocket.bind.slot_hint=Cell to link
+gtit.pocket.bind.button=Link
 gtit.pocket.bind.full=One pocket can only bind a single cell; unbind the current one first
 gtit.pocket.receipt.no_channel=The bound cell has no such channel (items/fluids), so this batch skipped it
 gtit.pocket.bind.added=Cell added to the bind list
@@ -372,19 +390,17 @@ gtit.pocket.receipt.ok=Done: %d moved
 gtit.pocket.receipt.partial=Moved %d, refused %d
 gtit.pocket.receipt.partition_denied=Cell partition rejected it (not full)
 gtit.pocket.receipt.cell_full=Cell is full
-gtit.pocket.receipt.target_full=Nowhere to put it: the pocket has no free item slot, and (for essentia) no cell that can hold a whole phial
-# ★R91-g: the old target_full_take ("take-out with an empty cursor hit a full landing spot") lost its
-#   last production caller with the self-materialized-phial branch; removed from both files (no corpse).
-gtit.pocket.receipt.target_full_put=Phial swap stopped: no room in the inventory or pocket storage for the filled phial; the points were returned to the tray
+gtit.pocket.receipt.target_full=No room in the pocket
+gtit.pocket.receipt.target_full_put=No room for the filled phial. Essentia kept.
 gtit.pocket.receipt.unrecognised=No bound cell is recognised, channel not opened
 gtit.pocket.receipt.cooldown=Instant channel is on cooldown
 gtit.pocket.receipt.no_funds=Not enough Neko Coin
 gtit.pocket.receipt.nothing_to_do=Nothing to transfer
 gtit.pocket.still.title=Essentia still
 gtit.pocket.still.in=Input (item or vessel)
-gtit.pocket.still.dual_use_note=These %d slots distill items and drain essentia vessels; a vessel is returned emptied, never consumed (the only exception is a legacy essentia crystal: it is read once and consumed, since TC would otherwise re-roll its aspect)
+gtit.pocket.still.dual_use_note=%d shared slots. §cLegacy crystallized essentia is consumed by the stack.§r
 gtit.pocket.still.injected=Vessel emptied into the essentia cells: %d point(s)
-gtit.pocket.still.inject_full=The essentia cells cannot take even one vessel of this stack: split the stack smaller or free a cell first, nothing was drained
+gtit.pocket.still.inject_full=Not enough space for one vessel
 gtit.pocket.still.progress=Next batch in %ds
 gtit.pocket.still.idle=No distillable item
 gtit.pocket.still.no_aspect=This item yields no essentia
@@ -392,50 +408,27 @@ gtit.pocket.still.full=Essentia cells full, item not consumed
 gtit.pocket.still.unavailable=Thaumcraft not loaded
 gtit.pocket.still.over_cap=%d slot(s) exceed the per-aspect cap and were skipped (%d point(s))
 gtit.pocket.still.partial_skip=%d more slot(s) did not fit this round (%d point(s)); they retry next round
-# ★R91-g: the old cursor_busy state was folded into essence.need_phial (the cursor holding something
-#   that is not an empty phial = the same "go hold a phial" message); removed from both files (no corpse).
-# ★R88 carrier change (crystal → TC phial) + ★C3 zero chat output: since R91-⑤ the deposit side has FIVE
-#   sticky in-panel receipts.
-# ★intake.ok.* deliberately keep exactly one %d each: putReceipt(key, moved, refused) carries two ints and
-#   the client formats them (receiptText). The old %s got an integer stuffed into it ("Deposited 24
-#   essentia…"), so the placeholder is a single %d.
-# ★★R91-o: ACCEPTED used to share ONE key whose parenthetical only described the phial refund, so a player
-#   dissolving crystals read a lie (crystals return no shell). The tier reading is Result.refundsCarrier()
-#   (the projection of the single refundsEmptyCarrier dispatch table): phial says "went back", crystal says
-#   "no empty shells". ★Both keys ship — dropping the parenthetical without a landing = deleting info.
-# ★Key name intake.not_crystal / Outcome.NOT_CRYSTAL survives (renaming = Java constants + test ledger);
-#   ★C2 widened its meaning to "a filled phial (current) or a legacy crystal that still carries a tag".
-gtit.pocket.essence.intake.not_crystal=Not holding an essentia phial: put a filled phial (or a legacy essentia crystal) on the cursor, then click an essentia cell
+gtit.pocket.essence.intake.not_crystal=Requires a filled phial or legacy crystallized essentia
 gtit.pocket.essence.intake.no_owner=That phial carries no essentia yet, so there is nothing to deposit
-gtit.pocket.essence.intake.no_room=The essentia cells cannot hold this whole stack of phials: put in a smaller batch first, the stack was left untouched
-gtit.pocket.essence.intake.memory_locked=This cell remembers a different thing and refuses this one: bring back the thing it remembers, or revoke the memory with alt + left-click (this is NOT "the tray is full" — that message waits for room, this one asks for a swap)
+gtit.pocket.essence.intake.no_room=Not enough room for the whole stack
+gtit.pocket.essence.intake.memory_locked=This slot remembers a different aspect
 gtit.pocket.essence.intake.ok.phial=Essentia deposited into the cells: %d point(s); the emptied phials went back to your cursor
-gtit.pocket.essence.intake.ok.crystal=Essentia deposited into the cells: %d point(s); the crystals dissolved whole into the tray — the crystal tier returns no empty shells
-# ★R88 C1（最小粒度 = 一瓶）的玩家可见三条：不足一瓶 / 取出与留盘并报 / 格级说明
+gtit.pocket.essence.intake.ok.crystal=Stored %d points and consumed the stack of crystallized essentia
 gtit.pocket.essence.not_enough_phial=This cell holds less than one full phial, so nothing was taken: %d point(s) are still in the tray
 gtit.pocket.essence.partial_leftover=Took %d point(s) as whole phials; %d point(s) stayed in the tray (below one full phial)
 gtit.pocket.essence.phial_note=Essentia leaves the tray only in whole phials: anything below %d point(s) stays behind in the cell
-# ★R91-④ (bottle round-trip): taking out REQUIRES an empty phial in hand; without one a click produces
-#   nothing at all (the old self-materialized phial is what the user reported).
-gtit.pocket.essence.need_phial=Filling a phial needs an empty phial in your hand: hold one and click an essentia cell to fill it; with an empty hand (or anything else) the click produces nothing at all
+gtit.pocket.essence.need_phial=Requires an empty phial
 gtit.pocket.aspect.cell=%s: %d/%d
 gtit.pocket.aspect.overflow_note=Aspects beyond the first %d are stored but not shown
-gtit.pocket.ghost.on=Filter slot: %s (right-click to clear)
-gtit.pocket.ghost.drag_hint=To filter this bar, drag §ea container that already holds the fluid§r (bucket / cell / large storage cell) from NEI onto it; fluid rows in a recipe book cannot be dragged at all (NEI does not make them draggable)
-gtit.pocket.essence.need_stock=This cell has no aspect yet: drag a phial filled with that aspect from NEI onto the empty cell to declare it (one entry per aspect, tinted accordingly); NBT-less crystals or plain items carry no tag and still cannot declare
-# ★R91-⑤ gave the blanket "accepts no input" an exception: a memory (L) cell takes the one kind it
-#   remembers (single source: PocketFilterConfig#allowsPlayerPlacement). Keeping the old wording = D-1 lie.
-gtit.pocket.ghost.locked=Filter slots take no player input by default (a memory-marked cell is the exception: it takes only the one kind it remembers, and the first thing placed into an empty one also configures that cell) and no fluid input
-# ★R84 fluid transfer receipts (each one is an "all-or-nothing abandoned" exit; missing one is silence again).
-# Deliberately placeholder-free: notifyCell passes varargs, extra args are harmless but a %s with no arg
-# throws MissingFormatArgumentException on the client.
+gtit.pocket.ghost.on=Configured for %s
+gtit.pocket.ghost.drag_hint=Drag a filled container from NEI
+gtit.pocket.essence.need_stock=No aspect assigned
+gtit.pocket.ghost.locked=Restock slot
 gtit.pocket.fluid.tank_full=This column's tank is full: clear the output cell or pick another column
-# ★R91-p (L enforcement, fluid leg): separate from tank_full — that one waits for room, this one asks for
-#   a swap / revoke (same "two states, two keys" discipline as essence intake.memory_locked).
-gtit.pocket.fluid.tank_memory_locked=This column remembers a different fluid and refuses this pour: bring the kind it remembers, or revoke its memory with alt + left-click
+gtit.pocket.fluid.tank_memory_locked=This tank remembers a different fluid
 gtit.pocket.fluid.tank_empty=This column's tank holds no fluid, there is nothing to bottle
-gtit.pocket.fluid.unit_too_large=This container's payload exceeds the free capacity of this tank and cannot be partially drained: free up more space or use a smaller container
-gtit.pocket.fluid.output_blocked=The output cell is occupied by something else or stacked full, the product has nowhere to land: clear this column's output cell first
+gtit.pocket.fluid.unit_too_large=Not enough space to empty this container in full
+gtit.pocket.fluid.output_blocked=Clear the output slot in this column
 gtit.pocket.fluid.no_cell_space=The other cell cannot hold the remaining containers: free a slot first
 gtit.pocket.fluid.transfer_refused=Container and tank both refused this batch, nothing moved
 gtit.pocket.fluid.unsupported_container=This cell is not a fillable/drainable fluid container, or it cannot hold this fluid
@@ -443,19 +436,10 @@ gtit.pocket.fluid.container_full=That container is already full and cannot be fi
 gtit.pocket.fluid.not_enough_fluid=This tank does not hold enough fluid to fill one container (these containers reject partial fills)
 gtit.pocket.ghost.capacity_note=Each filter slot costs one real storage slot
 gtit.pocket.ghost.fluid_bar=This fluid slot still takes and gives fluid by hand; the filter only says which fluid to pull
-# ★R85 N3：ghost 同步包的字符预算收口后，被停在尾部的声明<b>只少客户端那一层虚化渲染</b>，
-# 服务端仍按原样执法（往里放东西照样被弹回、拉取照样按声明补）。★文案不得写成"丢件/丢失配置"。
-gtit.pocket.ghost.not_synced=The last %d filter(s) were not synced to this client (server-side enforcement is unaffected); use fewer filters or a cleaner item
+gtit.pocket.ghost.not_synced=Settings unavailable for %d slots
 gtit.pocket.cap.readout=Group cap for this filter: %s
 gtit.pocket.cap.readout.stored=This filter slot: %1$s filled of %2$s
-# ★R95 S2b (upgrade modules): held.note revalue — the S3 behavior layer widens "main hand only"
-# to "works anywhere in your inventory" (channels and distillation included; chests, baubles and
-# armor slots still stop it). No ASCII digits in values (lang digit ban) — numbers spelled out.
-# ★★R96 S11 (wearable) revalue again: a bauble slot keeps it running from today on (onWornTick and
-# onUpdate share one runPassives body), so "stops in bauble slots" is now false and had to go.
-# Still stops: chests and armor slots (the armor host onArmorTick is not implemented here).
-gtit.pocket.held.note=Keeps working anywhere in your inventory (channels and distillation included); wearing it in a bauble slot keeps working too (a key opens it; Alt + empty-hand right click on a GT machine draws fluid); stops in chests and armor slots
-# ---- ★R95 S2b new keys (13): five module item names + five effect tooltips + upgrade-slot hint + always-on channel + distill cadence ----
+gtit.pocket.held.note=While worn, Alt + right-click a GT machine with an empty hand to draw fluid.
 item.neko_pocket_upgrade_capacity.name=Capacity Upgrade Module
 item.neko_pocket_upgrade_stack.name=Stacking Upgrade Module
 item.neko_pocket_upgrade_magnet.name=Magnet Upgrade Module
@@ -468,9 +452,6 @@ gtit.pocket.upgrade.stack.essence=Essentia keeps its existing upgrade effect
 gtit.pocket.upgrade.magnet.tooltip=Automatically picks up items within eight blocks
 gtit.pocket.upgrade.channel_persist.tooltip=Off after installation; toggle persistence on main panel without coins
 gtit.pocket.upgrade.mage.tooltip=Distillation interval cut from five seconds to one second
-# ---- R100 slice B new keys (10): mage module numbered detail lines line.0..line.9 (the one-line effect stays first) ----
-# Order: permanent install -> four modes -> distillation notes -> three passives (wand / coin / transmute)
-# -> crystal -> element capacity -> costs. Numbers are %n$d placeholders fed by ItemPocketUpgrade#mageLineArgs.
 gtit.pocket.upgrade.mage.line.0=§6Installation§7 · Fitting it in pocket slot %1$d is permanent. The master switch can be turned off.
 gtit.pocket.upgrade.mage.line.1=The master switch controls %1$d independent settings.\nCoin charging and transmutation start on; crystallization starts off.
 gtit.pocket.upgrade.mage.line.2=Installing mid-cycle takes effect on the next batch. Yield follows the aspects in each item.
@@ -482,59 +463,30 @@ gtit.pocket.upgrade.mage.line.7=§dCrystal mode§7 · Distillation yields crysta
 gtit.pocket.upgrade.mage.line.8=§bElement reserves§f · §e%1$d§f primal elements, up to §e%2$d§f points each (§e%3$d§f in total).
 gtit.pocket.upgrade.mage.line.9=The pocket tooltip lists each reserve. Only transmutation consumes stored aspects.
 gtit.pocket.upgrade.slot.tooltip=Each slot accepts only its matching module; inserting is permanent and it cannot be taken back out
-# ---- ★R96 S2 new keys (19): the upgrade config band (secondary panel) title / three-state readouts /
-# mount frames + the closed-state cell readout + seven sticky receipts.
-# No ASCII digits inside values (the lang digit gate) — numbers are spelled out.
 gtit.pocket.upgrade.cell.off=Currently off: left-click this slot to open the config panel
 gtit.pocket.config.close=Close
 gtit.pocket.config.state.on=Turned on
 gtit.pocket.config.state.off=Turned off
 gtit.pocket.config.state.absent=Not installed
-# ---- R101.3: the switch button reads the STATE, not the action ("On"/"Off" replace "Turn on"/"Turn
-# ★off"; two keys out, two keys in, key count unchanged). The two mount-frame title keys
-# ★(config.mount.magnet / config.mount.mage) retired with the frames themselves.
 gtit.pocket.config.switch.state_on=On
 gtit.pocket.config.switch.state_off=Off
 gtit.pocket.config.switch.none=Absent
 gtit.pocket.config.switch.hint=Left-click to switch this module on or off; turning it off does not refund the module
-# ---- ★R97 S5 five faces for five modules: readout/note keys for the three compact faces and the mage
-# ★face. The capacity face reuses the main panel sentence gtit.pocket.fluid.capacity (no new key); net
-# ★+5 keys here (R96's mount.pending retired with the one-shared-panel shape: every face now carries
-# ★real content, so the "frame with no content yet" placeholder lost its consumer).
-# ★★R98 S4（DP-7）再撤三条<b>静态说明</b>键 ⇒ 本段只剩逐型<b>读数</b>各一条：
-#   gtit.pocket.config.stack.note / gtit.pocket.config.persist.button / gtit.pocket.config.persist.frame
-#   —— 新家 = 主面板现场本身（中栏与源质栏的格数上限、通道按钮置灰、口袋图标"工作中"常亮），配置面板
-#   不再常驻教一遍；★玩家可见面从此只剩 gtit.pocket.config.switch.hint 那条 tooltip。有意的信息面收缩，
-#   用户 2026-09-28 明确接受这两个事实从面板消失。----
-# ---- R101: magnitude readout (64-1024) replaced by the turn-off rule (numbers live on the server)
-# ★R101.4: body text moved to the native 1.0 scale, so these sentences were shortened to fit one
-# line at that scale (zh values stay as they are); persist.idle was shortened for the same reason
-# (its 1.0-scale worst string overflowed the persist row)
 gtit.pocket.config.capacity.rule=Only turn off while within capacity
 gtit.pocket.config.stack.limit=Installed %1$d/%4$d\nItem limit %2$d\nEssentia limit %3$d
 gtit.pocket.config.stack.off_rule=Cannot turn off above base limits; installed modules cannot be removed
 gtit.pocket.storage.exact_count=Exact count: %d
 gtit.pocket.config.persist.idle=Not always-on (switch off or no live channel yet)
-# ---- R100: frequency tier row, four keys (consumed only by the channel-persistence config face;
-# the tier table has its single source in PocketConstants - lang never lists the seconds)
 gtit.pocket.config.persist.freq=Channel cadence: %d s per batch
-gtit.pocket.config.persist.freq.hint=Type the per-batch interval in seconds (1-60, always-on channel only; the manual thirty-second channel stays fixed). Takes effect at once - the next batch already uses the new cadence
-# ---- R101.3: the mage element-capacity line retired with the mount frame (key removed with it) ----
+gtit.pocket.config.persist.freq.hint=Seconds between persistent transfers (1–60). Applies from the next batch.
 gtit.pocket.config.mode.crystal=Crystallise
 gtit.pocket.config.mode.coin=Cat coin charging
 gtit.pocket.config.mode.transmute=Essence transmuting
-gtit.pocket.config.mode.crystal.hint=While on, distillation yield lands in the pocket's middle bar first as crystals, then the backpack if it will not fit; the essence tray is never touched and no essence is produced, and whatever fits nowhere drops at your feet; off by default, and off simply means yield returns to the tray
-gtit.pocket.config.mode.coin.hint=Turning this off stops it entirely; while on, one cat coin is consumed on a timer to charge element capacity (pocket slots first, then the backpack); if any of the six primals is full or no coin is available, the round is skipped and nothing is consumed
-gtit.pocket.config.mode.transmute.hint=Turning this off stops it entirely; while on, primals in the essence tray are folded into element capacity on a timer; non-primals are never touched
-# ---- R106-2 two new keys: the mode row's third state "Inert" (sub-mode bit on AND the MAGE master
-# switch off) - the button label and the extra tooltip line
+gtit.pocket.config.mode.crystal.hint=Crystals go to the pocket, then your inventory. §cOverflow drops at your feet.§r
+gtit.pocket.config.mode.coin.hint=Spends one Neko Coin to charge all six elements. Skips if any is full.
+gtit.pocket.config.mode.transmute.hint=Convert primal essentia into elements. Other aspects stay in the pocket.
 gtit.pocket.config.mode.inert=Inert
 gtit.pocket.config.mode.inert.hint=The mage master switch is off, so this mode is not in effect
-# ---- ★R96 S7b: magnet tri-state list config surface (mode labels / asymmetry notes / intake target
-# ★two modes / count / clear / cell lines / four refusal lines). Values must carry NO bare ASCII
-# digits (the lang digit ban) — numbers go through %d.
-# ★note.none is one of the two visible faces of "Unlimited keeps the list but stops enforcing it"
-# (the other is the tooltip) — shortening it to just "Unlimited" would change the acceptance criterion.
 gtit.pocket.magnet.mode.none=Unlimited
 gtit.pocket.magnet.mode.white=Whitelist
 gtit.pocket.magnet.mode.black=Blacklist
@@ -542,15 +494,12 @@ gtit.pocket.magnet.mode.hint=Left-click to cycle: Unlimited, Whitelist, Blacklis
 gtit.pocket.magnet.note.none=Unlimited: the list is still here, it just lets everything through
 gtit.pocket.magnet.note.white=Whitelist: only the listed items are pulled, everything else stays
 gtit.pocket.magnet.note.black=Blacklist: listed items are never pulled, everything else still is
-# ---- R101.3: target labels shortened to "To player"/"To pocket" (three buttons now sit in one
-# ★78px-wide row above the grid; the old sentences could not fit, the hint keeps the full wording)
 gtit.pocket.magnet.target.pocket=To pocket
 gtit.pocket.magnet.target.player=To player
 gtit.pocket.magnet.target.hint=Left-click cycles the two landing spots: the pocket's own bar, or the player inventory
 gtit.pocket.magnet.count=List %d / %d
 gtit.pocket.magnet.clear=Clear
 gtit.pocket.magnet.clear.hint=Erases every entry but keeps the mode (switching to Unlimited does not clear it)
-# ---- R101: magnet cell per-entry descriptions collapsed (tooltip keeps the display name only) ----
 gtit.pocket.receipt.magnet.duplicate=That item is already on the list (no need to record it twice)
 gtit.pocket.receipt.magnet.full=The list is full, this entry was not added; free a slot first
 gtit.pocket.receipt.magnet.unparsed=The item identity in that request could not be read; the list was not changed
@@ -564,69 +513,22 @@ gtit.pocket.receipt.upgrade.refuse_capacity=Empty the fluid bar first: turning c
 gtit.pocket.receipt.upgrade.refuse_stack=Break those stacks first: turning stacking off would not fit what is stored
 gtit.pocket.receipt.upgrade.not_owner=The pocket carrying it moved slot or the screen closed, so nothing changed
 gtit.pocket.channel.always_on=Channels always on (persistence upgrade)
-# ★★R98 S2: these two carry the six freed rows.
-# distill_fast is the appended line outside the contiguous family; since R98 it is also the
-# replacement for old tooltip.5 (both cadences in one line, which finally consumes the previously
-# unused %12$d ⇒ no new slots). The key name is frozen (README R96 ruling + a test pins "must not
-# be renamed"); ★this round only changes the value. Consumer: appendDistillFastLine.
 gtit.pocket.tooltip.distill_fast=Distillation: %6$d s per batch, %12$d s with mage module; yield follows each item's own aspects
-# ★★R98 S2 (second half of request 1): template for the element reserve lines — one primal per row,
-# ★all six rows always print, 0 for empty (R99 P4-D: "real zero" and "not synced" must look different).
-# Name and amount are both fed by code (%1$s = aspect display name, %2$d = current points);
-# ★the value carries no spec digits — R75 lang contract rule 5.
-# Scale: elem stores plain points (cap 500 per tag), ★no /100 (that layer is TC's ×100 vis scale).
-# The leading half-width space and the §color code ★must be added Java-side (Properties eats leading
-# whitespace in a value); consumer = appendElementReserveLines, key literal lives on
-# PocketElementStore.TOOLTIP_ELEMENT_KEY.
 gtit.pocket.tooltip.element=%1$s§r x %2$d
-gtit.pocket.legend.input=Top row: put the vessel to process (a filled one drains in, an empty one gets filled)
+gtit.pocket.legend.input=Container input
 gtit.pocket.legend.tank=Middle: this column's fluid slot
-gtit.pocket.legend.output=Bottom row: where this column's processed vessels land
-gtit.pocket.legend.in_out_same=Only the top row takes a vessel for filling or draining (direction follows whether it holds fluid); the lower row only receives processed vessels, and placing one there by click, drag or quick-move is rejected
+gtit.pocket.legend.output=Container output
 gtit.pocket.legend.tank_of=Group %1$d column %2$d (fluid slot %3$d)
 gtit.pocket.fluid.capacity=%1$d mB per slot (%3$d mB in total across %2$d slots)
-# ★R91-⑧b (middle-click handover): the middle button now means "request binding", so tidying is
-#   ONLY the R key — the old "middle-click or press R" half-sentence claimed what the code no longer does.
-gtit.pocket.storage.sort_gesture=Middle grid: press R to tidy it (this mod's own shortcut, filter slots are skipped; not a generic chest sorter)
-# ★R91-⑤ the three cell attributes (four lines side by side in NekoPocketPanel#notesText, kept at stage length)
-gtit.pocket.storage.bind_gesture=Middle grid / fluid bar / essentia tray: middle-click = request binding — the cell becomes a demand refilled from the bound cell; with contents it records what is there, an empty cell only enters the state until an NEI drag or a placement fills it in; press again to revoke
-gtit.pocket.storage.memory_gesture=Alt + left-click = memory (blue L, top-left corner): the cell only takes the one kind of thing it remembers — pure filtering, it never pulls restock from the network; with contents it remembers that thing, an empty cell waits for an NEI drag or a placement; press again to revoke
-gtit.pocket.storage.upload_block_gesture=Alt + right-click = upload block (green P, bottom-left corner): the cell's contents never enter the pocket-to-cell injection direction; it coexists with either attribute above; a cell with only P carries no content, so NEI drags ignore it; press again to revoke
-# ★★R92-⑤（D5）：empty-cell tooltip = ①what this cell is ②what the three keys do.
-# ★Short forms live on the cell; the long *_gesture lines above stay in the bottom help block.
-# ★No bare digits in values (the V lang digit ban) — row/column come in as %d from code.
-gtit.pocket.legend.storage_of=Middle grid: row %1$d, column %2$d
-gtit.pocket.legend.essence_cell=Essentia tray: cell %d
-gtit.pocket.storage.key.bind=Middle-click: bind this cell as a demand
-gtit.pocket.storage.key.memory=Alt + left-click: this cell takes only that kind
-gtit.pocket.storage.key.block=Alt + right-click: never upload this cell
-gtit.pocket.note.title=How this panel works
-# ★★R98 S5 (need 4) revalue: the old tail "the pocket only works while held in your main hand" was
-#   FALSE. Behavior truth = ItemNekoDimensionPocket.onUpdate -> runPassives (since R95 that body does
-#   NOT gate on slot/selected, so any of the 36 main-inventory slots keeps it running; the worn state
-#   is driven by onWornTick through the same body). gtit.pocket.held.note carries the boundary detail
-#   (bauble slots keep working, chests and armor slots stop) — both lines say "anywhere in your
-#   inventory" but at different granularity, no verbatim duplicate (notesText concatenates both).
-gtit.pocket.note.summary=Bind cells, drag NEI entries onto slots to declare filters, then open a channel; scroll each column independently with the wheel or drag its right scrollbar; the pocket keeps working anywhere in your inventory
-gtit.pocket.note.cost=Instant channel costs %d coin; timed channel costs %d shimmering coin for %d seconds
-gtit.pocket.note.channel=While a channel runs, every declared filter is topped up each second to its own cap (Alt+wheel on a declared slot adjusts it); uploads rotate between channels each second, and a channel with nothing to upload never spends the pair quota
-# ★R88 self-invented policy C1 + C2, the "in-game copy" face (project discipline: both copy and README);
-# ★R91-④ adds three layers: taking out needs an empty phial in hand, clicking without one produces
-#   nothing, and depositing returns the empty shells; crystals still return no shell.
-# The one %d = fixed points per phial (filled from PocketConstants.ESSENCE_OUT_UNIT_POINTS; no spec
-# digits in lang).
-gtit.pocket.note.phial=Essentia moves over native essentia channels; phials (%d points each) only appear in a hand round-trip: taking out requires an empty phial in hand, rounds down to whole phials with the remainder kept in the tray, and clicking a cell without one produces nothing at all; depositing filled phials returns the empty shells to your cursor; upload/download paths never produce phials; crystals stay read-only and are consumed whole on deposit without returning any shell
 gtit.pocket.bind.summary=Bound cells: %d / %d
-gtit.pocket.bind.inert=%d legacy binding(s) are out of the served scope (only the first one runs); unbind all before switching
+gtit.pocket.bind.inert=%d older links are inactive. Unlink all cells before switching.
 gtit.pocket.channel.start=Start
 gtit.pocket.bind.truncated=... and %d more bound cells not listed here
 gtit.pocket.bind.rows_more=... and %d more (hover the Bind button for the full list)
-gtit.pocket.bind.unbind_hint=Right-click Bind = unbind the last cell; Shift + right-click = unbind all cells
-gtit.pocket.bind.stale_hint=Unbinding never touches the cell contents or the ME network
+gtit.pocket.bind.unbind_hint=Hold Shift to unlink all cells
+gtit.pocket.bind.stale_hint=Unlinking keeps the cell contents intact
 gtit.pocket.bind.cleared=Cleared %d bound cells
-gtit.pocket.aspect.empty=This cell is still unused (no aspect owns it; whichever cell is drained to zero is freed on the spot)
-gtit.pocket.backpack.note=Player inventory: take and store items here; shift-click moves items between the middle grid and your bag
-gtit.pocket.backpack.cost_note=Showing the bag means the GUI compares %d stacks (NBT included) every tick and resends them with the pocket whenever it changes (the price of having the bag)
+gtit.pocket.aspect.empty=Empty aspect slot
 # ★R89 世界抽液聊天回执（PocketWorldFluidTap，ChatComponentTranslation）：moved/moved_partial 带定位占位
 #   （%1$s=流体名 %2$d=实收 mB %3$d=机器剩余 mB，与调用点实参一一对应），其余 5 条不带占位。
 gtit.pocket.world.draw.moved=Received %2$d mB of %1$s
@@ -641,7 +543,7 @@ gtit.pocket.world.draw.pocket_full=The pocket cannot take this fluid: its tanks 
 key.gtit.pocket.baubles=Toggle Neko Dimensional Pocket
 key.categories.gtit=GT Interesting Thing
 gtit.pocket.channel.persist.toggle=Channel\nPersistence
-gtit.pocket.channel.persist.toggle.hint=Toggle persistent dimension channel; no coin cost
+gtit.pocket.channel.persist.toggle.hint=Persistent transfers cost no coins
 gtit.pocket.config.capacity.count=Installed %1$d/%2$d
 gtit.pocket.config.capacity.amount=Fluid slot capacity: %s mB
 gtit.pocket.config.capacity.exact=Exact capacity: %d mB

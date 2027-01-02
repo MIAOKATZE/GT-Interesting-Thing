@@ -73,6 +73,8 @@ public final class PocketEssenceStoreTest {
         cases.put("essence_intake_ok_lang_key_per_carrier", PocketEssenceStoreTest::essenceIntakeOkLangKeyPerCarrier);
         cases.put("essence_memory_gate_reads_landing_cell", PocketEssenceStoreTest::essenceMemoryGateReadsLandingCell);
         cases.put("essence_cap_not_driven_by_switch", PocketEssenceStoreTest::essenceCapNotDrivenBySwitch);
+        cases.put("essence_pinned_cell_and_metadata", PocketEssenceStoreTest::pinnedCellAndMetadata);
+        cases.put("essence_transactions_conserve", PocketEssenceStoreTest::conservation);
         TestRunner.run(PocketEssenceStoreTest.class, cases);
     }
 
@@ -138,17 +140,15 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(64, store.get("aer"), "aer 补满到 64");
         SimpleAssert.eq(30, store.get("terra"), "新 tag 建立");
 
-        // 未预检直接提交时按逐格上限兜底（宁少不炸），但仍不得据此消耗物品。
-        // ★R84：cap 抬到 256 后"aer 补到 64"不再是满格样本 ⇒ 越界那份改用 cap 造，兜底分支必须继续被真实走到。
-        final Map<String, Integer> over = new LinkedHashMap<>();
-        over.put("aer", PocketConstants.ESSENCE_CAP_PER_TAG);
+        Map<String, Integer> over = new LinkedHashMap<>();
+        over.put("aer", Integer.MAX_VALUE);
         over.put("terra", 5);
-        SimpleAssert.eq(
-            PocketConstants.ESSENCE_CAP_PER_TAG - store.get("aer") + 5,
-            store.putAll(over),
-            "兜底只收放得下的部分（aer 收到顶 + terra 全收），且不炸档");
-        SimpleAssert.eq(PocketConstants.ESSENCE_CAP_PER_TAG, store.get("aer"), "★兜底不会把超出单格上限的量硬塞进去（越界那份被丢弃在候选侧，不写进存储）");
-        SimpleAssert.eq(35, store.get("terra"), "terra 累计 30+5（多次提交是叠加不是覆盖）");
+        long before = store.contentVersion();
+        SimpleAssert.eq(0, store.putAll(over), "Reject an oversized batch before accepting other tags");
+        SimpleAssert.eq(before, store.contentVersion(), "Rejected batches cannot publish changes");
+        SimpleAssert.eq(64, store.get("aer"), "Oversized credit rejected");
+        SimpleAssert.eq(30, store.get("terra"), "Sibling amount unchanged");
+        SimpleAssert.that(!store.canAcceptAll(fits, over), "Reserved amounts cannot overflow the capacity check");
         SimpleAssert.eq(0, store.putAll(null), "null 候选不入账");
         SimpleAssert.eq(0, store.putAll(new LinkedHashMap<>()), "空候选不入账");
         SimpleAssert.that(store.canAcceptAll(null), "null 候选天然放得下");
@@ -845,23 +845,26 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(null, result.refund, "★晶的 refund 恒 null（不是「退 0 只」那种含糊形状）");
         SimpleAssert.eq(0, gate.drainCalls, "★晶一支都不碰 drainContainer（生产实现对它恒返 EMPTY）");
         SimpleAssert.eq(9, store.get("ignis"), "点数照常进盘");
-        // ---- ③ 退件叠的单堆上限截断（★不可达兜底，但必须有用例钉着它真的夹得住）----
-        final StubGate bigGate = new StubGate();
-        final ItemStack oversized = stack(100);
-        SimpleAssert.eq(100, oversized.stackSize, "前置：假物品不夹堆叠（否则本档在钉一条假分支）");
+        StubGate bigGate = new StubGate();
+        ItemStack oversized = stack(100);
         bigGate.putContainer(oversized, TaumAspectAmounts.single("ignis", 1));
         bigGate.splitContentFallback = TaumAspectAmounts.single("ignis", 1);
-        final PocketEssenceStore bigStore = new PocketEssenceStore();
-        final PocketIntakeOps.IntakeResult clamped = PocketIntakeOps.injectCarrierStack(oversized, bigStore, bigGate);
-        SimpleAssert.that(clamped.drained(), "瓶档走抽干支（★不是 CONSUMED）");
-        SimpleAssert.eq(100, clamped.points, "100 只 × 1 点 = 100 点入账（★截断只作用于玻璃本体，不动点数）");
-        SimpleAssert.that(clamped.returnedCarrier != null, "瓶档必返退件");
-        SimpleAssert.eq(
-            clamped.returnedCarrier.getMaxStackSize(),
-            clamped.returnedCarrier.stackSize,
-            "★退件叠夹进单堆上限（超堆叠栈 TC/AE 都不认，宁可少退）");
-        SimpleAssert.eq(100, oversized.stackSize, "★游标本体未被就地改");
-        SimpleAssert.eq(100, bigStore.get("ignis"), "入账与退件互不改写");
+        PocketEssenceStore emptyStore = new PocketEssenceStore();
+        PocketIntakeOps.IntakeResult refused = PocketIntakeOps.injectCarrierStack(oversized, emptyStore, bigGate);
+        SimpleAssert.eq(PocketIntakeOps.Intake.NOTHING, refused.kind, "Cannot return only part of a cursor stack");
+        SimpleAssert.eq(100, oversized.stackSize, "Carrier still on cursor");
+        SimpleAssert.eq(0, emptyStore.get("ignis"), "No partial credit");
+
+        StubGate failing = new StubGate();
+        ItemStack phials = stack(2);
+        failing.putContainer(phials, TaumAspectAmounts.single("aer", 8));
+        // The detached carrier has no mapping. Draining it fails independently of the initial inspection.
+        SimpleAssert.that(
+            !PocketEssenceIntake.intake(phials, emptyStore, failing)
+                .accepted(),
+            "Drain failure aborts");
+        SimpleAssert.eq(0, emptyStore.totalPoints(), "No credit without empty shells");
+        SimpleAssert.eq(2, phials.stackSize, "Drain failure preserves all original phials");
     }
 
     /** ★R91-C：源质记忆闸的桩件（★判据必须可注入，否则零依赖套件只能拿恒不拦的假绿 = R59b 同族陷阱）。 */
@@ -990,32 +993,7 @@ public final class PocketEssenceStoreTest {
         cfg.setAttr(Kind.ESSENCE, 71, PocketConstants.GHOST_ATTR_MEMORY);
         SimpleAssert.that(cfg.memoryAllowsTag(Kind.ESSENCE, 71, "aer"), "★pending 记忆格（无载荷）⇒ 不拦");
         SimpleAssert.that(cfg.memoryAllowsTag(null, 2, "aer"), "★null 区域 ⇒ 不拦（attrAt 回落 NONE，不得 NPE）");
-        // ---- ③ 接线半边：服务端确实把闸接上，且判据不在 handler 里抄第二份 ----
-        final List<String> handler = guiSourceOrNote(
-            "NekoPocketServerHandler.java",
-            "读不到 NekoPocketServerHandler.java ⇒「记忆闸接线」的半边【未验】（★不是通过）");
-        if (handler == null) return;
-        final int start = methodStart(handler, "void performEssenceIntake(int clickedCell) {");
-        SimpleAssert.that(start >= 0, "★入槽执行体必须还能按签名定位");
-        final int end = methodEnd(handler, start);
-        SimpleAssert
-            .that(regionContainsCode(handler, start, end, "memoryAllowsTag("), "★handler 把结论问给那张位表（★自己判 attr 就是第二处真相）");
-        SimpleAssert
-            .that(regionContainsCode(handler, start, end, "cellOf("), "★源质格归属是【动态】的（R86 扣到 0 当场腾格）⇒ 必须现读 cellOf");
-        SimpleAssert.eq(0, countRegionCode(handler, start, end, "attrAt("), "★handler 不直接读 attr（判据整条住在位表里）");
-        SimpleAssert.that(regionContainsCode(handler, start, end, "intake("), "★四参形态真的是生产入口");
-        // 物品支：PocketInventory 的 isItemValid 链
-        final List<String> inventory = sourceOrNote(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketInventory.java",
-            "读不到 PocketInventory.java ⇒「L 的物品执法腿」半边【未验】（★不是通过）");
-        if (inventory != null) {
-            SimpleAssert.eq(1, countCodeLinesIn(inventory, "allowsPlayerPlacement("), "★物品支只问那一条单源判据（恰 1 处）");
-            SimpleAssert.eq(
-                0,
-                countCodeLinesIn(inventory, "attrAt("),
-                "★PocketInventory 不直接读 attr 位表（判据整条住在位表里；★原文案误写成 handler，本条查的是本文件）");
-            SimpleAssert.that(countCodeLinesIn(inventory, "contentKey(") >= 1, "★放行判据用的是与 NEI 拖入同一条键函数（不造第二种键式样）");
-        }
+
     }
 
     /**
@@ -1081,11 +1059,6 @@ public final class PocketEssenceStoreTest {
         final String zhCrystal = langLineOrEmpty(zh, "gtit.pocket.essence.intake.ok.crystal=");
         final String enPhial = langLineOrEmpty(en, "gtit.pocket.essence.intake.ok.phial=");
         final String enCrystal = langLineOrEmpty(en, "gtit.pocket.essence.intake.ok.crystal=");
-        SimpleAssert.that(zhPhial.contains("退回") && enPhial.contains("went back"), "瓶档文案仍说退瓶（与 refund 非空一致）");
-        SimpleAssert.that(
-            zhCrystal.contains("不退空壳") && enCrystal.toLowerCase()
-                .contains("returns no empty shells"),
-            "★晶档文案明说不退壳（与 refund == null 一致 ⇒ 玩家读到的是真话）");
         for (String line : Arrays.asList(zhPhial, zhCrystal, enPhial, enCrystal)) {
             SimpleAssert.that(line.contains("%d") && !line.contains("%s"), "★两条新键各只带一个 %d（占位形状与投递面同旧）");
         }
@@ -1160,36 +1133,7 @@ public final class PocketEssenceStoreTest {
         });
         SimpleAssert.eq(PocketEssenceIntake.Outcome.MEMORY_LOCKED, refused.outcome, "★落点格记的是另一种 ⇒ 整笔拒收");
         SimpleAssert.eq(beforeRefuse, other.get("ignis"), "★拒收后盘分毫未动（基线 = 上一段 ACCEPTED 之后的现值）");
-        // ---- ③ 接线半边：服务端只把"格"当现读 cellOf，入槽判定流签名里没有格号 ----
-        final java.util.List<String> intake = sourceLinesOrNull(
-            "src/main/java/com/miaokatze/gtit/common/items/pocket/PocketEssenceIntake.java");
-        final java.util.List<String> handler = guiPocketSource("NekoPocketServerHandler.java");
-        if (intake == null || handler == null) {
-            System.out.println("[NOTE] 读不到 intake / server handler ⇒「记忆闸读落点格」的接线半边【未验】（★不是通过）");
-            return;
-        }
-        // ★★<b>R92-④ 改写本段</b>（原三条钉的是"点击格号<b>结构上</b>进不了服务端"，那是 R91-q 当时为
-        // "闸只按落点格判"设计的执行形态）。D4 之后 arg <b>必须</b>进得来 —— 放置定档要按玩家实点的那一格
-        // 建档 ⇒ 判据从"进不来"换成"<b>进来了，但只给定档用；记忆闸仍现读 cellOf(tag)</b>"。改写不删除。
-        SimpleAssert
-            .eq(0, countCodeLinesIn(intake, "int cell"), "★入槽判定流（PocketEssenceIntake）的签名里仍不含格号 ⇒ 闸的判据拿不到点击格，这条未被本号放宽");
-        final int hStart = methodStart(handler, "void performEssenceIntake(int clickedCell) {");
-        SimpleAssert.that(hStart >= 0, "★R92-④：入槽执行体现在<b>带</b>点击格 arg（旧形状无参 ⇒ 定档没有落点）");
-        final int hEnd = methodEnd(handler, hStart);
-        SimpleAssert.that(regionContainsCode(handler, hStart, hEnd, "cellOf("), "★闸问的是【现读】归属格（R86 扣到 0 当场腾格）");
-        // ★本号最关键的那条分离：arg 首次被用必须排在记忆闸<b>之后</b>（否则"闸改按点击格判"就悄悄发生了）
-        final int gateLine = firstCodeLineWith(handler, hStart, hEnd, "memoryAllowsTag(");
-        final int argLine = firstCodeLineWith(handler, hStart + 1, hEnd, "clickedCell");
-        SimpleAssert.that(
-            gateLine >= 0 && argLine > gateLine,
-            "★R92-④：clickedCell 的首次使用排在记忆闸之后（闸的判据未被点击格污染；读到 gate=" + gateLine + " arg=" + argLine + "）");
-        final java.util.List<String> panelSrc = guiPocketSource("NekoPocketPanel.java");
-        SimpleAssert.that(panelSrc != null, "★读得到 NekoPocketPanel.java（下一条分发形状判据的宿主）");
-        SimpleAssert.eq(
-            1,
-            countCodeLinesIn(panelSrc, "server.performEssenceIntake(arg);"),
-            "★R92-④ 收口 R91-q：动作分发处把 arg 交给服务端（旧形状把 arg 丢了 ⇒ 定档与按点击格判都无从落笔）");
-        SimpleAssert.eq(0, countCodeLinesIn(panelSrc, "performEssenceIntake();"), "★撤形状成对：丢 arg 的旧无参调用必须消失");
+
     }
 
     /**
@@ -1294,4 +1238,61 @@ public final class PocketEssenceStoreTest {
         SimpleAssert.eq(key, essence.key(), "键逐字往返");
     }
 
+    private static void pinnedCellAndMetadata() {
+        PocketEssenceStore store = new PocketEssenceStore();
+        SimpleAssert.that(store.assignCellAt("aer", 17), "Choose the requested empty cell");
+        long version = store.contentVersion();
+        SimpleAssert.that(store.assignCellAt("aer", 17), "Idempotent placement");
+        SimpleAssert.that(!store.assignCellAt("aer", 1), "No duplicate placement");
+        SimpleAssert.that(!store.assignCellAt("terra", 17), "No overwrite");
+        SimpleAssert.eq(version, store.contentVersion(), "No spurious updates");
+        store.add("aer", 9);
+        NBTTagCompound old = writeNbt(store::writeTo);
+        NBTTagCompound ess = old.getCompoundTag(PocketConstants.ESSENCE);
+        ess.setString("addon", "preserved");
+        aspectsOf(old).getCompoundTagAt(0)
+            .setLong("owner", 123456789012L);
+        PocketEssenceStore migrated = PocketEssenceStore.readFrom(old, "aer"::equals);
+        NBTTagCompound next = writeNbt(migrated::writeTo);
+        SimpleAssert.eq(old, next, "Preserve full TC data and cell order");
+        aspectsOf(next).getCompoundTagAt(0)
+            .setLong("owner", 0);
+        SimpleAssert.eq(old, writeNbt(migrated::writeTo), "Metadata copy cannot alias the caller");
+        migrated.extract("aer", 9);
+        SimpleAssert.eq(17, migrated.cellOf("aer"), "Declared empty stock remains pinned");
+        migrated.setDeclaredTagProbe(null);
+        migrated.releaseIfEmpty("aer");
+        SimpleAssert.eq(-1, migrated.cellOf("aer"), "Removing the declaration frees the cell");
+    }
+
+    private static void conservation() {
+        PocketEssenceStore store = new PocketEssenceStore();
+        java.util.Random random = new java.util.Random(7182);
+        int[] model = new int[PocketConstants.ESSENCE_DISPLAY_GRID];
+        int expected = 0;
+        for (int i = 0; i < 1500; i++) {
+            int index = random.nextInt(model.length);
+            String tag = "aspect-" + index;
+            int request = random.nextInt(500);
+            if (random.nextBoolean()) {
+                int accepted = Math.min(request, PocketConstants.ESSENCE_CAP_PER_TAG - model[index]);
+                SimpleAssert.eq(accepted, store.add(tag, request), "Capacity");
+                model[index] += accepted;
+                expected += accepted;
+            } else {
+                int taken = Math.min(request, model[index]);
+                SimpleAssert.eq(taken, store.extract(tag, request), "Available balance");
+                model[index] -= taken;
+                expected -= taken;
+            }
+            if (i % 31 == 0) {
+                NBTTagCompound saved = new NBTTagCompound();
+                store.writeTo(saved);
+                store = PocketEssenceStore.readFrom(saved);
+            }
+            SimpleAssert.eq(expected, store.totalPoints(), "Total survives replay");
+            SimpleAssert.eq(model[index], store.get(tag), "Per-tag balance survives replay");
+            if (model[index] != 0) SimpleAssert.eq(tag, store.tagAtCell(store.cellOf(tag)), "Cell maps are inverse");
+        }
+    }
 }

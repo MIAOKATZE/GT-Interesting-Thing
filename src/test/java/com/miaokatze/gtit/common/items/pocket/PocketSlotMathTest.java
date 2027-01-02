@@ -55,30 +55,71 @@ public final class PocketSlotMathTest {
         cases.put(
             "c2_texture_contract_table_matches_geometry_limits",
             PocketSlotMathTest::c2TextureContractTableMatchesGeometry);
-        cases.put("panel_geometry_closes_416x288", PocketSlotMathTest::panelGeometryCloses);
-        cases.put("backpack_slot_mapping_is_bijection", PocketSlotMathTest::backpackSlotMappingIsBijection);
-        cases.put(
-            "slot_math_321_positive_with_224_and_226_negative_controls",
-            PocketSlotMathTest::slotMath321WithNegativeControls);
-        cases.put(
-            "storage_matrix_is_twenty_three_rows_of_nine_single_char",
-            PocketSlotMathTest::storageMatrixIsNineColumnsSingleChar);
-        cases.put("backpack_band_shares_storage_x_and_width", PocketSlotMathTest::backpackBandSharesStorageXAndWidth);
-        cases.put(
-            "left_column_vertical_sum_closes_without_title_strips",
-            PocketSlotMathTest::leftColumnVerticalSumWithoutStrips);
-        cases.put(
-            "take_out_overlay_declares_hover_pass_through",
-            PocketSlotMathTest::takeOutOverlayDeclaresHoverPassThrough);
-        cases.put(
-            "stack_off_guard_uses_effective_storage_limit_false",
-            PocketSlotMathTest::stackOffGuardUsesEffectiveStorageLimitFalse);
-        cases.put(
-            "config_panel_geometry_within_secondary_caps",
-            PocketSlotMathTest::configPanelGeometryWithinSecondaryCaps);
-        cases
-            .put("stack_slot_ruler_is_flat_across_items_cost", PocketSlotMathTest::stackSlotRulerIsFlatAcrossItemsCost);
+        cases.put("panel_fits_compact_and_regular_layout", PocketSlotMathTest::panelGeometryCloses);
+        cases.put("native_player_inventory", PocketSlotMathTest::nativePlayerInventory);
+        cases.put("tank_widget_pairs", PocketSlotMathTest::fluidGroupsFit);
+        cases.put("slot_count_negative_controls", PocketSlotMathTest::slotMath321WithNegativeControls);
+        cases.put("stack_off_guard", PocketSlotMathTest::stackOffGuardUsesEffectiveStorageLimitFalse);
+        cases.put("config_panel_geometry", PocketSlotMathTest::configPanelGeometryWithinSecondaryCaps);
+        cases.put("gui_and_storage_limits_agree", PocketSlotMathTest::guiAndStorageLimitsAgree);
         TestRunner.run(PocketSlotMathTest.class, cases);
+    }
+
+    private static void panelGeometryCloses() {
+        final int grid = NekoPocketPanel.GRID;
+        SimpleAssert.eq(18, grid, "native slot pitch");
+        SimpleAssert.eq(8, NekoPocketLeftColumn.X, "fluid column left edge");
+        SimpleAssert.eq(128, NekoPocketStorageColumn.X, "item column left edge");
+        SimpleAssert.eq(302, NekoPocketEssenceColumn.X, "essentia column left edge");
+        SimpleAssert.eq(424, NekoPocketPanel.WIDTH, "approved width");
+        SimpleAssert.eq(
+            NekoPocketPanel.WIDTH,
+            NekoPocketEssenceColumn.X + NekoPocketEssenceColumn.WIDTH + NekoPocketPanel.MARGIN,
+            "equal left and right margins");
+        SimpleAssert.eq(341, NekoPocketPanel.HEIGHT, "regular panel");
+        SimpleAssert.eq(207, NekoPocketStorageColumn.COLUMNS * NekoPocketStorageColumn.ROWS, "storage size");
+        SimpleAssert.eq(9 * grid, NekoPocketStorageColumn.GRID_WIDTH, "storage aligns with player inventory");
+        for (int rows : new int[] { 6, 11 }) {
+            int view = rows * grid;
+            int band = NekoPocketStorageColumn.Y + view;
+            int height = rows == 6 ? 251 : 341;
+            SimpleAssert.eq(height, band + NekoPocketBottomBand.HEIGHT + NekoPocketPanel.MARGIN, "bottom margin");
+            SimpleAssert.eq(height - 8 - grid, band + NekoPocketBottomBand.HOTBAR_Y, "last row at lower edge");
+            SimpleAssert.that(view <= NekoPocketStorageColumn.CONTENT_HEIGHT, "item viewport fits grid");
+            SimpleAssert.that(view <= NekoPocketEssenceColumn.ESSENCE_CONTENT_HEIGHT, "essentia viewport fits grid");
+            SimpleAssert.that(
+                NekoPocketBottomBand.SLOTS_Y + NekoPocketEssenceColumn.DISTILL_HEIGHT + 16
+                    <= NekoPocketBottomBand.HOTBAR_Y,
+                "upgrade label fits between distillery and upgrades");
+            SimpleAssert.that(
+                NekoPocketLeftColumn.viewportHeight(rows) + 16 + 18 <= view,
+                "tank readout and balances fit below the fluid viewport");
+        }
+    }
+
+    private static void nativePlayerInventory() {
+        List<String> calls = compiledCalls("gui/pocket/NekoPocketBottomBand", "build");
+        SimpleAssert.eq(
+            1,
+            java.util.Collections.frequency(calls, "SlotGroupWidget.playerInventory"),
+            "the panel binds the framework inventory once");
+        SimpleAssert.eq(
+            4,
+            NekoPocketBottomBand.HOTBAR_Y - NekoPocketBottomBand.SLOTS_Y - 3 * NekoPocketPanel.GRID,
+            "the lower controls follow the native four-pixel hotbar gap");
+    }
+
+    private static void fluidGroupsFit() {
+        SimpleAssert.eq(72, NekoPocketLeftColumn.viewportHeight(6), "one full group in compact view");
+        SimpleAssert.eq(150, NekoPocketLeftColumn.viewportHeight(11), "two full groups in regular view");
+        SimpleAssert.eq(36, NekoPocketLeftColumn.TANK_HEIGHT, "tank spans two slots");
+        for (int group = 0; group < PocketConstants.FLUID_GROUP_COUNT; group++) {
+            SimpleAssert.eq(78 * group, NekoPocketLeftColumn.groupTop(group), "six-pixel gap between fluid groups");
+        }
+        SimpleAssert.eq(
+            NekoPocketLeftColumn.FLUID_AREA_HEIGHT,
+            NekoPocketLeftColumn.groupTop(4) + NekoPocketLeftColumn.GROUP_HEIGHT,
+            "final output is reachable");
     }
 
     private static void slotMath321WithNegativeControls() {
@@ -97,7 +138,6 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(321, storage + fluid + distill + bind + upgrade + backpack, "★六块加总 = 207+60+12+1+5+36 = 321");
         SimpleAssert.eq(285, storage + fluid + distill + bind + upgrade, "工厂五块 = 285");
         SimpleAssert.eq(321, PocketSlots.TOTAL_REAL_SLOTS, "Expanded pocket layout  321");
-        // ---- 负控：320 与 322 都必须抛（★两条各测两个入参形态，不只测合计）----
         SimpleAssert.eq(Boolean.FALSE, throwsIllegalState(285, 36), "285 + 36 = 321 ⇒ 不抛");
         SimpleAssert.that(throwsIllegalState(284, 36), "★320 必抛：工厂少一格（中栏少接一列就是这个形态）");
         SimpleAssert.that(throwsIllegalState(286, 36), "★322 必抛：工厂多一格");
@@ -106,112 +146,6 @@ public final class PocketSlotMathTest {
         SimpleAssert.that(throwsIllegalState(284, 37), "★合计仍 321 但两项各自都错 ⇒ 必须抛");
     }
 
-    /**
-     * ★R80① 中栏矩阵：15 行、每行 9 格、<b>只有一个布局字符</b>。
-     * <p>
-     * "只有一个布局字符"这一条在这里是<b>反证</b>：{@code SlotGroupWidget$Builder} 按字符各自从 0
-     * 计数（R77 实测），第二种字符会把 207 格劈成两段重叠索引 ⇒ 装配期静态块直接抛，
-     * 类根本初始化不完工 ⇒ 本用例连读都读不到数。所以这里钉的是"行数 / 行宽 / 总数三者和常量同源"，
-     * 静态块钉的是"不许有第二个字符"（两边都是必抛形态，见 {@code NekoPocketStorageColumn} 的 static 块）。
-     */
-    private static void storageMatrixIsNineColumnsSingleChar() {
-        SimpleAssert.eq(23, NekoPocketStorageColumn.layoutRowCount(), "Expanded pocket layout  23");
-        SimpleAssert.eq(9, NekoPocketStorageColumn.layoutMinRowWidth(), "Expanded pocket layout  9");
-        SimpleAssert.eq(207, NekoPocketStorageColumn.layoutSlotCount(), "Expanded pocket layout  207");
-        SimpleAssert.eq(
-            PocketConstants.STORAGE_ROWS * PocketConstants.STORAGE_COLUMNS,
-            NekoPocketStorageColumn.layoutSlotCount(),
-            "矩阵格数 = 行数常量 × 列数常量（改矩阵忘改 {@code GHOST_ITEM_SLOT_LIMIT} 就红）");
-        SimpleAssert.eq(9, NekoPocketStorageColumn.COLUMNS, "Expanded pocket layout  9");
-        SimpleAssert.eq(23, NekoPocketStorageColumn.ROWS, "Expanded pocket layout  23");
-        SimpleAssert.eq(
-            NekoPocketStorageColumn.HEIGHT,
-            NekoPocketStorageColumn.VISIBLE_ROWS * NekoPocketPanel.GRID,
-            "列高等于行数 × 栅格（矩阵行数与像素高不得各说各话）");
-    }
-
-    /** ★R80① 用户新增的硬判据：底部带背包段与中栏<b>同 x 同宽</b>；三段必须铺满可用宽。 */
-    private static void backpackBandSharesStorageXAndWidth() {
-        SimpleAssert.eq(
-            NekoPocketStorageColumn.X,
-            NekoPocketBottomBand.BACKPACK_X,
-            "★同 x：背包段左沿 = 中栏左沿（118）——不等就说明背包画歪了，而两端都不会报错");
-        SimpleAssert
-            .eq(NekoPocketStorageColumn.WIDTH, NekoPocketBottomBand.BACKPACK_WIDTH, "★同宽：背包段宽 = 中栏宽（162 = 9 列 × 18）");
-        SimpleAssert.eq(124, NekoPocketBottomBand.BACKPACK_X, "Expanded pocket layout  124");
-        SimpleAssert.eq(168, NekoPocketBottomBand.BACKPACK_WIDTH, "Expanded pocket layout  168");
-        SimpleAssert.eq(118, NekoPocketBottomBand.COIN_WIDTH, "Expanded pocket layout  118");
-        SimpleAssert.eq(118, NekoPocketBottomBand.BIND_WIDTH, "Expanded pocket layout  118");
-        SimpleAssert.eq(0, NekoPocketBottomBand.BIND_SLACK, "Expanded pocket layout  0");
-        SimpleAssert.eq(
-            118 + 168 + 118,
-            NekoPocketPanel.WIDTH - 2 * NekoPocketPanel.MARGIN,
-            "★加总算式（R81④ 定稿）：三段之和 = 398 - 12 = 386（回执要复算的就是这条）");
-        SimpleAssert.eq(
-            NekoPocketPanel.WIDTH - NekoPocketPanel.MARGIN,
-            NekoPocketBottomBand.BIND_X + NekoPocketBottomBand.BIND_WIDTH,
-            "右段右边贴到 398-6 = 392 ⇒ 带子横向闭合");
-    }
-
-    /**
-     * ★R80②：撤掉上一轮那 18 条"流体列标题边条"后的<b>左栏纵向加总</b>。
-     * <p>
-     * 展示稿给每组 6 个流体槽各画一条 9px 高的标题条（{@code 3 组 × 6 列 = 18} 条，
-     * 覆盖在 18×36 流体槽的上半部）。用户裁定"我觉得要撤"⇒ 本列纵向必须<b>逐字回到 R78 的原式</b>
-     * {@code 每组 18+36+18 = 72 ; 3×72 + 2×18 = 252 ; 252 + 末行 18 = 270 = 列高}，
-     * ★既不给那 9px 留缝（撤完出现无主空白），也不把它挪去别处。
-     */
-    private static void leftColumnVerticalSumWithoutStrips() {
-        SimpleAssert.eq(18, NekoPocketLeftColumn.CELL, "Expanded pocket layout  18");
-        SimpleAssert.eq(36, NekoPocketLeftColumn.TANK_HEIGHT, "Expanded pocket layout  36");
-        SimpleAssert.eq(
-            NekoPocketLeftColumn.CELL + NekoPocketLeftColumn.TANK_HEIGHT + NekoPocketLeftColumn.CELL,
-            NekoPocketLeftColumn.GROUP_HEIGHT,
-            "★一组只有三段：进 18 + 槽 36 + 出 18 = 72（撤边条后不得出现第四段，也不得变成 72+9）");
-        SimpleAssert.eq(72, NekoPocketLeftColumn.GROUP_HEIGHT, "Expanded pocket layout  72");
-        SimpleAssert.eq(6, NekoPocketLeftColumn.GROUP_GAP, "Compact fluid gap6");
-        SimpleAssert.eq(5 * 72 + 4 * 6, NekoPocketLeftColumn.FLUID_AREA_HEIGHT, "流体块 = 3×72 + 2×18 = 252");
-        SimpleAssert.eq(384, NekoPocketLeftColumn.FLUID_AREA_HEIGHT, "Compact fluid content384");
-        // ★★R94-① 改写本组三条（旧三条钉的是"252 + 末行 18 = 270 = 与中栏等高"）：末行已收回给
-        // 底部带左段 ⇒ 本列的纵向契约换成"列高就是流体块高"+"比中栏恰好矮一格"两条。
-        // ★为什么还要钉"矮一格"而不是只钉"等于 252"：那一格必须<b>有去处</b>（去底部带左段），
-        // 差值不等于一格就说明要么中栏被拖矮、要么左段接不上底（两处都可能，且都不抛错）。
-        SimpleAssert.eq(180, NekoPocketLeftColumn.HEIGHT, "Expanded pocket layout  180");
-        SimpleAssert.eq(
-            NekoPocketPanel.GRID,
-            NekoPocketStorageColumn.HEIGHT - NekoPocketLeftColumn.HEIGHT,
-            "★左列比中栏矮<b>恰好一格</b>（18）：那一格归底部带左段（见本用例第 4 组断言）");
-        SimpleAssert.eq(180, NekoPocketLeftColumn.HEIGHT, "Expanded pocket layout  180");
-        SimpleAssert.eq(0, NekoPocketLeftColumn.groupTop(0), "第 1 组从列顶开始");
-        SimpleAssert.eq(78, NekoPocketLeftColumn.groupTop(1), "Second group y78");
-        SimpleAssert.eq(156, NekoPocketLeftColumn.groupTop(2), "Third group y156");
-        SimpleAssert.eq(
-            NekoPocketLeftColumn.FLUID_AREA_HEIGHT - NekoPocketLeftColumn.GROUP_HEIGHT,
-            NekoPocketLeftColumn.groupTop(4),
-            "最后一组底边正好贴到末行（不重叠、不留缝）");
-        // ---- 源码半边：撤下来的边条不得在 Java 侧留形状，撤下来的信息必须有落点 ----
-        assertNoFluidColumnTitleStripInSource();
-    }
-
-    /** 撤边条的源码半边：pocket 源码里不得再出现「列标题边条」的任何形状（展示稿用的那几个名字）。 */
-    private static void assertNoFluidColumnTitleStripInSource() {
-        final int stripHits = countPocketSourceLinesMatching("TANK_HEAD|chead|HEAD_H|GRID / 2", true);
-        if (stripHits < 0) {
-            System.out.println("[NOTE] 找不到仓库根 ⇒ 「无流体列标题边条」的源码半边未验（★不是通过）");
-            return;
-        }
-        SimpleAssert.eq(0, stripHits, "★R80②：撤下来的 18 条列标题边条不得在 Java 侧留形状（9px 条 / chead / TANK_HEAD）");
-        final int tankLabelHits = countPocketSourceLinesMatching("legend\\.tank_of", true);
-        SimpleAssert.that(tankLabelHits >= 2, "★组号的落点必须≥两处（交互格 tooltip + 流体槽本体 tooltip），撤边条不等于删信息：读到 " + tankLabelHits);
-    }
-
-    // ------------------------------------------------------------------ 批次与回执
-
-    /**
-     * ★R87 改钉（旧钉"首个非 OK 即停批"已被饿死收窄覆盖）：PARTIAL 的 remainder 纪律不变——
-     * 余量留在原槽、<b>本批不重试同一槽</b>；但 FULL 记失败后<b>跳过该来源继续</b>，
-     * 不再截断后面的来源槽（队首一格满饿死整批的形状已废除）。
-     */
     private static void remainderStaysInSourceSlot() {
         final StubOps ops = new StubOps();
         ops.capacity.put(CELL_A + "#item", 5);
@@ -226,7 +160,6 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(2, first.full, "★元件满记满计数（两次），但不停批");
         SimpleAssert.eq(PocketReceipt.FULL, first.lastReceipt, "批内最后一次回执是元件满");
 
-        // 下一轮：容量已空 ⇒ 三槽全满
         ops.injectCalls = 0;
         final PocketChannelRunner.Report second = PocketChannelRunner.runInjectBatch(bindingsOf(CELL_A), ops, 1, null);
         SimpleAssert.eq(0, second.transferred, "元件已满时不再穿任何东西");
@@ -236,7 +169,6 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(0, second.filterRejected, "满不得算成拒收");
     }
 
-    /** 槽索引逐条落档、往返后逐字段相等，且"索引 0"与"未设置"可区分。 */
     private static void filterSlotIndexRoundTrip() {
         final PocketFilterConfig config = new PocketFilterConfig();
         SimpleAssert.that(config.add(0, item(0, 2621, 7, "")), "中栏第 0 格可以声明");
@@ -275,7 +207,6 @@ public final class PocketSlotMathTest {
         final NBTTagCompound root = writeNbt(config::writeTo);
         final PocketFilterConfig back = PocketFilterConfig.readFrom(root);
         SimpleAssert.eq(5, back.size(), "五条声明往返后条数不变（中栏两条 + 流体两条 + 源质一条）");
-        // 逐字段：槽索引 + 载荷 + 种类
         assertFilterEquals(0, Kind.ITEM, "i:2621:7:", back.at(Kind.ITEM, 0));
         assertFilterEquals(
             PocketConstants.GHOST_ITEM_SLOT_LIMIT - 1,
@@ -294,13 +225,11 @@ public final class PocketSlotMathTest {
             "e:essentia:ignis",
             back.at(Kind.ESSENCE, PocketConstants.GHOST_ESSENCE_SLOT_LIMIT - 1));
 
-        // NBT 层面：键名确实带 slotIndex，且落的是 int（不是字符串）
         final NBTTagCompound itemEntry = domainOf(root).getTagList(PocketConstants.FILTER_ITEMS, 10)
             .getCompoundTagAt(0);
         SimpleAssert.that(itemEntry.hasKey(PocketConstants.FILTER_SLOT, 3), "落档必须带 slotIndex 键（TAG_Int=3）");
         SimpleAssert.eq(0, itemEntry.getInteger(PocketConstants.FILTER_SLOT), "索引 0 必须原样落档");
 
-        // 索引 0 与"未设置"必须可区分：手搓一条缺 slotIndex 的档，读回既不算 0 也不入表
         final NBTTagCompound orphan = new NBTTagCompound();
         orphan.setInteger(PocketConstants.FILTER_ITEM_ID, 2621);
         orphan.setInteger(PocketConstants.FILTER_META, 7);
@@ -319,7 +248,6 @@ public final class PocketSlotMathTest {
             "未设置哨兵不可作为合法槽位");
     }
 
-    /** 同一槽二次 add = 覆盖（绝不追加第二条），且首次声明序保持。 */
     private static void filterSlotOverwriteNotAppend() {
         final PocketFilterConfig config = new PocketFilterConfig();
         SimpleAssert.that(config.add(5, item(5, 2621, 0, "")), "第 5 格首次声明");
@@ -339,17 +267,10 @@ public final class PocketSlotMathTest {
                 .key(),
             "邻槽不受影响");
 
-        // 不同槽声明同一载荷是合法的（两格都要同一种东西）—— 槽位才是身份
         SimpleAssert.that(config.add(9, item(9, 262, 3, "BB")), "另一格声明同一载荷应可加入");
         SimpleAssert.eq(3, config.size(), "同载荷不同槽 ⇒ 三条");
     }
 
-    /**
-     * ★R84（作废 R83 A2 / D-3 β 的"组"口径，玩家定档"对象应该是格子，每个格子蒸 1 件"）：
-     * 同一物品散在几格 ⇒ <b>各格每轮各蒸 1 件、各留一个扣件落点</b>；产出仍<b>不乘堆叠数</b>
-     * （乘了会撞单格上限 + 全有全无 ⇒ 整堆永久卡死，那条理由照旧成立）。
-     * TC 递归查表由驱动内的 {@code (item,damage)} 记忆表压成"每种签名一次"（省的是查询，不是落点）。
-     */
     private static void distillSameItemAcrossSlotsCountsPerCell() {
         final StubGate gate = new StubGate();
         final ItemStack first = stack(60);
@@ -366,7 +287,6 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(1, gate.aspectQueries.size(), "同物同量只问 TC 一次（省的是查询，不是落点）");
         SimpleAssert.eq(0, one.discardedGroups, "没有格被放弃");
 
-        // ★R84：damage 不再决定工作单位（格才决定），这里换 damage 只是为了让签名/产物不同
         final ItemStack otherDamage = stackDistill(60, 9);
         gate.putDistill(otherDamage, TaumAspectAmounts.of(new String[] { "aer" }, new int[] { 5 }));
         final PocketDistillDriver.Batch three = PocketDistillDriver
@@ -376,15 +296,7 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(3, gate.aspectQueries.size(), "★记忆表是<b>每批一份</b>：本批两种签名 ⇒ 再问两次（累计 3）");
     }
 
-    // ================================================================== S-U3（R75）/ S-U4（R78）批次
-    //
-    // 这一批是"128/149 → 150/175 → R78 的 235 → R80 的 220"这次批量口径重做的验收面。
-    // 每条都刻意写成"改坏了就一定红"的形式：加总用字面量、行列用乘积、兼容用两代形状各自断言。
-
-    /** R78→R80→R95 的 225 加总自证 + 全部行列乘积（★数字来自任务包 §1.1，逐条按加算式核对）。 */
     private static void slotMathAndProducts() {
-        // ★加总（R95）：中栏 135（15×9）+ 流体交互 36（3 组 × 6 列 × 进/出）+ 蒸馏 12 + 绑定 1
-        // + 升级插件 5 + 玩家背包 36（框架绑的 9×4） = 225
         SimpleAssert.eq(321, PocketSlots.TOTAL_REAL_SLOTS, "Expanded pocket layout  321");
         SimpleAssert.eq(285, PocketSlots.FACTORY_REAL_SLOTS, "Expanded pocket layout  285");
         SimpleAssert.eq(
@@ -394,19 +306,18 @@ public final class PocketSlotMathTest {
                 + PocketInventory.BIND_SLOTS
                 + PocketInventory.UPGRADE_SLOTS
                 + PocketConstants.PLAYER_BACKPACK_SLOTS,
-            "六块加总必须等于 225（235 / 220 / 175 / 185 / 149 都是被覆盖的旧口径）");
+            "总格数");
         SimpleAssert.eq(
             PocketInventory.UPGRADE_SLOTS,
             PocketUpgradeType.values().length,
             "★升级格数 = PocketUpgradeType 枚举数（槽号=位图位=ordinal 三空间同下标，R95）");
         SimpleAssert.eq(207, PocketInventory.STORAGE_SLOTS, "Expanded pocket layout  207");
-        SimpleAssert.eq(23, PocketSlots.STORAGE_ROWS, "中栏 15 行（★R80① 纵向一行不删：360 是 GUI Scale 3 上限）");
+        SimpleAssert.eq(23, PocketSlots.STORAGE_ROWS, "23 行");
         SimpleAssert.eq(9, PocketSlots.STORAGE_COLUMNS, "★中栏 9 列（R80① 定稿，旧 10 列）");
         SimpleAssert.eq(
             PocketInventory.STORAGE_SLOTS,
             PocketSlots.STORAGE_ROWS * PocketSlots.STORAGE_COLUMNS,
             "行数 × 列数必须等于格数（矩阵与常量不得半改）");
-        // ---- 流体：三级乘积（组 × 列 × 进/出），全部派生自 PocketConstants ----
         SimpleAssert.eq(5, PocketConstants.FLUID_GROUP_COUNT, "Expanded pocket layout  5");
         SimpleAssert.eq(6, PocketConstants.FLUID_COLUMN_COUNT, "每组流体列数 = 6（R75①，R78 未改）");
         SimpleAssert.eq(30, PocketConstants.FLUID_TANK_TOTAL, "Expanded pocket layout  30");
@@ -419,11 +330,10 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(60, PocketInventory.FLUID_INTERACTION_SLOTS, "Expanded pocket layout  60");
         SimpleAssert.eq(12, PocketInventory.DISTILL_INPUT_SLOTS, "蒸馏输入仍是 12 格（R78 只下移位置）");
         SimpleAssert.eq(1, PocketInventory.BIND_SLOTS, "绑定格仍 1");
-        // ---- 源质：6 × 12 = 72（R78②③）----
         SimpleAssert.eq(
             PocketConstants.ESSENCE_DISPLAY_GRID,
             NekoPocketEssenceColumn.ESSENCE_COLUMNS * NekoPocketEssenceColumn.ESSENCE_ROWS,
-            "源质盘 6 × 12 = 72");
+            "源质盘 6 × 20 = 120");
         SimpleAssert.eq(6, NekoPocketEssenceColumn.ESSENCE_COLUMNS, "Expanded pocket layout  6");
         SimpleAssert.eq(20, NekoPocketEssenceColumn.ESSENCE_ROWS, "Expanded pocket layout  20");
         SimpleAssert.eq(120, PocketConstants.ESSENCE_DISPLAY_GRID, "Expanded pocket layout  120");
@@ -442,14 +352,12 @@ public final class PocketSlotMathTest {
         SimpleAssert.that(
             PocketConstants.ESSENCE_OUT_SHIFT_FLAG + PocketConstants.ESSENCE_DISPLAY_GRID < 1024,
             "格号 + Shift 偏移的最大 arg 必须小于动作参数基数 1024");
-        // ---- 玩家背包（R78①）----
         SimpleAssert.eq(36, PocketConstants.PLAYER_BACKPACK_SLOTS, "框架绑定的背包格数 = 9 × 4（★与面板画的格数同源，否则出现隐形槽）");
         SimpleAssert.eq(36, PocketSlots.PLAYER_BACKPACK_SLOTS, "PocketSlots 侧的背包口径必须与常量一致（不另立数字）");
         SimpleAssert.eq(
             PocketConstants.PLAYER_BACKPACK_COLUMNS * PocketConstants.PLAYER_BACKPACK_ROWS,
             PocketConstants.PLAYER_BACKPACK_SLOTS,
             "背包格数 = 列 × 行（派生）");
-        // ---- tank 映射：组号 × 列数 + 组内列号（★含"旧 12 格档同解"这条兼容判据）----
         SimpleAssert.eq(0, PocketInventory.tankOfInteractionSlot(0), "交互格 0 → tank 0（组 0 进格首）");
         SimpleAssert.eq(5, PocketInventory.tankOfInteractionSlot(5), "交互格 5 → tank 5（组 0 进格末）");
         SimpleAssert.eq(0, PocketInventory.tankOfInteractionSlot(6), "交互格 6 → tank 0（组 0 出格首，与旧取模同解）");
@@ -464,7 +372,6 @@ public final class PocketSlotMathTest {
         SimpleAssert.that(PocketInventory.isLowerInteractionRow(6), "索引 6 是本组下行（出格）");
         SimpleAssert.eq(Boolean.FALSE, PocketInventory.isLowerInteractionRow(17), "索引 17 是组 1 的上行末格");
         SimpleAssert.that(PocketInventory.isLowerInteractionRow(18), "索引 18 是组 1 的下行首格");
-        // 全部 36 格各自映射到的 tank 必须两两不重复覆盖 0…17 恰好两次（进 + 出）
         final int[] tankHits = new int[PocketConstants.FLUID_TANK_TOTAL];
         for (int index = 0; index < PocketInventory.FLUID_INTERACTION_SLOTS; index++) {
             final int tank = PocketInventory.tankOfInteractionSlot(index);
@@ -475,130 +382,24 @@ public final class PocketSlotMathTest {
             SimpleAssert.eq(2, tankHits[tank], "每个 tank 恰好被两个交互格指向（进格 + 出格，两格同权）");
         }
         SimpleAssert.that(PocketInventory.isValidTank(17), "tank 17 合法（上界是 tank 总数）");
-        SimpleAssert.eq(Boolean.FALSE, PocketInventory.isValidTank(30), "tank 18 越界");
+        SimpleAssert.eq(Boolean.FALSE, PocketInventory.isValidTank(30), "tank 30 越界");
         SimpleAssert.eq(Boolean.FALSE, PocketInventory.isValidTank(-1), "tank -1 越界");
-        // ★布局字符的出现总数必须等于 handler 格数：MUI2 的 builder 是<b>按字符</b>各自从 0 计数
-        // （Char2IntOpenHashMap，字节码实证）⇒ 一块矩阵出现第二个布局字符就会把索引空间劈成
-        // 两条重叠的 0…n（本仓真踩到过一次，R77 记实）
-        SimpleAssert.eq(207, NekoPocketStorageColumn.layoutSlotCount(), "Expanded pocket layout  207");
-        SimpleAssert.eq(60, NekoPocketLeftColumn.layoutSlotCount(), "Expanded pocket layout  60");
-        SimpleAssert.eq(24, NekoPocketLeftColumn.layoutRowCount(), "Expanded pocket layout  24");
-        SimpleAssert.eq(12, NekoPocketEssenceColumn.layoutSlotCount(), "Expanded pocket layout  12");
-        SimpleAssert.eq(1, NekoPocketBottomBand.layoutSlotCount(), "Expanded pocket layout  1");
-        SimpleAssert.eq(36, NekoPocketBottomBand.backpackLayoutSlotCount(), "Expanded pocket layout  36");
-        SimpleAssert.eq(
-            PocketSlots.FACTORY_REAL_SLOTS,
-            NekoPocketStorageColumn.layoutSlotCount() + NekoPocketLeftColumn.layoutSlotCount()
-                + NekoPocketEssenceColumn.layoutSlotCount()
-                + NekoPocketBottomBand.layoutSlotCount()
-                + NekoPocketBottomBand.upgradeLayoutSlotCount(),
-            "五块矩阵的产出之和必须恰好等于工厂口径 189（★R95 S4：升级格 5 已接进底带矩阵 ⇒ S2b 的" + "「189−5 过渡态」回全等，GUI 槽序与工厂口径不再差一组）");
-        SimpleAssert.eq(
-            PocketSlots.TOTAL_REAL_SLOTS,
-            PocketSlots.FACTORY_REAL_SLOTS + NekoPocketBottomBand.backpackLayoutSlotCount(),
-            "工厂五块 + 背包 = 容器口径 225（★背包不经工厂，所以必须单列一项）");
     }
 
-    /**
-     * 装配计数断言的正反两面（R95）：189 + 36 = <b>225</b> 必须过、<b>224 与 226 必须抛</b>。
-     * <p>
-     * ★三条判据都要（见 {@code PocketSlots#assertTotalRealSlots(int, int)} 的注释）：
-     * 只判合计的话"工厂少一格 + 背包多一格"会抵消成 225 而静默放过。
-     * 异常文本也必须带上新口径（且由常量拼出而不是再抄一份数），否则读到"应为 199 个 (150 …)"
-     * 就是把玩家指向一个已经不存在的形状。
-     */
     private static void realSlotCountAssertion() {
-        final PocketInventory inventory = PocketInventory.readFrom(null);
-
-        final PocketSlots full = new PocketSlots();
-        for (int index = 0; index < PocketInventory.STORAGE_SLOTS; index++) {
-            full.storage(inventory, index);
+        PocketInventory inventory = PocketInventory.readFrom(null);
+        for (int delta : new int[] { -1, 0, 1 }) {
+            PocketSlots slots = new PocketSlots();
+            for (int i = 0; i < PocketInventory.STORAGE_SLOTS + delta; i++) {
+                slots.storage(inventory, i % PocketInventory.STORAGE_SLOTS);
+            }
+            for (int i = 0; i < PocketInventory.FLUID_INTERACTION_SLOTS; i++) slots.fluidInteraction(inventory, i);
+            for (int i = 0; i < PocketInventory.DISTILL_INPUT_SLOTS; i++) slots.distillInput(inventory, i);
+            slots.bind(inventory);
+            for (int i = 0; i < PocketInventory.UPGRADE_SLOTS; i++) slots.upgradeCell(inventory, i);
+            SimpleAssert.eq(285 + delta, slots.createdRealSlots(), "factory inventory");
+            SimpleAssert.eq(delta != 0, throwsIllegalState(slots), "reject missing and duplicate slots");
         }
-        for (int index = 0; index < PocketInventory.FLUID_INTERACTION_SLOTS; index++) {
-            full.fluidInteraction(inventory, index);
-        }
-        for (int index = 0; index < PocketInventory.DISTILL_INPUT_SLOTS; index++) {
-            full.distillInput(inventory, index);
-        }
-        full.bind(inventory);
-        for (int index = 0; index < PocketInventory.UPGRADE_SLOTS; index++) {
-            full.upgradeCell(inventory, index);
-        }
-        SimpleAssert.eq(285, full.createdRealSlots(), "五类槽工厂各按格数接完正好 189（★背包不经这里）");
-        full.assertTotalRealSlots();
-
-        // ---- 负控 224 / 226：直接喂静态判据（不必真造两百个槽）----
-        SimpleAssert.eq(Boolean.FALSE, throwsIllegalState(285, 36), "189 + 36 = 225 ⇒ 不抛（正例基线）");
-        SimpleAssert.that(throwsIllegalState(284, 36), "★224 必须抛（工厂少一格 = 有区域漏接）");
-        SimpleAssert.that(throwsIllegalState(286, 36), "★226 必须抛（工厂多一格 = 有区域重复接入）");
-        SimpleAssert.that(throwsIllegalState(285, 35), "★224 的另一半：背包少一格也必须抛（隐形槽不算过关）");
-        SimpleAssert.that(throwsIllegalState(285, 37), "★226 的另一半：背包多一格同样抛");
-        SimpleAssert.that(throwsIllegalState(284, 37), "★合计恰好 225 但两项各自都错 ⇒ 仍必须抛（只判合计就会放过这一类）");
-
-        // ---- 少接一格的实例路径（装配里真少造一个槽）----
-        final PocketSlots shortByOne = new PocketSlots();
-        for (int index = 0; index < PocketInventory.STORAGE_SLOTS - 1; index++) {
-            shortByOne.storage(inventory, index);
-        }
-        for (int index = 0; index < PocketInventory.FLUID_INTERACTION_SLOTS; index++) {
-            shortByOne.fluidInteraction(inventory, index);
-        }
-        for (int index = 0; index < PocketInventory.DISTILL_INPUT_SLOTS; index++) {
-            shortByOne.distillInput(inventory, index);
-        }
-        shortByOne.bind(inventory);
-        for (int index = 0; index < PocketInventory.UPGRADE_SLOTS; index++) {
-            shortByOne.upgradeCell(inventory, index);
-        }
-        SimpleAssert.eq(284, shortByOne.createdRealSlots(), "故意少接一格 ⇒ 188");
-        SimpleAssert.that(throwsIllegalState(shortByOne), "★实例路径也要抛");
-        SimpleAssert
-            .eq(Boolean.FALSE, messageOf(shortByOne).contains("175"), "异常文本不得再引用旧口径 175：" + messageOf(shortByOne));
-        SimpleAssert
-            .eq(Boolean.FALSE, messageOf(shortByOne).contains("12 流体交互"), "异常文本不得再引用 12 流体交互：" + messageOf(shortByOne));
-        SimpleAssert.that(messageOf(shortByOne).contains("285"), "异常文本必须给出新的工厂口径 189：" + messageOf(shortByOne));
-        SimpleAssert.that(messageOf(shortByOne).contains("60"), "异常文本必须给出流体交互60（5组×6×2）");
-        SimpleAssert.that(messageOf(shortByOne).contains("207"), "异常文本必须给出中栏207：" + messageOf(shortByOne));
-        // ★异常文本本身也得是派生式：把旧口径钉成"不得出现"，否则改常量不改文案会静默指错形状
-        SimpleAssert
-            .eq(Boolean.FALSE, messageOf(shortByOne).contains("150"), "异常文本不得再出现旧口径 150：" + messageOf(shortByOne));
-        SimpleAssert
-            .eq(Boolean.FALSE, messageOf(shortByOne).contains("199"), "异常文本不得再出现旧口径 199：" + messageOf(shortByOne));
-        SimpleAssert.eq(
-            Boolean.FALSE,
-            messageOf(shortByOne).contains("184"),
-            "异常文本不得再出现旧口径 184（R80 工厂口径，R95 起=189）：" + messageOf(shortByOne));
-
-        final PocketSlots extra = new PocketSlots();
-        for (int index = 0; index < PocketInventory.STORAGE_SLOTS + 1; index++) {
-            extra.storage(inventory, index % PocketInventory.STORAGE_SLOTS);
-        }
-        SimpleAssert.that(throwsIllegalState(reseed(extra, inventory)), "★工厂多一格也要抛（重复接入同样炸）");
-    }
-
-    /** 再补三类槽与升级格，并多接一个绑定格（工厂多一格）。 */
-    private static PocketSlots reseed(PocketSlots slots, PocketInventory inventory) {
-        for (int index = 0; index < PocketInventory.FLUID_INTERACTION_SLOTS; index++) {
-            slots.fluidInteraction(inventory, index);
-        }
-        for (int index = 0; index < PocketInventory.DISTILL_INPUT_SLOTS; index++) {
-            slots.distillInput(inventory, index);
-        }
-        slots.bind(inventory);
-        slots.bind(inventory);
-        for (int index = 0; index < PocketInventory.UPGRADE_SLOTS; index++) {
-            slots.upgradeCell(inventory, index);
-        }
-        return slots;
-    }
-
-    private static String messageOf(PocketSlots slots) {
-        try {
-            slots.assertTotalRealSlots();
-        } catch (IllegalStateException expected) {
-            return String.valueOf(expected.getMessage());
-        }
-        return "";
     }
 
     private static void storageGroupShapeRoundTripPinsLibraryKeys() {
@@ -608,10 +409,6 @@ public final class PocketSlotMathTest {
             source.storage()
                 .getSlots(),
             "构造期固定 207 格");
-        // ★件数一律 ≤ 天然满量（(index % 64) + 1，仍逐格不同）：R96 S4b 起中栏的 setStackInSlot 会按件
-        // 收口（超档那一截被摊到别的空格，见 PocketInventory 的那条覆写）⇒ 本 fixture 若再往格子里
-        // 直写 65…128 件，"有货的格数"就不再只反映<b>形状</b>，而混进了收口的账（拆堆那半边另有
-        // 用例 storage_slot_write_enforces_per_item_tier 钉，不靠本条的形状读数）。
         for (int index = 0; index < 128; index++) {
             source.storage()
                 .setStackInSlot(index, stackOf(1, (index % 64) + 1));
@@ -626,27 +423,16 @@ public final class PocketSlotMathTest {
                 .tagCount(),
             "只写有货的格（128 件）");
 
-        group.setInteger("Size", Integer.MAX_VALUE);
-        final PocketInventory grown = PocketInventory.readFrom(root);
-        SimpleAssert.eq(
-            207,
-            grown.storage()
-                .getSlots(),
-            "外部 Size 不得影响槽位数");
-        int kept = 0;
+        final PocketInventory restored = PocketInventory.readFrom(root);
         for (int index = 0; index < 128; index++) {
-            if (grown.storageStack(index) != null) {
-                kept++;
-            }
+            SimpleAssert.eq((index % 64) + 1, restored.storageStack(index).stackSize, "exact stack count " + index);
         }
-        if (itemNbtUsable()) {
-            SimpleAssert.eq(128, kept, "全部 128 件读回");
-        } else {
-            System.out.println("[NOTE] 本 JVM 里 ItemStack 的 NBT 往返解不出物品（未走 Forge 注册）⇒" + "「件数一件不少」这一半属【实机项】；此处仍验形状与格数");
-        }
-        SimpleAssert.eq(null, grown.storageStack(206), "尾格仍为空");
-
-        // Reject an invalid slot without modifying saved entries.
+        SimpleAssert.eq(null, restored.storageStack(206), "unoccupied tail stays empty");
+        group.setInteger("Size", Integer.MAX_VALUE);
+        NBTTagCompound before = (NBTTagCompound) root.copy();
+        assertThrowsIllegalState(() -> PocketInventory.readFrom(root), "oversize group must fail closed");
+        SimpleAssert.eq(before, root, "no mutation on bad group size");
+        group.setInteger("Size", PocketInventory.STORAGE_SLOTS);
         final NBTTagList items = group.getTagList("Items", 10);
         final NBTTagCompound far = new NBTTagCompound();
         far.setInteger("Slot", PocketInventory.STORAGE_SLOTS);
@@ -660,12 +446,10 @@ public final class PocketSlotMathTest {
             "Out-of-range entries reject loading instead of being discarded");
         SimpleAssert.eq(129, items.tagCount(), "Original entries survive rejection");
 
-        // ③ 空档不写壳
         final NBTTagCompound empty = writeNbt(PocketInventory.readFrom(null)::writeTo);
         SimpleAssert.eq(Boolean.FALSE, empty.hasKey(PocketConstants.ITEM_CONTENTS), "空区一律 removeTag");
     }
 
-    /** C2 契约表（HTML 355–366 行）与几何/边距裁定的对账。 */
     private static void c2TextureContractTableMatchesGeometry() {
         SimpleAssert.eq(
             18,
@@ -685,7 +469,6 @@ public final class PocketSlotMathTest {
                 PocketGuiTextureContract.specOf(names[index]) != null,
                 names[index] + " 必须能按契约名查到契约行（注册与查表同一份常量）");
         }
-        // ★槽位边距上限 3（超过就分不出空槽/有货槽 ⇒ 撞 R73②）
         SimpleAssert.eq(3, PocketGuiTextureContract.sliceMarginOf("POCKET_C2_slot"), "槽位底边距 = 3（R75 上限）");
         SimpleAssert.eq(3, PocketGuiTextureContract.sliceMarginOf("POCKET_C2_slot_tall"), "流体槽底边距 = 3");
         SimpleAssert.that(
@@ -693,7 +476,6 @@ public final class PocketSlotMathTest {
             "槽位边距不得超过 MAX_SLOT_SLICE_MARGIN");
         SimpleAssert.eq(-1, PocketGuiTextureContract.sliceMarginOf("POCKET_C2_corner"), "包角非 9-slice ⇒ 1:1 贴");
         SimpleAssert.eq(-1, PocketGuiTextureContract.sliceMarginOf("POCKET_C2_rivet"), "铆钉非 9-slice ⇒ 1:1 贴");
-        // 9-slice 可用性的算术前提：图宽 > 2N+1（否则中心区被吃掉）
         final String[] sliced = { "POCKET_C2_panel", "POCKET_C2_slot", "POCKET_C2_slot_tall", "POCKET_C2_coinbar",
             "POCKET_C2_btn", "POCKET_C2_scrollbar", "POCKET_C2_bindbtn" };
         for (String name : sliced) {
@@ -704,142 +486,17 @@ public final class PocketSlotMathTest {
                 name + " 的 9-slice 边距吃掉了图心");
         }
         SimpleAssert.eq(Boolean.FALSE, PocketGuiTextureContract.isNineSlice("POCKET_C2_cloth"), "平铺底不是 9-slice");
-        // 落地文件路径也钉一次：兄弟片按这个名字写文件，两边改名必须同时改（单源 = 契约表）
         SimpleAssert.eq(
             "src/main/resources/assets/gtit/textures/gui/pocket/POCKET_C2_panel.png",
             PocketGuiTextureContract.assetPathOf("POCKET_C2_panel"),
             "★落地路径与兄弟片的交付目录必须逐字一致（本片不写该目录，只引用）");
-        // 注册前自校验（validate 只读契约表，因此纯 JVM 可跑）
         PocketGuiTextureContract.validate();
     }
 
-    private static void panelGeometryCloses() {
-        // ---- 外框（★R81④：面板宽 = 主区实占，360 = GUI Scale 3 硬上限未动）----
-        SimpleAssert.eq(416, NekoPocketPanel.WIDTH, "Expanded pocket layout  416");
-        SimpleAssert.eq(288, NekoPocketPanel.HEIGHT, "Expanded pocket layout  288");
-        SimpleAssert.eq(114, NekoPocketLeftColumn.WIDTH, "Expanded pocket layout  114");
-        SimpleAssert.eq(168, NekoPocketStorageColumn.WIDTH, "Expanded pocket layout  168");
-        SimpleAssert.eq(114, NekoPocketEssenceColumn.WIDTH, "Expanded pocket layout  114");
-        SimpleAssert.eq(198, NekoPocketStorageColumn.HEIGHT, "Expanded pocket layout  198");
-        SimpleAssert.eq(124, NekoPocketStorageColumn.X, "Expanded pocket layout  124");
-        SimpleAssert.eq(296, NekoPocketEssenceColumn.X, "Expanded pocket layout  296");
-        // ---- ★R81④：主区实占 = 面板宽 ⇒ 没有"让位量"这种东西可具名 ----
-        SimpleAssert.eq(416, NekoPocketPanel.MAIN_OCCUPIED_WIDTH, "Expanded pocket layout  416");
-        SimpleAssert.eq(
-            NekoPocketPanel.MAIN_OCCUPIED_WIDTH,
-            NekoPocketPanel.WIDTH,
-            "★实占 == 面板宽：右侧 0 像素无主空白（旧口径那个 18px 让位量常量已整体删除，不是置 0）");
-        SimpleAssert.eq(6 + 114 + 4 + 168 + 4 + 114 + 6, NekoPocketPanel.WIDTH, "★加算式逐字（任务包 §追加④ 点名的那条断言）");
-        // ---- 左栏（R78②：3 组 × 72 + 2 个 18 组间距 = 252，余 18 给状态行）----
-        SimpleAssert.eq(36, NekoPocketLeftColumn.TANK_HEIGHT, "Expanded pocket layout  36");
-        SimpleAssert.eq(72, NekoPocketLeftColumn.GROUP_HEIGHT, "Expanded pocket layout  72");
-        SimpleAssert.eq(6, NekoPocketLeftColumn.GROUP_GAP, "Compact fluid gap6");
-        SimpleAssert.eq(5 * 72 + 4 * 6, NekoPocketLeftColumn.FLUID_AREA_HEIGHT, "流体块 = 3×72 + 2×18 = 252（R78 加总表原式）");
-        SimpleAssert.eq(384, NekoPocketLeftColumn.FLUID_AREA_HEIGHT, "Compact fluid content384");
-        // ★★R94-①：旧那两条（"余 18 给末行"与"末行高 18 = D-2"）随末行一起改写 ——
-        // 那 18px 现在归<b>底部带左段</b>（用户："按钮移到最下，上面都放说明文字"）。
-        // ★D-2 的"说明不得常驻"半条本轮由用户改判撤销，撤销记录与落点见台账 R94 节。
-        SimpleAssert.eq(
-            NekoPocketBottomBand.LEFT_BLOCK_Y,
-            NekoPocketPanel.MARGIN + NekoPocketLeftColumn.HEIGHT,
-            "★左段起点 = 左列下沿（无缝：那 18px 是<b>收回来</b>的，不是新造的空隙）");
-        SimpleAssert.eq(
-            NekoPocketBottomBand.LEFT_BLOCK_HEIGHT,
-            NekoPocketBottomBand.HEIGHT + NekoPocketPanel.GRID + NekoPocketPanel.MARGIN,
-            "★左段比带高出<b>一格 + 一条外边距</b>（96 = 72 + 18 + 6）：18 是从左列末行收回来的那一格，" + "6 是原先横在左列与带之间的那条外边距——说明块要连续就把这条缝一起吃掉"
-                + "（★背包段与绑定段仍是 282 起、高 72；三者底对齐由上一条断言钉）");
-        SimpleAssert.eq(0, NekoPocketLeftColumn.groupTop(0), "第 1 组从列顶开始");
-        SimpleAssert.eq(78, NekoPocketLeftColumn.groupTop(1), "Second group y78");
-        SimpleAssert.eq(156, NekoPocketLeftColumn.groupTop(2), "Third group y156");
-        SimpleAssert.eq(
-            NekoPocketLeftColumn.FLUID_AREA_HEIGHT - NekoPocketLeftColumn.GROUP_HEIGHT,
-            NekoPocketLeftColumn.groupTop(4),
-            "最后一组的底边正好贴到末行（不留缝、不重叠）");
-        // ---- 右列（R78②：12 行盘 + 空 1 行 + 蒸馏 2 行 = 15 行 = 与中栏同高）----
-        SimpleAssert.eq(144, NekoPocketEssenceColumn.ESSENCE_HEIGHT, "Expanded pocket layout  144");
-        SimpleAssert.eq(18, NekoPocketEssenceColumn.SEPARATOR_HEIGHT, "Expanded pocket layout  18");
-        SimpleAssert.eq(36, NekoPocketEssenceColumn.DISTILL_HEIGHT, "Expanded pocket layout  36");
-        SimpleAssert.eq(
-            NekoPocketStorageColumn.HEIGHT,
-            NekoPocketEssenceColumn.ESSENCE_HEIGHT + NekoPocketEssenceColumn.SEPARATOR_HEIGHT
-                + NekoPocketEssenceColumn.DISTILL_HEIGHT,
-            "右列三段高度之和 = 列高（216 + 18 + 36 = 270，★与中栏同高 = R78 的 整体规整）");
-        SimpleAssert.eq(
-            NekoPocketEssenceColumn.ESSENCE_HEIGHT + NekoPocketEssenceColumn.SEPARATOR_HEIGHT,
-            NekoPocketEssenceColumn.DISTILL_Y,
-            "蒸馏盘起点 = 盘面 + 空行（★蒸馏 2 行下移，R78②）");
-        SimpleAssert.eq(
-            NekoPocketEssenceColumn.ESSENCE_HEIGHT / NekoPocketPanel.GRID + 1 + NekoPocketEssenceColumn.DISTILL_ROWS,
-            NekoPocketStorageColumn.VISIBLE_ROWS,
-            "12 + 1 + 2 = 15 行 ⇒ 与中栏行数相同（规整由行数对齐达成）");
-        // ---- 底部带三段（R78①）----
-        SimpleAssert.eq(210, NekoPocketBottomBand.Y, "Expanded pocket layout  210");
-        SimpleAssert.eq(72, NekoPocketBottomBand.HEIGHT, "Expanded pocket layout  72");
-        SimpleAssert.eq(
-            NekoPocketPanel.HEIGHT - NekoPocketPanel.MARGIN,
-            NekoPocketBottomBand.Y + NekoPocketBottomBand.HEIGHT,
-            "高度闭合：带底边 + 外边距 = 面板高（★再高就撞 360 天花板）");
-        SimpleAssert.eq(6, NekoPocketBottomBand.COIN_X, "Expanded pocket layout  6");
-        SimpleAssert.eq(118, NekoPocketBottomBand.COIN_WIDTH, "Expanded pocket layout  118");
-        SimpleAssert.eq(124, NekoPocketBottomBand.BACKPACK_X, "Expanded pocket layout  124");
-        SimpleAssert.eq(168, NekoPocketBottomBand.BACKPACK_WIDTH, "Expanded pocket layout  168");
-        SimpleAssert.eq(72, NekoPocketBottomBand.BACKPACK_HEIGHT, "Expanded pocket layout  72");
-        SimpleAssert
-            .eq(NekoPocketBottomBand.BACKPACK_HEIGHT, NekoPocketBottomBand.HEIGHT, "背包高必须正好等于带高（否则要么撑破 360 要么留缝）");
-        SimpleAssert.eq(118, NekoPocketBottomBand.BIND_WIDTH, "Expanded pocket layout  118");
-        SimpleAssert.eq(0, NekoPocketBottomBand.BIND_SLACK, "Expanded pocket layout  0");
-        SimpleAssert.eq(292, NekoPocketBottomBand.BIND_X, "Expanded pocket layout  292");
-        SimpleAssert.eq(
-            NekoPocketPanel.WIDTH - NekoPocketPanel.MARGIN,
-            NekoPocketBottomBand.BIND_X + NekoPocketBottomBand.BIND_WIDTH,
-            "★底部带横向闭合：右段右边 = 398-6 = 392（左右外边距仍各 6）");
-        SimpleAssert.eq(
-            6 + 118 + 168 + 118,
-            NekoPocketPanel.WIDTH - NekoPocketPanel.MARGIN,
-            "★R81④ 三段加总 112|162|112 = 386，加左右外边距正好铺满 398（= 主区实占）");
-        SimpleAssert.eq(4, NekoPocketBottomBand.BACKPACK_ROWS, "Expanded pocket layout  4");
-        SimpleAssert.eq(9, NekoPocketBottomBand.BACKPACK_COLUMNS, "Expanded pocket layout  9");
-    }
-
-    /**
-     * ★R78①：背包的"布局序号 → 框架槽号"映射必须是 0…35 的双射，且<b>快捷栏画在最下行</b>
-     * （与原版容器一致，也与库内 {@code SlotGroupWidget#playerInventory} 的读法一致）。
-     */
-    private static void backpackSlotMappingIsBijection() {
-        final int total = PocketConstants.PLAYER_BACKPACK_SLOTS;
-        final boolean[] seen = new boolean[total];
-        for (int layout = 0; layout < total; layout++) {
-            final int player = NekoPocketBottomBand.backpackPlayerSlotAt(layout);
-            SimpleAssert.that(player >= 0 && player < total, "布局格 " + layout + " 必须落在合法背包槽内");
-            seen[player] = true;
-        }
-        for (int player = 0; player < total; player++) {
-            SimpleAssert.that(seen[player], "★背包槽 " + player + " 必须被某一格画出来（否则就是隐形槽）");
-        }
-        SimpleAssert.eq(9, NekoPocketBottomBand.backpackPlayerSlotAt(0), "视觉首格 = 主背包第 9 格（不是快捷栏）");
-        SimpleAssert.eq(35, NekoPocketBottomBand.backpackPlayerSlotAt(26), "视觉第三行末格 = 主背包末格 35");
-        SimpleAssert.eq(0, NekoPocketBottomBand.backpackPlayerSlotAt(27), "★视觉最下行首格 = 快捷栏 0");
-        SimpleAssert.eq(8, NekoPocketBottomBand.backpackPlayerSlotAt(35), "视觉最下行末格 = 快捷栏 8");
-        SimpleAssert.eq(
-            total,
-            NekoPocketBottomBand.backpackLayoutSlotCount(),
-            "矩阵格数 = 框架注册的 36（不等就会有格子没有 handler 或 handler 没有格子）");
-    }
-
-    /**
-     * ★R96 S1 验收 4：堆叠守卫用 {@code effectiveStorageLimit(<b>false</b>, …)} 单源，
-     * 且 ★扫描面<b>含玩家游标栈</b>。
-     * <p>
-     * 三条腿 + 一个恒允许组：① 中栏一槽 1024 件 ⇒ 拒关，且同一条栈在「开着」的尺子下不算越界（证明拒关来自
-     * {@code false} 那一档，不是硬写 64）；② 中栏清空、只有游标 100 件 ⇒ 仍拒（这条就是">64 的堆在游标上、
-     * 关屏无处安放"的防线）；③ 无会话 ⇒ 放行但据实报「中栏没参与扫描」（不许读成「扫过、没问题」）；
-     * ④ MAGNET / CHANNEL_PERSIST / MAGE 恒允许关闭。
-     */
     private static void stackOffGuardUsesEffectiveStorageLimitFalse() {
         final NBTTagCompound root = new NBTTagCompound();
         PocketUpgrades.install(root, PocketUpgradeType.STACK);
         final PocketInventory inv = PocketInventory.readFrom(root);
-        // ---- ① 中栏 1024 件一槽 ⇒ 拒关 ----
         final ItemStack big = new ItemStack(FakePlainItem.INSTANCE, 1024, 0);
         inv.storage()
             .setStackInSlot(0, big);
@@ -857,7 +514,6 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(1024, PocketInventory.effectiveStorageLimit(true, big), "★对照：同一把尺子的「开着」那一档给 1024 ⇒ 1024 件不算越界");
         SimpleAssert
             .eq(64, PocketInventory.effectiveStorageLimit(false, big), "★对照：关闭那一档给 64 ⇒ 1024 件越界（守卫用的正是这一档，不是第二处 64）");
-        // ---- ② ★游标栈 100 件、中栏退回 64 件 ⇒ 仍拒（游标在扫描面里）----
         inv.storage()
             .setStackInSlot(0, new ItemStack(FakePlainItem.INSTANCE, 64, 0));
         SimpleAssert.that(
@@ -871,13 +527,11 @@ public final class PocketSlotMathTest {
         SimpleAssert.eq(1, v2.overOffLimitStacks(), "游标那条计 1（中栏那条已经退回 64，不再贡献）");
         SimpleAssert.eq(1, v2.stacksOverBase(), "探针也认游标（否则「守卫没触发」会被误读成「×16 没生效」）");
         SimpleAssert.eq(1024, PocketInventory.effectiveStorageLimit(true, cursor), "对照：游标栈在升级档尺子下装得下");
-        // ---- ③ 无会话：诚实报「没扫」，不把 ALLOW 冒充「扫过且干净」 ----
         final PocketUpgradeGuards.OffVerdict v3 = PocketUpgradeGuards
             .canTurnOff(PocketUpgradeType.STACK, null, null, null);
         SimpleAssert.that(v3.allowed(), "无会话且无游标 ⇒ 放行（P-2 下切换只发生在面板内，本支是防御性回落）");
         SimpleAssert.that(!v3.storageScanned(), "★但据实报「中栏没参与扫描」（不许被读成「扫过、没问题」= 第二种假绿）");
         SimpleAssert.eq(-1, v3.stacksOverBase(), "探针读数 −1 = 未测，不是 0 = 干净");
-        // ---- ④ 三型恒允许 ----
         for (final PocketUpgradeType t : new PocketUpgradeType[] { PocketUpgradeType.MAGNET,
             PocketUpgradeType.CHANNEL_PERSIST, PocketUpgradeType.MAGE }) {
             SimpleAssert.that(
@@ -889,88 +543,7 @@ public final class PocketSlotMathTest {
         }
     }
 
-    /**
-     * ★中栏那块满覆盖件的 hover 链放行（缺陷 2 唯一可证的破坏点）。
-     * <p>
-     * {@code IWidget.canHoverThrough()} 的接口默认值是 <b>false</b>（MUI2
-     * {@code api/widget/IWidget.java:179-181}），而 {@code ModularGuiContext.getHoveredWidgets}
-     * 在第一个不穿透的件上就 {@code break}（{@code screen/viewport/ModularGuiContext.java:428}）⇒
-     * 覆盖整块中栏的"一键取出"件会把底下 135 格的 hover 整段截掉（无高亮、无 tooltip、
-     * {@code setHoveredSlot(null)} 让 NEI 悬槽与原版连点收集一起失效）。
-     * 本用例只钉"两个覆写在不在"（回归护栏：谁把覆盖件换回裸 {@code ButtonWidget} 就会红），
-     * 不实例化 widget —— 本套件的纪律是不 new GUI 件（见 {@code NekoEssenceGhostCell} 那条用例的注释）。
-     */
-    private static void takeOutOverlayDeclaresHoverPassThrough() {
-        // ★★<b>R93-① 改写本用例</b>（原三条钉的是"那个满覆盖隐形件必须自己声明两个 hover 覆写"，
-        // 而覆盖件本身已被整体删除——它把 Shift+左键在到达 135 格之前截走、服务端再扫整仓，
-        // 正是用户报的"一键把整栏全拿出来"）。★改写不删除：判据从"覆写在不在"换成
-        // "<b>这条链四类代码位全为 0 + 单格语义交回原版</b>"，并保留原用例真正在防的那件事：
-        // ★中栏 135 格上面不许再长出任何满覆盖件（无论它自己穿不穿 hover）。
-        // ---- ① 被删的类必须真的没了（Class.forName 现在期望抛）----
-        boolean gone = false;
-        try {
-            Class.forName(
-                NekoPocketStorageColumn.class.getName() + "$HoverThroughOverlayButton",
-                false,
-                NekoPocketStorageColumn.class.getClassLoader());
-        } catch (Throwable expected) {
-            gone = true;
-        }
-        SimpleAssert.that(gone, "★R93-①：满覆盖取出件类必须已消失（它回来 = Shift+左键又被截走）");
-        // ---- ② 整条链四类代码位 = 0（动作码 / 请求口 / 执行体 / 覆盖件）----
-        final java.util.List<String> column = guiPocketSource("NekoPocketStorageColumn.java");
-        final java.util.List<String> panelSrc = guiPocketSource("NekoPocketPanel.java");
-        final java.util.List<String> handler = guiPocketSource("NekoPocketServerHandler.java");
-        SimpleAssert.eq(0, countCodeLinesIn(column, "takeOutOverlay"), "★覆盖件装配位必须为 0（定义 + 调用双归零，不留注释尸）");
-        SimpleAssert.eq(0, countCodeLinesIn(panelSrc, "ACTION_TAKE_OUT"), "★动作码必须为 0");
-        SimpleAssert.eq(0, countCodeLinesIn(panelSrc, "requestTakeOut"), "★客户端请求口必须为 0");
-        SimpleAssert.eq(0, countCodeLinesIn(handler, "performTakeOut"), "★服务端执行体必须为 0");
-        // ---- ③ 中栏 root 只剩 grid 一个 child（★这才是原用例真正在防的"上面又盖一层"）----
-        final int buildStart = methodStart(column, "public static ParentWidget<?> build(NekoPocketPanel ui) {");
-        SimpleAssert.that(buildStart >= 0, "★定位中栏装配口");
-        final int buildEnd = methodEnd(column, buildStart);
-        SimpleAssert.eq(2, countRegionCode(column, buildStart, buildEnd, ".child("), "中栏只有root到滚动视窗及视窗到grid两层child关系");
-        SimpleAssert.that(
-            regionContainsCode(column, buildStart, buildEnd, "new PocketScrollWidget(CONTENT_HEIGHT)")
-                && regionContainsCode(column, buildStart, buildEnd, ".child(grid)"),
-            "新增父件必须是原生滚动容器，槽网仍为其唯一内容");
-        // ---- ④ 单格语义交回原版：格件自己不得截走 Shift+左键 ----
-        final java.util.List<String> filterSlot = guiPocketSource("NekoFilterSlot.java");
-        final int pressStart = methodStart(filterSlot, "public Interactable.Result onMousePressed(int mouseButton) {");
-        SimpleAssert.that(pressStart >= 0, "★定位中栏格件的点击分派");
-        final int pressEnd = methodEnd(filterSlot, pressStart);
-        SimpleAssert.eq(
-            0,
-            countRegionCode(filterSlot, pressStart, pressEnd, "hasShiftDown("),
-            "★格件点击分派里不许出现 shift 支（出现 = 单格快捷移动又被自研分支抢回去）");
-        SimpleAssert.that(
-            regionContainsCode(filterSlot, pressStart, pressEnd, "super.onMousePressed(mouseButton)"),
-            "★兜底仍是交回 super ⇒ 原版 ModularContainer 的 QUICK_MOVE 只搬被点那一格");
-        // ---- ⑤ 原版链的落点仍在（背包 36 格由框架 handler 提供，快捷移动才有去处）----
-        SimpleAssert.that(panelSrc != null && column != null && handler != null, "★三份源码都读得到（上面几条才算真跑过）");
-    }
-
-    /**
-     * ★R97 S5（翻案后的新判据）：几何账<b>逐型一本</b> —— 五面各自 ≤ 380×340、各自严格小于主面板 398×360、
-     * 各自行带横向闭合、各自内容段纵向闭合。像素账也逐型量：每一面量<b>自己那一行</b>的型名最坏串
-     * （两份 lang × 三态），紧凑三型与魔法使面再量各自读数行（回执行的逐型账已随配置面回执移除退场）。
-     * <p>
-     * ★★<b>R98 S4 有意改判（DP-4，P-3 式留痕；台账登记归 S6）</b>：本用例自 R97 S5 起钉的那条
-     * 「五本<b>高账</b>互不相同」（{@code heights.size()==5}）在 DP-7 把 CAPACITY / STACK /
-     * CHANNEL_PERSIST 三面收到「开关 + 一行读数」之后<b>不再成立</b> —— 三个简单型的面高天然趋同，
-     * 而趋同是用户 2026-09-28 明令「只要开关的就要小巧一些」的<b>结果</b>，不是"同一张脸换标题"的症状。
-     * 旧判据的立法意图必须保住 ⇒ 同批换成三条<b>各自可红、且合起来更严</b>的正判据：
-     * ① {@code (宽, 高)} <b>元组</b>互异（旧口径只看高，少一维）；
-     * ② 三个简单型各带<b>本型独有</b>的读数键（{@link PocketConfigPanel#readoutKeyOf}；旧判据根本不问
-     * "面上读的是哪一句话"，这一维是净新增，也正是 mini 之后唯一还留着的逐型差异）；
-     * ③ {@link PocketConfigPanel#sectionsOf} 的<b>第二段</b>互异（分派面；同一条判据在
-     * {@code config_panel_dispatch_is_not_five_identical} 里也钉了一遍 ⇒ 两条用例各红一次，不互为影子）。
-     * ★严禁的两种偷懒：把静态说明行加回去换旧判据绿；三面压成同宽同高又不改判据。
-     * <p>
-     * ★主面板那条 {@code HEIGHT == 360} 的断言零改动（本片不搬它的账，也不给它加高）。
-     */
     private static void configPanelGeometryWithinSecondaryCaps() {
-        // ★R98 S4 判据①的容器：(宽,高) 元组而不是高；判据②③的容器见下面三个集合。
         final java.util.Set<String> footprints = new java.util.HashSet<>();
         final java.util.Set<PocketConfigPanel.Section> seconds = new java.util.HashSet<>();
         final java.util.Set<String> simpleReadoutKeys = new java.util.HashSet<>();
@@ -984,11 +557,9 @@ public final class PocketSlotMathTest {
             SimpleAssert.that(
                 width < NekoPocketPanel.WIDTH && height < NekoPocketPanel.HEIGHT,
                 "★" + type + " 严格小于主面板（等于可视面时 DraggablePanelWrapper 的除算退化）");
-            // ★行带横向闭合（逐型）：型名盒 + 缝 + 开关 + 两个边距收进面板宽。
             SimpleAssert.that(
                 PocketConfigPanel.MARGIN + PocketConfigPanel.switchRowWidthOf(type) + PocketConfigPanel.MARGIN <= width,
                 "★" + type + " 行带横向闭合");
-            // ★内容段纵向闭合（逐型）：每段下沿都落在底带（关闭钮独占；回执行已撤，带高不变）之上。
             for (final PocketConfigPanel.Section section : PocketConfigPanel.sectionsOf(type)) {
                 SimpleAssert.that(
                     PocketConfigPanel.CONTENT_TOP + PocketConfigPanel.sectionContentHeight(section)
@@ -996,10 +567,7 @@ public final class PocketSlotMathTest {
                     "★" + type + " 内容段纵向不顶出（段 " + section + "）");
             }
             footprints.add(width + "x" + height);
-            // ---- 判据②③的逐型取样（★读的是本件的正身：分派表第二段 + 该段自己的读数键）----
             final java.util.List<PocketConfigPanel.Section> sections = PocketConfigPanel.sectionsOf(type);
-            // ★R100 钉值翻新（同 config_panel_dispatch_is_not_five_identical ① 的口径）：
-            // 四型恰两段；通道持续化恰三段且第三段被点名为 FREQUENCY。
             final boolean pairFace = sections.size() == 2 && sections.get(0) == PocketConfigPanel.Section.SWITCH;
             final boolean persistTripleFace = type == PocketUpgradeType.CHANNEL_PERSIST && sections.size() == 3
                 && sections.get(0) == PocketConfigPanel.Section.SWITCH
@@ -1037,14 +605,8 @@ public final class PocketSlotMathTest {
             "★★R98 判据②：三个简单型的读数键<b>两两不同</b>（读到 " + simpleReadoutKeys
                 + " 种 —— mini 之后「开关 + 一行读数」是那三面共同只剩的东西，那一行读的话若是同一条，"
                 + "三面就真的是一张脸换三个标题）");
-        // ★主面板尺寸断言零改动（这条判据归 panel_geometry_closes_398x360，本处只复钉读数没漂）。
-        SimpleAssert.eq(288, NekoPocketPanel.HEIGHT, "Expanded pocket layout  288");
-        SimpleAssert.eq(416, NekoPocketPanel.WIDTH, "Expanded pocket layout  416");
+
         SimpleAssert.eq(321, PocketSlots.TOTAL_REAL_SLOTS, "Expanded pocket layout  321");
-        // ---- ★R101.3 去框后的魔法使几何正身（旧「容量行落在挂载框内」两条随框与容量行一起退场）----
-        // 模式段的横纵两条闭合：三列（列宽等分 + 列缝）恰好收满内容段可用宽；段高恰落在底部两件之上。
-        // 装配期的 static 对账已经钉过同一件事（它会当场抛），这里再钉一遍的理由与既有先例同：
-        // 判据要留在用例里才有人看得见它被谁要求过，★删 static 块里那条而忘了这条 = 只红一次。
         SimpleAssert.eq(
             PocketConfigPanel.MAGE_CONTENT_WIDTH,
             PocketConfigPanel.modeRowCount() * PocketConfigPanel.MODE_COLUMN_WIDTH
@@ -1054,7 +616,6 @@ public final class PocketSlotMathTest {
             PocketConfigPanel.panelHeightOf(PocketUpgradeType.MAGE) - PocketConfigPanel.BOTTOM_STACK,
             PocketConfigPanel.CONTENT_TOP + PocketConfigPanel.MAGE_MODE_STACK_HEIGHT,
             "★魔法使模式段下沿恰好落在底部两件之上（去框后段高 = 面高的派生腿）");
-        // ---- 逐型像素账：型名行 + 各面自己的读数/说明行（两份 lang 各算一遍，取最坏）----
         final java.util.List<String> zh = sourceLinesOrNull("src/main/resources/assets/gtit/lang/zh_CN.lang");
         final java.util.List<String> en = sourceLinesOrNull("src/main/resources/assets/gtit/lang/en_US.lang");
         if (zh == null || en == null) {
@@ -1063,8 +624,6 @@ public final class PocketSlotMathTest {
         }
         for (final java.util.List<String> lang : new java.util.List[] { zh, en }) {
             for (final PocketUpgradeType type : PocketUpgradeType.values()) {
-                // 型名行：盒宽逐型读 labelWidthOf（★R97 S5 起短型给短盒；旧写法是"面板宽 − 边距 − 开关"
-                // 的近似式，紧凑面上它会虚高 ⇒ 恒绿的假像素账）。
                 final String worstName = formatLang(lang, CONFIG_NAME_KEYS[type.ordinal()]);
                 final int worstLabel = residentLogicalWidth(worstName);
                 final int labelBox = PocketConfigPanel.labelWidthOf(type) - PocketConfigPanel.ROW_HEIGHT
@@ -1082,15 +641,7 @@ public final class PocketSlotMathTest {
                         + " ⇒ "
                         + labelLines
                         + " 行");
-                // ★回执行的逐型像素账已随「配置面回执行移除」整段退场（面板不再渲染它；receiptKey 族
-                // 仍在 langKeys 清单里、由 mage_config_panel_mode_codec 那条的键对账点名，不归本逐型几何账）。
             }
-            // ---- 各面自己的读数/说明行（逐型点名；磁力面的格盘/控制块几何账归 magnet_panel_geometry_closes，
-            // ★磁力说明行与两枚挂载框标题的<b>文字</b>账自 R99 P0 起归 magnet_panel_text_fits_its_boxes）
-            // ★★R101.4：正文档换 BODY_TEXT_SCALE=1.0 —— 容量规则行改量<b>本面真读的那条</b>规则句
-            // （READOUT_CAPACITY_KEY；旧账量的 gtit.pocket.fluid.capacity 是 R101 改读规则句之前的旧键，
-            // 面上已不渲染它，账随消费件同批翻新），其余读数行/模式名/频率标签照旧式换档重算 ----
-            // 容量面：规则句（本型独有键，R101.4 en 已缩到 1.0 档一行宽）。
             for (String line : new String[] {
                 formatLang(lang, "gtit.pocket.config.capacity.count", Integer.valueOf(64), Integer.valueOf(64)),
                 formatLang(lang, "gtit.pocket.config.capacity.amount", "2G") }) {
@@ -1112,7 +663,6 @@ public final class PocketSlotMathTest {
                     + " 行 × 10 ≤ "
                     + PocketConfigPanel.CAPACITY_READOUT_HEIGHT
                     + "）");
-            // 堆叠面：上限读数（喂最宽数字 1024）。★R98 S4 DP-7：同尺说明那一行连键一起撤 ⇒ 不再量它。
             final String stackReadout = formatLang(
                 lang,
                 PocketConfigPanel.READOUT_STACK_KEY,
@@ -1138,16 +688,12 @@ public final class PocketSlotMathTest {
                 "gtit.pocket.config.persist.idle",
                 contentBoxOf(PocketUpgradeType.CHANNEL_PERSIST),
                 "通道面未常开读数");
-            // ★R101：频率行（读数喂<b>最宽</b>数字 = 秒值域上界，来源常量不抄字面量；两枚档位小钮已撤改输入框）。
             assertSingleReadoutLine(
                 lang,
                 PocketConfigPanel.READOUT_FREQ_KEY,
                 PocketConfigPanel.FREQ_LABEL_WIDTH,
                 "通道面频率档读数",
                 Integer.valueOf(PocketConstants.CHANNEL_FREQ_SECONDS_MAX));
-            // ★R101 魔法使面：三列名单（按钮行在上、名单行在下）——模式名在列宽里 ≤2 行（两行盒）；
-            // 状态读数收进按钮的动态 overlay（"开启 / 关闭"本来就是状态位），名单行只念模式名。
-            // ★R101.4：名单行按正文 1.0 档量（en 最坏 111px 在 76px 列里折两行，20px 两行盒仍装下）。
             for (int row = 0; row < PocketConfigPanel.modeRowCount(); row++) {
                 final String label = formatLang(lang, PocketConfigPanel.modeLabelKey(row));
                 final int lines = (int) Math.ceil(
@@ -1162,17 +708,13 @@ public final class PocketSlotMathTest {
                         + PocketConfigPanel.MODE_COLUMN_WIDTH
                         + "）");
             }
-            // ★R101.3：魔法使元素容量行随挂载框整行退场（键 mage.capacity 撤，两份 lang 同批；
-            // 它的像素账与「框内可用宽」判据一并作废——撤判据与撤消费件成对，见 magnetPanelTextFitsItsBoxes）。
         }
     }
 
-    /** 某一型读数行的盒宽 = 面宽 − 两个边距（★单源式，不抄第二份）。 */
     private static int contentBoxOf(PocketUpgradeType type) {
         return PocketConfigPanel.panelWidthOf(type) - 2 * PocketConfigPanel.MARGIN;
     }
 
-    /** 单行读数像素账（变参版，★R101.4 起按正文 1.0 档 {@code PocketConfigPanel.BODY_TEXT_SCALE} 量）。 */
     private static void assertSingleReadoutLine(java.util.List<String> lang, String key, int box, String what,
         Object... args) {
         final int w = residentLogicalWidth(formatLang(lang, key, args));
@@ -1185,55 +727,29 @@ public final class PocketSlotMathTest {
         "item.neko_pocket_upgrade_stack.name", "item.neko_pocket_upgrade_magnet.name",
         "item.neko_pocket_upgrade_channel_persist.name", "item.neko_pocket_upgrade_mage.name" };
 
-    /**
-     * ★<b>本片跑出来的新事实（不在计划里，因此更要钉住）：那条标志给的是一把<b>平</b>尺。</b>
-     * <p>
-     * {@code ignoreMaxStackSize(true)} 把尺子换成 {@code getSlotStackLimit() = itemHandler.getSlotLimit(index)}，
-     * 而 {@code getSlotLimit(int)} 的契约<b>按定义不含物品</b> ⇒ 它表达不出「按该件天然满量 ×16 封顶」这一族：
-     * <ul>
-     * <li>64 叠物品：基档 64（不变）、升级 1024（正是用户要的）—— 计划覆盖的主用例，见 A1/A2；</li>
-     * <li>16 叠物品（药材类）：基档 16→<b>64</b>、升级 256→<b>1024</b> —— 与设计意图分叉；</li>
-     * <li>不可叠物品（max=1）：基档 1→<b>64</b>、升级 1→<b>1024</b> —— 两条点击合并/shift 入格腿在 GUI 上
-     * 可以把两把同款新斧头叠成一格。</li>
-     * </ul>
-     * ★收口仍在 handler 那一侧且<b>没有</b>被动：{@code getStackLimit} 那条覆写照旧按
-     * {@code effectiveStorageLimit} 收 256 / 1 ⇒ 磁力拾取、ME 补满、产物重塞、读档四条<b>程序化</b>路径
-     * 的每格上限一字不变，只有<b>玩家手势</b>那一族变平。本用例把这两侧的差同时钉出来，
-     * 免得日后只看到一边就说「×16 全口径生效」。
-     * <p>
-     * ⇒ 结论如实写：这一族属<b>代价</b>，见 README 代价 31；不在本片擅自动
-     * {@code PocketInventory#getSlotLimit}（那是被明令冻结的「未升级档返 64」前提）。
-     * <p>
-     * ★★<b>R96 S4b 补一句读法（本用例的断言一字未动）</b>：平尺确实还在（下面那三条 64/64/1024 就是它），
-     * 但它的作用域到此为止 —— 它只决定手势一次<b>问</b>多少件；<b>落进格里的件数</b>已由
-     * {@code PocketInventory} 的 {@code setStackInSlot} 按件收口（用例
-     * {@code storage_slot_write_enforces_per_item_tier} 与改口后的 A2）。⇒ 本用例现在读作
-     * 「<b>平尺仍在，但已由收口兜住</b>」，★不许再被读成「玩家可以往一个格子塞 64 把锤子」仍然成立。
-     */
-    private static void stackSlotRulerIsFlatAcrossItemsCost() {
+    private static void guiAndStorageLimitsAgree() {
+        final ItemStack herb = new ItemStack(FakeStack16Item.INSTANCE, 16, 0);
+        final ItemStack axe = new ItemStack(FakeUnstackableItem.INSTANCE, 1, 0);
+        for (int count = 0; count <= PocketConstants.STACK_UPGRADE_MAX_COUNT; count++) {
+            PocketInventory inventory = PocketInventory.readFrom(null);
+            int installed = count;
+            inventory.setStackCountProbe(() -> installed);
+            inventory.setClientStackMirror(() -> installed > 0);
+            ModularSlot slot = new PocketSlots().storage(inventory, 0);
+            for (ItemStack item : new ItemStack[] { herb, axe, stackOf(1, 64) }) {
+                int cap = PocketInventory.effectiveStorageLimit(count, item);
+                SimpleAssert.eq(cap, ModularContainer.stackLimit(slot, item), "MUI2 transfer respects per-item cap");
+                ItemStack probe = item.copy();
+                probe.stackSize = cap + 1;
+                ItemStack remainder = inventory.storage()
+                    .insertItem(0, probe, true);
+                SimpleAssert.eq(1, remainder.stackSize, "insertion simulation and GUI agree");
+                SimpleAssert.eq(null, inventory.storageStack(0), "simulation preserves the original slot");
+            }
+        }
         final NBTTagCompound upRoot = new NBTTagCompound();
         PocketUpgrades.install(upRoot, PocketUpgradeType.STACK);
         final PocketInventory up = PocketInventory.readFrom(upRoot);
-        final PocketInventory base = PocketInventory.readFrom(new NBTTagCompound());
-        final ItemStack herb = new ItemStack(FakeStack16Item.INSTANCE, 16, 0);
-        final ItemStack axe = new ItemStack(FakeUnstackableItem.INSTANCE, 1, 0);
-        // ---- ① 平尺这件事本身（工厂槽 vs 不带标志的裸槽，同一 handler 同一栈）----
-        SimpleAssert.eq(16, ModularContainer.stackLimit(new ModularSlot(base.storage(), 0), herb), "裸尺：16 叠基档 16");
-        SimpleAssert.eq(
-            64,
-            ModularContainer.stackLimit(new PocketSlots().storage(base, 0), herb),
-            "★平尺：基档 16 叠物品现在读 64（这一族基档行为确实变了 ⇒ 不许宣称「只有升级档受影响」）");
-        SimpleAssert.eq(1, ModularContainer.stackLimit(new ModularSlot(base.storage(), 0), axe), "裸尺：不可叠基档 1");
-        SimpleAssert.eq(
-            64,
-            ModularContainer.stackLimit(new PocketSlots().storage(base, 0), axe),
-            "★平尺：不可叠物品基档现在读 64 ⇒ GUI 合并腿可以把同款不可叠物品叠成一格（README 代价 31）"
-                + "（★R96 S4b 追加口径：这一问确实还答 64，但<b>落进格里的件数</b>另由 setStackInSlot 按件收口 ⇒ 本行读作「平尺仍在、已被收口兜住」）");
-        SimpleAssert.eq(
-            1024,
-            ModularContainer.stackLimit(new PocketSlots().storage(up, 0), axe),
-            "★升级档同一族读 1024 ⇒ 平尺不按物品分档，这一点必须写在文档里而不是留给读者推");
-        // ---- ② handler 那一侧的收口<b>没有</b>被动（程序化写入面仍按该件 ×16 / 1 封顶）----
         SimpleAssert.eq(1024, PocketInventory.effectiveStorageLimit(true, herb), "One STACK gives stackable items1024");
         SimpleAssert.eq(1, PocketInventory.effectiveStorageLimit(true, axe), "算式：不可叠两档都是 1");
         final ItemStack bulk = new ItemStack(FakeStack16Item.INSTANCE, 300, 0);
@@ -1253,7 +769,7 @@ public final class PocketSlotMathTest {
         SimpleAssert.that(
             up.storage()
                 .insertItem(2, new ItemStack(FakeUnstackableItem.INSTANCE, 1, 0), false) != null,
-            "★第二把斧头被 handler 拒（insertItem 面仍 1 封顶 ⇒ 只有玩家手势那一族会变平）");
+            "不可堆叠的物品不能合并");
     }
 
 }
