@@ -6,11 +6,13 @@ package com.miaokatze.gtit.common.items;
 import java.util.function.Predicate;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
 import com.miaokatze.gtit.common.effect.PlayerEffectManager;
 import com.miaokatze.gtit.common.effect.PlayerEffectSource;
+import com.miaokatze.gtit.util.PlayerLookup;
 
 import baubles.api.BaublesApi;
 
@@ -41,9 +43,28 @@ public final class FlightSourceSupport {
             departing);
     }
 
-    /** Baubles 2.2.6 calls before clearing the slot; newer removal paths may call after clearing it. */
+    // Baubles can keep the dead entity as slot owner for 200 ticks. Worn ticks already have the live player.
+    private static EntityPlayer wearer(EntityPlayer player) {
+        if (player instanceof EntityPlayerMP mp
+            && (mp.isDead || (mp.playerNetServerHandler != null && mp.playerNetServerHandler.playerEntity != mp))) {
+            return PlayerLookup.getOnlinePlayerByUuid(mp.getUniqueID());
+        }
+        return player;
+    }
+
+    static void onEquipped(EntityPlayer player) {
+        if (player.worldObj.isRemote) return;
+        player = wearer(player);
+        if (player == null || player.capabilities.allowFlying) return;
+        player.capabilities.allowFlying = true;
+        player.sendPlayerAbilities();
+    }
+
+    /** Both pre-clear and post-clear callbacks exclude only the departing stack. */
     public static void onUnequipped(EntityPlayer player, ItemStack departing) {
-        if (player.capabilities.isCreativeMode || player.worldObj.isRemote) return;
+        if (player.worldObj.isRemote) return;
+        player = wearer(player);
+        if (player == null || player.capabilities.isCreativeMode) return;
         if ((player.capabilities.allowFlying || player.capabilities.isFlying)
             && !hasAvailableFlight(player, departing)) {
             player.capabilities.allowFlying = false;

@@ -99,22 +99,13 @@ public class ElectricFloatCore extends Item implements IBauble, IElectricItem {
     @Override
     @Optional.Method(modid = "Baubles")
     public void onEquipped(ItemStack itemstack, EntityLivingBase player) {
-        if (player.worldObj.isRemote) return;
-
-        if (player instanceof EntityPlayer entityPlayer) {
-            entityPlayer.capabilities.allowFlying = true;
-            entityPlayer.sendPlayerAbilities();
-        }
+        if (player instanceof EntityPlayer entityPlayer) FlightSourceSupport.onEquipped(entityPlayer);
     }
 
     @Override
     @Optional.Method(modid = "Baubles")
     public void onUnequipped(ItemStack itemstack, EntityLivingBase player) {
-        if (player.worldObj.isRemote) return;
-
-        if (player instanceof EntityPlayer entityPlayer) {
-            FlightSourceSupport.onUnequipped(entityPlayer, itemstack);
-        }
+        if (player instanceof EntityPlayer entityPlayer) FlightSourceSupport.onUnequipped(entityPlayer, itemstack);
     }
 
     @Override
