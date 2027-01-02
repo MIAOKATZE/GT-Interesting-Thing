@@ -25,7 +25,7 @@ public final class NekoTradeBqClient {
         if (group == null) return null;
         UUID bound = com.miaokatze.gtit.trade.v2.NekoBqQuestIdParser.parse(group.getBqQuestId());
         return bound != null || group.getMarket() == null ? bound
-            : com.miaokatze.gtit.signin.SignInCatalogue.quest(
+            : com.miaokatze.gtit.signin.StageQuestSync.quest(
                 group.getMarket()
                     .stage());
     }

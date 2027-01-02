@@ -21,7 +21,7 @@ import cpw.mods.fml.relauncher.Side;
  * <ul>
  * <li>{@link SignInSyncPacket}（id=0，S→C）：登录/签到/跨日/管理员修改后的数据推送</li>
  * <li>{@link SignInRequestPacket}（id=1，C→S）：客户端点击签到按钮发起请求</li>
- * <li>{@link SignInCatalogue}（id=2，S→C）：各阶段的公开奖励预览和起始任务</li>
+ * <li>{@link StageQuestSync}（id=2，S→C）：各阶段的起始任务</li>
  * </ul>
  * 在 {@code CommonProxy.init()} 中调用 {@link #init()} 注册（双端都会执行，按 Side 注册方向）。
  */
@@ -35,7 +35,7 @@ public class SignInNetworkManager {
     private static final int ID_SYNC = 0;
     /** 包 ID：签到请求（客户端→服务端） */
     private static final int ID_REQUEST = 1;
-    private static final int ID_CATALOGUE = 2;
+    private static final int ID_STAGE_QUESTS = 2;
 
     /**
      * 注册网络通道与消息（幂等）
@@ -45,7 +45,7 @@ public class SignInNetworkManager {
         channel = NetworkRegistry.INSTANCE.newSimpleChannel(CHANNEL_NAME);
         channel.registerMessage(SignInSyncPacket.Handler.class, SignInSyncPacket.class, ID_SYNC, Side.CLIENT);
         channel.registerMessage(SignInRequestPacket.Handler.class, SignInRequestPacket.class, ID_REQUEST, Side.SERVER);
-        channel.registerMessage(SignInCatalogue.Handler.class, SignInCatalogue.class, ID_CATALOGUE, Side.CLIENT);
+        channel.registerMessage(StageQuestSync.Handler.class, StageQuestSync.class, ID_STAGE_QUESTS, Side.CLIENT);
         initialized = true;
     }
 
@@ -151,7 +151,7 @@ public class SignInNetworkManager {
      */
     public static void sendSyncToAll() {
         if (!initialized || channel == null) return;
-        broadcastCatalogue();
+        broadcastStageQuests();
         // O2-12：PlayerLookup 统一遍历（服务器未启动时静默跳过）
         PlayerLookup.forEachOnlinePlayer(player -> {
             DailySignInData data = DailySignInManager.INSTANCE.getSignInData(player.getUniqueID());
@@ -159,12 +159,12 @@ public class SignInNetworkManager {
         });
     }
 
-    static void broadcastCatalogue() {
-        if (initialized) channel.sendToAll(SignInCatalogue.create());
+    static void broadcastStageQuests() {
+        if (initialized) channel.sendToAll(StageQuestSync.create());
     }
 
-    static void sendCatalogue(EntityPlayerMP player) {
-        if (initialized) channel.sendTo(SignInCatalogue.create(), player);
+    static void sendStageQuests(EntityPlayerMP player) {
+        if (initialized) channel.sendTo(StageQuestSync.create(), player);
     }
 
     public static boolean isInitialized() {

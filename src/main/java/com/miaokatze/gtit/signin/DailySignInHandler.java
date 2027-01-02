@@ -47,7 +47,7 @@ public class DailySignInHandler {
         EntityPlayerMP player = (EntityPlayerMP) event.player;
         UUID playerId = player.getUniqueID();
         DailySignInManager manager = DailySignInManager.INSTANCE;
-        SignInNetworkManager.sendCatalogue(player);
+        SignInNetworkManager.sendStageQuests(player);
 
         // 加载（或新建）数据并做断签/跨月修正，有改动立即落盘
         DailySignInData data;

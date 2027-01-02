@@ -21,8 +21,8 @@ import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
-import com.miaokatze.gtit.signin.SignInCatalogue;
 import com.miaokatze.gtit.signin.SignInClientData;
+import com.miaokatze.gtit.signin.StageQuestSync;
 import com.miaokatze.gtit.trade.NekoPageRegistry;
 import com.miaokatze.gtit.trade.v2.NekoBigItemStack;
 import com.miaokatze.gtit.trade.v2.NekoFavouriteClient;
@@ -79,7 +79,7 @@ public class NekoTradeRecipeHandler extends TemplateRecipeHandler {
     private final EnumSet<Scope> scopes = EnumSet.noneOf(Scope.class);
     private long shift, day;
     private String stage;
-    private SignInCatalogue catalogue;
+    private StageQuestSync stageQuests;
 
     private static Scope source(NekoTradeGroup group) {
         var page = NekoPageRegistry.getPage(group.getTabId());
@@ -155,7 +155,7 @@ public class NekoTradeRecipeHandler extends TemplateRecipeHandler {
         shift = NekoMarketWindow.shiftId(now);
         day = NekoMarketWindow.dayId(now);
         stage = SignInClientData.rewardStage();
-        catalogue = SignInCatalogue.current();
+        stageQuests = StageQuestSync.current();
         arecipes.clear();
         boolean caravan = this instanceof Caravan;
         List<NekoTradeGroup> matchesQuery = new ArrayList<>();
@@ -194,7 +194,7 @@ public class NekoTradeRecipeHandler extends TemplateRecipeHandler {
         if (active
             && (databaseVersion != NekoTradeDatabase.INSTANCE.getVersion() || shift != NekoMarketWindow.shiftId(now)
                 || day != NekoMarketWindow.dayId(now)
-                || catalogue != SignInCatalogue.current()
+                || stageQuests != StageQuestSync.current()
                 || !Objects.equals(stage, SignInClientData.rewardStage()))) {
             rebuild();
             if (Minecraft.getMinecraft().currentScreen instanceof GuiRecipe) {
@@ -232,7 +232,7 @@ public class NekoTradeRecipeHandler extends TemplateRecipeHandler {
         draw("[" + text(scope.name()) + "]", 4, 3, 60, 0x183b6b);
         draw(NekoPageRegistry.getPageName(group.getTabId()) + " #" + group.getOrderId(), 68, 3, 77, 0x333333);
         long now = NekoFavouriteClient.now();
-        String tier = SignInCatalogue.stage(recipe.questId);
+        String tier = StageQuestSync.stage(recipe.questId);
         String banner = market == null ? text(source(group).name())
             : market.stage() != null && (stage == null || stage.isEmpty()) ? text("unknown_stage")
                 : !market.matches(stage) ? text("other_stage", market.stage())

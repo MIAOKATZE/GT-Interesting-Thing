@@ -114,7 +114,7 @@ public final class NekoTradeRecipeHandlerTest {
         NekoTradeGroup first = group(new ItemStack(Items.iron_ingot), new ItemStack(Items.gold_ingot));
         NekoTradeGroup second = group(new ItemStack(Items.diamond), new ItemStack(Items.emerald));
         try {
-            com.miaokatze.gtit.signin.SignInCatalogueTest.run();
+            com.miaokatze.gtit.signin.StageQuestSyncTest.run();
             NekoTradeRecipeHandler registered = new NekoTradeRecipeHandler();
             check(
                 registered.getAllRecipeHandler()

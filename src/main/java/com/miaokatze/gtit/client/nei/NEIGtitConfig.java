@@ -34,7 +34,6 @@ public final class NEIGtitConfig implements IConfigureNEI {
         registered = true;
         register(new NekoTradeRecipeHandler());
         register(new NekoTradeRecipeHandler.Caravan());
-        SignInRecipeHandler.register();
         registerHandlerInfoEvents();
     }
 
@@ -56,7 +55,6 @@ public final class NEIGtitConfig implements IConfigureNEI {
 
     @SubscribeEvent
     public void registerHandlerInfo(NEIRegisterHandlerInfosEvent event) {
-        SignInRecipeHandler.registerInfo(event, getName());
         registerTradeInfo(event, NekoTradeRecipeHandler.ID);
         registerTradeInfo(event, NekoTradeRecipeHandler.CARAVAN_ID);
     }
