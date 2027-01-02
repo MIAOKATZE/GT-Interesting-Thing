@@ -287,12 +287,14 @@ public class NekoPocketFluidSlot extends FluidSlot implements PocketEditor.Targe
         if (real == null || real.amount <= 0 || truth <= 0L) {
             return;
         }
-        GuiDraw.drawScaledAlignedTextInBox(
-            PocketGhostRequest.capReadout(truth),
-            0,
-            0,
-            getArea().w(),
-            getArea().h(),
+        // An empty prefix keeps a single unit visible. Inset the shadow from the adjacent tank.
+        GuiDraw.drawAmountText(
+            truth,
+            "",
+            1,
+            1,
+            getArea().w() - 3,
+            getArea().h() - 3,
             com.cleanroommc.modularui.utils.Alignment.BottomRight);
     }
 
