@@ -485,6 +485,7 @@ mapOf(
     "runRewardConfigPersistenceTest" to "com.miaokatze.gtit.rewards.RewardConfigPersistenceTest",
     "runBoundedRequestQueueTest" to "com.miaokatze.gtit.util.BoundedRequestQueueTest",
     "runPacketStringsTest" to "com.miaokatze.gtit.util.PacketStringsTest",
+    "runPlayerEffectTest" to "com.miaokatze.gtit.common.effect.PlayerEffectTest",
     "runFlightSourceSupportTest" to "com.miaokatze.gtit.common.items.FlightSourceSupportTest",
     "runPocketFluidNativeBoundaryTest" to "com.miaokatze.gtit.common.items.pocket.PocketFluidNativeBoundaryTest",
     "runPocketCursorDropTest" to "com.miaokatze.gtit.gui.pocket.PocketCursorDropTest",

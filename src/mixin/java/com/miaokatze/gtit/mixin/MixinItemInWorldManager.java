@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.miaokatze.gtit.common.items.rings.BaseRing;
-import com.miaokatze.gtit.common.items.rings.RingDistantGrasp;
+import com.miaokatze.gtit.common.effect.PlayerEffectManager;
 
 /**
  * 服务端 Mixin：扩展 ItemInWorldManager 的方块交互距离
@@ -36,9 +35,9 @@ public class MixinItemInWorldManager {
     private void onGetBlockReachDistance(CallbackInfoReturnable<Double> cir) {
         if (thisPlayerMP == null) return;
 
-        int count = BaseRing.countEquippedRings(thisPlayerMP, RingDistantGrasp.class);
-        if (count > 0) {
-            cir.setReturnValue(cir.getReturnValueD() + count * RingDistantGrasp.REACH_BONUS_PER_RING);
+        double bonus = PlayerEffectManager.reach(thisPlayerMP);
+        if (bonus > 0) {
+            cir.setReturnValue(cir.getReturnValueD() + bonus);
         }
     }
 }

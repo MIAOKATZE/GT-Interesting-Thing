@@ -11,6 +11,9 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtit.common.effect.PlayerEffectManager;
+import com.miaokatze.gtit.common.effect.PlayerEffectSource;
+import com.miaokatze.gtit.common.effect.RingDefinition;
 import com.miaokatze.gtit.common.util.AuthoredTooltips;
 import com.miaokatze.gtit.register.CreativeTabManager;
 
@@ -20,12 +23,14 @@ import baubles.api.IBauble;
 import cpw.mods.fml.common.Optional;
 
 @Optional.Interface(iface = "baubles.api.IBauble", modid = "Baubles")
-public abstract class BaseRing extends Item implements IBauble {
+public abstract class BaseRing extends Item implements IBauble, PlayerEffectSource {
 
     protected final String ringName;
 
-    public BaseRing(String ringName) {
-        super();
+    private final RingDefinition definition;
+
+    protected BaseRing(String ringName, RingDefinition.Effect... effects) {
+        definition = new RingDefinition(effects);
         this.ringName = ringName;
         setUnlocalizedName(ringName);
         setTextureName("gtit:" + ringName);
@@ -39,13 +44,24 @@ public abstract class BaseRing extends Item implements IBauble {
     }
 
     @Override
-    public abstract void onWornTick(ItemStack itemstack, EntityLivingBase player);
+    public RingDefinition effects(ItemStack stack) {
+        return definition;
+    }
 
     @Override
-    public void onEquipped(ItemStack itemstack, EntityLivingBase player) {}
+    public void onWornTick(ItemStack stack, EntityLivingBase entity) {
+        if (entity instanceof EntityPlayer player) PlayerEffectManager.worn(player, stack);
+    }
 
     @Override
-    public void onUnequipped(ItemStack itemstack, EntityLivingBase player) {}
+    public void onEquipped(ItemStack stack, EntityLivingBase entity) {
+        if (entity instanceof EntityPlayer player) PlayerEffectManager.changed(player);
+    }
+
+    @Override
+    public void onUnequipped(ItemStack stack, EntityLivingBase entity) {
+        if (entity instanceof EntityPlayer player) PlayerEffectManager.changed(player);
+    }
 
     @Override
     public boolean canUnequip(ItemStack itemstack, EntityLivingBase player) {
@@ -73,30 +89,15 @@ public abstract class BaseRing extends Item implements IBauble {
      */
     protected void addStackableInfo(ItemStack stack, EntityPlayer player, List tooltip) {}
 
-    /**
-     * 统计玩家装备的指定类型戒指数量
-     * <p>
-     * v1.5.11+: 提升为 public static，供 Mixin 层（MixinPlayerControllerMP / MixinItemInWorldManager）
-     * 复用，消除两处 byte-identical 的 countRings 复制。
-     */
+    /** Tooltip only. Reach and other gameplay queries read the entity snapshot. */
     public static int countEquippedRings(EntityPlayer player, Class<? extends BaseRing> ringClass) {
         int count = 0;
-        try {
-            IInventory baubles = BaublesApi.getBaubles(player);
-            for (int i = 0; i < baubles.getSizeInventory(); i++) {
-                ItemStack stack = baubles.getStackInSlot(i);
-                if (stack != null && ringClass.isInstance(stack.getItem())) {
-                    count++;
-                }
-            }
-        } catch (Exception ignored) {}
+        IInventory baubles = BaublesApi.getBaubles(player);
+        if (baubles == null) return 0;
+        for (int i = 0; i < baubles.getSizeInventory(); i++) {
+            ItemStack stack = baubles.getStackInSlot(i);
+            if (stack != null && stack.stackSize > 0 && ringClass.isInstance(stack.getItem())) count++;
+        }
         return count;
-    }
-
-    /**
-     * 检查玩家是否装备了指定类型的戒指
-     */
-    protected boolean hasRingEquipped(EntityPlayer player, Class<? extends BaseRing> ringClass) {
-        return countEquippedRings(player, ringClass) > 0;
     }
 }

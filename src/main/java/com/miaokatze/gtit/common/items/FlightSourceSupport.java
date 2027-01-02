@@ -9,7 +9,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 
-import com.miaokatze.gtit.common.items.rings.RingWindrider;
+import com.miaokatze.gtit.common.effect.PlayerEffectManager;
+import com.miaokatze.gtit.common.effect.PlayerEffectSource;
 
 import baubles.api.BaublesApi;
 
@@ -19,7 +20,16 @@ public final class FlightSourceSupport {
     private FlightSourceSupport() {}
 
     static boolean hasAvailableFlight(EntityPlayer player) {
-        return hasAvailableFlight(player, null);
+        return PlayerEffectManager.grantsFlight(player) || hasAvailableFlight(player, null);
+    }
+
+    public static boolean hasCore(IInventory inventory) {
+        for (int i = 0; i < inventory.getSizeInventory(); i++) {
+            ItemStack stack = inventory.getStackInSlot(i);
+            if (stack != null && stack.stackSize > 0
+                && (stack.getItem() instanceof FloatCore || stack.getItem() instanceof ElectricFloatCore)) return true;
+        }
+        return false;
     }
 
     private static boolean hasAvailableFlight(EntityPlayer player, ItemStack departing) {
@@ -54,7 +64,7 @@ public final class FlightSourceSupport {
             ItemStack stack = baubles.getStackInSlot(i);
             // Reference identity, never item/NBT equality: another identical worn stack still grants flight.
             if (stack == null || stack == departing || stack.stackSize <= 0) continue;
-            if (stack.getItem() instanceof RingWindrider) return true;
+            if (stack.getItem() instanceof PlayerEffectSource source && source.effects(stack).flight) return true;
             if (stack.getItem() instanceof FloatCore && hasFood) return true;
             if (stack.getItem() instanceof ElectricFloatCore && (hasFood || hasPower.test(stack))) return true;
         }

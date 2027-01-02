@@ -21,6 +21,7 @@ import com.miaokatze.gtit.config.GiftConfig;
 import com.miaokatze.gtit.config.MuteConfig;
 import com.miaokatze.gtit.crossmod.bq.BqCompat;
 import com.miaokatze.gtit.currency.NekoCurrencyRegistrar;
+import com.miaokatze.gtit.event.PlayerEffectHandler;
 import com.miaokatze.gtit.event.PlayerLoginHandler;
 import com.miaokatze.gtit.gui.pocket.NekoPocketPanel;
 import com.miaokatze.gtit.gui.terminal.NekoRemoteVendingGui;
@@ -151,6 +152,11 @@ public class CommonProxy {
             FMLCommonHandler.instance()
                 .bus()
                 .register(new PlayerLoginHandler());
+            if (cpw.mods.fml.common.Loader.isModLoaded("Baubles")) {
+                FMLCommonHandler.instance()
+                    .bus()
+                    .register(new PlayerEffectHandler());
+            }
         } catch (Throwable t) {
             GTInterestingThing.LOG.error("[0/3] 玩家登录事件处理器注册失败（首登礼包/指环刷新将不可用）", t);
         }

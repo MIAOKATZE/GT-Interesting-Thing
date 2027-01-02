@@ -13,8 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.miaokatze.gtit.client.latte.LatteCompanion;
-import com.miaokatze.gtit.common.items.rings.BaseRing;
-import com.miaokatze.gtit.common.items.rings.RingDistantGrasp;
+import com.miaokatze.gtit.common.effect.PlayerEffectManager;
 
 @Mixin(PlayerControllerMP.class)
 public class MixinPlayerControllerMP {
@@ -33,9 +32,9 @@ public class MixinPlayerControllerMP {
         if (mc.thePlayer == null) return;
 
         EntityPlayer player = mc.thePlayer;
-        int count = BaseRing.countEquippedRings(player, RingDistantGrasp.class);
-        if (count > 0) {
-            cir.setReturnValue(cir.getReturnValueF() + (float) (count * RingDistantGrasp.REACH_BONUS_PER_RING));
+        double bonus = PlayerEffectManager.reach(player);
+        if (bonus > 0) {
+            cir.setReturnValue(cir.getReturnValueF() + (float) bonus);
         }
     }
 }
