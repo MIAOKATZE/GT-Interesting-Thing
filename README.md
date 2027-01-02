@@ -37,11 +37,11 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.27`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.27) |
+| **Source version** | [`v2.2.34`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.34) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependencies** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, VendingMachine `0.4.103+` |
+| **Required Dependencies** | **[MIAOKATZE Core 1.0.60+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**, GregTech, VendingMachine `0.4.103+` |
 
 Install the regular GTIT and Core JARs from the release on both the client and the server. If you already have a newer compatible Core, keep just that copy.
 

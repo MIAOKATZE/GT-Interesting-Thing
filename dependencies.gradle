@@ -122,7 +122,7 @@ dependencies {
 
 
 // Prefer explicit -P properties, then the matching sibling Core build, then Maven.
-def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.46"
+def coreVersion = project.findProperty("miaokatzeCoreVersion") ?: "1.0.60"
 def resolveLocalCoreJar = { String explicitProp, String version ->
     def explicit = project.findProperty(explicitProp)
     if (explicit) {

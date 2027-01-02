@@ -37,11 +37,11 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| **源码版本** | [`v2.2.27`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.27) |
+| **源码版本** | [`v2.2.34`](https://github.com/MIAOKATZE/GT-Interesting-Thing/tree/v2.2.34) |
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
-| **必需前置** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
+| **必需前置** | **[MIAOKATZE Core 1.0.60+](https://github.com/MIAOKATZE/MIAOKATZE-Core)**、GregTech、VendingMachine `0.4.103+` |
 
 客户端和服务端都要安装 GTIT 和 Core。下载本体和随附的 Core 普通包即可。已有兼容的新版 Core 时，保留一份就行。
 
