@@ -22,6 +22,8 @@ import com.miaokatze.gtit.trade.v2.NekoTrade;
 import com.miaokatze.gtit.trade.v2.NekoTradeCategory;
 import com.miaokatze.gtit.trade.v2.NekoTradeDatabase;
 import com.miaokatze.gtit.trade.v2.NekoTradeGroup;
+import com.miaokatze.miaoui.core.UiBehaviors;
+import com.miaokatze.miaoui.widget.MiaoNavigation.MiaoScrollList;
 
 /** 标签增删后的选择、滚动与同步注册表回归，无 Minecraft GUI 实机依赖。 */
 public final class TradePageRefreshTest {
@@ -102,7 +104,31 @@ public final class TradePageRefreshTest {
         }
     }
 
+    private static void directoryOwnsScrollResize() {
+        TradeDirectory directory = ReflectTestHelper.allocate(TradeDirectory.class);
+        TradeDirectory.DirectoryPane pane = directory.new DirectoryPane();
+        UiBehaviors.FixedScrollWidget outer = new UiBehaviors.FixedScrollWidget();
+        MiaoScrollList branch = new MiaoScrollList(null);
+        ReflectTestHelper.set(directory, "outer", outer);
+        ReflectTestHelper.set(directory, "branch", branch);
+        pane.resizer()
+            .onResized();
+        outer.resizer()
+            .onResized();
+        branch.resizer()
+            .onResized();
+        for (UiBehaviors.FixedScrollWidget list : Arrays.asList(branch, outer)) {
+            check(!pane.requiresResize(), "静止时目录不重复排版");
+            list.scheduleResize();
+            check(pane.requiresResize(), "滚动条切换时必须由目录重新定位子项");
+            list.resizer()
+                .onResized();
+        }
+        check(!pane.requiresResize(), "目录重排后恢复静止");
+    }
+
     public static void main(String[] args) throws Exception {
+        directoryOwnsScrollResize();
         staticCategoryIcons();
         for (int count = 1; count <= 256; count++) {
             int height = TradeDirectory.branchHeight(count);

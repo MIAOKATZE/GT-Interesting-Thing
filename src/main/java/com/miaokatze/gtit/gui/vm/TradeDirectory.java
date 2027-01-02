@@ -18,6 +18,7 @@ import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.api.widget.Interactable;
 import com.cleanroommc.modularui.drawable.GuiDraw;
 import com.cleanroommc.modularui.utils.Alignment;
+import com.cleanroommc.modularui.widget.ParentWidget;
 import com.cleanroommc.modularui.widget.scroll.ScrollData;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.miaokatze.gtit.client.gui.NekoGuiTextures;
@@ -44,8 +45,7 @@ final class TradeDirectory {
     private static final String SAVED = "favourites";
     private static final int HEADER = 25;
     private static final int MAX_ROWS = 5;
-    final UiBehaviors.ResponsivePane root = new UiBehaviors.ResponsivePane().layout(this::layout)
-        .background(NekoVendingTheme.PANEL);
+    final DirectoryPane root = new DirectoryPane().background(NekoVendingTheme.PANEL);
     private final TradePage owner;
     private final NekoVMGuiV2 gui;
     private final Map<String, NekoPageEntry> groups = new LinkedHashMap<>();
@@ -59,6 +59,23 @@ final class TradeDirectory {
     private int restoreInner;
     private boolean reveal;
     int unloaded;
+
+    // MUI2 dirties a scroll widget when its scrollbar appears. A local resize would reset all
+    // manually placed rows to (0,0), so let the directory own that resize as well.
+    final class DirectoryPane extends ParentWidget<DirectoryPane> {
+
+        @Override
+        public boolean requiresResize() {
+            return super.requiresResize() || outer != null && outer.requiresResize()
+                || branch != null && branch.requiresResize();
+        }
+
+        @Override
+        public void postResize() {
+            super.postResize();
+            layout(getArea().width, getArea().height);
+        }
+    }
 
     TradeDirectory(TradePage owner, NekoVMGuiV2 gui) {
         this.owner = owner;
