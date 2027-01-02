@@ -332,7 +332,6 @@ item.neko_dimension_pocket.name=猫猫次元口袋
 #   旧 .3 有电前提   → 同上，且运行期读数已有 gtit.pocket.bind.unlocated
 #   旧 .4 NEI 虚化格 → 面板侧五处更精确落点（ghost.on / drag_hint / locked / capacity_note + 空格三行）
 #   旧 .5 蒸馏节拍   → 并入 gtit.pocket.tooltip.distill_fast 那一条追加行（★键不删不改名，只并值）
-#   旧 .9 每槽/合计容量 → 让位给面板 gtit.pocket.fluid.capacity（DP-5：容量唯一可见面 = 面板）
 # 腾出来的位置给了下面的元素储量行 gtit.pocket.tooltip.element（六项、★R99 起恒六行空位显 0、追加在 tooltip 最底部）。
 # 留下的三处声明位一个没动：新 .1 = R39a 两排同权、新 .2 = R53b 内容随物品丢、新 .3 = 合成一次性代价。
 # ★★R100 片 E（描述精简轮）：连号族 4 → 3——删 R39a 声明行（旧 .1 流体列方向说明，显式翻案：该行防的
@@ -513,7 +512,6 @@ gtit.pocket.legend.input=容器输入
 gtit.pocket.legend.tank=中间：本列的流体槽
 gtit.pocket.legend.output=容器输出
 gtit.pocket.legend.tank_of=第 %1$d 组第 %2$d 列（流体槽 %3$d）
-gtit.pocket.fluid.capacity=每槽 %1$d mB（共 %2$d 槽，合计 %3$d mB）
 gtit.pocket.bind.summary=已绑定元件：%d / %d
 gtit.pocket.bind.inert=另有 %d 条旧绑定未启用。更换元件前请全部解绑
 gtit.pocket.channel.start=启动

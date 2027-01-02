@@ -333,7 +333,6 @@ item.neko_dimension_pocket.name=Neko Dimensional Pocket
 #   old .3 powered-cell   → same duplication, plus the runtime readout gtit.pocket.bind.unlocated
 #   old .4 NEI ghost cell → five more precise spots on the panel side (ghost.* keys)
 #   old .5 cadence        → merged into the appended line gtit.pocket.tooltip.distill_fast (name frozen)
-#   old .9 per-slot/total capacity → yielded to the panel's gtit.pocket.fluid.capacity (DP-5)
 # The freed rows are handed to the element reserve line gtit.pocket.tooltip.element (six entries,
 # all six always print with 0 for empty since R99, appended at the very bottom of the tooltip).
 # The three declaration spots survive untouched: new .1 = R39a equal fluid rows,
@@ -519,7 +518,6 @@ gtit.pocket.legend.input=Container input
 gtit.pocket.legend.tank=Middle: this column's fluid slot
 gtit.pocket.legend.output=Container output
 gtit.pocket.legend.tank_of=Group %1$d column %2$d (fluid slot %3$d)
-gtit.pocket.fluid.capacity=%1$d mB per slot (%3$d mB in total across %2$d slots)
 gtit.pocket.bind.summary=Bound cells: %d / %d
 gtit.pocket.bind.inert=%d older links are inactive. Unlink all cells before switching.
 gtit.pocket.channel.start=Start

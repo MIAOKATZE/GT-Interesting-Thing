@@ -263,12 +263,6 @@ public class NekoPocketFluidSlot extends FluidSlot implements PocketEditor.Targe
     }
 
     @Override
-    public void onMouseStartHover() {
-        super.onMouseStartHover();
-        if (owner != null) owner.inspectTank(slotIndex);
-    }
-
-    @Override
     protected boolean displayAmountText() {
         return false;
     }
@@ -304,10 +298,9 @@ public class NekoPocketFluidSlot extends FluidSlot implements PocketEditor.Targe
 
     @Override
     protected void addToolTip(RichTooltip tooltip) {
+        super.addToolTip(tooltip);
         FluidStack real = super.getFluidStack();
-        if (real != null && real.amount > 0) {
-            super.addToolTip(tooltip);
-        } else if (ghost) {
+        if (ghost && (real == null || real.amount <= 0)) {
             tooltip.addLine(IKey.str(label()));
         }
         tooltip.addLine(IKey.dynamic(() -> owner == null ? "" : owner.tankOwnLabelText(slotIndex)));

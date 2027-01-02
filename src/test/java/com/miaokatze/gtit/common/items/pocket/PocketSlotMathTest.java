@@ -91,9 +91,10 @@ public final class PocketSlotMathTest {
                 NekoPocketBottomBand.SLOTS_Y + NekoPocketEssenceColumn.DISTILL_HEIGHT + 16
                     <= NekoPocketBottomBand.HOTBAR_Y,
                 "upgrade label fits between distillery and upgrades");
-            SimpleAssert.that(
-                NekoPocketLeftColumn.viewportHeight(rows) + 16 + 18 <= view,
-                "tank readout and balances fit below the fluid viewport");
+            SimpleAssert.eq(
+                view - grid - NekoPocketLeftColumn.GROUP_GAP,
+                NekoPocketLeftColumn.viewportHeight(rows),
+                "one gap separates the last output row from the balances");
         }
     }
 
@@ -110,11 +111,11 @@ public final class PocketSlotMathTest {
     }
 
     private static void fluidGroupsFit() {
-        SimpleAssert.eq(72, NekoPocketLeftColumn.viewportHeight(6), "one full group in compact view");
-        SimpleAssert.eq(150, NekoPocketLeftColumn.viewportHeight(11), "two full groups in regular view");
-        SimpleAssert.eq(36, NekoPocketLeftColumn.TANK_HEIGHT, "tank spans two slots");
+        SimpleAssert.eq(84, NekoPocketLeftColumn.viewportHeight(6), "one full group in compact view");
+        SimpleAssert.eq(174, NekoPocketLeftColumn.viewportHeight(11), "two full groups in regular view");
+        SimpleAssert.eq(48, NekoPocketLeftColumn.TANK_HEIGHT, "tank uses reclaimed readout height");
         for (int group = 0; group < PocketConstants.FLUID_GROUP_COUNT; group++) {
-            SimpleAssert.eq(78 * group, NekoPocketLeftColumn.groupTop(group), "six-pixel gap between fluid groups");
+            SimpleAssert.eq(90 * group, NekoPocketLeftColumn.groupTop(group), "six-pixel gap between fluid groups");
         }
         SimpleAssert.eq(
             NekoPocketLeftColumn.FLUID_AREA_HEIGHT,

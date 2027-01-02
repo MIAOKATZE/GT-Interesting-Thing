@@ -34,7 +34,9 @@ public final class NekoPocketLeftColumn {
     public static final int CELL = NekoPocketPanel.GRID;
     public static final int GRID_WIDTH = PocketConstants.FLUID_COLUMN_COUNT * CELL;
     public static final int WIDTH = GRID_WIDTH + PocketScrollWidget.SCROLLBAR_WIDTH;
-    public static final int TANK_HEIGHT = 2 * CELL;
+    private static final int ARROW_SIZE = 8;
+    private static final int ARROW_ALPHA = 0x68000000;
+    public static final int TANK_HEIGHT = 48;
     public static final int GROUP_HEIGHT = CELL + TANK_HEIGHT + CELL;
     public static final int GROUP_GAP = 6;
     public static final int FLUID_AREA_HEIGHT = PocketConstants.FLUID_GROUP_COUNT * GROUP_HEIGHT
@@ -48,17 +50,13 @@ public final class NekoPocketLeftColumn {
 
     /** Always show whole sets of input, tank and output rows. */
     public static int viewportHeight(int rows) {
-        int groups = (rows * CELL - 2 * CELL + GROUP_GAP) / (GROUP_HEIGHT + GROUP_GAP);
+        int groups = (rows * CELL - CELL) / (GROUP_HEIGHT + GROUP_GAP);
         return groups * (GROUP_HEIGHT + GROUP_GAP) - GROUP_GAP;
     }
 
     static ParentWidget<?> build(NekoPocketPanel ui, int rows) {
         final int viewport = viewportHeight(rows);
         final int height = rows * CELL;
-        LongFluidReadout tank = LongFluidReadout
-            .of(GtitUiSkin.SKIN, null, ui::inspectedTankAmount, ui::fluidTankCapacityNow, () -> "mB", null);
-        tank.addTooltipLine(IKey.dynamic(ui::inspectedTankLabel));
-        tank.addTooltipLine(IKey.dynamic(ui::capacityReadoutText));
         return new ParentWidget<>().pos(X, Y)
             .size(WIDTH, height)
             .name("pocket_fluid_column")
@@ -66,10 +64,6 @@ public final class NekoPocketLeftColumn {
                 new PocketScrollWidget(FLUID_AREA_HEIGHT).size(WIDTH, viewport)
                     .child(interactionSlots(ui))
                     .child(fluidSlots(ui)))
-            .child(
-                tank.name("pocket_fluid_readout")
-                    .pos(0, viewport + Math.min(6, (height - viewport - CELL - 16) / 2))
-                    .size(WIDTH, 16))
             .child(balance(true, 0, height - CELL))
             .child(balance(false, 58, height - CELL))
             .excludeAreaInRecipeViewer();
@@ -136,10 +130,10 @@ public final class NekoPocketLeftColumn {
             MiaoDraw.drawTintedIcon(
                 context,
                 output ? "arrow_up" : "arrow_down",
-                x + (w - 12) / 2,
-                y + (h - 12) / 2,
-                12,
-                output ? GtitUiSkin.INK.accent : GtitUiSkin.INK.statusInfo,
+                x + (w - ARROW_SIZE) / 2,
+                y + (h - ARROW_SIZE) / 2,
+                ARROW_SIZE,
+                ARROW_ALPHA | ((output ? GtitUiSkin.INK.accent : GtitUiSkin.INK.statusInfo) & 0xFFFFFF),
                 theme);
         });
         return slot;

@@ -127,7 +127,6 @@ public final class NekoPocketPanel {
 
     private final NekoFilterSlot[] itemSlots = new NekoFilterSlot[PocketInventory.STORAGE_SLOTS];
 
-    private int readoutTank;
     private final NekoPocketFluidSlot[] fluidSlots = new NekoPocketFluidSlot[PocketConstants.GHOST_FLUID_SLOT_LIMIT];
     private final NekoEssenceGhostCell[] essenceCells = new NekoEssenceGhostCell[PocketConstants.GHOST_ESSENCE_SLOT_LIMIT];
 
@@ -899,18 +898,6 @@ public final class NekoPocketPanel {
             return 0L;
         }
         return syncManager.isClient() ? clientTankAmounts[tank] : inventory.tankTruthAt(tank);
-    }
-
-    void inspectTank(int tank) {
-        readoutTank = tank;
-    }
-
-    long inspectedTankAmount() {
-        return tankAmountTruth(readoutTank);
-    }
-
-    String inspectedTankLabel() {
-        return tankOwnLabelText(readoutTank);
     }
 
     boolean essenceAvailable() {
@@ -1960,14 +1947,6 @@ public final class NekoPocketPanel {
             tank / PocketConstants.FLUID_COLUMN_COUNT + 1,
             tank % PocketConstants.FLUID_COLUMN_COUNT + 1,
             tank + 1);
-    }
-
-    String capacityReadoutText() {
-        return String.format(
-            StatCollector.translateToLocal("gtit.pocket.fluid.capacity"),
-            Long.valueOf(fluidTankCapacityNow()),
-            PocketConstants.FLUID_TANK_TOTAL,
-            Long.valueOf(PocketConstants.fluidTotalCapacityMl(capacityUpgradeCountNow())));
     }
 
     String modeText() {

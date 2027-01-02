@@ -403,12 +403,6 @@ public final class PocketConfigPanel {
                 return 0;
             }
         },
-        /**
-         * 容量面的读数段：★R101 改判——量级口径（20M/2G per tank + 合计）换成<b>关闭规则说明</b>。
-         * 读数横贯整面（不自带宽）。★键从主面板的 {@code gtit.pocket.fluid.capacity} 改为本型独有的
-         * {@code gtit.pocket.config.capacity.rule}：主面板那句还有流体格件 tooltip 与底部带说明块
-         * tooltip 两个消费面（数字读数在那里仍然成立），不能跟着本面一起改义。
-         */
         READOUT_CAPACITY("gtit.pocket.config.capacity.rule") {
 
             @Override
@@ -726,12 +720,6 @@ public final class PocketConfigPanel {
     // 一条<b>本型独有</b>的读数键，装配侧与用例读的是同一张表 ⇒ 任何两型共用同一条（＝ 把三型并成一张脸）
     // 会在用例 config_panel_geometry_within_secondary_caps 的判据②上直接红。
 
-    /**
-     * 容量面那一行读的键（★R101 改判：配置面改读<b>关闭规则说明</b>，键本型独有；主面板量级句
-     * {@code gtit.pocket.fluid.capacity} 与其格式源 {@code NekoPocketPanel#capacityReadoutText} 不跟改——
-     * 那句仍由流体格件 tooltip 与底部带说明块 tooltip 消费，两句话两份职责；字面量单源在
-     * {@link Section#READOUT_CAPACITY}）。
-     */
     public static final String READOUT_CAPACITY_KEY = Section.READOUT_CAPACITY.readoutKey;
     /** 堆叠面那一行读的键（★本型独有：单格上限 64 ↔ 1024；字面量单源在 {@link Section#READOUT_STACK}）。 */
     public static final String READOUT_STACK_KEY = Section.READOUT_STACK.readoutKey;

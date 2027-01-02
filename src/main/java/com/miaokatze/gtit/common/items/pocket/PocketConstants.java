@@ -917,20 +917,7 @@ public final class PocketConstants {
      * （&gt; 2,147,483,647 mB）在旧版里读不到 —— 写档侧在真值超头时打一次性 WARN（不阻止写）。
      */
     public static final String FLUID_BAR_AMOUNT_L = "AmountL";
-    /**
-     * <b>单个</b>流体 tank 的容量（mB）⇒ {@link #FLUID_TANK_TOTAL} 个 tank 的总量是它的 18 倍
-     * （★R96 S3：{@code 18 × 20,000,000 = 360,000,000}；R78② 的 18 × 16M 口径与更早的"六槽合计"口径
-     * 都已作废，数值史只留在 README / wiki，不在这个常量上再立一份）。
-     * <p>
-     * ★<b>规格外自立项</b>（R75 明文，须"游戏内文案 + 交付说明"双处声明；R78 的合计变更同样双处同步）：
-     * 本值由 R75 那句「流体槽容量 16M」定为每槽 16,000,000（×1000 于更早的 16,000），★R96 S3 按用户那句
-     * 「原始流体容量 16M → 20M」抬到<b>每槽 20,000,000</b>。两代都是<b>口头量级、不是需求原文数字</b>。
-     * ★R95 S5 起本常量是<b>未升级口径</b>——玩家可见侧的容量一律由
-     * {@link #fluidTankCapacityMl(boolean)} 按升级位选值填进 {@code gtit.pocket.fluid.capacity}
-     * （lang 不得写死规格数字）。★<b>R98 S2 改口</b>：物品 tooltip 的 {@code tooltip.9} 已随激进裁剪
-     * 退场（那六位腾给六行元素储量），容量在玩家侧的<b>唯一</b>读数面只剩面板那一条
-     * （DP-5 定案），"两代都是口头量级"这句显式声明也随之改由 README 承担。
-     */
+    /** Base capacity per tank in mB. */
     public static final int FLUID_BAR_CAPACITY_ML = 20_000_000;
     /**
      * ★<b>R96 S3 改值：CAPACITY 升级位固化后的单 tank 容量</b> = <b>2G = 2,000,000,000 mB</b>

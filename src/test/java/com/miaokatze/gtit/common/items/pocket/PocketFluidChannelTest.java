@@ -483,9 +483,9 @@ public final class PocketFluidChannelTest {
 
     private static void compactFluidGroupsAndKDisplay() {
         SimpleAssert.eq(6, NekoPocketLeftColumn.GROUP_GAP, "compact group gap");
-        SimpleAssert.eq(384, NekoPocketLeftColumn.FLUID_AREA_HEIGHT, "five compact groups content height");
+        SimpleAssert.eq(444, NekoPocketLeftColumn.FLUID_AREA_HEIGHT, "five compact groups content height");
         for (int group = 0; group < 5; group++) {
-            SimpleAssert.eq(group * 78, NekoPocketLeftColumn.groupTop(group), "each group advances78px");
+            SimpleAssert.eq(group * 90, NekoPocketLeftColumn.groupTop(group), "each group advances 90px");
         }
         for (int amount : new int[] { 0, 1, 2, 64 }) {
             SimpleAssert.eq(
